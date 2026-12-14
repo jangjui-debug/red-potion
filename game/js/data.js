@@ -3073,11 +3073,12 @@ window.KnightGear=(()=>{
     const sp=tier>1 || dc?.sealRun?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
     const it=sp?generate(p,w,grade,C.recipes[sp][1],tier):tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     if(sp) it.special=sp;
-    const text=ground || escrow?name(it):receive(p,it);
+    const text=ground?name(it):escrow?name(it)+' → 보따리':receive(p,it);   // v2.29g 던전 장비는 이미 보따리에 담김(나갈 때 가방으로) — 바닥 빛은 연출
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
     if(escrow) HordeCave.share(w.horde.cave,p).gear.push(it);
     const mark={x:at.x,y:at.y,born:w.t,until:w.t+DATA.GEAR_GRADE[grade][ground?'ground':'seconds'],grade,gear:true,gearKind:it.kind,owner:p.id};
     if(ground) mark.item=it;
+    else if(escrow){mark.pull=Math.min(1.2,mark.until-mark.born-.6);mark.until=Math.min(mark.until,mark.born+mark.pull+.6);}   // v2.29g 보따리로 빨려 드는 연출(잠깐 보인 뒤 0.6초 동안 주인에게)
     marks.push(mark);
     (p.gearEvents ||= []).push({grade,text,x:at.x,y:at.y,at:w.t});
     if(p.autoHunt?.on && DATA.GEAR_GRADE[grade].rank>=2) p.autoHunt.stats.good=(p.autoHunt.stats.good||0)+1;   // v2.22g 본부 결과판

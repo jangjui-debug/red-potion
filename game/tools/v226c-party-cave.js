@@ -16,6 +16,7 @@ function makeTeam(dungeon,host){
     team.push(p);
   }
   team[0].autoHunt.cave.dungeon=dungeon;
+  team[0].autoHunt.cave.entry={x:team[0].x,y:team[0].y};   // v2.29g 분지도 입구로 걸어가지만, 이 검사는 방 합류만 본다(제자리 입장)
   return team;
 }
 const parties=[makeTeam('cave',true),makeTeam('crypt',false)];

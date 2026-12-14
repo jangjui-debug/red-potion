@@ -10,7 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
-| v2.29g | 12-15 | HQ: when a land's field is full, a 4th party opens a second channel on that land (or goes to that land's dungeon) instead of waiting forever | v2.22_변경내역.md |
+| v2.29g | 12-15 | HQ: when a land's field is full, a 4th party opens a second channel on that land (or goes to that land's dungeon) instead of waiting forever; auto-hunt now walks to the basin dungeon entrances instead of entering on the spot; dungeon gear visibly flies into the adventurer (it was already in the loot bag) | v2.22_변경내역.md |
 | v2.29f | 12-15 | Fixes from Antigravity's code review of v2.28–v2.29e (12 findings, all confirmed) | v2.22_변경내역.md |
 | v2.29e | 12-15 | D3c-1: HQ send-screen dungeon cards, policies pick level-matched dungeons and stay within the worker count | v2.22_변경내역.md |
 | v2.29d | 12-15 | D3b done: 토벌 인장 dungeon seals (earn, auto-use on entry, ×1.5 rewards) and basin boss specials on seal runs | v2.22_변경내역.md |

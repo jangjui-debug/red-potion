@@ -50,12 +50,12 @@
     const vKey = D().aims[aim].cave && !D().aims[aim].wide && !D().aims[aim].deep && !cv && !basin && dungeon && CFG[dungeon]?.kind === 'delve' && CFG[dungeon].land === land?.id ? dungeon : null;
     if (!D().aims[aim].wide && !dKey && !vKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
-    if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 그 자리에서 던전으로
+    if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
     if (cv && !/^cave/.test(route)) route = 'cave3';
     p.autoHunt = {
       on: true, route, homeRed, aim, phase: !cv && api.inTown(p) ? 'town' : toCave ? 'toCave' : 'hunt', land: land.id,
-      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey ? siteCave(dKey || vKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: { x: p.x, y: p.y }, floors: 3 }) : null,
+      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey ? siteCave(dKey || vKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: api.nestEntry?.(AIM.deep) || { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: api.nestEntry?.(dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : 'cave') || { x: p.x, y: p.y }, floors: 3 }) : null,
       anchor: { x: p.x, y: p.y }, wp: 0, next: 0, goal: null, goalAt: 0, lastPos: { x: p.x, y: p.y, t: w.t }, skip: {},
       recallTry: 0, recallSince: 0, deadAt: 0, townAt: 0,
       prev: { auto: !!p.twoOptions?.auto, swing: !!p.autoSwing, pot: !!p.autoPot },
@@ -566,7 +566,7 @@
       const gateNext = cv.floors > 3 && ((DATA.DEEP_CAVE?.gates || []).includes(cv.floor + 1) || cv.floor + 1 >= cv.floors);
       const thin = gateNext && (p.inv?.red || 0) < s.homeRed + (cv.floor + 1 >= cv.floors ? 12 : 8);
       const home = needHome(p, api, s) || cv.floor >= s.cave.floors || cv.last || thin;
-      if (w.t - (s.restAt || (s.restAt = w.t)) < A.townWait) return;
+      if (w.t - (s.restAt || (s.restAt = w.t)) < A.townWait || cv.pulling && w.t - s.restAt < 3) return;   // v2.29g 장비가 보따리로 빨려 드는 걸 보고 다음 층으로
       s.restAt = 0; s.seen = {};
       if (home) { api.caveLeave(p); s.phase = 'recall'; s.recallSince = w.t; return; }
       api.caveNext(p); combat(p, true); return;

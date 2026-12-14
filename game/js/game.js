@@ -17211,6 +17211,7 @@
       // 입구에 서서 곧장 다시 들어가는 것을 막는다. 작업자에서는 사람마다 따로 기억한다.
       const door=window.SIM_WORKER && Object.hasOwn(CaveRooms.config,k) ? p : S;
       if (door.caveLock === k) { if (d > 2.4) door.caveLock = false; continue; }
+      if (p.autoHunt?.on && p.autoHunt.cave) continue;   // v2.29g 자동 사냥 던전 목적은 toCave가 직접 들어간다(입구 지나가다 빨려 들지 않게)
       if (d < 1.0 && !p.dead && !S.raid && !S.boss) { door.caveLock = k;
         if(Object.hasOwn(CaveRooms.config,k) && KnightGear.supported(p) && window.HordeCave?.enabled()){
           if(k!=='cave' && (!nestReady(k) || !caveFlows() || curMapRegion!==1 || S.interior || S.steppeFight))return;
@@ -31360,7 +31361,12 @@
   }
   function drawGearMarks(p,w,marks){
     if(marks?.length) for(const rare of [false,true]) for(const m of marks){
-      if((m.grade || !w.horde && m.scroll) && (m.grade==='radiant')===rare && m.owner===p.id && m.until>w.t) drawCaveMark(m,w);
+      if(!((m.grade || !w.horde && m.scroll) && (m.grade==='radiant')===rare && m.owner===p.id && m.until>w.t)) continue;
+      // v2.29g 던전 장비: 잠깐 빛기둥으로 보인 뒤 주인에게 빨려 들어간다(이미 보따리에 담긴 것)
+      const k=m.pull ? Math.max(0,Math.min(1,(w.t-m.born-m.pull)/(m.until-m.born-m.pull))) : 0;
+      if(k<=0){drawCaveMark(m,w);continue;}
+      const e=k*k;drawCaveMark({...m,x:m.x+(p.x-m.x)*e,y:m.y+(p.y-m.y)*e,born:m.born-1},w);
+      if(k>.85 && !m.popped){m.popped=true;burst(p.x,p.y,10,[D.GEAR_GRADE[m.grade]?.color||'#fff','#fff'],18,.5,40);}
     }
     if(p.gearBanner?.until>w.t){
       cx.save();cx.font=canvasFont(12);cx.textAlign='center';
@@ -34524,7 +34530,7 @@
     putGold: (p,keep)=>{ const n=Math.floor(p.gold-keep); return n>0 && storageOp(p,S.world,{op:'putGold',count:n},false)===true ? n : 0; },
     cave: (p=S.p)=>{
       const h=hordeOf(p),c=h?.cave;if(!c?.map) return null;const m=c.map;
-      return {dungeon:c.dungeon,floor:HordeCave.depthOf(c),floors:HordeCave.maxDepth(c),template:c.floor,phase:c.phase,width:m.width,height:m.height,open:(x,y)=>h.open(x,y),exit:m.exit || (m.stairs && {x:m.stairs[0],y:m.stairs[1]}) || null,last:HordeCave.depthOf(c)>=HordeCave.maxDepth(c),
+      return {pulling:(c.marks||[]).some(m=>m.pull && m.owner===p.id && m.until>S.world.t),dungeon:c.dungeon,floor:HordeCave.depthOf(c),floors:HordeCave.maxDepth(c),template:c.floor,phase:c.phase,width:m.width,height:m.height,open:(x,y)=>h.open(x,y),exit:m.exit || (m.stairs && {x:m.stairs[0],y:m.stairs[1]}) || null,last:HordeCave.depthOf(c)>=HordeCave.maxDepth(c),
         center:m.center || null,free:!!m.freeRoam,section:HordeCave.section(c),lanes:m.lanes || null,
         points:[...(m.groups||[]),...(m.requiredHalls||[]),m.trigger,m.treasure,...(m.ambushPockets||[])].filter(Boolean),
         nests:(c.objects||[]).filter(o=>o.hp>0 && /nest/i.test(o.kind||'')).map(o=>({x:o.x,y:o.y})),
@@ -34541,6 +34547,7 @@
     caveNext: p=>queueCaveAction(p,'caveNext'),
     caveLeave: p=>queueCaveAction(p,'caveReturn'),
     caveEnter: (p,dungeon,deep)=>enterHordeCave(p,S.world,{dungeon,...(deep||{})}),
+    nestEntry: k=>{ const e=curMapRegion===1 && (S.stage||1)>=2 && !S.interior && Object.hasOwn(CaveRooms.config,k) && ENTRANCES[k]; return e?.approach ? {x:e.approach[0],y:e.approach[1]} : null; },   // v2.29g 분지 던전도 둥지 입구로 걸어간다
     carry: ()=>weight()/carrySlow(),
     busy: p=>!!(S.boss || steppeMine(p) || S.raid || S.homeBoss || S.tower || S.pass || S.cave || S.townScreen || hordeOf(p)?.on),
     moveTo: (p,x,y)=>{ p.target=null; p.moveTo={x,y}; },

@@ -547,7 +547,7 @@
   async function setTask(id, task) {
     const a = adv(id);
     a.task = task; save();
-    if (st.viewing === id) { applyTaskHere(a); return render(); }
+    if (st.viewing === id) { applyTaskHere(a); if (dungeonTask(task) && membersOf(id).length) toast('보기 중인 파티장은 던전에 혼자 들어가요 · 파티원과 같이 보내려면 다른 모험가를 보기로 바꿔 주세요'); return render(); }
     if (workers.has(id)) { await stopWorker(id, true); if (task) startWorker(a); }   // v2.22l 땅·목적이 바뀌면 맞는 채널로 다시
     else if (task) startWorker(a);
     fillWaiting();
@@ -662,6 +662,7 @@
   }
   function statusLine(a) {
     const s = a.sum || {};
+    if (a.partyOf && st.viewing === a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (dungeonTask(adv(a.partyOf)?.task) ? '파티장을 보기 중이라 던전엔 못 따라감(파티장 혼자) — 다른 모험가를 보면 같이 들어가요' : '들판 동료로 같이 싸우는 중');   // v2.29g 보기 화면은 혼자 쓰는 던전이라 파티원이 못 들어간다
     if (a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (workers.has(a.id) ? '같은 세계에서 따라다니며 사냥 · 체력 ' + Math.round(100 * (a.sum.hp || 0) / (a.sum.maxhp || 1)) + '%' : s.note || adv(a.partyOf)?.sum?.note || '동료로 같이 싸우는 중');
     if (st.viewing === a.id) return '👁 보는 중 · ' + (phaseName[s.phase] || '') ;
     if (!a.task) return '쉬는 중';
