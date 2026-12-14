@@ -204,11 +204,14 @@
   }
 
   // ---- 백그라운드 엔진 ----
-  const stopping = new Map();
+  const stopping = new Map(), redirecting = new Set();
   function firstSave(a) {
     if (!a.blob) setTimeout(() => { if (workers.has(a.id) && !a.blob) ask(a.id, { type: 'save' }); }, 15000);   // v2.22o 새 모험가는 15초 뒤 첫 저장(사고 나도 처음부터 다시 안 하게)
   }
-  function fillWaiting() {
+  let holdSecond = false;
+  function fillWaiting() {   // v2.29g 먼저 땅마다 작업자 하나씩, 남은 자리로 같은 땅 두 번째 채널
+    holdSecond = true;
+    try { for (const a of st.advs) if ((a.task || a.partyOf) && !workers.has(a.id)) startWorker(a); } finally { holdSecond = false; }
     for (const a of st.advs) if ((a.task || a.partyOf) && !workers.has(a.id)) startWorker(a);
   }
   function startWorker(a) {
@@ -242,11 +245,23 @@
       for (const m of membersOf(a.id)) startWorker(m);
       return;
     }
-    if ([...all].some(rec => rec.land === land)) {
-      a.sum.note = '대기(' + landName(land) + ' 정원)'; return;
-    }
+    // v2.29g 같은 땅 작업자가 꽉 차면: 작업자 자리가 남으면 그 땅 두 번째 채널을 연다(아래로 내려감).
+    // 자리도 없으면 들판 파티는 그 땅의 레벨 맞는 던전으로 돌린다(던전은 들판 정원을 안 먹음 · D3c 정원 초과 가드).
+    const here = [...all].some(rec => rec.land === land);
+    if (here && holdSecond) { a.sum.note = '대기(' + landName(land) + ' 들판 정원)'; return; }
     if (all.size >= maxWorkers()) {
-      a.sum.note = '대기(작업자 ' + maxWorkers() + '개 사용 중)'; return;
+      if (here && !A.cave && !redirecting.has(a.id)) {
+        const b = bestDungeonFor(a, 'gold', { upgrade: true, allowed: [land] });
+        if (b && b.land === land) {
+          const from = A.name || '들판';
+          a.task = { ...a.task, aim: b.aim, land: b.land, dungeon: b.dungeon };
+          redirecting.add(a.id);
+          try { startWorker(a); } finally { redirecting.delete(a.id); }
+          if (workers.has(a.id)) { a.sum.note = landName(land) + ' 들판이 꽉 차서 ' + (D().AUTO_HUNT.aims[b.aim]?.name || '던전') + '(으)로 돌림(원래 ' + from + ')'; save(); }
+          return;
+        }
+      }
+      a.sum.note = here ? '대기(' + landName(land) + ' 들판 꽉 참 · 작업자 ' + maxWorkers() + '개 모두 사용 중 — 다른 땅이나 던전으로 보내 주세요)' : '대기(작업자 ' + maxWorkers() + '개 사용 중)'; return;
     }
     let w;
     try { w = new Worker('js/sim_worker.js'); } catch (e) { workerBroken = true; a.sum.note = '백그라운드 엔진을 못 띄움'; return; }
@@ -562,7 +577,8 @@
       const last = [...realWorkers()].pop();
       for (const id of [...last.members]) await stopWorker(id, true);
     }
-    for (const a of st.advs) if (a.task && !a.partyOf) { a.sum.note = ''; startWorker(a); }
+    for (const a of st.advs) if (a.task && !a.partyOf) a.sum.note = '';
+    fillWaiting();
     toast('동시 작업자 ' + n + '개'); render();
   }
   function testGold() { st.gold += 10000; save(); toast('금고 +10000 (시험)'); render(); }
@@ -909,7 +925,7 @@
     const again = $('again');
     if (again) { again.textContent = '🏰 본부로'; again.onclick = () => { $('dead').classList.add('hidden'); open(); }; }
     box.classList.remove('hidden'); render();
-    for (const a of st.advs) if (a.task && !a.partyOf) startWorker(a);
+    fillWaiting();
     if (DESK) { document.body.classList.add('desk'); openStrip(); }
     addEventListener('beforeunload', () => { syncViewed(); save(); });
   }
