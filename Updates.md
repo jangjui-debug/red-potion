@@ -1,6 +1,6 @@
 # Red Potion (붉은 물약) — Updates
 
-One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.29g all live in one file, `game/v2.22_변경내역.md`.
+One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.29h all live in one file, `game/v2.22_변경내역.md`.
 
 **How to add an entry:** when a version goes into `game/`, add one line at the top of the right section: `| version | date | what changed | note file |`. Keep it to one sentence a player or a new teammate would understand. Detailed numbers and test results go in the change note, not here.
 
@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.29h | 12-15 | Dungeon loot bag: gear that doesn't fit a full gear bag becomes ash with a notice, instead of silently vanishing | v2.22_변경내역.md |
 | v2.29g | 12-15 | HQ: when a land's field is full, a 4th party opens a second channel on that land (or goes to that land's dungeon) instead of waiting forever; auto-hunt now walks to the basin dungeon entrances instead of entering on the spot; dungeon gear visibly flies into the adventurer (it was already in the loot bag) | v2.22_변경내역.md |
 | v2.29f | 12-15 | Fixes from Antigravity's code review of v2.28–v2.29e (12 findings, all confirmed) | v2.22_변경내역.md |
 | v2.29e | 12-15 | D3c-1: HQ send-screen dungeon cards, policies pick level-matched dungeons and stay within the worker count | v2.22_변경내역.md |

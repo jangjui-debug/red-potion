@@ -154,11 +154,15 @@ window.HordeCave=(()=>{
     p.gold+=keep(b.gold);for(const key of ['east','west','north','south','fang','jelly']) if(b[key])p.inv[key]=(p.inv[key]||0)+keep(b[key]);
     for(const key of RES_MATS()) if(b[key])(p.res||={})[key]=(p.res[key]||0)+keep(b[key]);   // v2.27a 바깥 땅 재료는 p.res
     for(const k of ['weapon','armor']) p.mats[k]=(p.mats[k]||0)+keep(b[k]);
+    // v2.29g 가방이 가득 차 못 받은 보따리 장비는 사라지지 않고 잿가루로(전엔 소리 없이 없어짐)
+    let over=0,overAsh=0;
     for(const k of b.gear.slice(0,keep(b.gear.length))){
-      if(typeof k==='object'){KnightGear.receive(p,k);continue;}
-      if(p.gearBag.length>=DATA.KNIGHT_GEAR.capacity){p.callout={text:'장비 가방이 가득 찼다',until:time+2};break;}
-      p.gearBag.push(KnightGear.item(p,k));
+      const it=typeof k==='object'?k:KnightGear.item(p,k),n=p.gearBag.length,a=p.gearAsh||0;
+      if(typeof k==='object')KnightGear.receive(p,it);
+      else if(n<DATA.KNIGHT_GEAR.capacity)p.gearBag.push(it);
+      if(p.gearBag.length===n && (p.gearAsh||0)===a){const x=KnightGear.ash(it);p.gearAsh=a+x;over++;overAsh+=x;}
     }
+    if(over)p.callout={text:'장비 가방 가득 · '+over+'개 잿가루 +'+overAsh,until:time+3};
   }
   // v2.26d 문지기(마지막이 아닌 보스 틀 층)를 깨고 출구에 닿으면: 나가지 않고 쉼터로. 승강기(다음 시작 깊이)도 연다.
   function deeper(w,api){
