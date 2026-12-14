@@ -4747,6 +4747,13 @@ window.UI = (() => {
   function gearButton(op,key,label,disabled=false,extraAttrs='') {
     return `<button type="button" data-kit="${op}" data-key="${escapeGuild(key)}" ${extraAttrs} ${disabled?'disabled':''}>${label}</button>`;
   }
+  // v2.29d 토벌 인장 연성(대장간 '보급' 탭 한 줄)
+  function sealCraftRow(p) {
+    const S=DATA.DUNGEON_SEAL,k=S.craft,n=KnightGear.seals(p),scroll=Math.max(p.mats.weapon|0,p.mats.armor|0);
+    const ok=n<S.cap && p.gold>=k.gold && (p.gearAsh|0)>=k.ash && scroll>=k.scroll;
+    return '<div class="forge-sec-label">'+S.name+' <span>던전 판에 자동 1장 · 보상 ×'+S.goldMul+'·보스 좋은 장비 (보유 '+n+'/'+S.cap+')</span></div>'+
+      '<div class="kit-list">'+gearButton('sealCraft','seal','🔖 인장 연성 · '+k.gold+'G (잿가루'+(p.gearAsh|0)+'/'+k.ash+'·주문서'+scroll+'/'+k.scroll+')',!ok)+'</div>';
+  }
   function setForgeBanner(tier, txt) {
     forgeFxSeq++;
     forgeBanner = { seq: forgeFxSeq, tier, text: txt };
@@ -5298,7 +5305,7 @@ window.UI = (() => {
         '<div class="kit-list">'+
           Object.entries(C.scrollPrices).map(([slot,cost])=>gearButton('scroll',slot,'📜 '+DATA.GEAR.stone[slot].name+' · '+cost+'골드 (보유 '+(p.mats[slot]|0)+')',p.gold<cost)).join('')+
           Object.keys(C.scrollPrices).map(slot=>gearButton('scrollCraft',slot,'⚗ '+(slot==='weapon'?'무기':'방어구')+' 주문서 연성 · '+sc.gold+'G (점액'+jelly+'/'+sc.jelly+'·송곳니'+fang+'/'+sc.fang+')',!canCraft)).join('')+
-        '</div>';
+        '</div>'+sealCraftRow(p);
     }
     if(!bagOnly && gearTab==='craft'){
       const craftSubNav=
@@ -5677,6 +5684,7 @@ window.UI = (() => {
             remove:'해제 완료',
             buy:'가방에 넣었습니다',
             scroll:`${DATA.GEAR.stone[key]?.name || '강화 주문서'} +1 (보유 ${(p.mats[key]|0)}장)`,
+            sealCraft:`${DATA.DUNGEON_SEAL.name} 연성 완료 (보유 ${KnightGear.seals(p)}장) · 다음 던전 판에 자동으로 씀`,
             scrollCraft:`전리품 연성 완료 · ${DATA.GEAR.stone[key]?.name || '강화 주문서'} +1 (보유 ${(p.mats[key]|0)}장)`,
             craft:`✨ [${DATA.KNIGHT_GEAR.recipes[key]?.[0] || '특별 장비'}] 제작 완료 · 가방에 넣었습니다`,
             cast:`✨ [${KnightGear.name(p.gearBag.at(-1) || {kind:key,lv:0})}] 잿가루 주조 완료 · 가방에 넣었습니다`,

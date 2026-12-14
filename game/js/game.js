@@ -5304,6 +5304,7 @@
   // 혼자 보는 화면과 개발용 시험장은 나갈 때 원래 장면을 돌려준다.
   function enterHordeCave(p,w,options={}) {
     if(!KnightGear.supported(p) || options.dungeon && !Object.hasOwn(CaveRooms.config,options.dungeon)) return false;
+    if(!('sealRun' in options)) options={...options,sealRun:KnightGear.takeSeal(p,options.dungeon||w.horde?.cave?.dungeon||'cave',w)};   // v2.29d 토벌 인장: 새 판마다 1장
     if(w.nextCaveSeed!=null){options={...options,seed:options.seed??w.nextCaveSeed};delete w.nextCaveSeed;}
     if(window.SIM_WORKER && !w.horde){
       if(!inUpd)return enterCaveInstance(p,w,options);
@@ -5315,7 +5316,7 @@
     }
     if(hordeReturn && !w.horde?.cave){exitHorde();return enterHordeCave(S.world.localActor,S.world,options);}
     if(w.horde?.cave){
-      const c=w.horde.cave;delete c.forceFloor;c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||c.dungeon;c.shares=Object.create(null);c.kills=0;c.choices=[];c.riskDoorCount=0;
+      const c=w.horde.cave;delete c.forceFloor;c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||c.dungeon;c.shares=Object.create(null);c.kills=0;c.choices=[];c.riskDoorCount=0;c.sealRun=!!options.sealRun;
       c.seed=(options.seed??Math.floor(w.rng()*4294967296))>>>0;
       if(options.shuffle!==false && (c.plan || options.shuffle===true)) c.plan=CaveRooms.assemble(c.dungeon,c.seed);
       else c.plan=null;
@@ -6243,7 +6244,7 @@
         if(actor.prologue?.townLesson===4) {actor.prologue.townLesson=5;actor.craftTipUntil=world.t+3;saveGame();}
         return true;
       }
-      if(['buy','buyEquip','craft','cast','scroll','scrollCraft','enhance','temperRoll','temperApply','temperKeep'].includes(action.op)) {
+      if(['buy','buyEquip','craft','cast','scroll','scrollCraft','sealCraft','enhance','temperRoll','temperApply','temperKeep'].includes(action.op)) {
         const rebuilt=actor.homeRuin?.buildings?.forge && activeHome()?.id===actor.homeRuin.id;
         const service=inPrologue(actor) && actor.prologue.objects?.some(o=>o.tab==='forge' && dist(actor,o)<2.5);
         if(!service && !mainTownActor(actor,world) && !(rebuilt && insideCamp(actor.x,actor.y))) return '마을 대장간에서 이용하세요';
@@ -35025,6 +35026,7 @@
     return message;
   }
   function settleBrewFront(front,world,win){
+    if(front && win && !front.sealSettled && world.localActor && KnightGear.supported(world.localActor)){front.sealSettled=true;KnightGear.giveSeal(world.localActor,D.DUNGEON_SEAL.defenseWin,world,'방어 승리');}   // v2.29d
     if(front && !front.brewSettled && brewTier(world.localActor,world)){
       const countLoss=!win && defenseFront(front,world);
       const stock=world.depot,before=stock.red+stock.orange;
@@ -36055,5 +36057,5 @@
       return {cls:p.cls,active:h.active,swings:h.totals.swings,maxZones,update:summary(updateMs),frame:summary(frameMs)};
     }finally{exitHorde();}
   }
-  window.GAME.dev = { wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel };
+  window.GAME.dev = { settleBrewFront, wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel };
 })();

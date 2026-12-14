@@ -87,7 +87,7 @@ window.HordeCave=(()=>{
     const h=HordeTrial.create({kind:1,weapon:p.fieldWeapon}),c=h.cave={shares:Object.create(null),kills:0};
     c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||'cave';c.seed=(options.seed??Math.floor(w.rng()*4294967296))>>>0;
     c.plan=options.shuffle===false?null:CaveRooms.assemble(c.dungeon,c.seed);
-    c.riskDoorCount=0;c.choices=[];
+    c.riskDoorCount=0;c.choices=[];c.sealRun=!!options.sealRun;   // v2.29d 토벌 인장 판
     c.depthMax=Math.max(1,Math.min(20,options.floors|0||CaveRooms.config[c.dungeon]?.maxDepth||3));c.startDepth=Math.max(1,Math.min(c.depthMax,options.startDepth|0||1));
     h.autoSkills=p.fieldAutoSkills;
     h.open=(x,y)=>{
@@ -131,16 +131,16 @@ window.HordeCave=(()=>{
   }
   const quantity=(n,w)=>Math.floor(n)+(n%1>0 && w.rng()<n%1?1:0);
   function reward(w,p,type,at,gearScale=1){
-    const c=w.horde.cave,b=share(c,p),cfg=CaveRooms.config[c.dungeon],d0=(cfg.drop||C.drop)[type],lm=depthLoot(c);
-    const d=lm===1?d0:{...d0,gold:d0.gold*lm,scroll:(d0.scroll||0)*lm,material:(d0.material||0)*lm},gold=quantity(d.gold,w);
+    const c=w.horde.cave,b=share(c,p),cfg=CaveRooms.config[c.dungeon],d0=(cfg.drop||C.drop)[type],lm=depthLoot(c),SL=c.sealRun?DATA.DUNGEON_SEAL:null;
+    const d=lm===1 && !SL?d0:{...d0,gold:d0.gold*lm*(SL?SL.goldMul:1),scroll:(d0.scroll||0)*lm*(SL?SL.scrollMul:1),material:(d0.material||0)*lm},gold=quantity(d.gold,w);   // v2.29d 인장 판 ×1.5
     const material=quantity(d.material || 0,w);b.gold+=gold;const region=cfg.material||'east';b[region]=(b[region]||0)+material;
     if(d.ash)b.ash=(b.ash||0)+quantity(d.ash,w);
     const scroll=quantity((d.scroll || 0)*(type==='normal' && section(c).door?.loot.double?2:1),w);
     for(let i=0;i<scroll;i++) b[w.rng()<.5?'weapon':'armor']++;
     const gearOk=gearScale>=1 || w.rng()<gearScale;
-    if(type==='boss' && gearOk && cfg.drop && w.rng()<cfg.extra)KnightGear.award(p,w,c.riskDoorCount>=cfg.riskGoal?'riskBoss':'caveBoss',at,c.marks);
+    if(type==='boss' && gearOk && cfg.drop && w.rng()<cfg.extra)KnightGear.award(p,w,c.sealRun || c.riskDoorCount>=cfg.riskGoal?'riskBoss':'caveBoss',at,c.marks);
     const before=c.marks.length;
-    const source=c.plan && type==='boss'?(c.riskDoorCount>=CaveRooms.config[c.dungeon].riskGoal?'riskBoss':'caveBoss'):
+    const source=(c.plan || c.sealRun) && type==='boss'?(c.sealRun || c.riskDoorCount>=CaveRooms.config[c.dungeon].riskGoal?'riskBoss':'caveBoss'):   // v2.29d 인장 판 보스는 위험 문 보스 표
       type==='elite' && section(c).door?.loot.eliteGear?'forkElite':type;
     if(gearOk)KnightGear.award(p,w,source,at,c.marks);
     if(c.marks.length===before) c.marks.push({x:at.x,y:at.y,born:w.t,until:w.t+(scroll?2:material?1.3:.7)});

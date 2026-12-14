@@ -2816,6 +2816,7 @@ DATA.GEAR_TIER_TABLE = {
 DATA.DUNGEON_SPECIAL = {
   minTier:2, minRank:2, score:24,
   chance:{boss:.18,caveBoss:.18,riskBoss:.30},
+  sealBonus:.15, sealTier1:.35,   // 토벌 인장 판: 2티어 이상은 +15%p, 분지 1티어는 인장 판에서만 35%
   pools:{
     cave:['wide','galeScatter','featherWand','boil'],
     den:['hunger','hook','galeScatter','sinewBook','roomy'],
@@ -2831,6 +2832,12 @@ DATA.DUNGEON_SPECIAL = {
     jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer']
   }
 };
+// v2.29d D3b 토벌 인장(안티 지시서 3장, 주인 '추천대로' 12-15): 모험가마다 p.res.dungeonSeal(상한 30).
+// 던전 판을 새로 열 때 들어가는 모험가가 1장 자동으로 쓴다(자동 사냥은 2티어 이상 던전에서만). 0장이면 그냥 무료 판.
+// 인장 판: 골드·주문서 ×1.5, 보스 장비는 위험 문 보스 표(riskBoss), 특화 확률 +15%p, 분지 1티어도 특화(35%).
+// 몹 물량 +25%는 세 던전 엔진(방 계획·심층·광역)의 정리 조건을 건드려서 이번엔 뺐다. 처음 값
+DATA.DUNGEON_SEAL = {name:'토벌 인장', cap:30, autoMinTier:2, campChance:.35, defenseWin:1,
+  craft:{gold:350,ash:6,scroll:1}, goldMul:1.5, scrollMul:1.5};
 DATA.GEAR_GRADE = {
   rough:{rank:1,name:'거친',tag:'[거]',color:'#D8DEE9',mult:1,min:0,slots:1,ash:1,sale:15,ground:45,seconds:2.8,beam:14,pitch:420},
   forged:{rank:2,name:'벼린',tag:'[벼]',color:'#50FA7B',mult:1.1,min:1,slots:2,ash:3,sale:45,ground:90,seconds:4,beam:24,pitch:560},
@@ -3032,11 +3039,28 @@ window.KnightGear=(()=>{
   // v2.29c 마지막 층 보스 + 2티어 이상 + [벼] 이상일 때만 난수를 쓴다(그 밖의 판은 난수 순서 그대로)
   function bossSpecial(p,w,dc,source,grade,tier) {
     const X=DATA.DUNGEON_SPECIAL,HC=window.HordeCave;
-    if(!dc || tier<X.minTier || !(source in X.chance) || DATA.GEAR_GRADE[grade].rank<X.minRank) return null;
+    if(!dc || tier<X.minTier && !dc.sealRun || !(source in X.chance) || DATA.GEAR_GRADE[grade].rank<X.minRank) return null;
     if(!HC || HC.depthOf(dc)<HC.maxDepth(dc)) return null;
     const kinds=kindsFor(p),pool=(X.pools[dc.dungeon]||[]).filter(k=>C.recipes[k] && kinds.includes(C.recipes[k][1]));
-    if(!pool.length || w.rng()>=X.chance[source]) return null;
+    const chance=!dc.sealRun?X.chance[source]:tier<X.minTier?X.sealTier1:X.chance[source]+X.sealBonus;
+    if(!pool.length || w.rng()>=chance) return null;
     return pool[Math.floor(w.rng()*pool.length)];
+  }
+  // v2.29d 토벌 인장
+  const seals=p=>p?.res?.dungeonSeal|0;
+  function giveSeal(p,n,w,why){
+    const S=DATA.DUNGEON_SEAL,got=Math.max(0,Math.min(n,S.cap-seals(p)));
+    if(!got) return 0;
+    (p.res ||= {}).dungeonSeal=seals(p)+got;
+    if(w){const notes=p.gearNotes ||= [];if(notes.length>=4)notes.shift();notes.push({text:S.name+' +'+got+(why?' · '+why:'')+' (보유 '+seals(p)+')',until:w.t+2.5});}
+    return got;
+  }
+  function takeSeal(p,dungeon,w){
+    const S=DATA.DUNGEON_SEAL,tier=CaveRooms.config[dungeon]?.tier||1;
+    if(seals(p)<1 || p.autoHunt?.on && tier<S.autoMinTier) return false;
+    p.res.dungeonSeal--;
+    if(w){const notes=p.gearNotes ||= [];if(notes.length>=4)notes.shift();notes.push({text:S.name+' 사용 · 이번 판 보상 ×'+S.goldMul+' (남은 '+seals(p)+')',until:w.t+3});}
+    return true;
   }
   function award(p,w,source,at,marks,ground=false) {
     if(!supported(p) || !Array.isArray(p.gearBag)) return '';
@@ -3046,7 +3070,7 @@ window.KnightGear=(()=>{
     const dc=w.horde?.cave;
     if(dc && window.HordeCave?.isDeep(dc) && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
     const tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
-    const sp=tier>1?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
+    const sp=tier>1 || dc?.sealRun?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
     const it=sp?generate(p,w,grade,C.recipes[sp][1],tier):tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     if(sp) it.special=sp;
     const text=ground || escrow?name(it):receive(p,it);
@@ -3276,6 +3300,14 @@ window.KnightGear=(()=>{
       p.gold-=cost;p.mats[a.key]=(p.mats[a.key]||0)+1;
       return 'ok';
     }
+    if(a.op==='sealCraft') {   // v2.29d 토벌 인장 연성
+      const S=DATA.DUNGEON_SEAL,k=S.craft,stone=(p.mats.weapon|0)>=(p.mats.armor|0)?'weapon':'armor';
+      if(seals(p)>=S.cap) return '인장이 가득 찼다 ('+S.cap+'장)';
+      if(p.gold<k.gold) return '골드 부족';
+      if((p.gearAsh|0)<k.ash || (p.mats[stone]|0)<k.scroll) return '재료 부족';
+      p.gold-=k.gold;p.gearAsh-=k.ash;p.mats[stone]-=k.scroll;giveSeal(p,1);
+      return 'ok';
+    }
     if(a.op==='scrollCraft' && Object.hasOwn(C.scrollPrices,a.key)) {
       const sc=C.scrollCraft;
       if(p.gold<sc.gold) return '골드 부족';
@@ -3353,7 +3385,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {seals,giveSeal,takeSeal,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.

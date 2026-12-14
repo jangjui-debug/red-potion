@@ -2668,6 +2668,11 @@ window.HordeTrial = (() => {
       if(notes.length>=4)notes.shift();
       notes.push({text:fort.name+' +'+stones,until:w.t+2.5});
     }
+    // v2.29d 들판 거점 함락: 기여자마다 35%씩 쌓여 1이 되면 토벌 인장(난수를 안 써서 들판 재현 그대로, 평균은 같다)
+    if(reward)for(const actor of w.players)if(!actor.dead && c.contributors.includes(actor.id) && KnightGear.supported(actor)){
+      actor.sealProgress=(actor.sealProgress||0)+DATA.DUNGEON_SEAL.campChance;
+      if(actor.sealProgress>=1-1e-9){actor.sealProgress-=1;KnightGear.giveSeal(actor,1,w,'거점 함락');}
+    }
     if(reward && c.tier==='village'){
       for(const actor of w.players)if(!actor.dead && c.contributors.includes(actor.id)){
         actor.gold+=4;actor.inv.red+=2;actor.inv[c.sector]=(actor.inv[c.sector]||0)+1;
