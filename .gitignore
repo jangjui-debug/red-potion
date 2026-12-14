@@ -1,0 +1,15 @@
+# Local-only material (see HANDOFF.md → "Folder layout")
+archive/
+art-source/
+
+# Generated / machine files
+.DS_Store
+__pycache__/
+*.pyc
+*.pid
+*.log
+desktop-strip/_web/
+desktop-strip/*.app/
+
+# Test screenshots and output produced by game/tools checks
+game/검사화면*/

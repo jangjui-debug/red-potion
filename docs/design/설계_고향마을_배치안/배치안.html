@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>고향 마을 배치안</title>
+<style>body{margin:0;background:#1d1a1f;color:#f0e6d0;font:15px -apple-system,"Apple SD Gothic Neo",sans-serif}
+.g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:14px}.c{background:#2a252c;border-radius:8px;padding:10px}
+h3{margin:0 0 4px;font-size:17px}p{margin:4px 0 8px;font-size:13px;color:#cdbfa6;line-height:1.35}canvas{width:100%;display:block;border-radius:4px}
+.lg{padding:0 14px 12px;font-size:13px;color:#cdbfa6}.lg span{display:inline-block;width:12px;height:12px;margin:0 4px 0 12px;vertical-align:-1px}</style>
+<div class="g" id="g"></div>
+<div class="lg">색 뜻:<span style="background:#c9b27a"></span>광장<span style="background:#a8834f"></span>길<span style="background:#7b4a2a"></span>건물<span style="background:#e9d36b"></span>화덕·우물<span style="background:#3f7fa6"></span>물<span style="background:#6b6f76"></span>바위·목책<span style="background:#2f5d3a"></span>숲<span style="background:#b8643c"></span>사냥터 3곳<span style="background:#8a5fb8"></span>시련 문 · 사냥터, 시련 문, 성으로 가는 길의 위치는 지금과 같다(전투 밸런스를 안 건드리려고).</div>
+<script>
+const N=36,camp=[8.5,18],nests=[[17,18],[22,12],[23,24]],gate=[29.5,18],link=[10.5,5.5];
+const seg=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
+const path=(x,y,pts,w)=>pts.some((p,i)=>i&&seg(x,y,pts[i-1],p)<w);
+const V=[
+{n:'샘골 마을 (인간)',d:'길 따라 늘어선 길거리 마을. 네모난 우물 광장 하나, 집은 큰길 양쪽에 줄지어 선다. 밭 울타리가 바깥을 두른다.',wild:'#5f8a4a',
+ plaza:(x,y)=>Math.abs(x-8.5)<3.2&&Math.abs(y-18)<3.2, roads:[[camp,[17,18],[29.5,18]],[camp,[9.5,11],link],[[17,18],[22,12]],[[17,18],[23,24]]],
+ b:[[5,13],[7,13],[11,13],[5,22],[8,23],[12,22],[13,15],[14,21]],hearth:[8.5,18],extra:(x,y)=>((x>=2&&x<=14&&(y===10||y===26))||((x===2||x===15)&&y>=10&&y<=26&&Math.abs(y-18)>1.5))?'#8b6b3d':0},
+{n:'모루턱 마을 (난쟁이)',d:'절벽 턱을 따라 길게 뻗은 마을. 북쪽이 바위벽이고 집은 벽에 붙여 한 줄로. 광장은 길쭉한 돌 테라스.',wild:'#77736c',
+ plaza:(x,y)=>x>=3&&x<=15&&y>=16&&y<=19.5, roads:[[[15,18],[17,18],[29.5,18]],[[10.5,16],link],[[17,18],[19,15],[22,12]],[[17,18],[20,21],[23,24]]],
+ b:[[4,14],[6.5,14],[9,14],[12,14],[14.5,14],[5,21.5]],hearth:[9,18],extra:(x,y)=>(y<=13-(x>16?2:0)&&y>=1&&x<20&&Math.abs(x-10.5)>1.2)?'#6b6f76':0},
+{n:'바람천막 마을 (수인)',d:'화덕을 가운데 두고 천막이 둥글게 둘러선 마을. 광장이 동그랗고 길이 바퀴살처럼 퍼진다.',wild:'#7f9a4f',
+ plaza:(x,y)=>Math.hypot(x-8.5,y-18)<5.3, roads:[[camp,[17,18],[29.5,18]],[camp,link],[camp,[15,14],[22,12]],[camp,[15,22],[23,24]]],
+ b:[0,1,2,3,4,5,6].map(i=>{const a=(i*46+70)*Math.PI/180;return [8.5+4.2*Math.cos(a),18+4.2*Math.sin(a)]}),hearth:[8.5,18],extra:()=>0},
+{n:'무쇠화로 부락 (오크)',d:'목책으로 네모나게 둘러친 요새형 부락. 큰 화로가 한가운데, 드나드는 문은 동쪽 하나와 북쪽 샛문.',wild:'#8a5a3a',
+ plaza:(x,y)=>x>=3&&x<=14&&y>=13&&y<=23, roads:[[[14,18],[17,18],[29.5,18]],[[10.5,13],link],[[17,18],[22,12]],[[17,18],[23,24]]],
+ b:[[5,15],[8.5,14.5],[12,15],[5,21],[12,21]],hearth:[8.5,18],extra:(x,y)=>(((x===2||x===15)&&y>=12&&y<=24&&!(x===15&&Math.abs(y-18)<1.2))||((y===12||y===24)&&x>=2&&x<=15&&!(y===12&&Math.abs(x-10.5)<1.2)))?'#6b6f76':0},
+{n:'서리솔 마을 (엘프)',d:'숲속 빈터에 흩어진 마을. 광장 없이 굽은 오솔길이 집과 집을 잇고, 사이사이 큰 나무가 선다.',wild:'#8f9aa0',
+ plaza:(x,y)=>Math.hypot((x-8.5)/1.5,(y-18))<2.6, roads:[[camp,[12,17],[15,19],[17,18],[23,17],[29.5,18]],[camp,[7,13],[9,9],link],[[17,18],[19,14],[22,12]],[[15,19],[19,23],[23,24]],[camp,[5,21],[6,24]],[camp,[4,15]]],
+ b:[[4,14],[7.5,12],[12,15.5],[6,25],[11,22],[14,21]],hearth:[8.5,18],extra:(x,y)=>((x*7+y*13)%11===0&&x<16&&Math.hypot(x-8.5,y-18)>3)?'#2f5d3a':0},
+{n:'갈대장대 마을 (비늘족)',d:'물가를 따라 선 부두 마을. 남쪽이 늪물이고 장대집은 물 위에, 나무다리가 집과 뭍을 잇는다.',wild:'#5c7a55',
+ plaza:(x,y)=>x>=4&&x<=14&&y>=15.5&&y<=19, roads:[[[14,18],[17,18],[29.5,18]],[[10.5,15.5],link],[[17,18],[22,12]],[[17,18],[21,21],[23,24]],[[5.5,19],[5.5,22.5]],[[9,19],[9,23.5]],[[12.5,19],[12.5,22.5]]],
+ b:[[5.5,23.5],[9,24.5],[12.5,23.5],[6,13.5],[11,13.5]],hearth:[9,17],extra:(x,y)=>(y>=20.5&&x<16&&x>1)?'#3f7fa6':0}
+];
+for(const v of V){const c=document.createElement('div');c.className='c';c.innerHTML='<h3>'+v.n+'</h3><p>'+v.d+'</p>';const cv=document.createElement('canvas');const S=14;cv.width=cv.height=N*S;const g=cv.getContext('2d');
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){let col=v.wild;const cx=x+.5,cy=y+.5;
+  if(v.roads.some(r=>path(cx,cy,r,.9)))col='#a8834f'; const e=v.extra(x,y); if(e==='#3f7fa6')col=e;
+  if(v.roads.some(r=>path(cx,cy,r,.6))&&e==='#3f7fa6')col='#a8834f';
+  if(v.plaza(cx,cy))col='#c9b27a'; if(e&&e!=='#3f7fa6')col=e;
+  if(nests.some(n=>Math.hypot(cx-n[0],cy-n[1])<2.2))col='#b8643c'; if(Math.hypot(cx-gate[0]-2,cy-gate[1])<2.6)col='#8a5fb8';
+  if(!x||!y||x===N-1||y===N-1)col='#1d1a1f'; g.fillStyle=col;g.fillRect(x*S,y*S,S,S);}
+ g.fillStyle='#7b4a2a';for(const b of v.b)g.fillRect((b[0]-1)*S,(b[1]-1)*S,2*S,2*S);
+ g.fillStyle='#e9d36b';g.beginPath();g.arc(v.hearth[0]*S,v.hearth[1]*S,S*.8,0,7);g.fill();
+ g.fillStyle='#fff';g.font='bold 13px sans-serif';g.fillText('성으로',link[0]*S-18,link[1]*S-6);g.fillText('시련',(gate[0]+1)*S,gate[1]*S+4);
+ c.appendChild(cv);document.getElementById('g').appendChild(c);}
+</script>

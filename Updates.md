@@ -1,0 +1,241 @@
+# Red Potion (붉은 물약) — Updates
+
+One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.27c all live in one file, `game/v2.22_변경내역.md`.
+
+**How to add an entry:** when a version goes into `game/`, add one line at the top of the right section: `| version | date | what changed | note file |`. Keep it to one sentence a player or a new teammate would understand. Detailed numbers and test results go in the change note, not here.
+
+Dates before 2026-12-14 are taken from the note files' timestamps (close, not exact).
+
+## v2.x — two-button combat, outer lands, guild auto-hunt, dungeon engine (Dec 9 – Dec 14)
+
+| Version | Date | What changed | Note |
+|---|---|---|---|
+| v2.27c | 12-14 | "Wide sweep" auto-hunt aim: guild parties walk to the steppe/plateau wide dungeon, clear it in one loop, restock and go again; HQ can send them | v2.22_변경내역.md |
+| v2.27b | 12-14 | Two wide dungeons (80×84 maps, 250–300 monsters that wake as you approach, kill gauge opens the boss gate at 75%, breakable nodes, hidden chests) | v2.22_변경내역.md |
+| v2.27a | 12-14 | Groundwork for wide dungeons: 1–2-floor dungeons, crash guards for outer-land dungeons, big maps draw only the visible area (iPhone memory) | v2.22_변경내역.md |
+| v2.26g | 12-14 | Auto-hunt parties share kill XP | v2.22_변경내역.md |
+| v2.26f | 12-14 | 3-hour idle soak test; fixed potion overflow halting adventurers and an event list that grew forever | v2.22_변경내역.md |
+| v2.26e | 12-14 | Boss help: after two wipes a party calls for help and other parties in the same land join mid-dungeon (up to 12) | v2.22_변경내역.md |
+| v2.26d | 12-14 | Deep dungeon (10 floors, gatekeepers on 3 and 6, elevator unlocks, deeper = tougher and richer) | v2.22_변경내역.md |
+| v2.26c | 12-14 | Parties enter dungeons together; fields and dungeons of one land share one worker | v2.22_변경내역.md |
+| v2.26b | 12-14 | Engine: one world can host many dungeon instances | v2.22_변경내역.md |
+| v2.26a | 12-14 | Guest adventurers restore body only (memory fix groundwork) | v2.22_변경내역.md |
+| v2.25f | 12-14 | Crossbow damage raised temporarily; elite leash reset dropped | v2.22_변경내역.md |
+| v2.25e | 12-14 | Fix: auto-combat not turning back on after auto-hunt "get unstuck" | v2.22_변경내역.md |
+| v2.25d | 12-14 | Fix: each guest adventurer leaked ~10 MB | v2.22_변경내역.md |
+| v2.25c | 12-14 | Faster adventurer joins + stress-test tool for full parties | v2.22_변경내역.md |
+| v2.25b | 12-14 | Fix: 3-person party showing 1 member / slow to open | v2.22_변경내역.md |
+| v2.25a | 12-14 | Idle-game balance pass 1 | v2.22_변경내역.md |
+| v2.24a | 12-14 | Elite escort squads at outer-land strongholds | v2.22_변경내역.md |
+| v2.22w | 12-14 | Guild HQ runs cooler (less phone heat) | v2.22_변경내역.md |
+| v2.22v | 12-14 | Channels refill monsters | v2.22_변경내역.md |
+| v2.22u | 12-14 | Two channel bugs fixed | v2.22_변경내역.md |
+| v2.22t | 12-14 | Offline progress also gives materials, scrolls and gear | v2.22_변경내역.md |
+| v2.22s | 12-14 | Automatic channel tests; Mac "small strip" window draft | v2.22_변경내역.md |
+| v2.22r | 12-14 | Offline progress + notification strip on the small view | v2.22_변경내역.md |
+| v2.22q | 12-14 | "Small strip" view (Steam idle-mode draft) | v2.22_변경내역.md |
+| v2.22p | 12-14 | Channel map in HQ | v2.22_변경내역.md |
+| v2.22o | 12-14 | Monster bite scales with level gap; channels share hunting grounds; worker crash safety | v2.22_변경내역.md |
+| v2.22n | 12-14 | Newly hired adventurers join a channel immediately | v2.22_변경내역.md |
+| v2.22m | 12-14 | Real parties (stage D); HQ list sorted by party | v2.22_변경내역.md |
+| v2.22l | 12-14 | Many adventurers in one world, stages B–C: channels | v2.22_변경내역.md |
+| v2.22k | 12-14 | Many adventurers in one world, stage A | v2.22_변경내역.md |
+| v2.22j | 12-14 | Smarter auto-hunt combat (fewer deaths) | v2.22_변경내역.md |
+| v2.22i | 12-14 | Guild shared storage; hang gear on the rack from the smithy | v2.22_변경내역.md |
+| v2.22h | 12-14 | HQ mini-view follows what the adventurer is really doing | v2.22_변경내역.md |
+| v2.22g | 12-14 | Auto-hunt safety net, result card, material gathering, elite/boss aim | v2.22_변경내역.md |
+| v2.22f | 12-14 | Auto-hunt "aims" (gold, rare gear, scrolls, defend…) | v2.22_변경내역.md |
+| v2.21 | 12-13 | Auto-hunt | v2.21_변경내역.md |
+| v2.20 | 12-13 | Elite affixes + reworked old bosses | v2.20_변경내역.md |
+| v2.19 | 12-13 | New land: Eternal Ice Field | v2.19_변경내역.md |
+| v2.18 | 12-13 | New land: Ember Volcano | v2.18_변경내역.md |
+| v2.17 | 12-13 | Canyon monster art; new land materials and their uses | v2.17_변경내역.md |
+| v2.16 | 12-13 | All lands 512 tiles; Golden Desert opened | v2.16_변경내역.md |
+| v2.15 | 12-13 | Outer-land minimap; plateau, wasteland, snow forest and swamp enlarged | v2.15_변경내역.md |
+| v2.14 | 12-13 | Windy Steppe enlarged | v2.14_변경내역.md |
+| v2.13 | 12-13 | Two-button horde fights in all five outer lands | v2.13_변경내역.md |
+| v2.12b | 12-13 | Test fixes | v2.12b_변경내역.md |
+| v2.12 | 12-13 | Basin expansion (outposts, roadside animals, east road) | v2.12_변경내역.md |
+| v2.11s | 12-13 | Third outfit (D) for 18 monster types | v2.11s_변경내역.md |
+| v2.11p–r | 12-12 | Codex batch work merged (3 rounds) | v2.11p/q/r_변경내역.md |
+| v2.11o | 12-12 | Knight picks a starting weapon | v2.11o_변경내역.md |
+| v2.11n | 12-12 | Old-style classes hidden on the create screen | v2.11n_변경내역.md |
+| v2.11c–m | 12-12 | Combo attack animations, rounds 1–14 (per hit, per weapon, finishers) | v2.11c…m_변경내역.md |
+| v2.11b | 12-12 | Combo becomes default (blue potion source, fever off) | v2.11b_변경내역.md |
+| v2.11a | 12-12 | Longbow archer becomes a combo class | v2.11a_변경내역.md |
+| v2.10i | 12-12 | Combo is the default | v2.10i_변경내역.md |
+| v2.10h | 12-12 | Party command button "follow ↔ hold here" | v2.10h_변경내역.md |
+| v2.10g | 12-12 | Combo numbers + screen cleanup (Antigravity review) | v2.10g_변경내역.md |
+| v2.10f | 12-12 | Weapon select: two-button/combo weapons first | v2.10f_변경내역.md |
+| v2.10e | 12-12 | Crossbow and wizard combos (test) | v2.10e_변경내역.md |
+| v2.10d | 12-12 | Per-hit sword trails and hit art | v2.10d_변경내역.md |
+| v2.10c | 12-12 | Combo 1+1 removed; touch freeze and sudden zoom fixed | v2.10c_변경내역.md |
+| v2.10b | 12-12 | Combo: potion buttons split (test) | v2.10b_변경내역.md |
+| v2.10a | 12-11 | Combo system (test, knight first) | v2.10a_변경내역.md |
+| v2.08b | 12-11 | Castle defense 2: towers and gatekeepers upgrade +1~+7 | v2.08b_변경내역.md |
+| v2.08a | 12-11 | Castle defense 1: armored gatekeepers, basic towers | v2.08a_변경내역.md |
+| v2.07a | 12-10 | Party button on the home bar | v2.07a_변경내역.md |
+| v2.06b | 12-10 | Special weapons for crossbow and wizard at the smithy | v2.06b_변경내역.md |
+| v2.06a | 12-10 | Smithy enhancement screen | v2.06a_변경내역.md |
+| v2.05e | 12-10 | Window hints in the prologue tutorial | v2.05e_변경내역.md |
+| v2.05d | 12-10 | No mid-boss alert after skipping prologue | v2.05d_변경내역.md |
+| v2.05c | 12-10 | Notification dots on the home bar | v2.05c_변경내역.md |
+| v2.05b | 12-09 | Gear / stats / skills / map windows | v2.05b_변경내역.md |
+| v2.05a | 12-09 | Field screen: bottom bar hidden, name tag menu | v2.05a_변경내역.md |
+| v2.04a | 12-09 | Prologue as a two-button tutorial with rescued villagers | v2.04a_변경내역.md |
+| v2.03b | 12-09 | Prologue cell tutorial | v2.03b_변경내역.md |
+| v2.03a | 12-09 | New monster variants and large monsters | v2.03a_변경내역.md |
+| v2.03 | 12-09 | Town defense gimmicks (palisades, gates) | v2.03_변경내역.md |
+| v2.02 | 12-09 | Four cave layouts (maze, plaza, nest, strip) | v2.02_변경내역.md |
+| v2.01 | 12-09 | Strongholds: population, neglect stages | v2.01_변경내역.md |
+| v2.00 | 12-09 | Strongholds and overflow invasions, system first | v2.00_변경내역.md |
+
+## v1.x — art overhaul, prologue, horde fields, potion two-button (Nov 30 – Dec 9)
+
+| Version | Date | What changed | Note |
+|---|---|---|---|
+| v1.98 | 12-09 | Two-button combat in caves | v1.98 |
+| v1.97 | 12-09 | Potion two-button | v1.97 |
+| v1.96 | 12-09 | Two-button "three laps" | v1.96 |
+| v1.95 | 12-08 | Two-button test for three classes | v1.95 |
+| v1.94 | 12-08 | Knight potion two-button | v1.94 |
+| v1.93 | 12-08 | Area wizard, round 1 | v1.93 |
+| v1.92 | 12-08 | Crossbowman, round 1 | v1.92 |
+| v1.91 | 12-08 | Alchemy cauldron, round 2 | v1.91 |
+| v1.90 | 12-08 | Mine and crypt horde fights | v1.90 |
+| v1.89 | 12-08 | Underground cave, round 2 | v1.89 |
+| v1.88 | 12-08 | Knight gear, round 2 | v1.88 |
+| v1.87 | 12-08 | Alchemy cauldron | v1.87 |
+| v1.86 | 12-08 | Underground cave lockdown fights | v1.86 |
+| v1.85 | 12-08 | From the castle gate to town | v1.85 |
+| v1.84 | 12-07 | Knight prologue, round 2 | v1.84 |
+| v1.83 | 12-07 | Knight gear and crafting | v1.83 |
+| v1.82 | 12-07 | Knight prologue part 1: solo escape | v1.82 |
+| v1.81 | 12-07 | Wide field hunting loop | v1.81 |
+| v1.80 | 12-07 | Basin patrols and sentries | v1.80 |
+| v1.79 | 12-07 | Basin squads and clusters | v1.79 |
+| v1.78 | 12-06 | Basin field horde fights | v1.78 |
+| v1.77 | 12-06 | Knight weapons and skills in town fields | v1.77 |
+| v1.76 | 12-06 | Horde test ground: weapons and shield skills | v1.76 |
+| v1.75 | 12-06 | First basin field horde fight | v1.75 |
+| v1.74 | 12-05 | Horde test ground | v1.74 |
+| v1.73 | 12-05 | Prologue main fight and conga-line party | v1.73 |
+| v1.72 | 12-05 | Prologue pathfinding and collisions | v1.72 |
+| v1.71 | 12-04 | Prologue prison rework | v1.71 |
+| v1.70 | 12-04 | Prologue, round 2 | v1.70 |
+| v1.69 | 12-04 | Prologue, round 1 | v1.69 |
+| v1.68 | 12-04 | Camera and phone screen | v1.68 |
+| v1.67 | 12-04 | Companion outdoor hunting and basic cart | v1.67 |
+| v1.66 | 12-04 | South/west gate sieges, threat levels on four sides | v1.66 |
+| v1.65 | 12-04 | Solo hunting, round 1 | v1.65 |
+| v1.64 | 12-04 | Companions, sieges, saves (siege checks still short) | v1.64 |
+| v1.61–1.63 | 12-04 | Switch to 128-px art, rounds 1–3 | v1.61–1.63 |
+| v1.60 | 12-04 | Public donation box and ledger | v1.60 |
+| v1.59 | 12-04 | 21 new art sheets measured | v1.59 |
+| v1.58 | 12-04 | Fixes round 3 (outdoor pressure still short) | v1.58 |
+| v1.57 | 12-03 | Red Spring great well art by level | v1.57 |
+| v1.56 | 12-03 | Durability and repair | v1.56 |
+| v1.55 | 12-03 | Hashes and numbers check | v1.55 |
+| v1.54 | 12-03 | MMO preparation, round 1 | v1.54 |
+| v1.53 | 12-03 | Combined bug fixes | v1.53 |
+| v1.52 | 12-03 | New land: Misty Swamp | v1.52 |
+| v1.51 | 12-03 | East gate supply loop | v1.51 |
+| v1.50 | 12-03 | New land: Frost Pine Forest | v1.50 |
+| v1.49 | 12-03 | New land: Iron Wasteland | v1.49 |
+| v1.48 | 12-03 | Balance touch-ups | v1.48 |
+| v1.47 | 12-03 | Balance pass 2, step 3 | v1.47 |
+| v1.46 | 12-03 | Balance pass 2 | v1.46 |
+| v1.45 | 12-02 | Knight normal-gear comparison | v1.45 |
+| v1.43 | 12-02 | Frostpine village | v1.43 |
+| v1.41 | 12-02 | Reed-pole village | v1.41 |
+| v1.40 | 12-02 | Ironforge hamlet | v1.40 |
+| v1.39 | 12-02 | Castle gate threat stages | v1.39 |
+| v1.38 | 12-02 | Windtent village | v1.38 |
+| v1.37 | 12-02 | Class gaps and peddler expedition | v1.37 |
+| v1.36 | 12-02 | Castle defense rework | v1.36 |
+| v1.34 | 12-02 | Prologue overflow on the east gate | v1.34 |
+| v1.32 | 12-02 | 40-minute web demo | v1.32 |
+| v1.31 | 12-02 | Anvil Ledge village | v1.31 |
+| v1.29 | 12-02 | First-sortie guide | v1.29 |
+| v1.28 | 12-02 | More sound effects | v1.28 |
+| v1.26 | 12-02 | Web save backup | v1.26 |
+| v1.24 | 12-02 | Red Spring well | v1.24 |
+| v1.22 | 12-02 | Hunting grounds, dungeons, bosses | v1.22 |
+| v1.20 | 12-02 | Potion numbers rework | v1.20 |
+| v1.19 | 12-01 | Balance pass 1 | v1.19 |
+| v1.18 | 12-01 | Reinforcements for gates in danger | v1.18 |
+| v1.17 | 12-01 | Guard captain's mobile squad | v1.17 |
+| v1.16 | 12-01 | Knight multi-hit and cleave rules | v1.16 |
+| v1.15 | 12-01 | Hit feel | v1.15 |
+| v1.14 | 12-01 | Potion animation and parry | v1.14 |
+| v1.13 | 12-01 | Living town and large invasions | v1.13 |
+| v1.12 | 12-01 | Town fortification, step 1 | v1.12 |
+| v1.11 | 12-01 | Front-line members split enemy aggro | v1.11 |
+| v1.10 | 12-01 | Dwarves and Ash Plateau | v1.10 |
+| v1.09 | 12-01 | Peddler boss (cauldron refills) | v1.09 |
+| v1.08 | 12-01 | Enemy attack warnings | v1.08 |
+| v1.07 | 12-01 | New male/female knight art (Kontext) | v1.07 |
+| v1.06 | 11-30 | Per-class skill effects | v1.06 |
+| v1.05 | 11-30 | Hit feel per attack type | v1.05 |
+| v1.04 | 11-30 | Switch between old/new character art | v1.04 |
+| v1.03 | 11-30 | Phone combat screen | v1.03 |
+| v1.02 | 11-30 | Gendered art and knight combos | v1.02 |
+| v1.01 | 11-30 | Fonts and screen colors | v1.01 |
+| v1.00 | 11-30 | Choose your hero | v1.00 |
+
+## v0.x — prototype to full game loop (Nov 22 – Nov 30)
+
+| Version | Date | What changed | Note |
+|---|---|---|---|
+| v0.99 | 11-30 | Art pass 3 | v0.99 |
+| v0.98 | 11-30 | Art pass 2 | v0.98 |
+| v0.97 | 11-30 | New town building art + shop interiors | v0.97 |
+| v0.96 | 11-29 | Screen distance | v0.96 |
+| v0.95 | 11-29 | Guild cart capacity 300/450/600 | v0.95 |
+| v0.94 | 11-29 | Expedition measuring tool | v0.94_측정도구 |
+| v0.93 | 11-29 | Steppe chieftain; change race after first win | v0.93 |
+| v0.92 | 11-29 | Beastfolk and meeting them | v0.92 |
+| v0.91 | 11-29 | Windy Steppe opened (Lv 12–15) | v0.91 |
+| v0.90 | 11-29 | Guild members use skills; party roles | v0.90 |
+| v0.89 | 11-29 | Defense growth tuning | v0.89 |
+| v0.88 | 11-29 | All 10 classes have 5 skill slots | v0.88 |
+| v0.87 | 11-29 | Longbow and dual blades tuning | v0.87 |
+| v0.86 | 11-29 | Lancer and berserker skills | v0.86 |
+| v0.85 | 11-29 | Knight and wizard skills | v0.85 |
+| v0.84 | 11-29 | Peddler playable (cart + red-potion ledger) | v0.84 |
+| v0.83 | 11-29 | Glow and screen edge effects | v0.83 |
+| v0.82 | 11-29 | Peddler joins the guild (10th class) | v0.82 |
+| v0.81 | 11-29 | Party behavior window | v0.81 |
+| v0.80 | 11-29 | Screen effects, round 2 | v0.80 |
+| v0.79 | 11-29 | Who hits whom: archer/summoner tuning | v0.79 |
+| v0.78 | 11-29 | Wizard (9th class) | v0.78 |
+| v0.77 | 11-29 | Screen effects, round 1 | v0.77 |
+| v0.76 | 11-29 | Guild window redesign | v0.76 |
+| v0.72–0.75 | 11-29 | Dungeon walk-through balance (1,440 runs) | v0.72–0.75 |
+| v0.71 | 11-29 | Goblin cave bombers | v0.71 |
+| v0.70 | 11-29 | Thrown rocks and spears in mazes | v0.70 |
+| v0.69 | 11-29 | Screen check fixes (town gate, dungeon walls) | v0.69 |
+| v0.68 | 11-29 | West/north dungeon bosses reworked | v0.68 |
+| v0.67 | 11-28 | Boss rework (all 80 fights won) | v0.67 |
+| v0.66 | 11-28 | World expansion: regions open by walking | v0.66 |
+| v0.65 | 11-28 | World expansion step 0 (cleanup, web bundling) | v0.65 |
+| v0.64 | 11-28 | Maze dungeon step 4 (balance) | v0.64 |
+| v0.63 | 11-28 | Dungeon devices and props | v0.63 |
+| v0.62 | 11-28 | Fights inside mazes | v0.62 |
+| v0.61 | 11-28 | Maze dungeons step 1 | v0.61 |
+| v0.60a | 11-28 | Attack motion reuse; monster walk stutter fix | v0.60a |
+| v0.59 | 11-28 | Dungeon dispatch and return receipts | v0.59 |
+| v0.58 | 11-28 | Hire all 8 classes at the guild | v0.58 |
+| v0.57 | 11-28 | Town rebuilt | v0.57 |
+| v0.54–0.56 | 11-27 | Siege defense steps 1–3 | v0.54–0.56 |
+| v0.53a–g | 11-27 | 8-direction sprite engine, all characters | v0.53a–g |
+| v0.52a–c | 11-27 | Hit feel steps 1–2 | v0.52a–c |
+| v0.51 | 11-27 | New town NPC art; broken potion depot | v0.51 |
+| v0.50 | 11-27 | Balance pass 2: potion pressure | v0.50 |
+| v0.49/b | 11-27 | Ground tiles; lazy-load old art | v0.49, v0.49b |
+| v0.48 | 11-27 | Huge horde floods | v0.48 |
+| v0.47 | 11-27 | Map overhaul, dungeon entrances | v0.47 |
+| v0.46 | 11-27 | Nest floods, field outbreaks, wall/town damage | v0.46 |
+| v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
+| v0.44 | 11-26 | Town rework | v0.44_마을정비 |
+| v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |

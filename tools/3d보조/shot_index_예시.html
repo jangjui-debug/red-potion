@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>붉은 물약 v1.63</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="view"></canvas>
+  <div id="homeland-pill" hidden></div>
+  <div id="guide-pill" hidden><span id="guide-label"></span><button type="button" id="guide-skip">건너뛰기 ×</button></div>
+  <button type="button" id="quick-recall" hidden>🏠 귀환</button>
+  <button type="button" id="well-quick" hidden>🎒 쾌속 보충</button>
+  <nav id="gate-nav" aria-label="성문 시점" hidden>
+    <button data-side="east" aria-label="동문 시점"><b>↘ 동문</b><span>0</span><i><u></u></i><q class="gate-cmd" hidden></q></button>
+    <button data-side="south" aria-label="남문 시점"><b>↙ 남문</b><span>0</span><i><u></u></i><q class="gate-cmd" hidden></q></button>
+    <button data-side="west" aria-label="서문 시점"><b>↖ 서문</b><span>0</span><i><u></u></i><q class="gate-cmd" hidden></q></button>
+    <button data-side="north" aria-label="북문 시점"><b>↗ 북문</b><span>0</span><i><u></u></i><q class="gate-cmd" hidden></q></button>
+    <button data-side="" aria-label="주인공 시점">↩</button>
+  </nav>
+  <div id="facility-menu" role="group" aria-label="방어 시설 정비" hidden></div>
+  <aside id="post-drawer" class="panel" aria-label="성벽 사수 배치" hidden></aside>
+  <dialog id="cart-supply" aria-labelledby="cart-title">
+    <header><h2 id="cart-title">수레 보급</h2><button id="cart-close" type="button">닫기</button></header>
+    <p id="cart-count"></p><p id="cart-hint" hidden></p><div id="cart-rows"></div>
+    <button id="cart-fill" type="button">모두 채우기</button>
+  </dialog>
+  <dialog id="party-behavior" aria-labelledby="behavior-title">
+    <header><h2 id="behavior-title">파티 행동</h2><span id="behavior-team"></span><button id="behavior-close" type="button">닫기</button></header>
+    <div id="behavior-content"></div>
+  </dialog>
+  <div id="act-banner" role="status" hidden></div>
+  <div id="siege-card" class="panel" hidden></div>
+
+  <div id="hud" class="panel rpg-frame">
+    <div class="who">
+      <span id="lv">Lv 1</span>
+      <span id="cls-name">기사</span><span id="class-gauge" hidden></span>
+      <span id="rage-badge" class="rage-badge hidden">분노</span>
+    </div>
+    <div class="bar hp" id="hp"><u class="trail"></u><i></i><s class="heal-glow"></s><b></b></div>
+    <div id="heat-meter" role="meter" aria-label="과다복용 열기" aria-valuemin="0" title="포위 중 실제로 회복하면 열기가 찹니다. 가득 차면 다음 기본 공격 명중에 폭발합니다."><i></i></div>
+    <div class="bar mp" id="mp"><u class="trail"></u><i></i><s class="heal-glow"></s><b></b></div>
+    <div id="hud-actions">
+      <button id="s-escort" hidden aria-label="동행 명령 전환">동행 · Z</button>
+      <span id="s-sharp" title="날 선 무기 · 공격 +8%" aria-label="날 선 무기, 다음 쉼터까지 공격 8% 증가" hidden><i aria-hidden="true"></i> 다음 쉼터까지</span>
+      <button id="s-cart" type="button" hidden aria-haspopup="dialog">보급</button>
+      <button id="s-behavior" type="button" hidden aria-haspopup="dialog">파티 행동</button>
+      <button id="s-banner" hidden disabled title="성문 밖에서 6초 동안 명중을 이어 가면 깃발을 꽂습니다">깃발 꽂기 · V</button>
+    </div>
+    <small id="cart-hud-hint" hidden></small>
+    <div id="st-row"><div class="bar st" id="st"><u class="trail"></u><i></i><s class="heal-glow"></s><b></b></div></div>
+    <div id="dungeon-floor" hidden><b id="floor-title"></b><small id="floor-progress"></small></div>
+  </div>
+
+  <div id="info" class="panel rpg-frame">
+      <button id="demo-reopen" hidden>★ 데모 완주</button>
+    <button id="info-toggle" type="button" aria-expanded="false" aria-controls="info-details" aria-label="전투 정보"></button>
+    <div id="info-details">
+      <div id="region-chip" class="region-chip"></div>
+      <div id="gold">0 골드</div>
+      <div id="hud-tokens" class="hud-tokens"></div>
+      <div id="wt">무게 0</div>
+      <div id="arrow-row"><span id="arrows"></span></div>
+      <div id="haste-st"></div>
+      <div id="skels"></div>
+      <div id="kills" class="dim"></div>
+      <button id="skills-open" type="button" aria-haspopup="dialog">스킬</button>
+      <button id="world-open" type="button" aria-haspopup="dialog">세계지도 <kbd>J</kbd></button>
+      <details id="gfx-settings">
+        <summary>화면·소리</summary>
+        <div class="gfx-options">
+          <details id="save-tools"><summary>저장 백업</summary><button id="backup-open" type="button" aria-haspopup="dialog">코드 복사 · 파일 저장 · 불러오기</button></details>
+          <div class="gfx-label">소리 <small>(단축키 M)</small></div>
+          <div class="gfx-quality sfx-volume" role="group" aria-label="소리 크기">
+            <button type="button" data-sfx-vol="0">끔</button>
+            <button type="button" data-sfx-vol="0.35">작게</button>
+            <button type="button" data-sfx-vol="0.7">보통</button>
+            <button type="button" data-sfx-vol="1">크게</button>
+          </div>
+          <button type="button" data-sfx-flag="env">마을 환경음 <span></span></button>
+          <button type="button" data-sfx-flag="ui">단추 효과음 <span></span></button>
+          <div class="gfx-label">화면 거리</div>
+          <div class="gfx-quality" role="group" aria-label="화면 거리">
+            <button type="button" data-view-dist="0">가까이</button>
+            <button type="button" data-view-dist="1">보통</button>
+            <button type="button" data-view-dist="2">멀리</button>
+          </div>
+          <div class="gfx-label">캐릭터 그림</div>
+          <div class="gfx-quality art-style" role="group" aria-label="캐릭터 그림">
+            <button type="button" data-art-style="old">옛 그림</button>
+            <button type="button" data-art-style="new">새 그림</button>
+            <button type="button" data-art-style="3d">3D 그림</button>
+          </div>
+          <div class="gfx-label">연출</div>
+          <div class="gfx-quality" role="group" aria-label="화면 연출 품질">
+            <button type="button" data-quality="off">끔</button>
+            <button type="button" data-quality="low">낮음</button>
+            <button type="button" data-quality="high">높음</button>
+          </div>
+          <button type="button" data-flag="grade">색감 <span></span></button>
+          <button type="button" data-flag="lights">빛 <span></span></button>
+          <button type="button" data-flag="combat">전투 빛 <span></span></button>
+          <button type="button" data-flag="shadows">그림자 <span></span></button>
+          <button type="button" data-flag="occlusion">밑동 어둠 <span></span></button>
+          <button type="button" data-flag="motes">입자 <span></span></button>
+          <button type="button" data-flag="bloom">빛 번짐 <span></span></button>
+          <button type="button" data-flag="tilt">위아래 흐림 <span></span></button>
+          <small class="gfx-credit">글꼴: 갈무리 (SIL OFL 1.1)</small>
+        </div>
+      </details>
+      <canvas id="field-minimap" width="192" height="192" aria-label="지역 1 미니맵" hidden></canvas>
+      <details id="nest-pressure" open hidden>
+        <summary>둥지 압력</summary>
+        <div id="nest-pressure-rows"></div>
+      </details>
+    </div>
+  </div>
+
+  <div id="log"></div>
+
+  <div id="bottom">
+    <div id="hotbar" class="hotbar-tray">
+      <button class="slot pot pot-red" id="s-red"><img id="ic-red" alt=""><span id="n-red">0</span><kbd>1</kbd></button>
+      <button class="slot pot pot-orange" id="s-orange"><img id="ic-orange" alt=""><span id="n-orange">0</span><kbd>2</kbd></button>
+      <button class="slot pot pot-blue" id="s-blue"><img id="ic-blue" alt=""><span id="n-blue">0</span><kbd>3</kbd></button>
+      <button class="slot pot pot-green" id="s-green"><em class="pot-em">🟢</em><span id="n-green">0</span><kbd>4</kbd></button>
+      <button class="slot pot pot-brave" id="s-brave"><em class="pot-em">⚡</em><span id="n-brave">0</span><kbd>5</kbd></button>
+      <button class="slot skill" id="s-skill"><em>스킬</em><small>Q</small></button>
+      <button class="slot skill" id="s-skill2"><em>스킬 2</em><small>X</small></button>
+      <button class="slot sm" id="s-atk"><em>공격</em><small>Space</small></button>
+      <button class="slot sm" id="s-gather"><em>모여</em><small>G</small></button>
+      <button class="slot sm" id="s-chain"><em>연속사냥</em><small>켬</small></button>
+      <button class="slot sm" id="s-auto"><em>자동물약</em><small>끔</small></button>
+      <button class="slot sm" id="s-shop"><em>상점</em><small>B</small></button>
+      <button class="slot sm" id="s-raid"><em>스테이지</em><small>R</small></button>
+      <button id="commands-toggle" type="button" aria-expanded="false" aria-controls="phone-commands">더보기</button>
+    </div>
+    <div id="phone-commands" role="group" aria-label="전투 명령"></div>
+    <div class="bar xp" id="xp"><i></i><b></b></div>
+  </div>
+
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <header><h2 id="backup-title">저장 백업</h2><button id="backup-close" autofocus>닫기</button></header>
+    <label for="backup-text">백업 코드</label>
+    <textarea id="backup-text" rows="3" placeholder="RP1:으로 시작하는 코드를 붙여넣으세요" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="backup-actions">
+      <button id="backup-copy">현재 저장 복사</button><button id="backup-download">파일 저장</button>
+      <button id="backup-load">코드 불러오기</button><button id="backup-file-open">.txt 파일 선택</button>
+      <input id="backup-file" type="file" accept=".txt,text/plain" hidden>
+      <button id="backup-undo">불러오기 전으로 되돌리기</button>
+      <button id="backup-mark" hidden>백업 보관했어요</button>
+    </div>
+    <p id="backup-status" role="status"></p>
+  </dialog>
+  <dialog id="skill-book" aria-labelledby="skills-title">
+    <header><span id="skill-portrait"></span><h2 id="skills-title">직업 스킬</h2><button id="skills-close" type="button">닫기</button></header>
+    <div id="skill-cells" role="group" aria-label="직업 스킬 다섯 칸"></div>
+    <p id="skill-detail" aria-live="polite"></p>
+  </dialog>
+  <div id="demo-end" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="demo-end-title">
+    <dialog id="demo-sheet" aria-labelledby="demo-end-title">
+      <h2 id="demo-end-title">광산 오우거 격파! · 데모 완주</h2>
+      <section class="receipt"><h3>내 물약 영수증</h3><dl id="demo-receipt"></dl></section>
+      <h3>정식판에서 이어질 모험</h3>
+      <ul><li>새로운 종족과 나머지 6직업</li><li>우물 5단계 · 6만 병 창고 · 4방위 대규모 수성</li><li>13개 대륙과 상위 보스</li></ul>
+      <a id="demo-wishlist" target="_blank" rel="noopener" tabindex="0">★ 스팀 찜하기 (Wishlist)</a>
+      <span id="demo-store-status" role="status"></span>
+      <div class="demo-actions"><button id="demo-backup">💾 세이브 코드/파일 백업</button>
+      <button id="demo-return">마을로 돌아가 더 해보기</button><button id="demo-new">다른 직업으로 새 판</button></div>
+    </dialog>
+  </div>
+  <div id="select" class="overlay">
+    <div class="sheet rpg-sheet">
+      <div class="title-banner">
+        <img class="title-pot" id="title-pot-l" alt="">
+        <h1>붉은 물약 v1.63</h1>
+        <img class="title-pot" id="title-pot-r" alt="">
+      </div>
+      <strong id="demo-badge" hidden>데모 체험판 · 인간</strong>
+      <p>몬스터들이 붉은샘을 노린다.</p>
+      <button type="button" id="continue" class="continue-btn" hidden></button>
+      <button id="demo-transfer" hidden></button>
+      <button type="button" id="backup-start" aria-haspopup="dialog">백업 코드로 이어하기</button>
+      <div class="pick-head">
+        <h2 id="pick-title" tabindex="-1">1/4 종족 선택</h2>
+        <span id="pick-path"></span>
+        <button type="button" id="pick-back" hidden>이전</button>
+      </div>
+      <div id="pick-options" role="group" aria-labelledby="pick-title"></div>
+      <div id="classes" hidden></div>
+      <p class="hint" id="pick-help">땅을 클릭하면 이동, 몬스터를 클릭하면 공격 · <b>1·2·3</b> 물약 연타 · <b>Q·X</b> 스킬 · <b>V</b> 깃발 · <b>WASD</b> 이동</p>
+    </div>
+  </div>
+
+  <!-- v0.24b 포탈 마을 화면 (걸어다니지 않고 상점을 눌러서 이용) -->
+  <div id="town" class="overlay hidden">
+    <div class="town-sheet">
+      <div class="town-head"><h2 id="town-title">마을</h2><p class="town-sub">상점을 눌러 이용하세요 · 마을에 있는 동안 들판은 멈춰요</p></div>
+      <div class="town-res" id="town-res"></div>
+      <div class="town-grid">
+        <button class="town-btn" data-town="shop"><span class="ti">🧪</span><b>물약 상점</b><small id="tl-shop"></small></button>
+        <button class="town-btn" data-town="forge"><span class="ti">⚒</span><b>대장간</b><small id="tl-smithy"></small></button>
+        <button class="town-btn" data-town="alchemy"><span class="ti">⚗</span><b>연금술 작업대</b><small id="tl-bench"></small></button>
+        <button class="town-btn" data-town="build"><span class="ti">🏗</span><b>시설 업그레이드</b><small id="tl-build"></small></button>
+        <button class="town-btn" data-town="wall"><span class="ti">🛡</span><b>성벽 관리소</b><small id="tl-wall"></small></button>
+        <button class="town-btn" data-town="stages"><span class="ti">🐴</span><b>마부 · 지역 · 탑</b><small>스테이지·지역 이동·탑</small></button>
+      </div>
+      <button class="town-exit" data-town="exit">🌀 포탈로 들판에 나가기</button>
+    </div>
+  </div>
+
+  <div id="treasury-ledger" class="overlay hidden" role="dialog" aria-labelledby="ledger-title">
+    <section class="sheet small rpg-sheet ledger-sheet">
+      <h2 id="ledger-title">돈창고 장부</h2>
+      <dl><dt>소지 골드</dt><dd id="ledger-gold"></dd>
+        <dt>미수령 길드 전리품</dt><dd id="ledger-loot"></dd>
+        <dt>성벽 외상</dt><dd id="ledger-debt"></dd></dl>
+      <button type="button" id="ledger-close">닫기</button>
+    </section>
+  </div>
+  <div id="post-profile" class="overlay hidden" role="dialog" aria-label="사수 상세">
+    <article class="sheet"><div id="post-profile-info"></div><button id="post-profile-close" type="button">발판으로 돌아가기</button></article>
+  </div>
+  <div id="shop" class="overlay hidden">
+    <div class="sheet small rpg-sheet shop-sheet">
+      <h2>마을 상점</h2>
+      <p id="shop-gold"></p>
+      <div class="shop-tabs" role="tablist">
+        <button type="button" class="shop-tab" data-shop-tab="camp" hidden>동행 꾸리기</button>
+        <button type="button" class="shop-tab active" data-shop-tab="shop" role="tab">물약 상점</button>
+        <button type="button" class="shop-tab" data-shop-tab="alchemy" role="tab">연금술<i class="tab-dot hidden" id="dot-alchemy"></i></button>
+        <button type="button" class="shop-tab" data-shop-tab="build" role="tab">마을 건설<i class="tab-dot hidden" id="dot-build"></i></button>
+        <button type="button" class="shop-tab" data-shop-tab="forge" role="tab">대장간 강화</button>
+        <button type="button" class="shop-tab" data-shop-tab="wall" role="tab">성벽 관리소</button>
+        <button type="button" class="shop-tab" data-shop-tab="vault" role="tab">개인 금고</button>
+        <button type="button" class="shop-tab" data-shop-tab="depot" role="tab">물약 창고</button>
+        <button type="button" class="shop-tab" data-shop-tab="guild" role="tab">모험가 길드</button>
+      </div>
+
+      <div class="shop-pane" id="pane-camp"></div>
+      <div class="shop-pane active" id="pane-shop">
+        <div id="shop-discount-note" class="shop-discount-note hidden"></div>
+        <div class="shop-list">
+          <button data-buy="red" data-n="50"><img class="shop-ic" data-ic="red" alt=""><span>빨간 물약 ×50</span><b>100골드</b></button>
+          <button id="red100" data-buy="red" data-n="100"><img class="shop-ic" data-ic="red" alt=""><span>빨간 물약 ×100</span><b>180골드</b></button>
+                    <button id="red200" data-buy="red" data-n="200"><img class="shop-ic" data-ic="red" alt=""><span>빨간 물약 ×200</span><b>340골드</b></button>
+          <button data-buy="orange" data-n="10"><img class="shop-ic" data-ic="orange" alt=""><span>주황 물약 ×10</span><b>80골드</b></button>
+          <button data-buy="blue" data-n="10"><img class="shop-ic" data-ic="blue" alt=""><span>파란 물약 ×10</span><b>180골드</b></button>
+          <button data-buy="green" data-n="5"><span class="shop-ic-txt">🟢</span><span>초록 물약 ×5 (1단 가속)</span><b>150골드</b></button>
+          <button data-buy="brave" data-n="5"><span class="shop-ic-txt">⚡</span><span>질풍 물약 ×5 (2단 가속)</span><b>300골드</b></button>
+          <button id="arrow-shop" data-buy="arrows" data-n="100"><span class="shop-ic-txt">➳</span><span>화살 ×100</span><b>20골드</b></button>
+          <button id="sell" class="sell-btn"><span>전리품 팔기 (강화 재료는 남김)</span></button>
+        </div>
+      </div>
+
+      <div class="shop-pane" id="pane-alchemy">
+        <div class="alc-section">
+          <div class="alc-head">
+            <img class="alc-head-ic" id="alc-head-ic" alt="">
+            <h3 class="alc-title">연금술 작업대</h3>
+            <span class="alc-total" id="alc-total">강화 0 / 9</span>
+          </div>
+          <div id="alc-cap-banner" class="alc-cap-banner hidden"></div>
+          <div id="alc-preview" class="alc-preview">
+            <div class="alc-pedestal" id="alc-pedestal">
+              <img class="alc-prev-pot" id="alc-prev-red" alt="">
+              <img class="alc-prev-pot sm" id="alc-prev-orange" alt="">
+              <span class="alc-pong-fx" id="alc-pong-fx">퐁!</span>
+            </div>
+            <div class="alc-prev-info">
+              <div class="alc-prev-tier" id="alc-prev-tier">기본 물약</div>
+              <div class="alc-prev-stats" id="alc-prev-stats">빨강 +24 · 주황 +55</div>
+            </div>
+          </div>
+          <div id="alchemy" class="alc-list"></div>
+          <button type="button" id="red-mastery" hidden></button>
+          <button type="button" id="ash-powder" hidden></button>
+          <button type="button" id="steppe-herb" hidden></button>
+          <button type="button" id="iron-ember" hidden></button>
+          <button type="button" id="lotus-seed" hidden></button>
+          <button type="button" id="warm-cone" hidden></button>
+        </div>
+      </div>
+
+      <div class="shop-pane" id="pane-build">
+        <div class="bld-section">
+          <div class="bld-head">
+            <h3 class="bld-title">마을 건설</h3>
+            <span class="bld-progress-pill" id="bld-total">발전 0 / 8</span>
+            <span class="bld-token-pill" id="tokens"></span>
+          </div>
+          <div id="buildings" class="bld-list"></div>
+        </div>
+      </div>
+
+      <div class="shop-pane" id="pane-wall">
+        <div class="forge-head"><h3 class="bld-title">🛡 성벽 관리소</h3><span class="forge-cap" id="wall-lv"></span></div>
+        <div id="wall-box" class="forge-list"></div>
+        <div id="wall-msg" class="forge-msg"></div>
+      </div>
+
+      <div id="storage-feedback" role="status"></div>
+      <div class="shop-pane" id="pane-vault"></div>
+      <div class="shop-pane" id="pane-depot">
+        <div class="forge-head"><h3 class="bld-title">📦 물약 창고</h3></div>
+        <nav class="storage-tabs" aria-label="창고 업무"><button data-depot-page="tank">약수 수조</button><button data-depot-page="shared">공용 기부함</button><button data-depot-page="log">출납 장부</button></nav>
+        <div id="depot-shared-box" hidden></div><div id="depot-log-box" hidden></div>
+        <div id="depot-box" class="forge-list"></div>
+      </div>
+
+      <div class="shop-pane" id="pane-guild">
+        <div id="guild-box">
+          <nav id="guild-nav" aria-label="모험가 길드"></nav>
+          <div id="guild-spread">
+            <aside id="guild-list"></aside>
+            <article id="guild-info"></article>
+          </div>
+          <div id="guild-wide" hidden></div>
+        </div>
+      </div>
+
+      <div class="shop-pane" id="pane-forge">
+        <div class="forge-head">
+          <h3 class="bld-title">⚒ 대장간 강화</h3>
+          <span class="forge-cap" id="forge-cap"></span>
+        </div>
+        <p class="forge-rule">안전 강화 없음 · <b>+1부터 실패하면 부서져요</b> · +4 발현 · +7 각성 · 주문서는 던전·탑에서만</p>
+        <div id="forge" class="forge-list"></div>
+        <div id="forge-msg" class="forge-msg"></div>
+      </div>
+
+      <button id="shop-close" class="ghost">닫기</button>
+    </div>
+  </div>
+
+  <div id="stages" class="overlay hidden">
+    <div class="sheet stages-sheet rpg-sheet">
+      <div class="stage-head">
+        <h2 id="stage-title">마을 들판 지역</h2>
+        <div id="stage-sub" class="stage-sub"></div>
+      </div>
+      <div id="stage-list" class="stage-grid"></div>
+      <div id="boss-card" class="boss-card"></div>
+      <div id="tower-card" class="tower-card"></div>
+      <button id="stages-close" class="ghost">닫기</button>
+    </div>
+  </div>
+
+  <div id="dungeon-card" aria-hidden="true"><b></b></div>
+  <div id="dead" class="overlay hidden">
+    <div class="sheet small rpg-sheet dead-sheet">
+      <span id="dead-portrait"></span>
+      <h2>쓰러졌습니다</h2>
+      <p>마을에서 다시 시작합니다. (경험치 조금 잃음)</p>
+      <button id="respawn">마을에서 깨어나기</button>
+      <button id="again" class="ghost">직업 다시 고르기</button>
+    </div>
+  </div>
+</div>
+
+  <div id="world-map" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="world-title">
+    <section class="world-sheet">
+      <header><h2 id="world-title">세계지도</h2><button id="world-close" type="button">닫기</button></header>
+      <canvas id="world-canvas" width="1280" height="800" aria-label="지역을 누르면 상세 정보가 열립니다"></canvas>
+      <div class="world-info">
+        <select id="world-select" aria-label="지역 선택"><option value="">지역 선택</option></select>
+        <p id="world-races"></p>
+        <p id="world-hint">지역을 눌러 살펴보세요. 바다를 누르면 닫힙니다.</p>
+        <article id="world-card" hidden aria-live="polite">
+          <h3 id="world-name"></h3><p id="world-desc"></p><p id="world-level"></p><p id="world-status"></p>
+          <button id="world-home" type="button" hidden></button>
+          <button id="world-coach" type="button" hidden>역마차로 이동</button>
+        </article>
+      </div>
+    </section>
+  </div>
+
+<script src="js/sprites.js"></script>
+<script src="js/art_hd.js"></script>
+<script src="js/art_anim.js"></script>
+<script src="js/art_tile.js"></script>
+<script src="js/art_px.js"></script>
+<script src="js/art_dir.js"></script>
+<script src="js/data.js"></script>
+<script src="js/worldmap.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/maze_paint.js"></script>
+<script src="js/maze_devices.js"></script>
+<script src="js/rng.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/boss_parts.js"></script>
+<script src="js/post.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/game.js"></script>
+<script>
+// 웹 묶음도 첫 화면과 같은 버전을 탭 제목에 표시한다.
+document.title = document.querySelector('#select h1').textContent;
+// v0.98 던전에 들어갈 때 그림을 잠깐 띄운다(꾸밈일 뿐, 게임 진행과 무관).
+window.dungeonCard = function (key) {
+  var name = { cave: '고블린 굴', lookout: '고블린 망루', den: '늑대 굴', watch: '무너진 감시탑', mine: '오크 광산', fort: '오크 요새', crypt: '잠든 지하 묘지', spire: '해골 첨탑' }[key];
+  if (!name) return;
+  var el = document.getElementById('dungeon-card'); if (!el) return;
+  el.style.backgroundImage = 'url(art/room/dg_' + key + '.png)';
+  el.firstElementChild.textContent = name;
+  el.classList.remove('show', 'boss'); void el.offsetWidth; el.classList.add('show');
+};
+// v0.99 보스가 나타날 때 그림을 잠깐 띄운다. 이름에 든 낱말로 그림을 고르고, 맞는 그림이 없으면 아무것도 안 한다.
+window.bossCard = function (name) {
+  var el = document.getElementById('dungeon-card'); if (!el || !name) return;
+  var table = [['슬라임', 'slime'], ['고블린', 'gob'], ['늑대', 'wolf'], ['오우거', 'ogre'], ['엄니', 'boar'], ['멧돼지', 'boar'], ['리치', 'lich'], ['해골', 'lich'], ['망령', 'wraith'], ['대초원', 'chief']];
+  var key = null; for (var i = 0; i < table.length; i++) if (name.indexOf(table[i][0]) >= 0) { key = table[i][1]; break; }
+  if (!key) return;
+  el.style.backgroundImage = 'url(art/room/boss_' + key + '.png)';
+  el.classList.remove('show', 'boss'); void el.offsetWidth; el.classList.add('boss', 'show');
+};
+// v0.99 세계지도: 고른 지역 이름이 바뀌면 그 지역 그림을 카드에 건다.
+(function () {
+  var card = document.getElementById('world-card'), nameEl = document.getElementById('world-name'); if (!card || !nameEl || !window.MutationObserver) return;
+  var ids = { '붉은샘 분지': 'basin', '바람 대초원': 'steppe', '황금 대사막': 'desert', '잿빛 고원': 'plateau', '무쇠 황무지': 'waste', '서리 침엽수림': 'taiga', '안개 늪': 'swamp', '붉은 협곡': 'canyon', '불씨 화산지대': 'volcano', '만년 빙원': 'ice', '깊은 밀림': 'jungle', '산호 군도': 'coral', '용의 둥지 섬': 'dragon', '???': 'lost' };
+  new MutationObserver(function () { var id = ids[nameEl.textContent]; if (id) card.dataset.region = id; else delete card.dataset.region; })
+    .observe(nameEl, { childList: true, characterData: true, subtree: true });
+})();
+</script>
+<script src="js/pad.js"></script>
+<script src="js/dev.js"></script>
+<script>
+  if (!window.gfxPreview) RedPotionGfx.rememberPage('<!doctype html>'+document.documentElement.outerHTML);
+  UI.init();
+  if (!window.gfxPreview) {
+    GAME.start();
+    const q = new URLSearchParams(location.search).get('class');
+    if (q && DATA.CLASSES[q]) UI.start(q);
+  }
+</script>
+</body>
+</html>
+<meta charset="utf-8"><script>window.addEventListener('load',function(){setTimeout(function(){
+try{localStorage.clear()}catch(e){}; GAME.newGame('knight'); document.getElementById('select').style.display='none'; window.DIR8.setStyle(location.hash.slice(1)||'3d');
+var s=GAME.S,p=s.world.localActor; var k=['goblin','rockGob','orc','orcSpear','skelSoldier','skelarcher','gobChief','ogre'];
+s.mons=[]; var ms=k.map(function(kind,i){ return scene.spawnMon(kind,p.x-3.2+(i%4)*2.0+(i>3?1.0:0), p.y+(i>3?2.0:-2.0)); });
+window.__info=ms.map(function(m){return [m.kind,m.scale,m.elite,m.boss,(m.def||{}).scale,(m.def||{}).hdScale]});
+function hold(){ ms.forEach(function(m,i){ m.x=p.x-3.2+(i%4)*2.0+(i>3?1.0:0); m.y=p.y+(i>3?2.0:-2.0); m.hp=m.maxHp; m.state='idle'; m.dead=false; }); s.mons=ms; p.invuln=999; }
+hold(); GAME.resize();
+var d=document.createElement('div'); d.style.cssText='position:fixed;left:0;top:0;z-index:99999;background:#fff;color:#000;font:10px monospace;width:900px'; document.body.appendChild(d); d.textContent=JSON.stringify(window.__info);
+setInterval(function(){ hold(); try{GAME.frameOnce&&GAME.frameOnce()}catch(e){d.textContent='E'+e.message} },300);
+},1200)});</script>

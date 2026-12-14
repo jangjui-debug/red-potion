@@ -1,0 +1,7 @@
+{
+  "name": "붉은 물약",
+  "short_name": "붉은 물약",
+  "display": "standalone",
+  "orientation": "any",
+  "icons": [{"src":"art/room/race_human.png","sizes":"160x160","type":"image/png"}]
+}

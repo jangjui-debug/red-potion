@@ -1,0 +1,450 @@
+{
+  "quillboar": {
+    "base": "boar",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "wraithCaster": {
+    "base": "skelarcher",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "gobDrummer": {
+    "base": "goblin",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "orcShield": {
+    "base": "orc",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "graveGiant": {
+    "base": "ogre",
+    "cell": [
+      96,
+      96
+    ],
+    "anchor": [
+      48,
+      92
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "soulJar": {
+    "base": "bomber",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  },
+  "orcHorn": {
+    "base": "orc",
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      60
+    ],
+    "directions": [
+      "S",
+      "SW",
+      "W",
+      "NW",
+      "N"
+    ],
+    "actions": {
+      "idle": {
+        "frames": 6,
+        "ms": 150
+      },
+      "walk": {
+        "frames": 8,
+        "ms": 100
+      },
+      "run": {
+        "frames": 8,
+        "ms": 70
+      },
+      "atkA": {
+        "frames": 8,
+        "ms": 85
+      },
+      "atkB": {
+        "frames": 8,
+        "ms": 90
+      },
+      "hitL": {
+        "frames": 1,
+        "ms": 120
+      },
+      "hitM": {
+        "frames": 2,
+        "ms": 100
+      },
+      "hitH": {
+        "frames": 2,
+        "ms": 115
+      },
+      "die": {
+        "frames": 6,
+        "ms": 130
+      },
+      "down": {
+        "frames": 2,
+        "ms": 200
+      },
+      "fly": {
+        "frames": 3,
+        "ms": 105
+      }
+    }
+  }
+}

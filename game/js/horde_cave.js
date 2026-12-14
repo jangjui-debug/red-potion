@@ -1,0 +1,1320 @@
+// A floor is a strip of authored rooms. Gates and rewards belong to this run.
+window.HordeCave=(()=>{
+  const C=DATA.HORDE_CAVE={
+    floors:[[['pack',24],['hall',26],['elite',1],['rest',0]],
+      [['pack',28],['hall',40],['elite',2],['rest',0]],
+      [['hall',30],['elite',2],['boss',1]]],
+    masks:{
+      pack:['##.....##','#.......#','.........','.........','.........','.........','.........','#.......#','##.....##'],
+      hall:['#.......#','.........','.........','.........','.........','.........','.........','.........','#.......#'],
+      elite:['###...###','##.....##','#.......#','.........','.........','.........','#.......#','##.....##','###...###'],
+      rest:['#########','###...###','##.....##','#.......#','.........','.........','##.....##','###...###','#########'],
+      boss:['##.....##','#.......#','.........','.........','.........','.........','.........','#.......#','##.....##']
+    },
+    corridor:4,guards:[8,9,10],escort:18,extraCap:6,extraBatch:3,escortLow:3,bossGuard:1,initial:.4,warn:.6,waves:[2,5],
+    scale:[1,1.2,1.45],level:5,hp:1,eliteHp:.48,bite:6,bossHp:1.5,bossDamage:.36,thresholds:[.66,.33],adds:15,
+    bagTarget:150,darkSpeed:1.2,heal:1.15,stun:1,igniteRange:1.9,lockMax:.3,flash:.2,entryDepth:.8,
+    drop:{normal:{gold:1.5,scroll:.05},elite:{gold:25,scroll:.35,material:1},
+      room:{gold:20,scroll:.05,material:.5},chest:{gold:80,scroll:.3,material:2},
+      boss:{gold:250,scroll:3,material:3}}
+  };
+  const mid=6.5;
+  // v2.26d 심층 던전(D1): '깊이'(1~N층)와 '층 틀'(1·2·3, 지금 3층 던전의 방 구성)을 나눈다.
+  //   보통 던전은 깊이=틀(1·2·3). 심층은 문지기 층(3·6)과 마지막 층이 보스 틀(3), 나머지는 1·2 틀을 번갈아 쓰고
+  //   틀보다 깊은 만큼 몹 체력·피해·보상을 올린다. 문지기를 잡으면 나가지 않고 쉼터(물약 채움·상자)에서 다음 깊이로.
+  const DEEP=DATA.DEEP_CAVE={floors:10,gates:[3,6],hp:.16,damage:.08,loot:.22};
+  const maxDepth=c=>c.depthMax||CaveRooms.config[c.dungeon]?.maxDepth||3;
+  const depthOf=c=>c.depth||c.floor||1;
+  function templateOf(c,depth){
+    const n=maxDepth(c);
+    if(n<3) return depth>=n?3:1;          // v2.27a 1~2층 던전: 마지막 층이 보스 틀
+    if(n===3) return Math.min(3,depth);
+    if(depth>=n || DEEP.gates.includes(depth)) return 3;
+    return depth%2?1:2;
+  }
+  const extraDepth=c=>maxDepth(c)<=3?0:Math.max(0,depthOf(c)-(c.floor||1));   // 틀보다 더 깊은 만큼
+  const depthHp=c=>1+DEEP.hp*extraDepth(c);
+  const depthDamage=c=>1+DEEP.damage*extraDepth(c);
+  const depthLoot=c=>1+DEEP.loot*extraDepth(c);
+  function layout(floor) {
+    const sections=[],tiles=Array.from({length:13},()=>[]);let x=2;
+    for(const [i,[kind,count]] of C.floors[floor-1].entries()){
+      if(i){
+        const width=i===2?3:2;
+        sections.push({kind:'passage',x,end:x+C.corridor,room:i-1,count:C.guards[floor-1]});
+        for(let j=0;j<C.corridor;j++) for(let y=6;y<6+width;y++) tiles[y][x+j]='tfloor';
+        x+=C.corridor;
+      }
+      const mask=C.masks[kind],end=x+mask[0].length;
+      sections.push({kind,count,x,end,room:i});
+      mask.forEach((row,y)=>[...row].forEach((cell,j)=>{if(cell==='.') tiles[y+2][x+j]='tfloor';}));
+      x=end;
+    }
+    return {shape:'strip',freeRoam:false,bossGate:null,sections,tiles,width:x+2,height:tiles.length,entry:[2.5,mid],stairs:[x-.5,mid]};
+  }
+  const enabled=()=>localStorage.getItem('redpotion.hordeCave')!=='0';
+  function share(c,p){return c.shares[p.id] ||= {gold:0,weapon:0,armor:0,east:0,gear:[]};}
+  function resetFloor(w,depth,skip=false){
+    const c0=w.horde.cave;c0.depth=depth;const floor=templateOf(c0,depth);
+    // 심층: 세 층마다 방 짜임을 새로 섞는다(같은 1·2·3 틀이 그대로 되풀이되지 않게). 씨앗에서 정해져 결정적
+    if(maxDepth(c0)>3 && c0.plan){const block=Math.floor((depth-1)/3);if((c0.planBlock||0)!==block){c0.plan=CaveRooms.assemble(c0.dungeon,(c0.seed+block*2654435761)>>>0);c0.planBlock=block;}}
+    const c=w.horde.cave,h=w.horde,map=c.plan?null:layout(floor);
+    if(w.activeInstance){
+      // 지난 층에서 날아오던 화살과 예약 공격은 여기서 끝난다.
+      w.activeInstance.projs.length=w.activeInstance.fx.length=0;
+    }
+    if(c.forceFloor && floor!==c.forceFloor){delete c.forceFloor;delete c.forceShape;}
+    Object.assign(c,{floor,map,section:skip && map?map.sections.length-1:0,phase:'entry',lit:false,brazier:null,pending:[],marks:[],fight:null});
+    delete h.backfires;delete h.quills;delete h.vortices;delete h.storms;delete h.spellFx;delete h.barrels;delete h.bolts;h.grid.clear();h.byId.clear();h.active=h.elites=0;w.monsters.length=h.rings.length=h.zones.length=0;
+    for(const p of w.players.filter(KnightGear.supported)){
+      if(p.caveInput && (p.hp<=0 || p.dead)){p.hp=Math.max(1,Math.ceil(p.maxhp*.35));p.dead=false;}   // v2.26h 안티 검토 11: 층 중간에 쓰러진 대원은 새 층에서 35%로 일어난다
+      placeActor(p,h,map?map.sections[c.section].x+.5:0,mid);
+    }
+    if(c.plan) CaveRooms.reset(w,c,skip);
+    else {delete c.objects;delete h.shots;}
+  }
+  function placeActor(p,h,x,y){
+    p.caveInput ||= {ready:[...p.fieldSkillReady],auto:p.fieldAutoSkills};
+    Object.assign(p.caveInput,{directions:{},held:null,nextDrink:0});
+    Object.assign(p,{x,y,hordeOpen:h.open,prisonMove:true,
+      focusId:null,destination:null,hordeSwing:null,lockT:0,manual:false});
+  }
+  const section=c=>c.map.sections[c.section];
+  function create(w,p,options={}){
+    const h=HordeTrial.create({kind:1,weapon:p.fieldWeapon}),c=h.cave={shares:Object.create(null),kills:0};
+    c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||'cave';c.seed=(options.seed??Math.floor(w.rng()*4294967296))>>>0;
+    c.plan=options.shuffle===false?null:CaveRooms.assemble(c.dungeon,c.seed);
+    c.riskDoorCount=0;c.choices=[];
+    c.depthMax=Math.max(1,Math.min(20,options.floors|0||CaveRooms.config[c.dungeon]?.maxDepth||3));c.startDepth=Math.max(1,Math.min(c.depthMax,options.startDepth|0||1));
+    h.autoSkills=p.fieldAutoSkills;
+    h.open=(x,y)=>{
+      if(c.plan) return CaveRooms.open(c,x,y);
+      const s=section(c);
+      return c.map.tiles[Math.floor(y)]?.[Math.floor(x)]==='tfloor' &&
+        x>=s.x && x<s.end+(c.phase==='clear'?1.5:0);
+    };
+    h.onKill=(actor,n,m)=>{
+      if(m.alarm) return;
+      if(c.dungeon==='crypt') CaveRooms.leaveBones(w,m);
+      if(m.revived || m.endlessSpawn || m.selfBlast){CaveRooms.checkClear(w,actor);return;}
+      if(!m.boss && !c.bossCleanup)GAME.caveRelief(w,c.dungeon,m);
+      c.kills++;actor.kills++;
+      GAME.brewKills(actor,w,1);
+      if(m.boss){   // v2.26h 안티 검토 9: 보스 보상은 막타 한 명이 아니라 방에서 살아 싸운 모두에게. 5명 이상이면 장비 확률을 줄인다
+        const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),n=team.length||1,gs=n>=5?Math.max(.45,4/n):1;
+        for(const a of team.length?team:[actor])reward(w,a,'boss',m,gs);
+      } else reward(w,actor,m.elite?'elite':'normal',m);
+      if(c.killGoal && !m.boss && section(c).kind!=='boss')CaveGround.addGauge(w,actor,m.elite?DATA.WIDE_CAVE.score.elite:DATA.WIDE_CAVE.score.normal);   // v2.27b 광역 토벌 게이지
+      if(m.boss){
+        c.fight=null;c.bossCleanup=true;
+        if(c.dungeon==='crypt'){c.sealed=true;for(const o of c.objects)if(o.kind==='bone')o.hp=0;}
+        if(c.plan){
+          while(c.waves<CaveRooms.config[c.dungeon].bossAdds.length) CaveRooms.spawn(w,actor,CaveRooms.config[c.dungeon].bossAdds[c.waves++]);
+          for(const other of w.monsters.slice()) if(!other.dead) HordeTrial.hit(actor,w,other,other.hp+1,false,{},null,true);
+        }
+        for(const other of w.monsters) if(!other.dead){
+          other.dead=true;other.fell=w.t;other.flightX=other.flightY=0;HordeTrial.index(h,other);
+          h.active--;if(other.elite) h.elites--;
+        }
+      }
+      if(m.boss){delete c.bossCleanup;GAME.caveRelief(w,c.dungeon,m);}
+      if(c.map.freeRoam && section(c).kind!=='boss')return;
+      if(!h.active && c.phase==='fight' && !c.objects?.some(o=>o.hp>0 && ['goal','chest'].includes(o.kind))){
+        if(!c.pending.length && !c.objects?.some(o=>o.kind==='bone' && o.hp)) clear(w,actor);
+        else if(!c.plan) c.pending[0].at=Math.min(c.pending[0].at,w.t+C.warn);
+      }
+    };
+    return h;
+  }
+  const quantity=(n,w)=>Math.floor(n)+(n%1>0 && w.rng()<n%1?1:0);
+  function reward(w,p,type,at,gearScale=1){
+    const c=w.horde.cave,b=share(c,p),cfg=CaveRooms.config[c.dungeon],d0=(cfg.drop||C.drop)[type],lm=depthLoot(c);
+    const d=lm===1?d0:{...d0,gold:d0.gold*lm,scroll:(d0.scroll||0)*lm,material:(d0.material||0)*lm},gold=quantity(d.gold,w);
+    const material=quantity(d.material || 0,w);b.gold+=gold;const region=cfg.material||'east';b[region]=(b[region]||0)+material;
+    if(d.ash)b.ash=(b.ash||0)+quantity(d.ash,w);
+    const scroll=quantity((d.scroll || 0)*(type==='normal' && section(c).door?.loot.double?2:1),w);
+    for(let i=0;i<scroll;i++) b[w.rng()<.5?'weapon':'armor']++;
+    const gearOk=gearScale>=1 || w.rng()<gearScale;
+    if(type==='boss' && gearOk && cfg.drop && w.rng()<cfg.extra)KnightGear.award(p,w,c.riskDoorCount>=cfg.riskGoal?'riskBoss':'caveBoss',at,c.marks);
+    const before=c.marks.length;
+    const source=c.plan && type==='boss'?(c.riskDoorCount>=CaveRooms.config[c.dungeon].riskGoal?'riskBoss':'caveBoss'):
+      type==='elite' && section(c).door?.loot.eliteGear?'forkElite':type;
+    if(gearOk)KnightGear.award(p,w,source,at,c.marks);
+    if(c.marks.length===before) c.marks.push({x:at.x,y:at.y,born:w.t,until:w.t+(scroll?2:material?1.3:.7)});
+    Object.assign(c.marks.at(-1),{type,gold,scroll,material,region});
+  }
+  const RES_MATS=()=>['ore','essence','blackIron','frostResin','mireAmber',...Object.keys(DATA.LAND_MATS||{})];
+  function payShare(p,b,fallen,time){
+    if(!b)return;
+    const keep=n=>fallen?Math.ceil(n/2):n;
+    if(b.ash) p.gearAsh=(p.gearAsh||0)+keep(b.ash);
+    p.gold+=keep(b.gold);for(const key of ['east','west','north','south','fang','jelly']) if(b[key])p.inv[key]=(p.inv[key]||0)+keep(b[key]);
+    for(const key of RES_MATS()) if(b[key])(p.res||={})[key]=(p.res[key]||0)+keep(b[key]);   // v2.27a 바깥 땅 재료는 p.res
+    for(const k of ['weapon','armor']) p.mats[k]=(p.mats[k]||0)+keep(b[k]);
+    for(const k of b.gear.slice(0,keep(b.gear.length))){
+      if(typeof k==='object'){KnightGear.receive(p,k);continue;}
+      if(p.gearBag.length>=DATA.KNIGHT_GEAR.capacity){p.callout={text:'장비 가방이 가득 찼다',until:time+2};break;}
+      p.gearBag.push(KnightGear.item(p,k));
+    }
+  }
+  // v2.26d 문지기(마지막이 아닌 보스 틀 층)를 깨고 출구에 닿으면: 나가지 않고 쉼터로. 승강기(다음 시작 깊이)도 연다.
+  function deeper(w,api){
+    const c=w.horde?.cave;
+    if(!c || depthOf(c)>=maxDepth(c)) return false;
+    c.phase='rest';
+    const alive=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
+    const at=c.map?.exit || (c.map?.stairs && {x:c.map.stairs[0],y:c.map.stairs[1]}) || alive[0] || {x:0,y:0};
+    for(const a of alive){
+      reward(w,a,'chest',at);share(c,a).cart=api?.refill?.(a,w);
+      if(maxDepth(c)>3 && DEEP.gates.includes(depthOf(c))){
+        const r=a.deepReach ||= {};
+        if((r[c.dungeon]||0)<depthOf(c)) r[c.dungeon]=depthOf(c);   // 다음엔 이 깊이 다음 층부터 바로 들어갈 수 있다
+      }
+    }
+    w.events?.push({kind:'roomMessage',actorId:alive[0]?.id,message:'문지기 격파 · '+(depthOf(c)+1)+'층으로 내려가는 길이 열렸다'});
+    return true;
+  }
+  function settle(w,fallen){
+    const c=w.horde.cave;
+    for(const p of w.players){
+      const b=c.shares[p.id];if(!b) continue;
+      payShare(p,b,fallen || p.hp<=0,w.t);
+      delete c.shares[p.id];
+    }
+  }
+  function spawn(w,p,n,elite=false,side=0){
+    const h=w.horde,c=h.cave,s=section(c),pass=s.kind==='passage',tune=DATA.WORLD_REGIONS.basin.wideHorde.tune;
+    n=Math.min(n,DATA.HORDE.fieldCap-h.active);
+    if(n<=0) return;
+    HordeTrial.spawn(p,w,n,elite);
+    for(const [i,m] of w.monsters.slice(-n).entries()){
+      const cfg=CaveRooms.config[c.dungeon],kind=elite?cfg.elite:m.serial%3?cfg.melee:cfg.shooter;
+      const d=HordeTrial.grade(DATA.MONSTERS[kind],C.level,elite,i);
+      const x=pass?s.x+.4+(i%5)*.62:s.x+4+(w.rng()-.5)*(side?2:5);
+      const y=pass?mid+(i%2)*.75:mid+(side?side*3:(w.rng()-.5)*4);
+      d.hp=Math.round(d.hp*(elite?tune.eliteHp*C.eliteHp:tune.hp)*C.hp*C.scale[c.floor-1]*depthHp(c));
+      if(c.dungeon==='cave' && HordeTrial.twoEnabled(p))d.hp=Math.round(d.hp*CaveRooms.config.cave.twoHealth);
+      Object.assign(m,{kind,d,x,y,baseSpeed:d.hordeSpd||1,roomSpeed:d.hordeSpd||1,hp:d.hp,max:d.hp,hordeOpen:h.open,prisonMove:true});
+      HordeTrial.index(h,m);
+    }
+    return w.monsters.at(-1);
+  }
+  function clear(w,p){
+    const c=w.horde.cave,s=section(c);
+    if(c.phase==='clear') return;
+    if(c.plan) CaveRooms.loot(w,p,s);
+    c.phase='clear';c.opened=w.t;
+    if(s.kind!=='passage') reward(w,p,'room',p);
+    if(s.kind==='boss' || c.plan && s.id==='R06' && !s.door && c.floor===3) for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)) KnightGear.award(actor,w,'chest',p,c.marks);
+  }
+  function start(w,p,api){
+    const h=w.horde,c=h.cave,s=section(c);
+    Object.assign(c,{phase:'fight',start:w.t,pending:[],extra:0,coverShown:false,lit:false,waves:0,
+      brazier:!c.plan && ['pack','hall','elite'].includes(s.kind)?{x:s.x+4.5,y:mid}:null});
+    if(c.plan && CaveRooms.start(w,p,s)) return;
+    if(s.kind==='rest'){
+      c.phase='rest';
+      for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)){
+        reward(w,actor,'chest',{x:s.x+1,y:mid});
+        share(c,actor).cart=api.refill(actor,w);
+      }
+    }else if(s.kind==='passage') spawn(w,p,s.count);
+    else if(s.kind==='elite'){spawn(w,p,C.escort);spawn(w,p,s.count,true);}
+    else if(s.kind==='boss'){
+      const chief=()=>c.plan?CaveRooms.spawn(w,p,1,['elite']):spawn(w,p,1,true);
+      chief();
+      const m=chief(),b=CaveRooms.bossOf(c);
+      if(c.dungeon==='den'||CaveRooms.config[c.dungeon]?.bossDef?.kind)m.kind=b.kind;
+      m.boss=true;m.hp=m.max=Math.round(m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp));
+      m.dungeonBoss={...b,name:CaveRooms.config[c.dungeon].bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
+      c.bossId=m.id;
+      c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
+    }else{
+      const initial=Math.round(s.count*C.initial),left=s.count-initial;
+      spawn(w,p,initial);
+      c.pending=C.waves.map((at,i)=>({at:w.t+at,side:i?1:-1,n:i?Math.ceil(left/2):Math.floor(left/2)}));
+    }
+  }
+  // Keep the last escort beside its captain without creating unlimited reinforcements.
+  // A lethal blow's excess damage still lands, even when the player keeps targeting the guard.
+  function cover(w,m){
+    const h=w.horde,c=h.cave;
+    if(c.plan || m.elite || c.extra<C.extraCap || !h.elites || h.active-h.elites!==1 || section(c).kind!=='elite') return null;
+    return w.monsters.find(o=>o.elite && !o.dead);
+  }
+  function ignite(w,p){
+    const c=w.horde.cave,b=c.brazier;
+    if(c.plan) CaveRooms.strike(w,p);
+    if(!b || c.lit || c.phase!=='fight' || Math.hypot(p.x-b.x,p.y-b.y)>C.igniteRange) return;
+    c.lit=true;if(c.plan) p.hp=Math.min(p.maxhp,p.hp+CaveRooms.config[c.dungeon].heal);
+    for(const m of w.monsters) if(!m.dead) m.stunUntil=w.t+C.stun;
+  }
+  function tick(w,p,dt,api){
+    const h=w.horde,c=h.cave,s=section(c),alive=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
+    c.marks=c.marks.filter(m=>m.until>w.t);
+    if(!w.players.length) return;
+    if(!alive.length) return 'fallen';
+    if(!alive.includes(p)) p=alive[0];
+    if(c.plan) return CaveRooms.tick(w,p,dt,api,alive);
+    if(c.phase==='entry' && alive.some(a=>a.x>=s.x+C.entryDepth)) start(w,p,api);
+    else if(c.phase==='clear'){
+      if(s.kind==='boss' && (w.activeInstance ? p.x>=s.end-1 : alive.some(a=>a.x>=s.end-1))) return 'exit';
+      if(alive.some(a=>a.x>=s.end)){
+        c.section++;c.phase='entry';c.brazier=null;c.lit=false;
+        for(const a of alive) if(a.x<s.end){a.x=s.end+.1;a.y=mid;}
+        start(w,p,api);
+      }
+    }
+    if(c.phase!=='fight') return;
+    while(c.pending.length && w.t>=c.pending[0].at){
+      const wave=c.pending.shift();spawn(w,p,wave.n,false,wave.side);
+    }
+    if(section(c).kind==='elite' && h.elites && h.active-h.elites<C.escortLow && c.extra<C.extraCap){
+      spawn(w,p,C.extraBatch);c.extra+=C.extraBatch;
+    }
+    bossTick(w,alive,dt);
+    if(!h.active && !c.pending.length) clear(w,p);
+  }
+  function bossTick(w,alive,dt){
+    const h=w.horde,c=h.cave;
+    if(c.fight){
+      const m=h.byId.get(c.bossId);
+      while(c.waves<C.thresholds.length && m.hp<=m.max*C.thresholds[c.waves]){
+        if(c.dungeon==='mine') CaveRooms.launchCart(w,c.waves);
+        if(c.plan) CaveRooms.spawn(w,alive[0],CaveRooms.config[c.dungeon].bossAdds[c.waves]);
+        else spawn(w,alive[0],C.adds,false,c.waves?1:-1);
+        c.waves++;
+      }
+      BOSS_PARTS.update(c.fight,alive,dt,{
+        walk:h.open,face:(m,a)=>{m.face=m.x-m.y<a.x-a.y?1:-1;},
+        chase:(m,a,dt)=>{const dx=a.x-m.x,dy=a.y-m.y,d=Math.hypot(dx,dy)||1;
+          const x=m.x+dx/d*dt*2,y=m.y+dy/d*dt*2;if(h.open(x,y)){m.x=x;m.y=y;HordeTrial.index(h,m);}},
+        hurt:(amount,m,periodic,part,actor)=>HordeTrial.hurt(actor,w,m,amount*C.bossDamage*(c.plan && part?.type==='basic'?CaveRooms.config[c.dungeon].bossBasic:1)),
+        staggered:m=>m.breakUntil>w.t,roar:()=>{},impact:shapes=>{for(const shape of shapes) h.rings.push({...shape,radius:shape.r,end:w.t+.25});}
+      });
+    }
+  }
+  return {reward,begin:start,finish:clear,bossTick,enabled,create,resetFloor,placeActor,section,share,payShare,settle,tick,cover,ignite,mid,
+    deeper,depthOf,maxDepth,depthHp,depthDamage,templateOf,startDepth:c=>c.startDepth||1};
+})();
+
+// Layout randomness is isolated from combat and loot rolls.
+window.CaveRooms=(()=>{
+  const rooms=DATA.ROOM_TEMPLATE_TABLE={};
+  const rows=[
+    ['표준 무리방',9,11,26,14,2,18,30],['기둥 회랑방',9,13,25,13,2,18,25],
+    ['사방 포위방',11,11,28,12,2,19,25],['좁은 목 봉쇄방',5,15,22,12,2,16,20],
+    ['화로 거점방',9,11,18,10,1,15,0],['정예 결전방',11,11,24,13,1,24,25],
+    ['보물 매복방',9,9,24,0,1,18,0],['양면 협공 복도',3,18,24,10,1,14,25],
+    ['압착 밀벽방',11,12,24,14,1,14,25],['붕괴 교량방',4,18,22,16,1,15,25],
+    ['갈림길 전실',13,6,0,0,0,3,100],['층간 쉼터',9,8,0,0,0,8,100],['보스방',13,13,21,2,2,35,100]];
+  rows.forEach(([name,width,length,count,initial,waves,seconds,weight],i)=>{
+    const id='R'+String(i+1).padStart(2,'0');rooms[id]={id,name,width,length,count,initial,waves,seconds,weight,doors:i===10?3:i===12?1:2};
+  });
+  const door=(id,count,icons,danger,units={},loot={})=>({id,count,icons,danger,units,loot});
+  const pairs=DATA.FORK_PAIR_TABLE={
+    P01:[[1,2,3],door('R03',24,'scroll scroll','arrow',{shot:14},{scroll:1,double:true}),door('R05',18,'fire','none')],
+    P02:[[1,2,3],door('R06',22,'gear','crown',{elite:2},{gear:'forkForged'}),door('R01',30,'gold','bolt',{hp:.7},{gold:180})],
+    P03:[[1,2],door('R02',24,'bag','shield',{armor:4},{east:4}),door('R01',26,'ash','bomb',{bomb:8},{ash:6})],
+    P04:[[2,3],door('R07',25,'scroll scroll','bomb crown',{elite:1},{scroll:2,gear:'forkHalf'}),door('R05',20,'fire bag','none',{},{east:2})],
+    P05:[[3],door('R03',24,'gear','crown crown',{elite:2,shot:12,power:1.2},{gear:'forkRadiant'}),door('R04',22,'scroll','shield',{armor:3},{scroll:1})],
+    P06:[[1,2],door('R03',38,'gold','bolt bolt',{hp:.55},{gold:140}),door('R02',17,'ash gear','shield',{elite:1,heavyElite:true,armor:4},{ash:5,eliteGear:true})],
+    P07:[[1,2],door('R02',28,'scroll','arrow',{shot:12},{scroll:1,haste:true}),door('R05',18,'fire','none')],
+    P08:[[2,3],door('R07',25,'gear gold','bomb',{bomb:8,elite:1},{chests:2,gold:120,ash:4}),door('R01',22,'scroll bag','shield',{armor:3},{scroll:1,east:2})]
+  };
+  const config=DATA.DUNGEON_CONFIG_TABLE={cave:{twoHealth:1.60,budget:[105,115,90],art:'cave',melee:'goblin',shooter:'rockGob',elite:'gobChief',bomb:'bomber',boss:'cave',
+    center:14.5,lane:5,threshold:1.5,thirdFireOffer:.25,normalCap:2,trapCap:2,tolerance:4,riskGoal:2,heal:72,armorHp:2.5,wideReduction:.45,haste:1.25,hasteTime:20,bossAdds:[10,9],bossBasic:.8,damage:[1.48,1.12,1.2],health:[.96,.88,1.04],bossHp:1.22,blastRadius:2.2,blastDamage:9,bombWind:.7,bombCooldown:4}};
+  const themes={
+    den:{art:'den',tile:'cave',material:'south',drop:DATA.HORDE_CAVE.drop,extra:.15,gradeShift:.05,melee:'wolf',shooter:'boar',elite:'bigbear',
+      kinds:{fast:'wilddog',armor:'boar',bomb:'slime',chant:'wolf'},guard:{melee:9,fast:6,shot:4},
+      floors:[{melee:66,fast:20,armor:8,shot:9,elite:2},{melee:68,fast:20,armor:12,shot:12,elite:3},{melee:40,fast:14,armor:8,shot:6,elite:1}],
+      props:['gnawed_bones','paw_trail','claw_rock']},
+    mine:{art:'mine',tile:'fort',material:'west',extra:.10,gradeShift:.04,melee:'orc',shooter:'orcSpear',elite:'ogre',bossName:'무쇠 오우거',
+      kinds:{armor:'ironOrc',bomb:'bomber',siege:'ramcrew'},guard:{melee:9,bomb:4,shot:4,armor:2},
+      floors:[{melee:66,bomb:14,shot:18,armor:5,elite:2},{melee:62,bomb:16,shot:25,armor:9,elite:3},{melee:33,bomb:10,shot:14,armor:7,siege:4,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],drop:{normal:{gold:1.5,scroll:.055},elite:{gold:20,scroll:.35,material:.45,ash:.5},room:{gold:0},chest:{gold:25,scroll:.3},boss:{gold:85,scroll:4,material:2}}},
+    crypt:{art:'crypt',tile:'crypt',material:'north',extra:.25,gradeShift:.09,melee:'skelSoldier',shooter:'skelarcher',elite:'skelSoldier',bossName:'해골 대장군',
+      wraithSlow:.8,wraithDuration:1.5,kinds:{armor:'skelSoldier',ghoul:'ghoul',wraith:'wraith'},guard:{melee:8,ghoul:5,shot:4,wraith:2},
+      floors:[{melee:54,ghoul:24,shot:20,armor:5,elite:2},{melee:46,ghoul:24,wraith:10,shot:24,armor:8,elite:3},{melee:26,ghoul:14,wraith:9,shot:13,armor:6,elite:1}],
+      props:['coffin_0','candle_stand','broken_statue'],drop:{normal:{gold:2,scroll:.06},elite:{gold:25,scroll:.35,material:.5},room:{gold:0},chest:{gold:45,scroll:.3},boss:{gold:110,scroll:5,material:2}}},
+    // v2.27b D2 광역 던전(바깥 땅). 숫자는 처음 값 — 밸런스는 나중에.
+    steppe_camp:{name:'검은갈기 약탈 야영굴',kind:'wide',land:'steppe',origin:'steppe',reliefKey:null,level:13,maxDepth:1,wideBudget:[252],
+      art:'den',tile:'cave',material:'south',extra:.20,gradeShift:.06,riskGoal:2,melee:'raider',shooter:'raiderSpear',elite:'bison',
+      kinds:{fast:'hound',armor:'bison',bomb:'bomber',chant:'raider'},guard:{melee:6,fast:6,shot:4},
+      bossName:'약탈대장 질풍기수',bossDef:{from:'den',name:'약탈대장 질풍기수',kind:'raider'},bossHp:1.35,bossAdds:[10,10],
+      floors:[{melee:60,fast:20,armor:8,shot:12,elite:2},{melee:60,fast:20,armor:8,shot:12,elite:2},{melee:40,fast:14,armor:8,shot:6,elite:1}],
+      props:['gnawed_bones','paw_trail','claw_rock'],
+      drop:{normal:{gold:2,scroll:.055},elite:{gold:28,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:40,scroll:.5,ash:1},boss:{gold:220,scroll:4,material:3,ash:3}}},
+    plateau_quarry:{name:'옛 난쟁이 대채석장',kind:'wide',land:'plateau',origin:'plateau',reliefKey:null,level:15,maxDepth:2,wideBudget:[264,296],
+      art:'mine',tile:'fort',material:'ore',extra:.25,gradeShift:.08,riskGoal:2,melee:'ashBoar',shooter:'ashSlinger',elite:'stoneSpirit',bomb:'powderRunner',
+      kinds:{armor:'shellToad',shield:'shellToad',bomb:'powderRunner',giant:'stoneSpirit'},guard:{melee:6,armor:4,shot:5,bomb:2},
+      bossName:'채석장 거신 바위주먹',bossDef:{from:'mine',name:'채석장 거신 바위주먹',kind:'stoneSpirit'},bossHp:1.55,bossAdds:[12,12],
+      floors:[{melee:60,bomb:10,shot:20,armor:8,elite:2},{melee:60,bomb:10,shot:20,armor:8,elite:2},{melee:33,bomb:8,shot:14,armor:7,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],
+      drop:{normal:{gold:2.2,scroll:.055},elite:{gold:32,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:45,scroll:.5,ash:1},boss:{gold:260,scroll:5,material:3,ash:4}}}
+  };
+  const devices=DATA.HORDE_ROOM_DEVICES={
+    powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
+    cart:{warn:1,travel:1.4,reach:.85,hurt:18},
+    bone:{chance:.5,delay:5,hp:.4},urn:{hits:2,splash:.25},stone:{health:6,bonus:.1,stun:3,radius:3}
+  };
+  for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
+  for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren']}))config[key].floorShapes=shapes;
+  config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
+  Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
+  Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
+  Object.assign(config.den.kinds,{bomb:'venomSlime',chant:'silverWolf'});config.den.shooter='quillboar';
+  config.mine.stripExtras=['shield','chant'];
+  config.crypt.stripExtras=['runner','chant','bomb','giant'];
+  config.cave.roamRoles=['melee','shot','chant','bomb','armor'];
+  config.mine.roamRoles=['melee','shot','shield','bomb','chant','siege'];
+  config.crypt.roamRoles=['melee','shot','runner','bomb','chant','giant'];
+  config.den.roamRoles=['fast','chant','bomb','shot'];
+  DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry'};   // v2.27c 땅별 광역 던전
+  config.steppe_camp.roamRoles=['fast','melee','shot','fast','armor','melee'];
+  config.plateau_quarry.roamRoles=['melee','shot','armor','melee','bomb','shot'];
+  DATA.HORDE_DUNGEONS=config;
+  // Slot and floor eligibility belongs with the authored room data.
+  for(const [id,slots] of Object.entries({R01:[1,2],R02:[1,2,3],R03:[1,2],R04:[1,2],R05:[2],R06:[2,3,4],
+    R07:[2],R08:[3],R09:[3],R10:[3],R11:['fork'],R12:['rest'],R13:[4]})){
+    rooms[id].slots=slots;rooms[id].floors=id==='R12'?[1,2]:id==='R13'?[3]:[1,2,3];
+  }
+  const pools=DATA.FLOOR_SPAWN_POOL_TABLE={cave:[
+    {melee:78,shot:20,armor:5,elite:2,initial:.55,gap:2.5},
+    {melee:77,shot:26,armor:9,elite:3,initial:.50,gap:2.2},
+    {melee:42,shot:18,armor:8,elite:1,initial:.50,gap:2}
+  ]};
+  for(const [key,theme] of Object.entries(themes))pools[key]=theme.floors.map((row,i)=>({...row,initial:pools.cave[i].initial,gap:pools.cave[i].gap}));
+  const traps=DATA.BREAKTHROUGH_TRAP_TABLE={
+    R08:{limit:14,period:3,alarms:3,batch:6,barriers:[6,12,17],hits:3,target:4},
+    R09:{limit:12.5,period:1.5,damage:9,step:2.5,minWidth:2,target:4},
+    R10:{limit:15,period:3,warn:1.5,damage:24,lock:.3,chunk:3,sections:5,barrels:[6,12],hits:2,splash:.45,radius:3,target:2}
+  };
+  DATA.DUNGEON_DROP_GRADE_TABLE={caveBoss:[.30,.58,.12],riskBoss:[0,.75,.25],forkForged:[0,.85,.15],forkRadiant:[0,.65,.35],forkHalf:[.30,.16,.04],forkElite:[.20,.08,.02],wideChest:[.12,.12,.04]};
+  for(const [dungeon,cfg] of Object.entries(themes)){
+    for(const source of ['riskBoss','forkForged','forkRadiant']){
+      const [rough,forged,radiant]=DATA.DUNGEON_DROP_GRADE_TABLE[source];
+      DATA.DUNGEON_DROP_GRADE_TABLE[dungeon+'.'+source]=[rough,forged-cfg.gradeShift,radiant+cfg.gradeShift];
+    }
+  }
+  function shuffle(list,rng){
+    const copy=list.slice();
+    for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
+    return copy;
+  }
+  function weighted(list,rng){
+    let n=rng()*list.reduce((sum,id)=>sum+rooms[id].weight,0);
+    return list.find(id=>(n-=rooms[id].weight)<0)||list.at(-1);
+  }
+  function assemble(dungeon,seed){
+    const cfg=config[dungeon],rng=GameRandom.randomFor(dungeon+':'+(seed>>>0));
+    // Reject whole candidates so every combination of the two doors remains legal.
+    const fireOffer=rng()<cfg.thirdFireOffer;
+    for(;;){
+      const floors=[],used={},seen=new Set(),taken=[];
+      for(let f=1;f<=cfg.budget.length;f++){
+        const first=weighted(Object.keys(rooms).filter(id=>rooms[id].slots.includes(1) && id!==floors.at(-1)?.first && (used[id]||0)<cfg.normalCap),rng);
+        if(!first) break;
+        used[first]=(used[first]||0)+1;
+        const eligible=Object.keys(pairs).filter(k=>!seen.has(k) && pairs[k][0].includes(f) &&
+          (f!==3 || pairs[k].slice(1).some(d=>d.id==='R05')===fireOffer) &&
+          pairs[k].slice(1).every(d=>d.id!==first && (used[d.id]||0)<cfg.normalCap));
+        if(!eligible.length) break;
+        const pair=shuffle(eligible,rng)[0],doors=pairs[pair].slice(1);seen.add(pair);
+        for(const id of new Set(doors.map(d=>d.id))) if(id<='R04') used[id]=(used[id]||0)+1;
+        const options=[f===3?'R06':'R02',...Object.keys(traps).filter(id=>taken.length<cfg.trapCap && !taken.includes(id))]
+          .filter(id=>!doors.some(d=>d.id===id) && (used[id]||0)<cfg.normalCap);
+        if(!options.length) break;
+        const third=weighted(options,rng),last=f===3?'R13':'R06';
+        if(traps[third]) taken.push(third);else used[third]=(used[third]||0)+1;
+        const delta=doors.map(d=>cfg.budget[f-1]-rooms[first].count-d.count-rooms[third].count-rooms[last].count);
+        const adjust=n=>Math.abs(n)>cfg.tolerance?Math.round(n/2):0,common=Math.max(-rooms[first].count+rooms[first].initial,Math.min(...delta.map(adjust)));
+        const details=Array.from({length:6},()=>({holes:shuffle([0,1,2,3,4,5],rng).slice(0,3+Math.floor(rng()*2)),preset:Math.floor(rng()*2)}));
+        floors.push({first,pair,third,last,firstCount:rooms[first].count+common,thirdCounts:delta.map(n=>rooms[third].count+(themes[dungeon]?n:2*adjust(n))-common),details});
+      }
+      if(floors.length===cfg.budget.length) return floors;
+    }
+  }
+  function layout(c){
+    const cfg=config[c.dungeon],f=c.plan[c.floor-1],center=cfg.center;
+    const ids=[f.first,'R11',null,f.third,f.last,...(c.floor<3?['R12']:[])];
+    const lanes=[center-cfg.lane,center+cfg.lane];
+    const depth=id=>id?rooms[id].length:13;
+    let bottom=ids.reduce((n,id)=>n+depth(id),3);
+    // Long strip presets have unused margins. Crop only blank rows and columns.
+    const originalWidth=Math.ceil(center*2),trim=Math.max(0,bottom+2+23-96);
+    bottom-=Math.min(2,trim);
+    const height=bottom+2-Math.max(0,trim-2),width=Math.min(originalWidth,96-height),tiles=Array.from({length:height},()=>Array(width));
+    const sections=ids.map((id,i)=>{
+      const length=depth(id),top=bottom-length;
+      const s={...f.details[i],id,room:i,top,bottom,center,x:center-4.5,end:top,kind:id==='R11'?'fork':id==='R12'?'rest':id==='R13'?'boss':'pack',
+        count:i===0?f.firstCount:rooms[id]?.count||0};
+      for(let y=top;y<bottom;y++) for(let x=0;x<width;x++){
+        const dx=Math.abs(x+.5-center),z=bottom-y-.5;
+        let open=id?dx<rooms[id].width/2+.01:lanes.some(cx=>Math.abs(x+.5-cx)<4);
+        if(id==='R04' && z>3 && z<length-2) open=dx<=1;
+        if(id==='R02' && [4,8].includes(Math.floor(z)) && x===Math.floor(center)+(s.preset?1:-1)) open=false;
+        if(id==='R08' && [5,11].includes(Math.floor(z)) && x===Math.floor(center)-1) open=false;
+        if(id==='R10') open=z>length-5?dx<=3:x>=Math.floor(center)-1 && x<Math.floor(center)+3;
+        if(i===2){
+          const side=Number(x+.5>center),choice=pairs[f.pair][side+1],offset=Math.abs(x+.5-lanes[side]);
+          if(choice.id==='R04' && z>2 && z<length-3) open=offset<=1;
+          if(choice.id==='R02' && [4,8].includes(Math.floor(z)) && x===Math.floor(lanes[side])+(s.preset?1:-1)) open=false;
+          if(z>length-3)open=dx<=cfg.lane+2;
+        }
+        if(open) tiles[y][x]='tfloor';
+      }
+      encircle(s);bottom=top;return s;
+    });
+    return {shape:'strip',freeRoam:false,bossGate:null,sections,tiles,width,height,entry:[center,sections[0].bottom-.5],stairs:[center,bottom+.5],lanes,maze:true};
+  }
+  function reset(w,c,skip){
+    const shape=c.forceShape || config[c.dungeon].floorShapes[c.floor-1];
+    c.map=shape==='strip'?layout(c):CaveGround.layout(c,shape);
+    if(!c.map.freeRoam)distribute(c,true);
+    c.section=skip && !c.map.freeRoam?c.map.sections.length-1:0;
+    Object.assign(c,{phase:'entry',pending:[],marks:[],fight:null,brazier:null,objects:[],lit:false,burst:null,carts:[],flashes:[]});
+    const s=HordeCave.section(c);
+    for(const a of w.players.filter(a=>a.caveInput)) Object.assign(a,{x:s.center,y:s.bottom-.5});
+    if(c.map.freeRoam)CaveGround.reset(w,c,skip);
+    w.horde.shots=Array.from({length:DATA.HORDE.shot.slots},()=>({phase:null,last:-Infinity}));
+    w.horde.shotTile=(x,y)=>c.map.tiles[y]?.[x]==='tfloor';w.horde.hurt=HordeTrial.hurt;
+  }
+  function open(c,x,y){
+    if(c.map.freeRoam)return c.map.tiles[Math.floor(y)]?.[Math.floor(x)]==='tfloor' && !c.lockedTiles.has(Math.floor(y)*c.map.width+Math.floor(x));
+    const s=HordeCave.section(c);
+    if(!s || c.map.tiles[Math.floor(y)]?.[Math.floor(x)]!=='tfloor' || y>=s.bottom) return false;
+    if(s.kind==='fork' && y<s.top+1) return y>=s.top-config[c.dungeon].threshold-.5 && c.map.lanes.some(cx=>Math.abs(cx-x)<1.4);
+    if(y<s.top-(c.phase==='clear'?1:0)) return false;
+    if(s.door && y>s.top+3 && Math.abs(s.center-x)>=4) return false;
+    if(s.id==='R08' && c.objects.some(o=>o.kind==='bar' && o.hp>0 && y<o.y-.3)) return false;
+    if(s.id==='R09' && c.phase==='fight' && Math.abs(s.center-x)>c.wallWidth/2) return false;
+    return s.id!=='R10' || y<=s.bottom-(c.collapsed||0)*traps.R10.chunk;
+  }
+  function choose(c,side){
+    const plan=c.plan[c.floor-1],d=pairs[plan.pair][side+1],s=c.map.sections[2];
+    Object.assign(s,{door:d,side,id:d.id,count:d.count,center:c.map.lanes[side]});
+    encircle(s);c.choices[c.floor-1]=side;c.map.sections[3].count=plan.thirdCounts[side];distribute(c,false);
+  }
+  function pit(s,n){
+    const length=s.bottom-s.top,offset=Math.min(2.8,(rooms[s.id].width-1)/2);
+    if((s.id==='R03' || s.id==='R07' || s.id==='R02') && n>=4){
+      return {x:s.center,y:n===4?s.top+1.5:s.bottom-1.5};
+    }
+    return {x:s.center+(n%2?offset:-offset),y:s.bottom-(Math.floor(n/2)+1)*length/4};
+  }
+  function encircle(s){
+    // Four-face ambushes always activate a hole on each face. The two lateral
+    // choices still come from the room's seeded preset.
+    if(s.id==='R03' || s.id==='R07'){
+      s.holes=[s.holes.find(n=>n<4 && n%2===0)??0,s.holes.find(n=>n<4 && n%2===1)??1,4,5];
+    }
+  }
+  const roleKeys=['elite','armor','shot'];
+  function required(s,floor){
+    if(s.door)return s.door.units;
+    if(s.id==='R09')return {armor:3,shot:6};
+    if(s.id==='R10')return {armor:5,shot:6};
+    if(s.id==='R06')return {elite:floor===2?2:1};
+    return {};
+  }
+  function flexible(s){return !s.door && !['R09','R10','R13'].includes(s.id);}
+  function roster(c,s,n){
+    if(themes[c.dungeon]){
+      const offset=c.map.sections.slice(0,c.section).reduce((total,room)=>total+room.count,0);
+      const roles=(s.roster||c.floorRoles.slice(offset,offset+n)).slice();
+      // 띠형 지정 병종 수를 지키고 일반 근접 자리 일부에만 새 병종을 배치한다.
+      const extras=config[c.dungeon].stripExtras;
+      if (extras) {
+        let melee=0;
+        for (const [i,role] of roles.entries()) {
+          if (role==='melee' && ++melee%4===0)
+            roles[i]=extras[(c.section+melee/4-1)%extras.length];
+        }
+      }
+      return roles;
+    }
+    const counts=Object.assign({},required(s,c.floor),s.assigned),roles=[];
+    for(const key of ['elite','armor','shot','bomb'])for(let i=0;i<(counts[key]||0) && roles.length<n;i++)roles.push(key);
+    while(roles.length<n)roles.push('melee');
+    if(s.id==='R10')return roles.filter(k=>k!=='shot').concat(roles.filter(k=>k==='shot'));
+    return roles;
+  }
+  // Both sides share the first fight. Reserve the larger fixed demand of the two
+  // doors, then distribute remaining floor roles when a player crosses a sill.
+  function distribute(c,first){
+    const theme=themes[c.dungeon];
+    if(theme){
+      const sections=c.map.sections,plan=c.plan[c.floor-1],last=sections[4],third=sections[3];
+      const preferred=s=>{
+        const units=required(s,c.floor);
+        return {...units,bomb:c.dungeon==='crypt'?0:units.bomb,ghoul:c.dungeon==='crypt'?units.bomb:0};
+      };
+      // Reserve scarce roles before filling rooms from the shuffled deck. Both doors
+      // share the same first pack, and only the chosen branch consumes the reserve.
+      function take(deck,units){
+        const group=[];
+        for(const key of ['elite','armor','shot','bomb','ghoul']){
+          for(let i=0;i<(units[key]||0);i++){
+            const index=deck.indexOf(key);
+            if(index<0)break;
+            group.push(...deck.splice(index,1));
+          }
+        }
+        return group;
+      }
+      if(first){
+        const deck=row=>shuffle(Object.entries(row).flatMap(([role,n])=>Array(n).fill(role)),GameRandom.randomFor(c.dungeon+':'+c.seed+':'+c.floor));
+        c.floorRoles=deck(theme.floors[c.floor-1]);c.guards=deck(theme.guard);
+        const remaining=c.floorRoles.slice(),reserve={};
+        for(const door of pairs[plan.pair].slice(1)){
+          for(const [role,n] of Object.entries(preferred({door})))reserve[role]=Math.max(reserve[role]||0,n||0);
+        }
+        const fixed=take(remaining,preferred(last)).concat(take(remaining,reserve),take(remaining,preferred(third)));
+        remaining.push(...fixed);
+        sections[0].roster=remaining.splice(0,sections[0].count);c.remainingRoles=remaining;
+      }else{
+        const remaining=c.remainingRoles.slice(),door=sections[2];
+        last.roster=take(remaining,preferred(last));
+        door.roster=take(remaining,preferred(door));
+        third.roster=take(remaining,preferred(third));
+        for(const s of [door,third,last])if(s.id!=='R13')s.roster.push(...remaining.splice(0,s.count-s.roster.length));
+      }
+      return;
+    }
+    const pool=pools[c.dungeon][c.floor-1],f=c.plan[c.floor-1],sections=c.map.sections;
+    const third=sections[3],last=sections[4],doors=pairs[f.pair].slice(1);
+    const targets=first?[sections[0]]:[third,last].filter(v=>v.id!=='R13');
+    for(const s of targets)s.assigned={...required(s,c.floor)};
+    for(const key of roleKeys){
+      let need;
+      if(first){
+        const reserved=Math.max(...doors.map(d=>d.units[key]||0))+(required(third,c.floor)[key]||0)+(last.id==='R13'?0:required(last,c.floor)[key]||0);
+        need=Math.max(0,Math.min(pool[key]-reserved,Math.round(pool[key]*sections[0].count/(pool.melee+pool.armor+pool.shot+pool.elite))));
+      }else{
+        need=pool[key]-(sections[0].assigned?.[key]||0)-(sections[2].door.units[key]||0);
+        for(const s of targets)need-=s.assigned[key]||0;
+      }
+      const slots=targets.filter(flexible);
+      for(const [i,s] of slots.entries()){
+        const roomLeft=s.count-Object.values(s.assigned).reduce((a,b)=>a+b,0);
+        const take=Math.max(0,Math.min(roomLeft,Math.round(need/(slots.length-i))));
+        s.assigned[key]=(s.assigned[key]||0)+take;need-=take;
+      }
+    }
+  }
+  function spawn(w,p,n,roles=null,hole=null){
+    const h=w.horde,c=h.cave,s=HordeCave.section(c),cfg=config[c.dungeon];
+    n=Math.min(n,(c.map.cap || 46)-h.active);
+    if(n<=0)return null;
+    for(let i=0;i<n;i++){
+      const role=roles?.shift()||(s.kind==='boss' && cfg.guard?c.guards?.shift():null)||'melee';
+      const elite=role==='elite',armor=role==='armor'||role==='shield'||elite && s.door?.units.heavyElite;
+      HordeTrial.spawn(p,w,1,elite);
+      const m=w.monsters.at(-1),kind=cfg.kinds?.[role] || (elite?cfg.elite:role==='shot'?cfg.shooter:role==='bomb' && DATA.MONSTERS[cfg.bomb]?cfg.bomb:cfg.melee);
+      const d=HordeTrial.grade((kind==='bomber'?DATA.HORDE_BOMBER:HordeTrial.monsterDef(kind))||DATA.DUNGEON_ADD_BASE[kind],cfg.level||DATA.HORDE_CAVE.level,elite,i),u=s.door?.units;
+      const tune=DATA.WORLD_REGIONS.basin.wideHorde.tune;
+      d.hp=Math.max(1,Math.round(d.hp*(elite?tune.eliteHp*DATA.HORDE_CAVE.eliteHp:tune.hp)*cfg.health[c.floor-1]*(armor?cfg.armorHp:1)*(u?.hp||1)*HordeCave.depthHp(c)));
+      if(cfg.twoHealth && HordeTrial.twoEnabled(p))d.hp=Math.round(d.hp*cfg.twoHealth);
+      const origin=c.map.freeRoam && (typeof hole==='object' && hole || s.kind!=='boss' && p);
+      const at=origin?{x:origin.x,y:origin.y}:pit(s,hole==null?s.holes[m.serial%s.holes.length]:s.holes[(hole+i)%s.holes.length]);
+      if(s.id==='R10' && role==='shot') at.y=s.top+2;
+      if(c.map.tiles[Math.floor(at.y)]?.[Math.floor(at.x)]!=='tfloor' || s.door && Math.abs(at.x-s.center)>=3.5) at.x=s.center;
+      if(s.id==='R08' && role!=='melee')at.x=s.center;
+      Object.assign(m,at,{kind,d,hp:d.hp,max:d.hp,armor,role:role==='shot'?'shooter':role,rangeMove:1,shotReady:w.t,hordeOpen:h.open,prisonMove:true,attackMul:elite?u?.power||1:1});
+      m.baseSpeed=m.roomSpeed=d.hordeSpd||1;
+      if(role==='ghoul')m.baseSpeed=m.roomSpeed=d.spd/DATA.MONSTERS.skelSoldier.spd;
+      if(role==='wraith' && !c.map.freeRoam){
+        const half=Math.min(rooms[s.id].width/2,s.door?3.5:Infinity);
+        m.hordeOpen=(x,y)=>Math.abs(x-s.center)<half && y>=s.top && y<s.bottom;
+      }
+      HordeTrial.index(h,m);
+    }
+    return w.monsters.at(-1);
+  }
+  const object=(s,kind,z,hp)=>({kind,x:s.center,y:s.bottom-z,hp,max:hp});
+  function placeDevices(w,s){
+    const c=w.horde.cave;
+    c.sealed=false;c.carts=[];c.flashes=[];
+    if(!s.count)return;
+    const boss=s.kind==='boss',depth=s.bottom-s.top;
+    function put(kind,dx,z,hp){
+      const o=object(s,kind,z,hp);o.x+=dx;
+      if(!c.map.tiles[Math.floor(o.y)]?.[Math.floor(o.x)])o.x=s.center;
+      c.objects.push(o);return o;
+    }
+    if(c.dungeon==='mine'){
+      const offsets=boss?[[-3,3],[3,3],[-3,depth-3],[3,depth-3]]:[[0,3],[1,depth-3],...(!s.preset?[]:[[-1,depth/2]])];
+      for(const [dx,z] of offsets)put('powder',dx,z,devices.powder.hits);
+      if(c.floor<config.mine.budget.length && s.room===0){const barrel=c.objects[1];put('vein',barrel.x-s.center,depth-2,0).intact=true;}
+    }else if(c.dungeon==='crypt'){
+      if(!boss)put('urn',0,depth-2,devices.urn.hits);
+      if(boss){
+        const hp=Math.round(HordeTrial.grade(DATA.MONSTERS.skelSoldier,DATA.HORDE_CAVE.level,false,0).hp*
+          DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*config.crypt.health[c.floor-1]*devices.stone.health*HordeCave.depthHp(c));   // v2.26h 안티 검토 12: 심층 깊이 체력
+        for(const [dx,z] of [[0,depth-2],[-3,depth/2],[3,depth/2]])put('stone',dx,z+(dx?0:1),hp);
+      }
+    }
+  }
+  function leaveBones(w,m){
+    const c=w.horde.cave,boss=HordeCave.section(c).kind==='boss';
+    if(c.sealed || m.boss || m.revived || m.endlessSpawn || !['melee','shooter'].includes(m.role) ||
+       boss && !c.objects.some(o=>o.kind==='stone' && o.hp) || w.rng()>=devices.bone.chance)return;
+    c.objects.push({kind:'bone',x:m.x,y:m.y,hp:1,groupTag:m.groupTag,role:m.role==='shooter'?'shot':'melee',at:w.t+devices.bone.delay});
+  }
+  function checkClear(w,p){
+    const c=w.horde.cave;
+    if(c.map.freeRoam && HordeCave.section(c).kind!=='boss')return;
+    if(c.phase==='fight' && !w.horde.active && !c.pending.length &&
+      !c.objects.some(o=>o.hp && ['goal','chest','bone'].includes(o.kind)))HordeCave.finish(w,p);
+  }
+  function flash(c,w,o,r,color){c.flashes.push({x:o.x,y:o.y,r,color,at:w.t});}
+  function shatter(w,p,o){
+    const c=w.horde.cave;
+    if(o.kind==='powder'){o.at=w.t+devices.powder.fuse;o.actorId=p.id;return;}
+    if(o.kind==='bone'){flash(c,w,o,1,'#c49af5');checkClear(w,p);return;}
+    if(o.kind!=='urn' && o.kind!=='stone')return;
+    if(o.kind==='urn'){
+      c.sealed=true;
+      for(const b of c.objects)if(b.kind==='bone' && b.hp){b.hp=0;flash(c,w,b,1,'#92e8de');}
+    }
+    flash(c,w,o,devices.stone.radius,'#b593f1');
+    for(const m of w.monsters.slice()){
+      if(m.dead)continue;
+      if(o.kind==='urn')HordeTrial.hit(p,w,m,m.max*devices.urn.splash,false,{},null,true);
+      else if(m.boss)m.breakUntil=w.t+devices.stone.stun;
+      else if(Math.hypot(o.x-m.x,o.y-m.y)<=devices.stone.radius)HordeTrial.hit(p,w,m,m.hp+1,false,{},null,true);
+    }
+    checkClear(w,p);
+  }
+  function launchCart(w,axis){
+    const c=w.horde.cave,s=HordeCave.section(c);
+    c.carts.push({axis,x:s.center,y:(s.top+s.bottom)/2,start:w.t,hits:[]});
+  }
+  function deviceTick(w,p,s,alive){
+    const c=w.horde.cave,d=devices.powder,t=devices.cart;
+    c.flashes=c.flashes.filter(f=>w.t-f.at<d.fuse);
+    for(const o of c.objects){
+      if(o.kind==='bone' && o.hp && w.t>=o.at && w.horde.active<(c.map.cap||46)){
+        o.hp=0;const m=spawn(w,p,1,[o.role],c.map.freeRoam?o:null);
+        Object.assign(m,{revived:true,groupTag:o.groupTag,x:o.x,y:o.y,hp:Math.max(1,Math.round(m.max*devices.bone.hp))});
+        HordeTrial.index(w.horde,m);
+      }
+      if(o.kind!=='powder')continue;
+      if(o.reload && w.t>=o.reload){o.hp=o.max;o.reload=0;}
+      if(!o.at || w.t<o.at)continue;
+      o.at=0;if(s.kind==='boss')o.reload=w.t+d.regen;
+      const actor=alive.find(a=>a.id===o.actorId)||p;
+      flash(c,w,o,d.radius,'#73edce');
+      for(const a of alive)if(Math.hypot(a.x-o.x,a.y-o.y)<=d.radius)HordeTrial.hurt(a,w,{nonlethal:true},d.hurt);
+      for(const m of w.monsters.slice())if(!m.dead && Math.hypot(m.x-o.x,m.y-o.y)<=d.radius){
+        m.shieldOff=w.t+d.shield;
+        if(m.boss)m.exposed=w.t+d.broken;
+        else HordeTrial.hit(actor,w,m,m.max*d.splash,false,{},null,true);
+      }
+      const vein=c.objects.find(v=>v.intact && Math.hypot(v.x-o.x,v.y-o.y)<=d.radius);
+      if(vein){
+        vein.intact=false;const b=HordeCave.share(c,actor);
+        b.ash=(b.ash||0)+d.ash[Math.floor(w.rng()*d.ash.length)];
+        if(w.rng()<d.oreChance)b.west=(b.west||0)+1;else b.gold+=d.gold;
+      }
+    }
+    for(const cart of c.carts){
+      const u=(w.t-cart.start-t.warn)/t.travel;
+      if(u<0)continue;
+      const length=s.bottom-s.top,pos=(Math.min(1,u)-.5)*length;
+      for(const a of alive){
+        const dx=a.x-cart.x,dy=a.y-cart.y;
+        if(!cart.hits.includes(a.id) && Math.abs(cart.axis?dx:dy)<=t.reach && Math.abs((cart.axis?dy:dx)-pos)<=t.reach){
+          cart.hits.push(a.id);HordeTrial.hurt(a,w,{nonlethal:true},t.hurt);
+        }
+      }
+    }
+    c.carts=c.carts.filter(cart=>w.t-cart.start<t.warn+t.travel);
+  }
+  function start(w,p,s){
+    const c=w.horde.cave,f=pools[c.dungeon][c.floor-1],t=traps[s.id],r=rooms[s.id];
+    Object.assign(c,{objects:[],start:w.t,wallWidth:r?.width,collapsed:0,pulses:0,brazier:null,lit:false,pending:[],phase:'fight'});
+    if(themes[c.dungeon]) placeDevices(w,s);
+    if(s.kind==='rest' || s.kind==='boss') return false;
+    if(s.kind==='fork'){c.phase='choose';return true;}
+    if(s.id==='R05') c.brazier={x:s.center,y:(s.top+s.bottom)/2};
+    if(s.door?.loot.haste) c.objects.push(object(s,'haste',4,1));
+    const roles=roster(c,s,s.count),count=t?Math.min(s.count,r.initial):Math.min(s.count,Math.round(r.count*f.initial));
+    if(s.id==='R07'){
+      const chests=s.door.loot.chests||1;
+      for(let i=0;i<chests;i++){
+        const chest=object(s,'chest',4+i*4,1);
+        if(themes[c.dungeon] && chests===2 && i===0) chest.roles=roles.splice(0,Math.floor(roles.length/2));
+        else if(chests===2 && i===0){
+          chest.roles=[...Array(4).fill('bomb'),...Array(8).fill('melee')];
+          for(const role of chest.roles)roles.splice(roles.indexOf(role),1);
+        }else chest.roles=roles.splice(0);
+        c.objects.push(chest);
+      }
+      return true;
+    }
+    if(t){
+      for(const z of t.barriers||[]) c.objects.push(object(s,'bar',z,t.hits));
+      for(const z of t.barrels||[]) c.objects.push(object(s,'barrel',z,t.hits));
+      const hp=s.id==='R09'?Math.round(HordeTrial.grade(DATA.MONSTERS[config[c.dungeon].melee],DATA.HORDE_CAVE.level,false,0).hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*t.target*HordeCave.depthHp(c)):t.target;
+      c.objects.push(object(s,'goal',r.length-1,hp));
+    }
+    spawn(w,p,count,roles);
+    for(let i=0;i<r.waves && roles.length;i++){
+      const baseWave=Math.floor((r.count-count)/r.waves);
+      const batch=roles.splice(0,i===r.waves-1?roles.length:Math.min(roles.length,baseWave));
+      c.pending.push({roles:batch,n:batch.length,at:w.t+(i+1)*f.gap,hole:i});
+    }
+    return true;
+  }
+  function loot(w,p,s){
+    const c=w.horde.cave,b=HordeCave.share(c,p),l=s.door?.loot;
+    if(!l) return;
+    for(const k of ['gold','east','ash']) if(l[k]){const key=k==='east'?config[c.dungeon].material||k:k;b[key]=(b[key]||0)+l[k];}
+    for(let i=0;i<(l.scroll||0);i++) b[w.rng()<.5?'weapon':'armor']++;
+    if(l.gear) KnightGear.award(p,w,l.gear,p,c.marks);
+    if(s.door.danger!=='none') c.riskDoorCount++;
+  }
+  // With hazards on both doors, the higher potion estimate is the risk route.
+  const riskSide=id=>id==='P03'||id==='P06'?1:0;
+  function nearDevice(w,p){
+    const c=w.horde.cave,r=p.fieldWeapon===1?2.8:1.9;
+    return (c.phase==='fight' || (c.map.shape==='maze' || CaveGround.isWide(c.map.shape)) && c.phase==='clear') && (c.objects.some(o=>o.hp && Math.hypot(p.x-o.x,p.y-o.y)<=r) ||
+      c.brazier && !c.lit && Math.hypot(p.x-c.brazier.x,p.y-c.brazier.y)<=DATA.HORDE_CAVE.igniteRange);
+  }
+  function strike(w,p){
+    const c=w.horde.cave,s=HordeCave.section(c);
+    if(c.phase!=='fight' && !((c.map.shape==='maze' || CaveGround.isWide(c.map.shape)) && c.phase==='clear')) return;
+    const range=p.fieldWeapon===1?2.8:1.9;
+    for(const o of c.objects){
+      if(o.hp<=0 || Math.hypot(p.x-o.x,p.y-o.y)>range) continue;
+      if(o.kind==='goal' && s.id==='R08' && c.objects.some(b=>b.kind==='bar' && b.hp)) continue;
+      const damage=['stone','broodNest'].includes(o.kind)?Math.max(1,p.atk):o.kind==='goal' && s.id==='R09'?Math.max(1,p.atk):1;
+      o.hp=Math.max(0,o.hp-damage);
+      if(o.hp>0) continue;
+      if(c.map.freeRoam)CaveGround.breakObject(w,p,o);
+      if(themes[c.dungeon])shatter(w,p,o);
+      if(o.kind==='haste') p.caveInput.hasteUntil=w.t+config[c.dungeon].hasteTime;
+      if(o.kind==='chest'){
+        spawn(w,p,o.roles.length,o.roles);
+        if(s.door.loot.chests) KnightGear.award(p,w,'chest',o,c.marks);
+      }
+      if(o.kind==='barrel'){
+        for(const m of w.monsters.slice()) if(!m.dead && Math.hypot(o.x-m.x,o.y-m.y)<=traps.R10.radius) HordeTrial.hit(p,w,m,m.max*traps.R10.splash,false,{},null,true);
+      }
+      if(o.kind==='goal'){
+        if(c.dungeon==='crypt'){c.sealed=true;for(const b of c.objects)if(b.kind==='bone')b.hp=0;}
+        for(const wave of c.pending) spawn(w,p,wave.n,wave.roles,wave.hole);
+        c.pending=[];const count=w.horde.active;
+        for(const m of w.monsters.slice()) if(!m.dead) HordeTrial.hit(p,w,m,m.hp+1,false,{},null,true);
+        if(themes[c.dungeon]){
+          const b=HordeCave.share(c,p);b.ash=(b.ash||0)+devices.powder.ash[Math.floor(w.rng()*devices.powder.ash.length)];
+          KnightGear.award(p,w,'trap',o,c.marks);
+        }
+        c.burst={x:o.x,y:o.y,count,at:w.t};c.wallWidth=rooms[s.id].width;
+        HordeCave.finish(w,p);c.marks=[];
+      }
+    }
+  }
+  function pressure(w,p,s,alive){
+    const c=w.horde.cave,t=traps[s.id],age=w.t-c.start;
+    const cfg=config[c.dungeon];
+    for(const m of w.monsters)if(!m.dead && m.role==='bomb' && !m.d.volatile){
+      if(m.igniteAt && w.t>=m.igniteAt){
+        for(const a of alive)if(Math.hypot(a.x-m.x,a.y-m.y)<cfg.blastRadius)HordeTrial.hurt(a,w,m,cfg.blastDamage);
+        m.igniteAt=0;m.bombReady=w.t+cfg.bombCooldown;
+      }else if(!m.igniteAt && !(m.bombReady>w.t) && alive.some(a=>Math.hypot(a.x-m.x,a.y-m.y)<cfg.blastRadius)){
+        m.igniteAt=w.t+cfg.bombWind;
+      }
+    }
+    if(!t) return;
+    if(s.id==='R08' && c.pulses<t.alarms && age>=t.limit+c.pulses*t.period){
+      for(let i=0;i<t.batch && w.horde.active<46;i++)spawn(w,p,1).alarm=true;
+      c.pulses++;
+    }
+    if(s.id==='R09'){
+      c.wallWidth=Math.max(t.minWidth,rooms[s.id].width-2*Math.floor(age/t.step));
+      for(const a of [...alive,...w.monsters.filter(m=>!m.dead)]){
+        a.x=Math.max(s.center-c.wallWidth/2+.1,Math.min(s.center+c.wallWidth/2-.1,a.x));
+        if(a.serial) HordeTrial.index(w.horde,a);
+      }
+      if(age>=t.limit+c.pulses*t.period){for(const a of alive) HordeTrial.hurt(a,w,{},t.damage);c.pulses++;}
+    }
+    if(s.id==='R10' && c.collapsed<t.sections && age>=(c.collapsed+1)*t.period){
+      const edge=s.bottom-++c.collapsed*t.chunk;
+      for(const a of alive) if(a.y>=edge){a.y=edge-.5;a.lockT=t.lock;HordeTrial.hurt(a,w,{},t.damage);}
+      for(const m of w.monsters.slice()) if(!m.dead && m.y>=edge){
+        m.y=edge-.5;HordeTrial.index(w.horde,m);HordeTrial.hit(p,w,m,m.max*.5,false,{},null,true);
+      }
+    }
+  }
+  function tick(w,p,dt,api,alive){
+    const c=w.horde.cave,s=HordeCave.section(c);
+    if(c.map.freeRoam)return CaveGround.tick(w,p,dt,api,alive);
+    if(c.phase==='entry' && alive.some(a=>a.y<s.bottom-.8)) HordeCave.begin(w,p,api);
+    if(c.phase==='choose'){
+      const a=alive.find(a=>a.y<=s.top-config[c.dungeon].threshold);
+      if(!a) return;
+      choose(c,Number(a.x>config[c.dungeon].center));
+    }else if(c.phase==='clear'){
+      if(c.dungeon==='mine' && c.objects.some(o=>o.kind==='powder' && o.at))deviceTick(w,p,s,alive);
+      if(s.kind==='boss' && (w.activeInstance ? p.y<s.top+1 : alive.some(a=>a.y<s.top+1))) return 'exit';
+      if(!alive.some(a=>a.y<s.top)) return;
+    }else if(c.phase==='fight'){
+      while(c.pending.length && c.pending[0].at<=w.t){
+        const wave=c.pending.shift();spawn(w,p,wave.n,wave.roles,wave.hole);
+      }
+      if(themes[c.dungeon]) deviceTick(w,p,s,alive);
+      pressure(w,p,s,alive);
+      if(c.fight) HordeCave.bossTick(w,alive,dt);
+      return;
+    }else return;
+    c.section++;
+    const next=HordeCave.section(c);
+    for(const a of alive){a.x=next.center;a.y=next.bottom-.6;a.focusId=a.destination=null;}
+    HordeCave.begin(w,p,api);
+  }
+  // v2.27a 보스 정의: 던전 설정에 bossDef가 있으면 그것(바깥 땅 새 던전), 없으면 DUNGEON 정의(boss 키 또는 던전 키).
+  function bossOf(c){
+    const cfg=config[c.dungeon]||{},base=DUNGEON.definitions[cfg.bossDef?.from||c.dungeon]?.boss||DUNGEON.definitions[cfg.boss]?.boss;
+    return cfg.bossDef?{...base,...cfg.bossDef}:base;
+  }
+  return {bossOf,pressure,deviceTick,leaveBones,launchCart,checkClear,assemble,layout,open,reset,choose,start,tick,spawn,loot,nearDevice,strike,riskSide,rooms,pairs,traps,config,pit};
+})();
+
+// Free-roaming floors share the strip's combat, devices, loot and boss routines.
+window.CaveGround=(()=>{
+  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64};
+  const WIDE=DATA.WIDE_CAVE={wakeRadius:14,sleepRadius:24,sleepIdleSec:5,sleepEvery:1,spawnStep:12,compactEvery:5,corpseKeepSec:1.5,goalRatio:.75,
+    score:{normal:1,elite:5,node:18,chestBonus:6},node:{hits:4,splash:.55,radius:3.5,gold:30,ash:[2,3],material:.5},chest:{hits:3,red:10,ash:2,scroll:.6,guards:6}};
+  const point=(x,y)=>({x:x+.5,y:y+.5});
+  function rect(m,x,y,width,height,tile='tfloor'){
+    for(let row=y;row<y+height;row++)m.tiles[row].fill(tile,x,x+width);
+  }
+  function room(m,at,size){rect(m,Math.floor(at.x)-(size>>1),Math.floor(at.y)-(size>>1),size,size);}
+  // 두 점 사이 복도(폭 wide). 축이 다르면 한 번 꺾는 L자(v2.27b 광역 대각 이웃용). 축이 같으면 예전과 같은 칸.
+  function passage(m,a,b,wide=4){
+    const ax=Math.floor(a.x),ay=Math.floor(a.y),bx=Math.floor(b.x),by=Math.floor(b.y),h=wide>>1;
+    if(ax!==bx)rect(m,Math.min(ax,bx),ay-h+1,Math.abs(ax-bx)+1,wide);
+    if(ay!==by)rect(m,bx-h+1,Math.min(ay,by),wide,Math.abs(ay-by)+1);
+  }
+  function maze(m,c){
+    const n=c.floor===2?4:3,rand=GameRandom.randomFor('hordeMaze:'+c.dungeon+':'+c.seed+':'+c.floor);
+    let plan;
+    for(let i=0;i<8 && !plan;i++){
+      const v=DUNGEON.treePlan(n,DUNGEON.styles[c.dungeon],true,rand);
+      if(v && (c.floor!==3 || v.end!==4))plan=v;
+    }
+    if(!plan){
+      const links=Array.from({length:n*n},()=>[]);
+      for(let i=1;i<n*n;i++){
+        const prev=i%n?i-1:i-n;links[i].push(prev);links[prev].push(i);
+      }
+      const start=n-1,end=n*n-1,{parent}=DUNGEON.graphSearch(links,start),path=[];
+      for(let i=end;i!==-1;i=parent[i])path.unshift(i);
+      plan={links,start,end,path};
+    }
+    const {links,start,end,path}=plan;
+    const points=links.map((_,i)=>{
+      let x=i%n,y=Math.floor(i/n);
+      if(c.floor===3){
+        if(end>=6)y=2-y;
+        else if(end>=3){[x,y]=[y,end%3===0?x:2-x];}
+        return point(9+x*13,20+y*12);
+      }
+      const span=n===4?11:12;
+      return point(7+x*span,7+y*span);
+    });
+    const halls=[path[Math.floor(path.length/3)],path[Math.floor(path.length*2/3)]];
+    const treasure=links.findIndex((ns,i)=>ns.length===1 && i!==start && i!==end);
+    links.forEach((ns,i)=>{
+      room(m,points[i],halls.includes(i)?11:i===end || i===treasure?9:7);
+      for(const j of ns)if(i<j)passage(m,points[i],points[j]);
+    });
+    m.entry=points[start];m.exit=points[end];m.requiredHalls=halls.map(i=>points[i]);
+    m.treasure=points[treasure];m.groups=points.filter((_,i)=>!halls.includes(i) && i!==treasure && i!==start).slice(0,4);
+    const a=points[path[0]],b=points[path[1]],dx=Math.sign(b.x-a.x),dy=Math.sign(b.y-a.y);
+    m.trigger={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    m.ambushPockets=[-1,1].map(sign=>{
+      const at=point(Math.floor(m.trigger.x)+sign*(2*dx+2*dy),Math.floor(m.trigger.y)+sign*(2*dy+2*dx));
+      room(m,at,3);return at;
+    });
+  }
+  function plaza(m,c){
+    const cy=c.floor===3?29:17;
+    m.center=point(18,cy);m.entry=point(18,cy+17);m.exit=point(18,cy-14);
+    rect(m,12,cy+13,12,6);rect(m,16,cy+10,5,4);if(c.floor===3)rect(m,17,cy-15,4,5);else rect(m,14,cy-16,8,6);
+    for(let j=0;j<24;j++){
+      const cut=Math.max(0,4-j,j-19);rect(m,6+cut,cy-12+j,24-cut*2,1);
+    }
+    m.pillars=[];
+    for(const dx of [-5,4])for(const dy of [-5,4]){
+      rect(m,18+dx,cy+dy,2,2,'wall');m.pillars.push(point(18+dx,cy+dy));
+    }
+    m.arches=[];
+    for(const x of [4,30])for(const dy of [-7,0,7]){
+      rect(m,x,cy+dy-1,2,3);m.arches.push(point(x,cy+dy));
+    }
+    if(c.dungeon==='crypt')for(const dx of [-6,6]){
+      rect(m,17+dx,cy-14,3,2);m.arches.push(point(18+dx,cy-13));
+    }
+  }
+  function nest(m,c){
+    const y=c.floor===3?31:22;
+    m.center=point(22,y);m.entry=point(22,y+6);m.exit=m.center;
+    for(let j=0;j<16;j++){
+      const cut=Math.max(0,3-j,j-12);
+      rect(m,14+cut,y-8+j,16-2*cut,1);
+    }
+    m.nests=[point(4,y),point(39,y),point(22,c.floor===3?20:y-18)];
+    if(c.floor!==1)m.nests.push(point(26,y+(c.floor===3?15:17)));
+    for(const at of m.nests){
+      const start=at.y>y+8?{x:at.x,y:m.center.y}:m.center;
+      passage(m,start,at);room(m,at,9);
+    }
+    if(c.floor===3)m.exit=point(22,c.floor===3?20:y-17);
+  }
+  // v2.27b 광역(D2) 지형 두 가지. 76~84칸 넓은 순환 맵이라 되돌아가는 막다른 길이 없다.
+  //   warren: 5×5 방을 신장 트리 + 바깥 고리 + 가로지름길로 잇는다. 입구 남쪽 가운데(22), 출구 북쪽 가운데(2).
+  //   expanse: 가운데 팔각 대광장 + 바깥 8방위 방 고리 + 네 갈래 대로.
+  const isWide=s=>s==='warren'||s==='expanse';
+  function wideRand(kind,c){return GameRandom.randomFor(kind+':'+c.dungeon+':'+c.seed+':'+HordeCave.depthOf(c));}
+  function warren(m,c){
+    const n=5,boss=c.floor===3,y0=boss?20:10,rand=wideRand('hordeWarren',c);
+    const points=Array.from({length:n*n},(_,i)=>point(10+(i%n)*14,y0+Math.floor(i/n)*14));
+    const links=points.map(()=>new Set()),start=22,end=2;
+    const nb=i=>[i%n?i-1:-1,i%n<n-1?i+1:-1,i-n,i+n].filter(j=>j>=0 && j<n*n);
+    const join=(i,j)=>{links[i].add(j);links[j].add(i);};
+    // 1) 무작위 DFS 신장 트리: 모든 방이 이어진다.
+    const seen=new Set([start]),stack=[start];
+    while(stack.length){
+      const at=stack.at(-1),next=nb(at).filter(j=>!seen.has(j));
+      if(!next.length){stack.pop();continue;}
+      const j=next[Math.floor(rand()*next.length)];join(at,j);seen.add(j);stack.push(j);
+    }
+    // 2) 바깥 고리 3) 안쪽 가로지름길
+    const rim=[0,1,2,3,4,9,14,19,24,23,22,21,20,15,10,5];
+    rim.forEach((i,k)=>{const j=rim[(k+1)%rim.length];if(rand()<.80)join(i,j);});
+    for(let i=0;i<n*n;i++)for(const j of nb(i))if(i<j && !links[i].has(j) && rand()<.42)join(i,j);
+    // 특수 방: 보물방(연결 적은 구석 2곳), 기물방(대각 요충지), 군락
+    const order=points.map((_,i)=>i).filter(i=>i!==start && i!==end && i!==12);
+    const treasures=order.slice().sort((a,b)=>links[a].size-links[b].size || hashI(a,c)-hashI(b,c)).slice(0,2);
+    const spots=[6,8,12,16,18].filter(i=>!treasures.includes(i)).slice(0,boss?4:3);
+    const pool=order.filter(i=>!treasures.includes(i));
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    const groups=[12,...pool].slice(0,12+Math.floor(rand()*3));
+    points.forEach((at,i)=>{
+      room(m,at,i===12?13:spots.includes(i)?11:treasures.includes(i)?9:(i*7+c.seed)%2?11:9);
+      for(const j of links[i])if(i<j)passage(m,at,points[j]);
+    });
+    m.entry=points[start];m.exit=points[end];m.center=points[12];
+    m.treasures=treasures.map(i=>points[i]);m.deviceSpots=spots.map(i=>points[i]);
+    m.wideGroups=groups.map(i=>({...points[i],big:i===12}));
+  }
+  function expanse(m,c){
+    const boss=c.floor===3,cx=40,cy=boss?46:40,rand=wideRand('hordeExpanse',c);
+    m.center=point(cx,cy);
+    for(let j=-11;j<=10;j++){const cut=Math.max(0,-7-j,j-6);rect(m,cx-11+cut,cy+j,22-cut*2,1);}
+    m.pillars=[];
+    for(const dx of [-5,4])for(const dy of [-5,4]){rect(m,cx+dx,cy+dy,2,2,'wall');m.pillars.push(point(cx+dx,cy+dy));}
+    const ring=[[40,cy-24],[62,cy-18],[66,cy],[62,cy+18],[40,cy+25],[18,cy+18],[14,cy],[18,cy-18]].map(([x,y])=>point(x,y));
+    ring.forEach((at,i)=>room(m,at,i%2?11:13));
+    ring.forEach((at,i)=>passage(m,at,ring[(i+1)%8]));
+    for(const i of [0,2,4,6])passage(m,m.center,ring[i],5);
+    const mids=[[-13,-11],[13,-11],[13,11],[-13,11]].map(([dx,dy])=>point(cx+dx,cy+dy));
+    mids.forEach((at,i)=>{room(m,at,9);passage(m,at,m.center);passage(m,at,ring[[7,1,3,5][i]]);});
+    const diag=[1,3,5,7];
+    for(let i=diag.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[diag[i],diag[j]]=[diag[j],diag[i]];}
+    const treasures=diag.slice(0,2),spots=[...diag.slice(2),rand()<.5?2:6];
+    if(boss)spots.push(spots.at(-1)===2?6:2);
+    m.entry=ring[4];m.exit=ring[0];
+    m.treasures=treasures.map(i=>ring[i]);m.deviceSpots=spots.map(i=>ring[i]);
+    const roomsLeft=[0,1,2,3,5,6,7].filter(i=>!treasures.includes(i)).map(i=>ring[i]);
+    const halfway=[0,2,4,6].map(i=>({x:(m.center.x+ring[i].x)/2,y:(m.center.y+ring[i].y)/2}));
+    m.wideGroups=[{...m.center,big:true},...roomsLeft,...mids,...halfway].slice(0,12+Math.floor(rand()*2));
+  }
+  const hashI=(i,c)=>((i*2654435761+c.seed)>>>0)%997;
+  function layout(c,shape){
+    const boss=c.floor===3;
+    const [width,height]=shape==='warren'?[76,boss?84:76]:shape==='expanse'?[80,boss?84:80]:shape==='maze'?(boss?[46,50]:c.floor===2?[48,48]:[42,42]):
+      shape==='plaza'?[36,boss?52:38]:boss?[44,52]:[44,44];
+    const m={width,height,shape,cap:caps[shape],freeRoam:true,maze:true,bossGate:null,
+      tiles:Array.from({length:height},()=>Array(width).fill('wall'))};
+    ({maze,plaza,nest,warren,expanse})[shape](m,c);
+    m.sections=[{kind:'pack',room:0,top:0,bottom:height,center:m.entry.x}];
+    if(boss){
+      const x=Math.floor(m.exit.x),bottom=14;
+      rect(m,x-1,bottom,4,Math.floor(m.exit.y)-bottom+1);
+      const depth=13;
+      rect(m,x-6,bottom-depth,13,depth);m.bossGate=point(x,bottom);
+      m.sections.push({id:'R13',kind:'boss',room:1,count:21,top:bottom-depth,bottom,center:x+.5,holes:[0,1,2,3],preset:0});
+      m.exit=point(x,bottom-depth+1);
+    }
+    m.stairs=[m.exit.x,m.exit.y];m.entry=[m.entry.x,m.entry.y];return m;
+  }
+  function gate(c,closed){
+    const m=c.map;c.lockedTiles.clear();
+    c.walkFields?.clear();
+    if(!closed)return;
+    const g=m.bossGate || m.exit,idx=Math.floor(g.y)*m.width+Math.floor(g.x);
+    if(m.bossGate)for(let dx=-1;dx<=2;dx++)c.lockedTiles.add(idx+dx);
+    else c.lockedTiles.add(idx);
+  }
+  function reset(w,c,skip){
+    const m=c.map;c.lockedTiles=new Set();gate(c,true);
+    c.spawned=0;c.walkFields=new Map();c.sealed=false;c.start=w.t;c.hallsDone=0;c.guards=[];c.warnings=[];c.groups=[];c.reinforceAt=w.t;
+    const put=(kind,at,hp)=>{const o={kind,...at,hp,max:hp};c.objects.push(o);return o;};
+    if(m.shape==='maze'){
+      c.groups=m.groups.map((at,i)=>({...at,left:c.floor===3?4:10,id:'pack'+i}));
+      m.requiredHalls.forEach((at,i)=>c.groups.push({...at,left:26,id:'hall'+i,hall:true}));
+      put('mazeChest',m.treasure,2).prize=w.rng()<.5?(w.rng()<.5?'weapon':'armor'):'material';c.ambushed=false;
+      if(c.dungeon==='crypt')put('urn',m.requiredHalls[0],2);
+    }else if(isWide(m.shape)){
+      // v2.27b 광역: 군락은 숫자 기록만(몹 0마리). 다가가면 깨우고, 멀어지면 다시 재운다.
+      const cfg=CaveRooms.config[c.dungeon],rand=wideRand('widePack',c),total=cfg.wideBudget?.[HordeCave.depthOf(c)-1]||264;
+      const spots=m.wideGroups,weights=spots.map(g=>g.big?1.5:1),sum=weights.reduce((a,b)=>a+b,0);
+      const counts=weights.map(wt=>Math.floor(total*wt/sum));
+      for(let i=0;counts.reduce((a,b)=>a+b,0)<total;i++)counts[i%counts.length]++;
+      const roles=cfg.roamRoles;let elites=0,normals=0;
+      c.groups=spots.map((at,i)=>{
+        const list=Array.from({length:counts[i]},(_,k)=>roles[Math.floor(rand()*roles.length)]);
+        if(i%2===0){list[0]='elite';elites++;}
+        normals+=list.length-(list[0]==='elite');
+        return {x:at.x,y:at.y,id:'wg'+i,left:list.length,roles:list,awake:false};
+      });
+      c.groupMap=new Map(c.groups.map(g=>[g.id,g]));
+      for(const at of m.deviceSpots)put('wideNode',at,WIDE.node.hits);
+      for(const at of m.treasures)put('wideChest',at,WIDE.chest.hits);
+      const S=WIDE.score;
+      c.killGauge=0;c.killGoal=Math.max(40,Math.round((normals*S.normal+elites*S.elite+m.deviceSpots.length*S.node)*WIDE.goalRatio));
+      c.sleepCheckAt=w.t+WIDE.sleepEvery;c.compactAt=w.t+WIDE.compactEvery;
+    }else if(m.shape==='nest'){
+      const cfg=CaveRooms.config[c.dungeon],boar=DATA.MONSTERS[CaveRooms.config.den.kinds.armor];
+      const grade=HordeTrial.grade(boar,DATA.HORDE_CAVE.level,false,0);
+      const health=Math.round(grade.hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*cfg.health[c.floor-1]);
+      const hp=Math.round(6*(HordeTrial.twoEnabled(w.players[0]||w.localActor)?Math.round(health*cfg.twoHealth):health)*HordeCave.depthHp(c));
+      for(const at of m.nests)Object.assign(put('broodNest',at,hp),{spawns:0,guards:c.floor===1?6:4,nextAt:w.t+3.5});
+    }else{
+      c.reserve=c.floor===3?60:90;c.archIndex=0;
+      const at=(dx,dy)=>({x:m.center.x+dx,y:m.center.y+dy});
+      if(c.dungeon==='mine'){
+        for(const [dx,dy] of [[0,-4],[-4,0],[4,0]])put('powder',at(dx,dy),2);
+        put('vein',at(0,-6),0).intact=true;
+      }else if(c.dungeon==='crypt'){put('urn',at(-4,0),2);put('urn',at(4,0),2);}
+      else c.brazier=at(0,1);
+    }
+    for(const a of w.players.filter(a=>a.caveInput))[a.x,a.y]=m.entry;
+    if(skip)complete(w,c);
+  }
+  function complete(w,c){
+    c.groups=[];c.warnings=[];c.ambushed=true;
+    for(const o of c.objects)if(o.kind==='broodNest')o.hp=0;
+    if(c.map.shape==='maze')c.hallsDone=2;
+    unlock(w,c);
+  }
+  function unlock(w,c){gate(c,false);c.phase='clear';c.opened=w.t;}
+  // One shared route field per survivor tile, rebuilt after gate changes.
+  function nextStep(c,m,p){
+    const map=c.map,W=map.width,tile=(x,y)=>Math.floor(y)*W+Math.floor(x);
+    const goal=tile(p.x,p.y);
+    let field=c.walkFields.get(p.id);
+    if(field?.goal!==goal){
+      const next=new Int32Array(W*map.height).fill(-1),queue=[goal];
+      next[goal]=goal;
+      for(let i=0;i<queue.length;i++){
+        const at=queue[i];
+        for(const n of [at-1,at+1,at-W,at+W]){
+          if(Math.abs(n%W-at%W)>1)continue;
+          if(next[n]!==-1 || !CaveRooms.open(c,n%W+.5,Math.floor(n/W)+.5))continue;
+          next[n]=at;queue.push(n);
+        }
+      }
+      field={goal,next};c.walkFields.set(p.id,field);
+    }
+    const n=field.next[tile(m.x,m.y)];
+    return n>=0?point(n%W,Math.floor(n/W)):null;
+  }
+  function batch(w,p,at,n,tag,flags={}){
+    const h=w.horde,c=h.cave,m=c.map;
+    const roles=CaveRooms.config[c.dungeon].roamRoles;
+    for(let i=0;i<n && h.active<m.cap;i++){
+      const pos={x:at.x+(w.rng()-.5)*2,y:at.y+(w.rng()-.5)*2};
+      const role=flags.elite && !i?'elite':flags.role || roles[c.spawned%roles.length];
+      c.spawned++;
+      let origin=pos;
+      if(!CaveRooms.open(c,pos.x,pos.y)){
+        origin=CaveRooms.open(c,at.x,at.y)?at:{x:at.x+1,y:at.y};
+      }
+      const mob=CaveRooms.spawn(w,p,1,[role],origin);
+      Object.assign(mob,{groupTag:tag,endlessSpawn:!!flags.endless});
+    }
+  }
+  const near=(alive,at,r)=>alive.some(a=>Math.hypot(a.x-at.x,a.y-at.y)<=r);
+  function breakObject(w,p,o){
+    const c=w.horde.cave,b=HordeCave.share(c,p),region=CaveRooms.config[c.dungeon].material||'east';
+    if(o.kind==='mazeChest'){
+      if(o.prize!=='material')b[o.prize]++;
+      else b[region]=(b[region]||0)+2;
+      p.inv.red+=12;c.groups.push({...o,left:8,id:'guard',awake:true});
+    }else if(o.kind==='wideNode'){
+      // v2.27b 광역 핵심 기물: 둘레 적에게 큰 피해 + 잿가루 + 토벌 점수
+      const N=WIDE.node;b.gold+=N.gold;b.ash=(b.ash||0)+N.ash[Math.floor(w.rng()*N.ash.length)];if(w.rng()<N.material)b[region]=(b[region]||0)+1;
+      c.flashes.push({x:o.x,y:o.y,r:N.radius,color:'#73edce',at:w.t});
+      for(const m of w.monsters.slice())if(!m.dead && !m.boss && Math.hypot(o.x-m.x,o.y-m.y)<=N.radius)HordeTrial.hit(p,w,m,m.max*N.splash,false,{},null,true);
+      addGauge(w,p,WIDE.score.node);
+    }else if(o.kind==='wideChest'){
+      // v2.27b 숨은 보물방 상자: 물약·잿가루·주문서·장비 추첨, 열면 지키던 무리가 덮친다. 둘 다 열면 보스 보상이 오른다(riskDoorCount).
+      const C=WIDE.chest,cfg=CaveRooms.config[c.dungeon];
+      p.inv.red=(p.inv.red||0)+C.red;b.ash=(b.ash||0)+C.ash;if(w.rng()<C.scroll)b[w.rng()<.5?'weapon':'armor']++;
+      c.riskDoorCount=(c.riskDoorCount||0)+1;KnightGear.award(p,w,'wideChest',o,c.marks);
+      const g={x:o.x,y:o.y,id:'wc'+c.riskDoorCount,left:C.guards+1,roles:['elite',...Array.from({length:C.guards},(_,i)=>i%2?'shot':'melee')],awake:true};
+      c.groups.push(g);c.groupMap?.set(g.id,g);
+      if(c.phase==='fight'){c.killGauge=Math.min(c.killGoal,(c.killGauge||0)+WIDE.score.chestBonus);if(c.killGauge>=c.killGoal)unlockWide(w,c,p);}
+    }else if(o.kind==='broodNest'){
+      b.gold+=25;b[region]=(b[region]||0)+1;GAME.caveRelief(w,c.dungeon,{elite:true});
+      c.burst={x:o.x,y:o.y,at:w.t};
+      for(const m of w.monsters.slice())if(!m.dead && Math.hypot(o.x-m.x,o.y-m.y)<=2.5)HordeTrial.hit(p,w,m,m.max*.5,false,{},null,true);
+    }
+  }
+  function tick(w,p,dt,api,alive){
+    const h=w.horde,c=h.cave,m=c.map,s=HordeCave.section(c);
+    CaveRooms.deviceTick(w,p,s,alive);
+    if(s.kind==='boss'){
+      if(c.fight)HordeCave.bossTick(w,alive,dt);
+      if(c.phase==='clear' && (w.activeInstance ? Math.hypot(p.x-m.exit.x,p.y-m.exit.y)<=1.1 : near(alive,m.exit,1.1)))return 'exit';
+      return;
+    }
+    if(c.phase==='rest')return;
+    if(c.phase==='clear'){
+      if(m.bossGate && alive.some(a=>a.y<m.bossGate.y-.5)){
+        // The party crosses together before the sill closes.
+        for(const a of alive){a.x=m.bossGate.x;a.y=m.bossGate.y-2;}
+        delete h.backfires;delete h.quills;w.monsters.splice(0);h.active=h.elites=0;h.grid.clear();h.byId.clear();c.groups=[];c.warnings=[];
+        gate(c,true);c.section=1;c.guards=Object.entries(CaveRooms.config[c.dungeon].guard||{}).flatMap(([role,n])=>Array(n).fill(role));HordeCave.begin(w,p,api);
+      }else if(!m.bossGate && near(alive,m.exit,1.1)){
+        c.phase='rest';
+        if(isWide(m.shape)){c.groups=[];w.monsters.splice(0);h.active=h.elites=0;h.grid.clear();h.byId.clear();}   // 광역: 쉼터 중엔 남은 무리를 치운다
+        for(const a of alive){HordeCave.reward(w,a,'chest',m.exit);HordeCave.share(c,a).cart=api.refill(a,w);}
+      }
+      if(!(m.shape==='maze' || isWide(m.shape)) || c.phase!=='clear')return;
+    }
+    if(c.phase==='entry'){
+      if(m.shape==='plaza' && !alive.some(a=>a.y<m.center.y+12))return;
+      c.phase='fight';c.start=w.t;
+      if(m.shape==='plaza'){
+        for(const a of alive)if(a.y>=m.center.y+12){a.x=m.center.x;a.y=m.center.y+10;}
+        for(let x=16;x<21;x++)c.lockedTiles.add((Math.floor(m.center.y)+12)*m.width+x);
+        for(const at of m.pillars)batch(w,p,{x:at.x+2,y:at.y},3,null,{role:'shot'});
+        batch(w,p,m.center,24);
+        c.reinforceAt=w.t+1.8;
+      }
+      if(m.shape==='nest'){
+        batch(w,p,m.center,20);
+        m.nests.forEach((at,i)=>batch(w,p,at,10,null,{elite:c.floor===2 && !i}));
+      }
+    }
+    CaveRooms.pressure(w,p,s,alive);
+    if(m.shape==='maze'){
+      if(!c.ambushed && near(alive,m.trigger,2)){
+        c.ambushed=true;c.warnings=m.ambushPockets.map(at=>({...at,at:w.t+.55}));
+      }
+      if(c.warnings.length && w.t>=c.warnings[0].at && h.active<=m.cap-16){
+        for(const at of c.warnings)batch(w,p,at,8);c.warnings=[];
+      }
+      for(const g of c.groups){
+        if(!g.awake && near(alive,g,12))g.awake=true;
+        if(!g.awake || !g.left)continue;
+        if(g.hall && g.left<=12 && groupAlive(w,c,g.id))continue;
+        const n=Math.min(g.hall && g.left>12?g.left-12:g.left,m.cap-h.active);
+        batch(w,p,g,n,g.id);g.left-=n;
+      }
+      if(c.phase==='fight')c.hallsDone=c.groups.filter(g=>g.hall && !g.left && !groupAlive(w,c,g.id)).length;
+      if(c.hallsDone===2 && c.phase==='fight')unlock(w,c);
+    }else if(isWide(m.shape)){
+      wideTick(w,p,alive);
+    }else if(m.shape==='plaza'){
+      if(c.warnings.length && w.t>=c.warnings[0].at){
+        for(const at of c.warnings){const n=Math.min(5,c.reserve,m.cap-h.active);batch(w,p,at,n);c.reserve-=n;}
+        c.warnings=[];c.reinforceAt=w.t+1.8;
+      }else if(c.reserve && !c.warnings.length && h.active<=48 && w.t>=c.reinforceAt){
+        c.warnings=Array.from({length:3},()=>({...m.arches[c.archIndex++%m.arches.length],at:w.t+.6}));
+      }
+      if(!c.reserve && !h.active && !c.objects.some(o=>o.kind==='bone' && o.hp))unlock(w,c);
+    }else{
+      const nests=c.objects.filter(o=>o.kind==='broodNest' && o.hp);
+      for(const o of nests)if(o.guards && near(alive,o,9)){
+        const count=Math.min(o.guards,m.cap-h.active);
+        batch(w,p,o,count);o.guards-=count;
+      }
+      for(const o of nests)if(o.nextAt<=w.t && near(alive,o,18) && h.active<60){
+        batch(w,p,o,4,null,{endless:++o.spawns>2});o.nextAt=w.t+4.5;
+        c.flashes.push({...o,at:w.t,r:1,color:'#ffd266'});
+      }
+      if(!nests.length && !h.active && !c.objects.some(o=>o.kind==='bone' && o.hp))unlock(w,c);
+    }
+  }
+  // v2.27b 광역 틱: 깨우기(14칸) · 재우기(24칸, 5초) · 시체 압축 · 안전망
+  function wideTick(w,p,alive){
+    const h=w.horde,c=h.cave,m=c.map;
+    if(c.phase==='fight')for(const g of c.groups)if(!g.awake && g.left && near(alive,g,WIDE.wakeRadius))g.awake=true;
+    let budget=WIDE.spawnStep;
+    for(const g of c.groups){
+      if(!g.awake || !g.left || budget<=0 || h.active>=m.cap)continue;
+      const n=Math.min(g.left,m.cap-h.active,budget);
+      for(let i=0;i<n;i++){
+        const role=g.roles.shift()||'melee',pos={x:g.x+(w.rng()-.5)*5,y:g.y+(w.rng()-.5)*5};
+        const mob=CaveRooms.spawn(w,p,1,[role],CaveRooms.open(c,pos.x,pos.y)?pos:{x:g.x,y:g.y});
+        if(mob)Object.assign(mob,{groupTag:g.id,packRole:role,nearAt:w.t});
+      }
+      g.left-=n;budget-=n;
+    }
+    if(w.t>=c.sleepCheckAt){
+      c.sleepCheckAt=w.t+WIDE.sleepEvery;
+      let slept=0;
+      for(const mob of w.monsters){
+        if(mob.dead || mob.boss || mob.elite || !mob.groupTag || mob.revived || mob.endlessSpawn || mob.hp<mob.max)continue;
+        const g=c.groupMap.get(mob.groupTag);if(!g)continue;
+        if(near(alive,mob,WIDE.sleepRadius)){mob.nearAt=w.t;continue;}
+        if(w.t-(mob.nearAt||0)<WIDE.sleepIdleSec)continue;
+        g.left++;g.roles.push(mob.packRole||'melee');
+        mob.dead=true;HordeTrial.index(h,mob);h.byId.delete(mob.id);h.active--;mob.sleptOut=true;slept++;
+      }
+      if(slept){
+        c.slept=(c.slept||0)+slept;
+        for(const g of c.groups)if(g.awake && g.left && !w.monsters.some(o=>!o.dead && o.groupTag===g.id))g.awake=false;
+        compact(w,c);
+      }
+    }
+    if(w.t>=c.compactAt){c.compactAt=w.t+WIDE.compactEvery;compact(w,c);}
+    if(c.phase==='fight' && !h.active && c.groups.every(g=>!g.left) && !c.objects.some(o=>o.hp>0 && o.kind==='wideNode')){
+      c.killGauge=c.killGoal;unlockWide(w,c,p);
+    }
+  }
+  function compact(w,c){
+    const h=w.horde;let write=0;
+    for(const mob of w.monsters){
+      if(mob.sleptOut || mob.dead && w.t-(mob.fell??w.t)>WIDE.corpseKeepSec){h.byId.delete(mob.id);continue;}
+      w.monsters[write++]=mob;
+    }
+    w.monsters.length=write;
+  }
+  function addGauge(w,p,points){
+    const c=w.horde.cave;
+    if(!c.killGoal || c.phase!=='fight')return;
+    c.killGauge=Math.min(c.killGoal,(c.killGauge||0)+points);
+    if(c.killGauge>=c.killGoal)unlockWide(w,c,p);
+  }
+  function unlockWide(w,c,p){
+    if(c.phase!=='fight')return;
+    unlock(w,c);
+    const g=c.map.bossGate||c.map.exit;
+    c.flashes.push({x:g.x,y:g.y,r:2.5,color:'#73edce',at:w.t});
+    const text='토벌 100%! · '+(c.map.bossGate?'북쪽 보스문이 열렸다':'아래층 계단이 열렸다');
+    for(const a of w.players)if(a.caveInput)a.callout={text,until:w.t+3};
+  }
+  function groupAlive(w,c,id){
+    return w.monsters.some(m=>!m.dead && m.groupTag===id) || c.objects.some(o=>o.kind==='bone' && o.hp && o.groupTag===id);
+  }
+  return {nextStep,layout,reset,tick,breakObject,addGauge,isWide};
+})();
