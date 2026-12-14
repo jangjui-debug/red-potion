@@ -5188,6 +5188,7 @@
   }
   function enterCaveInstance(p,w,options){
     if(p.caveId || p.dead || p.hp<=0 || w.horde)return false;
+    if(!('sealRun' in options)) options={...options,sealRun:KnightGear.takeSeal(p,options.dungeon||'cave',w)};   // v2.29f 안티 검토 5: 방을 실제로 만들 때만 인장
     const seed=options.seed ?? Math.floor(w.rng()*4294967296);
     const inst={
       id:'ci:'+w.nextInstId++, dungeon:options.dungeon || 'cave', land:currentWorld().id, createdAt:w.t,
@@ -5304,7 +5305,6 @@
   // 혼자 보는 화면과 개발용 시험장은 나갈 때 원래 장면을 돌려준다.
   function enterHordeCave(p,w,options={}) {
     if(!KnightGear.supported(p) || options.dungeon && !Object.hasOwn(CaveRooms.config,options.dungeon)) return false;
-    if(!('sealRun' in options)) options={...options,sealRun:KnightGear.takeSeal(p,options.dungeon||w.horde?.cave?.dungeon||'cave',w)};   // v2.29d 토벌 인장: 새 판마다 1장
     if(w.nextCaveSeed!=null){options={...options,seed:options.seed??w.nextCaveSeed};delete w.nextCaveSeed;}
     if(window.SIM_WORKER && !w.horde){
       if(!inUpd)return enterCaveInstance(p,w,options);
@@ -5315,6 +5315,7 @@
       return true;
     }
     if(hordeReturn && !w.horde?.cave){exitHorde();return enterHordeCave(S.world.localActor,S.world,options);}
+    if(!('sealRun' in options)) options={...options,sealRun:KnightGear.takeSeal(p,options.dungeon||w.horde?.cave?.dungeon||'cave',w)};   // v2.29d 토벌 인장: 새 판마다 1장(v2.29f 실제로 판을 여는 곳에서만)
     if(w.horde?.cave){
       const c=w.horde.cave;delete c.forceFloor;c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||c.dungeon;c.shares=Object.create(null);c.kills=0;c.choices=[];c.riskDoorCount=0;c.sealRun=!!options.sealRun;
       c.seed=(options.seed??Math.floor(w.rng()*4294967296))>>>0;
@@ -17447,13 +17448,15 @@
     // v2.29a D3a: 심층 던전은 손으로 들어가도 깬 승강기 다음 층부터
     const siteEnter = key => enterHordeCave(S.p,S.world,{dungeon:key,...(HordeCave.isDeep({dungeon:key}) && {startDepth:(S.p.deepReach?.[key]|0)+1})});
     // v2.29a 늪·설림 옛 입구: 물량 모드면 새 던전(옛 모드·이어하기 중이면 옛 동굴 그대로 — 채석장과 같은 규칙)
+    // v2.29f 안티 검토 1: 물량 모드에선 자동 사냥이 이 입구를 피하지 않으니, 지나가도 옛 동굴로 빨려 들지 않게
+    const passBy = fieldHordeEnabled() && S.p.autoHunt?.on;
     for (const [site,key] of [['sunken','swamp_sunken'],['frostroot','taiga_frostroot']])
-      if (here[site] && nearPoint(here[site].at,.85)) { if (wideOk() && !S.p.dungeons?.[site]?.resume) siteEnter(key); else enterCave(site); return; }
+      if (!passBy && here[site] && nearPoint(here[site].at,.85)) { if (wideOk() && !S.p.dungeons?.[site]?.resume) siteEnter(key); else enterCave(site); return; }
     if (here.smelter && nearPoint(here.smelter.at,.85)) { enterCave('smelter'); return; }
     if (here.wideCamp && nearPoint(here.wideCamp.at,.85) && wideOk()) { enterHordeCave(S.p,S.world,{dungeon:here.wideCamp.dungeon}); return; }
     if (here.dungeonSite && nearPoint(here.dungeonSite.at,.85) && wideOk()) { siteEnter(here.dungeonSite.dungeon); return; }
     if (here.quarry) {
-      if (nearPoint(here.quarry.at,.85)) { if (wideOk() && !S.p.dungeons?.quarry?.resume) enterHordeCave(S.p,S.world,{dungeon:'plateau_quarry'}); else enterCave('quarry'); return; }
+      if (!passBy && nearPoint(here.quarry.at,.85)) { if (wideOk() && !S.p.dungeons?.quarry?.resume) enterHordeCave(S.p,S.world,{dungeon:'plateau_quarry'}); else enterCave('quarry'); return; }
       if (nearPoint(here.links[0].at,.75)) { enterPass(true); return; }
     }
     for (const link of here.links) {
@@ -31630,9 +31633,10 @@
         label(13.8,10.6,61,'연꽃 보급원','#e8c252');
         label(11.7,13.5,61,'장대사공','#58c4b8');
       }
-      if (currentWorld().sunken) label(...currentWorld().sunken.at,28,'수몰된 고대 수문 · 입구','#58c4b8');
+      const newSite = site => fieldHordeEnabled() && HordeTrial.twoEnabled(S.p) && !S.p.dungeons?.[site]?.resume;   // v2.29f 안티 검토 10
+      if (currentWorld().sunken) label(...currentWorld().sunken.at,28,newSite('sunken')?'수몰된 고대 수문 지하도 · 심층 9층':'수몰된 고대 수문 · 입구','#58c4b8');
       if (currentWorld().sunken || currentWorld().frostroot) for (const nest of currentWorld().meadow.nests) label(...nest.at,18,nest.name+' · Lv'+nest.level,'#c9dce8');
-      if (currentWorld().frostroot) label(...currentWorld().frostroot.at,28,'얼어붙은 뿌리 동굴 · 입구','#c9dce8');
+      if (currentWorld().frostroot) label(...currentWorld().frostroot.at,28,newSite('frostroot')?'얼어붙은 세계수 뿌리굴 · 광역 2층':'얼어붙은 뿌리 동굴 · 입구','#c9dce8');
       if (currentWorld().smelter) {
         label(...currentWorld().smelter.at,28,'무쇠 용광로 · 입구','#e8c252');
         for (const nest of currentWorld().meadow.nests) label(...nest.at,18,nest.name+' · Lv'+nest.level,'#e8c252');
@@ -35026,7 +35030,7 @@
     return message;
   }
   function settleBrewFront(front,world,win){
-    if(front && win && !front.sealSettled && world.localActor && KnightGear.supported(world.localActor)){front.sealSettled=true;KnightGear.giveSeal(world.localActor,D.DUNGEON_SEAL.defenseWin,world,'방어 승리');}   // v2.29d
+    if(front && win && !front.sealSettled){front.sealSettled=true;for(const a of world.players||[world.localActor])if(a && !a.dead && !a.caveId && KnightGear.supported(a))KnightGear.giveSeal(a,D.DUNGEON_SEAL.defenseWin,world,'방어 승리');}   // v2.29d · v2.29f 안티 검토 6: 같은 세상 모험가 모두
     if(front && !front.brewSettled && brewTier(world.localActor,world)){
       const countLoss=!win && defenseFront(front,world);
       const stock=world.depot,before=stock.red+stock.orange;

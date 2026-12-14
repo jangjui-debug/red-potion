@@ -5126,7 +5126,8 @@ window.UI = (() => {
   function fmtCandidateRange(p, c) {
     const sign = c.key === 'reduce' ? '−' : '+';
     const unit = gearOptUnit(c.key);
-    const span = c.low === c.high ? `${sign}${c.low}${unit}` : `${sign}${c.low}~${c.high}${unit}`;
+    const lo = c.showLow ?? c.low, hi = c.showHigh ?? c.high;   // v2.29f 티어 배율 적용 범위
+    const span = lo === hi ? `${sign}${lo}${unit}` : `${sign}${lo}~${hi}${unit}`;
     const excl = c.sameKey ? ` (${sign}${c.excludeVal}${unit} 제외)` : '';
     return `${gearOptLabel(p, c.key)} ${span}${excl}`;
   }

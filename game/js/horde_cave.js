@@ -812,7 +812,7 @@ window.CaveRooms=(()=>{
     if(t){
       for(const z of t.barriers||[]) c.objects.push(object(s,'bar',z,t.hits));
       for(const z of t.barrels||[]) c.objects.push(object(s,'barrel',z,t.hits));
-      const hp=s.id==='R09'?Math.round(HordeTrial.grade(HordeTrial.monsterDef(config[c.dungeon].melee),DATA.HORDE_CAVE.level,false,0).hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*t.target*HordeCave.depthHp(c)):t.target;
+      const hp=s.id==='R09'?Math.round(HordeTrial.grade(HordeTrial.monsterDef(config[c.dungeon].melee),config[c.dungeon].level||DATA.HORDE_CAVE.level,false,0).hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*t.target*HordeCave.depthHp(c)):t.target;
       c.objects.push(object(s,'goal',r.length-1,hp));
     }
     spawn(w,p,count,roles);

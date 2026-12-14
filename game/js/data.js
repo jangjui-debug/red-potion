@@ -3230,7 +3230,7 @@ window.KnightGear=(()=>{
       if(!def[2].includes(slot) || otherKeys.has(key)) continue;
       const [low,high]=def[3][g.rank-1];
       if(key===cur.key && low>=high) continue;
-      list.push({key,label:def[0],short:def[1],low,high,sameKey:key===cur.key,excludeVal:key===cur.key?cur.value:null});
+      list.push({key,label:def[0],short:def[1],low,high,showLow:tierValue(it,low),showHigh:tierValue(it,high),sameKey:key===cur.key,excludeVal:key===cur.key?cur.value:null});
     }
     return list;
   }
@@ -3240,7 +3240,8 @@ window.KnightGear=(()=>{
     const pick=cands[Math.floor(w.rng()*cands.length)];
     if(pick.sameKey) {
       const vals=[];
-      for(let v=pick.low;v<=pick.high;v++) if(v!==pick.excludeVal) vals.push(v);
+      for(let v=pick.low;v<=pick.high;v++) if(tierValue(it,v)!==pick.excludeVal) vals.push(v);   // v2.29f 안티 검토 3: 티어 배율 뒤 값끼리
+      if(!vals.length) for(let v=pick.low;v<=pick.high;v++) vals.push(v);
       return {key:pick.key,value:tierValue(it,vals[Math.floor(w.rng()*vals.length)])};
     }
     return {key:pick.key,value:tierValue(it,pick.low+Math.floor(w.rng()*(pick.high-pick.low+1)))};
@@ -3385,7 +3386,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {seals,giveSeal,takeSeal,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.

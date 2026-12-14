@@ -61,7 +61,8 @@
     return true;
   }
   const pinLand = (A, l) => aimLand(A, l) ? l : 'basin';
-  const taskDungeon = (A, l, picked) => A.cave && !A.deep && !A.wide ? (l === 'basin' ? picked || null : D().DELVE_DUNGEON_BY_LAND?.[l] || null) : null;
+  const taskDungeon = (A, l, picked) => A.cave && !A.deep && !A.wide ? (l === 'basin' ? (BASIN_KEYS.includes(picked) ? picked : null) : D().DELVE_DUNGEON_BY_LAND?.[l] || null) : null;   // v2.29f 안티 검토 2: 분지엔 분지 던전만
+  const BASIN_KEYS = ['cave', 'den', 'mine', 'crypt'];
   function aimOpen(k) { return (guild().ops | 0) >= (D().AUTO_HUNT.aims[k]?.ops | 0); }
   // ---- v2.29e D3c-1(안티 지시서): 던전 요약 · 레벨 맞춤 던전 고르기 · 작업자 수 안으로 땅 묶기 ----
   const BASIN_LV = { cave: 5, den: 7, mine: 9, crypt: 11 };   // 분지 던전 권장 레벨(처음 값, 설정표에 없어서)
@@ -596,11 +597,13 @@
     for (const a of counted) { const l = out.get(a.id).land, e = lands.get(l) || { n: 0, lv: 0, must: false }; e.n += 1 + membersOf(a.id).length; e.lv += a.sum?.lv || 1; e.must ||= !!AIMS[out.get(a.id).want]?.basin; lands.set(l, e); }
     if (lands.size <= cap) return out;
     const allowed = [...lands.entries()].sort(([, x], [, y]) => (y.must - x.must) || (y.n - x.n) || (y.lv - x.lv)).slice(0, cap).map(([l]) => l);
+    // v2.29f 안티 검토 4: 남은 땅 중 갈 수 있는 곳이 없는 모험가가 있으면 분지를 꼭 남긴다(모르는 높은 땅에 떨구지 않게)
+    if (!allowed.includes('basin') && counted.some(a => !allowed.includes(out.get(a.id).land) && !allowed.some(l => (a.sum?.lands || []).includes(l) && bestLand(a, [l]) === l))) allowed[allowed.length - 1] = 'basin';
     for (const a of counted) {
       const t = out.get(a.id); if (allowed.includes(t.land)) continue;
       let u = pick(a, t.want, allowed);
       if (!allowed.includes(u.land)) u = { aim: 'xp', land: bestLand(a, allowed) };
-      if (!allowed.includes(u.land)) u = { aim: 'xp', land: allowed[0] };
+      if (!allowed.includes(u.land)) u = { aim: 'xp', land: allowed.includes('basin') ? 'basin' : allowed[0] };
       out.set(a.id, { want: t.want, ...u });
     }
     return out;
@@ -611,9 +614,11 @@
     for (const [aim, n] of Object.entries(P.want)) for (let i = 0; i < (n < 1 ? Math.floor(list.length * n) : n); i++) slots.push(aim);
     const homeRed = D().AUTO_HUNT.homeRed[0];
     const plan = planPolicy(list, slots);
-    list.forEach(a => { const t = plan.get(a.id); setTask(a.id, { land: t.land, route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim: t.aim, ...(t.dungeon && { dungeon: t.dungeon }) }); });
+    const tasks = new Map(list.map(a => { const t = plan.get(a.id); return [a.id, { land: t.land, route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim: t.aim, ...(t.dungeon && { dungeon: t.dungeon }) }]; }));
+    for (const a of list) a.task = tasks.get(a.id);   // 장부는 바로 바꾸고
+    (async () => { for (const a of list) await setTask(a.id, tasks.get(a.id)); fillWaiting(); })();   // v2.29f 안티 검토 7: 작업자는 차례로 옮긴 뒤 대기 한 번 더
     st.policy = k; save();
-    const landsUsed = new Set([...plan.values()].map(t => t.land)).size;
+    const landsUsed = new Set(list.filter(a => a.id !== st.viewing).map(a => plan.get(a.id).land)).size;   // 안티 검토 9: 작업자 쓰는 땅만
     toast('🧭 ' + P.name + ' 방침 · ' + list.length + '명 배치 (' + landsUsed + '개 땅)');
   }
   function renderPolicy() {
@@ -645,7 +650,7 @@
     if (st.viewing === a.id) return '👁 보는 중 · ' + (phaseName[s.phase] || '') ;
     if (!a.task) return '쉬는 중';
     const dk = taskDungeonKey(a.task), dm = dk ? dungeonMeta(dk, D().AUTO_HUNT.aims?.[a.task.aim]?.deep) : {};
-    const aimD = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'], where = (aimD && a.task.aim && a.task.aim !== 'xp' ? aimD.name + ' · ' : '') + landName(a.task.land) + ' · ' + (dk && !aimD.deep && !(a.task.land === 'basin' && !a.task.dungeon) ? dm.name + ' · ' : '') + (aimD?.deep ? (dk && a.task.land !== 'basin' ? dm.name + ' · ' : '') + '심층 ' + dm.floors + '층' + ((st.lifts?.[dk] | 0) ? ' · 승강기 ' + ((st.lifts[dk] | 0) + 1) + '층' : '') : aimD?.cave ? '던전 끝까지' : D().AUTO_HUNT.routes[a.task.route]?.name || '');   // v2.29e 실제 던전 이름·층수·승강기
+    const aimD = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'], where = (aimD && a.task.aim && a.task.aim !== 'xp' ? aimD.name + ' · ' : '') + landName(a.task.land) + ' · ' + (dk && !aimD.deep && !(a.task.land === 'basin' && !a.task.dungeon) ? dm.name + ' · ' : '') + (aimD?.deep ? (dk && a.task.land !== 'basin' ? dm.name + ' · ' : '') + '심층 ' + (dm.floors || D().DEEP_CAVE?.floors || 10) + '층' + ((st.lifts?.[dk] | 0) ? ' · 승강기 ' + ((st.lifts[dk] | 0) + 1) + '층' : '') : aimD?.cave ? '던전 끝까지' : D().AUTO_HUNT.routes[a.task.route]?.name || '');   // v2.29e 실제 던전 이름·층수·승강기
     if (s.note) return where + ' · ' + s.note;
     if (s.invading > 0 && workers.has(a.id)) return where + ' · 🚨 침공 ' + s.invading + '마리' + (s.calling ? ' · 막으러 감' : '');
     if (a.ahLast?.fallback && workers.has(a.id)) return where + ' · ⚠ ' + a.ahLast.fallback + ' · ' + (s.dead ? '쓰러짐' : phaseName[s.phase] || '');
@@ -733,8 +738,9 @@
   }
   function dungeonCard(a, A, l) {
     const ks = landDungeons(A, l); if (!ks.length) return '';
-    const auto = l === 'basin' && ks.length > 1 && !sending.dungeon, b = auto ? bestDungeonFor(a, sending.aim, { allowed: ['basin'] }) : null;
-    const k = l === 'basin' && ks.length > 1 ? (sending.dungeon || b?.meta?.key || 'cave') : ks[0], m = dungeonMeta(k, A.deep), { eff } = partyLv(a), gap = eff - m.level;
+    if (sending && !BASIN_KEYS.includes(sending.dungeon)) sending.dungeon = null;
+    const auto = l === 'basin' && ks.length > 1 && !sending?.dungeon, b = auto ? bestDungeonFor(a, sending?.aim || 'gold', { allowed: ['basin'] }) : null;
+    const k = l === 'basin' && ks.length > 1 ? (sending?.dungeon || b?.meta?.key || 'cave') : ks[0], m = dungeonMeta(k, A.deep), { eff } = partyLv(a), gap = eff - m.level;
     const fit = gap >= -2 ? ['적정', '#9be37a'] : gap >= -5 ? ['도전', '#ffd166'] : ['버거움', '#c77dff'];
     const lift = m.kind === 'deep' ? ' · ' + ((st.lifts?.[k] | 0) ? '승강기 ' + ((st.lifts[k] | 0) + 1) + '층' : '승강기 아직(1층부터)') : '';
     const spec = m.tier >= 2 ? '보스 특화 완제품' : '보스 특화는 인장 판에서만', seal = a.sum?.seal != null ? ' (보유 ' + a.sum.seal + '/' + (D().DUNGEON_SEAL?.cap || 30) + ')' : '';
@@ -744,7 +750,8 @@
   }
   function fullHint(a, l) {
     const all = realWorkers(), open = new Set([...all].map(r => r.land)), mine = workers.get(a.id);
-    if (st.viewing === a.id || all.size < maxWorkers() || open.has(l) || mine && [...all].filter(r => r !== mine).length < maxWorkers()) return '';
+    const empties = mine && mine.members.size <= 1 + membersOf(a.id).length;   // v2.29f 안티 검토 8: 내가 빠지면 비는 작업자일 때만 자리가 난다
+    if (st.viewing === a.id || all.size < maxWorkers() || open.has(l) || empties && [...all].filter(r => r !== mine).length < maxWorkers()) return '';
     return '<p class="hq-help" style="color:#ffd166">작업자 ' + all.size + '/' + maxWorkers() + ' 사용 중 — 열린 땅(' + [...open].map(landName).join(' · ') + ')으로 보내면 바로 합승해요</p>';
   }
   function renderSend() {
@@ -796,7 +803,7 @@
     }
     if (sending) {
       if (b.dataset.aim) { sending.aim = b.dataset.aim; return render(); }
-      if (b.dataset.land) { sending.land = b.dataset.land; return render(); }
+      if (b.dataset.land) { sending.land = b.dataset.land; if (!BASIN_KEYS.includes(sending.dungeon)) sending.dungeon = null; return render(); }
       if (b.dataset.route) { sending.route = b.dataset.route; return render(); }
       if (b.dataset.red) { sending.homeRed = +b.dataset.red; return render(); }
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }

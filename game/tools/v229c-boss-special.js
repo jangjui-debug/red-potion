@@ -66,3 +66,18 @@ for(const cls of ['crossbow','wizard','archer']){
   check(got>0,cls+' 특화 받음 '+got);
 }
 print('v229c-boss-special 통과');
+// v2.29f 안티 검토 3: 상위 티어 담금질 같은 옵션 재굴림은 지금 값과 다른 값만, 화면 범위는 배율 뒤
+{
+  const w=fake('ice_citadel','last',5);w.rng=rng(5);
+  const it=KG.generate(p,w,'forged','greatsword',2);
+  const i=it.options.findIndex(o=>{const c=KG.temperCandidates(it,it.options.indexOf(o)).find(x=>x.sameKey);return c && c.showHigh>c.showLow;});
+  if(i>=0){
+    const cur=it.options[i].value,seen=new Set();
+    w.rng=rng(7000);for(let s=0;s<300;s++){const r=KG.rollTemper?KG.rollTemper(it,i,w):null;if(r && r.key===it.options[i].key)seen.add(r.value);}
+    const c=KG.temperCandidates(it,i).find(x=>x.sameKey);
+    print('담금질 2티어',it.options[i].key,'지금',cur,'같은 옵션 결과',[...seen],'화면',c.showLow+'~'+c.showHigh);
+    if(KG.rollTemper) check(!seen.has(cur) && seen.size>0,'같은 옵션은 다른 값');
+    check(c.showLow===Math.max(1,Math.round(c.low*1.25)) && c.showHigh===Math.max(1,Math.round(c.high*1.25)),'화면 범위 배율 뒤');
+  }
+}
+print('v229c 검토 고침 통과');

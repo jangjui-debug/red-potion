@@ -71,3 +71,15 @@ function D_aim(k){return DATA.AUTO_HUNT.aims[k]||{};}
   check(new Set(st.advs.filter(x=>!x.partyOf).map(x=>x.task.land)).size<=3,'방침 땅 3곳 이하');
 }
 print('v229e-d3c-hq 통과');
+// v2.29f 안티 검토 고친 것
+{
+  // 4) 분지만 갈 수 있는 초보가 있으면 묶을 때 분지를 남긴다
+  const list=[];for(let i=0;i<3;i++){const a={id:'고'+i,name:'고'+i,cls:'knight',sum:{lv:40,lands:OUT},task:null};st.advs.push(a);list.push(a);}
+  const baby={id:'신입',name:'신입',cls:'knight',sum:{lv:5,lands:[]},task:null};st.advs.push(baby);list.push(baby);
+  const plan=T.planPolicy(list,['wide','deep','scroll','xp']);
+  print('분지 남기기',JSON.stringify([...plan.values()].map(t=>[t.aim,t.land])));
+  check(plan.get('신입').land==='basin','초보는 분지');
+  check(new Set([...plan.values()].map(t=>t.land)).size<=3,'그래도 3곳 이하');
+  st.advs.splice(st.advs.length-4,4);
+}
+print('v229e-d3c-hq 검토 고침 통과');
