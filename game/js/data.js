@@ -1394,6 +1394,7 @@ window.DATA = (() => {
       hq: { ops: 1, name: '본거지·보스 재료', hint: '바깥 땅 본거지 세 곳을 제압해 정예 호위대 사냥(보스 재료·주문서)', forceRoute: 'hq', elite: 2.5, guardBonus: 4 },
       boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
       defend: { name: '성 방어', hint: '분지 · 쳐들어오는 무리부터 · 꽉 찬 거점 정리', basin: true },
+      raid: { ops: 2, name: '레이드', hint: '8~12명이 한 방 · 무쇠 황무지 용광로 2층 보스 · ★레이드 장비 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
     },
     scrollKeep: 600,   // 주문서 살 때 남길 골드(물약 값)
     safety: { deaths: 3, window: 600 },   // v2.22g 안전 장치: 10분에 3번 쓰러지면 한 단계 쉽게(돌기→땅 전체, 던전 층↓, 더 쉬운 땅, 귀환 물약↑)
@@ -2815,7 +2816,7 @@ DATA.GEAR_TIER_TABLE = {
 // 분지 1티어(cave·den·mine·crypt) 풀은 토벌 인장(D3b 나머지) 때 쓴다 — 지금은 2티어 이상만 굴린다(분지 난수 그대로). 처음 값
 DATA.DUNGEON_SPECIAL = {
   minTier:2, minRank:2, score:24,
-  chance:{boss:.18,caveBoss:.18,riskBoss:.30},
+  chance:{boss:.18,caveBoss:.18,riskBoss:.30,raidBoss:.45},   // v2.30a D4 레이드 보스 45%
   sealBonus:.15, sealTier1:.35,   // 토벌 인장 판: 2티어 이상은 +15%p, 분지 1티어는 인장 판에서만 35%
   pools:{
     cave:['wide','galeScatter','featherWand','boil'],
@@ -2829,9 +2830,14 @@ DATA.DUNGEON_SPECIAL = {
     taiga_frostroot:['frost','wide','frostBow','boneStaff','thick'],
     swamp_sunken:['hunger','call','stakeBow','sinewBook','dealer'],
     ice_citadel:['frost','ring','frostBow','boneStaff','thick'],
-    jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer']
+    jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer'],
+    waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer']   // v2.30a D4a 레이드
   }
 };
+// v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
+// 인장은 안 씀. 성공 10분·전멸 5분 쿨다운. 끝나면 원래 하던 일로. 레이드 장비는 ★(그 티어보다 조금 위). 처음 값
+DATA.RAID_RULES = {minPlayers:8, maxPlayers:12, gatherSec:90, giveUpSec:1200, clearCd:600, wipeCd:300, hpPerExtra:.12, enrageSec:300, enrageMul:2};
+DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ashBonus:2};
 // v2.29d D3b 토벌 인장(안티 지시서 3장, 주인 '추천대로' 12-15): 모험가마다 p.res.dungeonSeal(상한 30).
 // 던전 판을 새로 열 때 들어가는 모험가가 1장 자동으로 쓴다(자동 사냥은 2티어 이상 던전에서만). 0장이면 그냥 무료 판.
 // 인장 판: 골드·주문서 ×1.5, 보스 장비는 위험 문 보스 표(riskBoss), 특화 확률 +15%p, 분지 1티어도 특화(35%).
@@ -2929,18 +2935,24 @@ window.KnightGear=(()=>{
   }
   const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind))?'weapon':kind;
   const basicOnly=p=>p.cls==='knight' && !!p.gear && (!p.gear.weapon || p.gear.weapon.kind==='sword' && !p.gear.shield);
-  const TIER=it=>DATA.GEAR_TIER_TABLE[it?.tier]||DATA.GEAR_TIER_TABLE[1];
-  const tierValue=(it,v)=>it?.tier>1?Math.max(1,Math.round(v*TIER(it).optMul)):v;   // v2.29a 상위 티어 옵션 값
+  const raidTiers={};   // v2.30a 레이드 장비 ★: 티어 표에 레이드 덤을 얹은 표(티어마다 하나)
+  const TIER=it=>{
+    const t=DATA.GEAR_TIER_TABLE[it?.tier]||DATA.GEAR_TIER_TABLE[1],R=DATA.RAID_GEAR_BONUS;
+    if(it?.raid!==1 || !R) return t;
+    return raidTiers[it.tier|0] ||= {prefix:R.prefix+t.prefix,baseBonus:t.baseBonus+R.baseBonus,optMul:t.optMul*R.optMul,saleMul:t.saleMul*R.saleMul,ashBonus:t.ashBonus+R.ashBonus};
+  };
+  const tierValue=(it,v)=>it?.tier>1 || it?.raid===1?Math.max(1,Math.round(v*TIER(it).optMul)):v;   // v2.29a 상위 티어 옵션 값
   const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+TIER(item).prefix+(item.special && C.recipes[item.special]?C.recipes[item.special][0]:item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
   const full='가방이 가득 찼다';
   function item(p,kind,lv=0,special=null) {
     return {id:p.id+(p.cls==='crossbow'?'-bow-':'-')+(++p.gearSerial),kind,lv,special,grade:null,options:[],locked:false,star:false,origin:''};
   }
   const grades=Object.keys(DATA.GEAR_GRADE), A=DATA.GEAR_ASH;
-  function generate(p,w,grade,kind=kindsFor(p)[Math.floor(w.rng()*kindsFor(p).length)],tier=1) {
+  function generate(p,w,grade,kind=kindsFor(p)[Math.floor(w.rng()*kindsFor(p).length)],tier=1,raid=false) {
     const g=DATA.GEAR_GRADE[grade],it=item(p,kind);
     it.grade=grade;
     if(tier>1 && DATA.GEAR_TIER_TABLE[tier]) it.tier=tier;   // v2.29a 1티어는 필드를 안 붙인다(옛 저장·검사와 같게)
+    if(raid) it.raid=1;   // v2.30a 레이드 ★(옵션 굴리기 전에)
     const pool=Object.keys(DATA.GEAR_OPTIONS).filter(k=>DATA.GEAR_OPTIONS[k][2].includes(slotOf(kind)));
     while(it.options.length<g.slots) {
       const [key]=pool.splice(Math.floor(w.rng()*pool.length),1);
@@ -3070,8 +3082,9 @@ window.KnightGear=(()=>{
     const dc=w.horde?.cave;
     if(dc && window.HordeCave?.isDeep(dc) && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
     const tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
+    const raid=CaveRooms.config[dc?.dungeon]?.kind==='raid';   // v2.30a 레이드 장비 ★
     const sp=tier>1 || dc?.sealRun?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
-    const it=sp?generate(p,w,grade,C.recipes[sp][1],tier):tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
+    const it=sp?generate(p,w,grade,C.recipes[sp][1],tier,raid):tier>1?generate(p,w,grade,undefined,tier,raid):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     if(sp) it.special=sp;
     const text=ground?name(it):escrow?name(it)+' → 보따리':receive(p,it);   // v2.29g 던전 장비는 이미 보따리에 담김(나갈 때 가방으로) — 바닥 빛은 연출
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
@@ -3148,6 +3161,7 @@ window.KnightGear=(()=>{
     for(const it of [...Object.values(p.gear),...p.gearBag]) if(it){
       it.grade??=null;it.options??=[];it.locked??=false;it.star??=false;it.origin??='';
       if(!(it.tier>1 && DATA.GEAR_TIER_TABLE[it.tier]))delete it.tier;   // v2.29a 이상한 티어 값은 1티어로
+      if(it.raid!==1)delete it.raid;   // v2.30a 레이드 ★
     }
     p.pendingTemper=null;
     if(d.pendingTemper && typeof d.pendingTemper==='object') {

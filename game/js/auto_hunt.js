@@ -47,15 +47,18 @@
     const dKey = AIM.deep && !cv && !basin ? (dungeon && CFG[dungeon]?.kind === 'deep' && CFG[dungeon].land === land?.id ? dungeon : DATA.DEEP_DUNGEON_BY_LAND?.[land?.id]) : null;
     if (AIM.deep && !cv && !basin && !dKey) { api.say('🤖 심층 원정은 분지·사막·늪·빙원에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
     // v2.29a D3a 돌파(협곡 4층): 던전을 콕 집어 보낸 경우에만(본부). 들판에서 그냥 켜면 예전처럼 분지 밖은 레벨업
-    const vKey = D().aims[aim].cave && !D().aims[aim].wide && !D().aims[aim].deep && !cv && !basin && dungeon && CFG[dungeon]?.kind === 'delve' && CFG[dungeon].land === land?.id ? dungeon : null;
-    if (!D().aims[aim].wide && !dKey && !vKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
+    const vKey = D().aims[aim].cave && !D().aims[aim].wide && !D().aims[aim].deep && !D().aims[aim].raid && !cv && !basin && dungeon && CFG[dungeon]?.kind === 'delve' && CFG[dungeon].land === land?.id ? dungeon : null;
+    // v2.30a D4a 레이드: 그 땅의 레이드 던전 입구로(본부 소집 때만 dungeon을 박아 보낸다)
+    const rKey = D().aims[aim].raid && !cv && dungeon && CFG[dungeon]?.kind === 'raid' && CFG[dungeon].land === land?.id ? dungeon : null;
+    if (D().aims[aim].raid && !cv && !rKey) { api.say('🤖 레이드는 본부에서 소집해 그 땅에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
+    if (!D().aims[aim].wide && !dKey && !vKey && !rKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
     if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
     if (cv && !/^cave/.test(route)) route = 'cave3';
     p.autoHunt = {
       on: true, route, homeRed, aim, phase: !cv && api.inTown(p) ? 'town' : toCave ? 'toCave' : 'hunt', land: land.id,
-      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey ? siteCave(dKey || vKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: api.nestEntry?.(AIM.deep) || { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: api.nestEntry?.(dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : 'cave') || { x: p.x, y: p.y }, floors: 3 }) : null,
+      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey || rKey ? siteCave(dKey || vKey || rKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: api.nestEntry?.(AIM.deep) || { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: api.nestEntry?.(dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : 'cave') || { x: p.x, y: p.y }, floors: 3 }) : null,
       anchor: { x: p.x, y: p.y }, wp: 0, next: 0, goal: null, goalAt: 0, lastPos: { x: p.x, y: p.y, t: w.t }, skip: {},
       recallTry: 0, recallSince: 0, deadAt: 0, townAt: 0,
       prev: { auto: !!p.twoOptions?.auto, swing: !!p.autoSwing, pot: !!p.autoPot },
@@ -468,7 +471,7 @@
     s.helpCheck = w.t + 5;
     if ((p.inv?.red || 0) < (s.homeRed || 0) + H.minRed) return;
     for (const c of api.helpCalls()) {
-      if (c.leaderId === p.id || c.helpers.size >= H.parties || w.t >= c.until) continue;
+      if (c.raid || c.leaderId === p.id || c.helpers.size >= H.parties || w.t >= c.until) continue;   // v2.30a 레이드 소집은 아무나 못 낀다
       const R = api.actor(c.leaderId);
       if (!R?.autoHunt?.on || !R.autoHunt.cave || R.autoHunt.follow === p.id) continue;
       c.helpers.add(p.id); s.helping = { id: c.leaderId, until: c.until + H.join };
@@ -478,6 +481,25 @@
     }
   }
   // v2.27c 광역 던전 입구 앞(들판 대기점). v2.29a 늪·설림은 옛 입구, 사막·협곡·빙원·밀림은 dungeonSite
+  // v2.30a D4a 레이드: 이 모험가가 따르는 레이드 대장(지원 대장 본인 · 그 파티원)
+  function raidHead(a, api) {
+    const s = a.autoHunt; if (!s?.on) return null;
+    if (s.helping?.raid) return s.helping.id;
+    const L = s.follow && api.actor(s.follow);
+    return L?.autoHunt?.helping?.raid ? L.autoHunt.helping.id : s.follow || null;
+  }
+  // 본부 레이드 소집: 대장(lead 없음)은 입구에서 모으고 들어간다. 나머지 파티장은 대장 지원으로 붙는다.
+  function raidSetup(p, w, api, r) {
+    const s = p.autoHunt; if (!s?.on || !r) return false;
+    s.raid = { id: r.id, size: Math.max(1, r.size | 0), lead: r.lead || null, hq: r.hq || null };
+    if (r.lead || r.hq) { s.cave = null; if (s.phase === 'toCave') s.phase = 'hunt'; s.route = routes(api, p).some(x => x.id === 'sweep') ? 'sweep' : 'here'; }
+    if (r.lead) s.helping = { id: r.lead, until: Infinity, raid: true };
+    return true;
+  }
+  function raidLink(p, leadId) {   // 대장이 같은 작업자에 늦게 들어오면 그때 잇는다
+    const s = p.autoHunt; if (!s?.on || !s.raid || !leadId || s.helping?.id === leadId) return false;
+    s.raid.lead = leadId; s.helping = { id: leadId, until: Infinity, raid: true }; return true;
+  }
   function siteApproach(key, land) {
     const legacy = window.CaveRooms.config[key]?.legacySite;
     const e = legacy && land[legacy] ? land[legacy] : land.wideCamp?.dungeon === key ? land.wideCamp : land.dungeonSite?.dungeon === key ? land.dungeonSite : null;
@@ -497,14 +519,21 @@
     p.moveTo = null;
     // v2.26e 지원 요청을 냈고 지원 파티가 오는 중이면 입구에서 잠깐(최대 wait초) 기다렸다 같이 들어간다
     const H = window.DATA.HELP_RAID, call = H && (api.helpCalls?.() || []).find(c => c.leaderId === p.id);
-    if (call) {   // 아직 아무도 안 받았어도 잠깐은 기다린다(받을 틈)
+    // v2.30a D4a 레이드 대장: 소집된 파티가 입구에 다 모일 때까지(최대 gatherSec) 기다렸다 같이 들어간다
+    if (s.raid && !s.raid.lead) {
+      const R = window.DATA.RAID_RULES;
+      s.raid.gatherUntil ||= w.t + R.gatherSec;
+      const here = 1 + (w.players || []).filter(a => a !== p && !a.dead && !a.caveId && raidHead(a, api) === p.id && dist(a, at) <= H.near * 2).length;
+      s.raid.here = here;
+      if (here < s.raid.size && w.t < s.raid.gatherUntil) return;
+    } else if (call && !call.raid) {   // 아직 아무도 안 받았어도 잠깐은 기다린다(받을 틈)
       call.waitUntil ||= w.t + H.wait;
       const late = !call.helpers.size || [...call.helpers].map(id => api.actor(id)).some(a => a?.autoHunt?.helping?.id === p.id && !a.caveId && dist(a, at) > H.near);
       if (late && w.t < call.waitUntil) return;
     }
     // v2.26d 심층: 깬 문지기 다음 층부터(승강기). 승강기 해금은 모험가마다 기록된다
     const deep = s.cave.deep ? { floors: s.cave.floors, startDepth: Math.min(s.cave.floors, (p.deepReach?.[s.cave.dungeon] || 0) + 1) } : s.cave.outer ? { floors: s.cave.floors } : null;
-    if (api.caveEnter(p, s.cave.dungeon, deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; }
+    if (api.caveEnter(p, s.cave.dungeon, deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; if (s.raid) s.raid.entered = w.t; }
     else stop(p, w, api, '던전에 들어갈 수 없음');
   }
 
@@ -568,7 +597,8 @@
       const home = needHome(p, api, s) || cv.floor >= s.cave.floors || cv.last || thin;
       if (w.t - (s.restAt || (s.restAt = w.t)) < A.townWait || cv.pulling && w.t - s.restAt < 3) return;   // v2.29g 장비가 보따리로 빨려 드는 걸 보고 다음 층으로
       s.restAt = 0; s.seen = {};
-      if (home) { api.caveLeave(p); s.phase = 'recall'; s.recallSince = w.t; return; }
+      if (home) { if (s.raid && !s.raid.lead) { s.raidDone = cv.last ? 'clear' : 'retreat'; s.cave = null; }   // v2.30a 레이드는 한 번만 돈다
+        api.caveLeave(p); s.phase = 'recall'; s.recallSince = w.t; return; }
       api.caveNext(p); combat(p, true); return;
     }
     combat(p, true);
@@ -657,5 +687,5 @@
     if (s.path?.length) { const n = s.path[Math.min(1, s.path.length - 1)]; p.destination = { x: n.x, y: n.y }; }
   }
 
-  window.AutoHunt = { routes, canStart, start, stop, tick, caveTick, caveFollowerTick, summary };
+  window.AutoHunt = { routes, canStart, start, stop, tick, caveTick, caveFollowerTick, summary, raidSetup, raidLink, raidHead };
 })();

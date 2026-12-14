@@ -2245,7 +2245,7 @@
       data.actorId=p.id;data.pos=[entry.x,entry.y];
       // 저장 사본만 정산한다. 같은 손님을 여러 번 저장해도 보따리는 그대로다.
       if(data.autoHunt?.on){
-        data.autoHunt={...data.autoHunt,phase:'toCave',cave:{...data.autoHunt.cave,dungeon:inst.dungeon,entry:{...entry}}};
+        data.autoHunt={...data.autoHunt,phase:'toCave',cave:{...data.autoHunt.cave,dungeon:inst.dungeon,entry:{...(data.autoHunt.cave?.entry || entry)}}};   // v2.30a 코덱스 1-2: 목표 입구는 그대로(실제 선 자리로 덮으면 원정마다 밀린다)
       }
       const bag={...p,inv:{...p.inv},mats:{...p.mats},res:{...p.res},gearBag:[...p.gearBag]};
       HordeCave.payShare(bag,c.shares[p.id],false,S.t);
@@ -5284,6 +5284,7 @@
     delete p.caveInput;p.caveId=null;p.caveLock=inst.dungeon;p.hordeOpen=null;p.prisonMove=false;
     calmActor(p);delete p.twoFight;
     Object.assign(p,inst.entryPos.get(p.id));p.focusId=p.destination=p.hordeSwing=null;p.manual=false;
+    if(hs?.raid && !hs.raid.lead && hs.cave){hs.raidDone=c.phase==='clear' && HordeCave.depthOf(c)>=HordeCave.maxDepth(c)?'clear':fallen?'fallen':'retreat';hs.cave=null;}   // v2.30a 레이드 대장이 나오면 한 번으로 끝(보스를 깼으면 성공)
     if(fallen || p.hp<=0){
       const ds=p.autoHunt;   // v2.26h 안티 검토 5: 던전 전멸도 사망으로 센다(안전 장치가 돌게)
       if(ds?.on && ds.stats){ds.stats.deaths=(ds.stats.deaths|0)+1;ds.deathLog=[...(ds.deathLog||[]),w.t].filter(t=>w.t-t<=D.AUTO_HUNT.safety.window);}
@@ -5353,7 +5354,7 @@
       for(const a of w.players){
         const s=a.autoHunt;
         if(s?.on && s.cave){
-          s.cave.entry={...w.activeInstance.entryPos.get(a.id)};
+          s.cave.entry={...(s.cave.entry || w.activeInstance.entryPos.get(a.id))};   // v2.30a 코덱스 1-2: 목표 입구 유지
           s.cave.dungeon=w.activeInstance.dungeon;
           s.phase='recall';s.recallSince=w.t;s.townAt=0;
         }
@@ -6528,6 +6529,10 @@
       if (action.op==='stop') return AutoHunt.stop(actor,world,autoHuntApi)?.text || false;
       const ok=AutoHunt.start(actor,world,autoHuntApi,action.route,action.homeRed,action.aim,action.dungeon || null);   // v2.26e 본부에서 고른 던전
       if (ok && actor.autoHunt) actor.autoHunt.follow=action.follow||null;   // v2.22m 진짜 파티: 파티장(같은 세계 플레이어)을 따라다님
+      if (ok && action.raid && actor.autoHunt?.aim==='raid') {   // v2.30a D4a 레이드: 대장은 소집 지원 요청을 열고(아무나 못 낌), 나머지는 대장에게 붙는다
+        AutoHunt.raidSetup(actor,world,autoHuntApi,action.raid);
+        if(!action.raid.lead && !action.raid.hq)(world.helpCalls ||= new Map()).set(actor.id,{leaderId:actor.id,name:actor.name || '',dungeon:action.dungeon,at:world.t,until:world.t+D.RAID_RULES.giveUpSec,helpers:new Set(),raid:true});
+      }
       return ok;
     }
     if (!mainTownActor(actor,world)) return false;
@@ -15247,6 +15252,90 @@
     cx.strokeStyle = color; cx.lineWidth = width; cx.stroke();
     cx.restore();
   }
+  // ---- v2.30a 예고 이펙트 다듬기(주인 12-15 '돌진 라인·범위 이펙트 세련되게') ----
+  // 바닥에 붙은 등각 좌표로 그린다: 끝으로 갈수록 진해지는 바닥 빛 · 차오르는 진행(꽉 차면 터짐) · 흐르는 셰브론 · 막판 깜빡임.
+  const TELE = {
+    fire:  { core: '255,138,52',  hi: '255,232,168', edge: '#ffc861' },
+    gold:  { core: '255,190,72',  hi: '255,246,196', edge: '#ffe08a' },
+    frost: { core: '96,206,228',  hi: '224,250,255', edge: '#bff2ff' },
+    mire:  { core: '96,196,170',  hi: '214,255,238', edge: '#98e6cf' },
+    venom: { core: '180,140,72',  hi: '255,228,160', edge: '#ffcd76' },
+  };
+  const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
+  function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
+    const c = toScreen(x, y);
+    return [c, Math.max(1, r * 32 * Math.SQRT2), Math.max(1, r * 16 * Math.SQRT2)];
+  }
+  function telegraphCircle(x, y, r, k, tone = 'fire', tt = S.t, inner = 0) {
+    const T = TELE[tone] || TELE.fire, [[sx, sy], rx, ry] = isoRadii(x, y, r);
+    if (sx + rx < -8 || sx - rx > VW + 8 || sy + ry < -8 || sy - ry > VH + 8) return;
+    k = Math.max(0, Math.min(1, k || 0));
+    const ir = inner > 0 ? inner / r : 0, ring = (f, back) => cx.ellipse(sx, sy, rx * f, ry * f, 0, 0, Math.PI * 2, back);
+    cx.save();
+    // 바닥 빛: 가운데는 옅고 가장자리로 진하게(타원 모양 그라데이션은 눌러서 그린다)
+    cx.save(); cx.translate(sx, sy); cx.scale(1, ry / rx);
+    const g = cx.createRadialGradient(0, 0, rx * Math.max(ir, .12), 0, 0, rx);
+    g.addColorStop(0, `rgba(${T.core},.05)`); g.addColorStop(.72, `rgba(${T.core},${.12 + .1 * k})`); g.addColorStop(1, `rgba(${T.core},${.3 + .22 * k})`);
+    cx.beginPath(); cx.arc(0, 0, rx, 0, Math.PI * 2); if (ir) cx.arc(0, 0, rx * ir, 0, Math.PI * 2, true);
+    cx.fillStyle = g; cx.fill('evenodd'); cx.restore();
+    // 차오르는 안쪽: 가장자리에 닿는 순간 터진다
+    if (k > 0) {
+      const f = ir + (1 - ir) * k;
+      cx.beginPath(); ring(f); if (ir) ring(ir, true);
+      cx.fillStyle = `rgba(${T.core},${.14 + .2 * k})`; cx.fill('evenodd');
+      cx.beginPath(); ring(f); cx.strokeStyle = `rgba(${T.hi},${.3 + .55 * k})`; cx.lineWidth = 1.4; cx.stroke();
+    }
+    // 테두리: 어두운 받침 + 밝은 선 · 막판 20%는 깜빡
+    const flash = k > .8 ? .5 + .5 * Math.sin(tt * 38) : 0;
+    cx.beginPath(); ring(1); if (ir) { cx.moveTo(sx + rx * ir, sy); ring(ir); }
+    cx.strokeStyle = 'rgba(10,6,14,.5)'; cx.lineWidth = 4; cx.stroke();
+    cx.strokeStyle = flash ? `rgba(${T.hi},${.75 + .25 * flash})` : T.edge; cx.lineWidth = 1.5 + flash; cx.stroke();
+    // 테두리를 도는 눈금 네 개(살아 있는 느낌)
+    cx.strokeStyle = `rgba(${T.hi},${.5 + .4 * k})`; cx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a0 = tt * 1.6 + i * Math.PI / 2;
+      cx.beginPath(); cx.ellipse(sx, sy, rx * .9, ry * .9, 0, a0, a0 + .32); cx.stroke();
+    }
+    cx.restore();
+  }
+  function telegraphLane(l, k, tone = 'fire', tt = S.t, bold = false) {
+    const T = TELE[tone] || TELE.fire, w = l.width, L = l.length;
+    const P = (a, c) => toScreen(l.x + a * l.dx - c * l.dy, l.y + a * l.dy + c * l.dx);
+    const quad = (a0, a1, c) => { const q = [P(a0, -c), P(a1, -c), P(a1, c), P(a0, c)]; cx.beginPath(); cx.moveTo(...q[0]); for (let i = 1; i < 4; i++) cx.lineTo(...q[i]); cx.closePath(); };
+    const [ax, ay] = P(0, 0), [bx, by] = P(L, 0);
+    if (Math.max(ax, bx) < -40 || Math.min(ax, bx) > VW + 40 || Math.max(ay, by) < -40 || Math.min(ay, by) > VH + 40) return;
+    k = Math.max(0, Math.min(1, k || 0));
+    cx.save();
+    // 바탕: 출발은 옅고 끝으로 갈수록 진하게
+    const g = cx.createLinearGradient(ax, ay, bx, by);
+    g.addColorStop(0, `rgba(${T.core},.08)`); g.addColorStop(1, `rgba(${T.core},${.24 + .16 * k})`);
+    quad(0, L, w); cx.fillStyle = g; cx.fill();
+    // 차오르는 진행 + 앞머리 밝은 선
+    if (k > 0) {
+      quad(0, L * k, w * .78); cx.fillStyle = `rgba(${T.core},${.18 + .24 * k})`; cx.fill();
+      cx.beginPath(); cx.moveTo(...P(L * k, -w * .78)); cx.lineTo(...P(L * k, w * .78));
+      cx.strokeStyle = `rgba(${T.hi},${.45 + .5 * k})`; cx.lineWidth = 2; cx.stroke();
+    }
+    // 흐르는 셰브론(>)
+    const step = Math.max(.9, w * 2.2), ph = (tt * 3.2) % step;
+    cx.lineWidth = bold ? 2.2 : 1.6; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    for (let a = ph + w * .6; a < L - w * .4; a += step) {
+      const fade = Math.min(1, a / (w * 2), (L - a) / (w * 2));
+      cx.strokeStyle = `rgba(${T.hi},${(.25 + (a <= L * k ? .5 : .2)) * fade})`;
+      cx.beginPath(); cx.moveTo(...P(a - w * .5, -w * .55)); cx.lineTo(...P(a, 0)); cx.lineTo(...P(a - w * .5, w * .55)); cx.stroke();
+    }
+    // 양옆 테두리: 어두운 받침 + 밝은 선 · 막판 깜빡
+    const flash = k > .8 ? .5 + .5 * Math.sin(tt * 38) : 0;
+    cx.beginPath(); cx.moveTo(...P(0, -w)); cx.lineTo(...P(L, -w)); cx.moveTo(...P(0, w)); cx.lineTo(...P(L, w));
+    cx.strokeStyle = 'rgba(10,6,14,.5)'; cx.lineWidth = 4; cx.stroke();
+    cx.strokeStyle = flash ? `rgba(${T.hi},${.75 + .25 * flash})` : T.edge; cx.lineWidth = (bold ? 1.8 : 1.3) + flash; cx.stroke();
+    // 끝점: 부딪힐 자리 작은 원
+    const [[ex, ey], rx, ry] = isoRadii(l.x + L * l.dx, l.y + L * l.dy, w * 1.25);
+    cx.beginPath(); cx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    cx.fillStyle = `rgba(${T.core},${.2 + .25 * k})`; cx.fill();
+    cx.strokeStyle = `rgba(${T.hi},${.55 + .45 * Math.max(k, flash)})`; cx.lineWidth = 1.5; cx.stroke();
+    cx.restore();
+  }
   function dungeonRing(x, y, r, fill, stroke, width = 1.6, inner = 0, outline = false) {
     cx.beginPath(); traceDungeonCircle(x,y,r);
     if (inner) traceDungeonCircle(x,y,inner);
@@ -15257,7 +15346,8 @@
   function drawFuseRim(m) {
     cx.beginPath(); traceDungeonCircle(m.x,m.y,mazeBlastRadius); warningEdge('#ffdf9d');
   }
-  function drawDungeonLane(l, rim, fill, stroke) {
+  function drawDungeonLane(l, rim, fill, stroke, k) {
+    if (!rim && k != null) return telegraphLane(l, k, teleTone(fill));   // v2.30a 진행이 있는 예고는 새 모양
     function trace(inset) {
       const w = Math.max(0, l.width - inset);
       const points = [[0,-w],[l.length,-w],[l.length,w],[0,w]];
@@ -15316,20 +15406,22 @@
     }
     const lanes = a.rays || (a.lane ? [a.lane] : a.type === 'charge' ? [a] : null);
     if (lanes) {
-      for (const l of lanes) drawDungeonLane(l, rim, fill, stroke);
+      const lk = a.warn ? 1 - Math.max(0, a.remaining) / a.warn : 0;   // v2.30a 차오르는 진행
+      for (const l of lanes) drawDungeonLane(l, rim, fill, stroke, a.remaining > 0 ? lk : undefined);
     } else {
       const beats = a.part?.beats;
       const next = a.index > 0 && beats ? beats[a.index] + a.remaining : a.remaining;
       const duration = a.index > 0 && beats ? beats[a.index] - beats[a.index-1] : a.warn || f.m.dungeonBoss.warn;
       const drawCircle = (s, left, total) => {
         if (s.inner) {
+          if (!rim && left > 0 && total > 0) return telegraphCircle(s.x, s.y, s.r, 1 - Math.min(1, left/total), mire?'mire':frost?'frost':iron?'fire':'gold', S.t, s.inner);   // v2.30a
           dungeonRing(s.x,s.y,s.r,fill,stroke,2,s.inner,rim);
           if (rim) dungeonRing(s.x,s.y,s.r-.12,'#0000',mire?'#58c4b8':frost?'#c9dce8':'#ffe4b5',1,s.inner+.12);
           return;
         }
+        if (!rim && left > 0 && total > 0) return telegraphCircle(s.x, s.y, s.r, 1 - Math.min(1, left/total), mire?'mire':frost?'frost':iron?'fire':'gold');   // v2.30a
         dungeonRing(s.x, s.y, s.r, fill, stroke, 2, 0, rim);
         if (rim && !a.part?.light) dungeonRing(s.x, s.y, Math.max(.1, s.r-.12), '#0000', mire?'#58c4b8':frost?'#c9dce8':'#ffe4b5', 1);
-        else if (!rim && left > 0) dungeonRing(s.x, s.y, s.r*Math.min(1, left/total), mire?'#58c4b844':frost?'#6ad8e644':'#ffc86440', '#0000');
       };
       for (const s of a.circles) drawCircle(s, next, duration);
       if (a.rock) for (const s of a.rock) drawCircle(s, a.lastBeat-a.warn+a.remaining, a.part.rock.warn);
@@ -17453,7 +17545,7 @@
     const passBy = fieldHordeEnabled() && S.p.autoHunt?.on;
     for (const [site,key] of [['sunken','swamp_sunken'],['frostroot','taiga_frostroot']])
       if (!passBy && here[site] && nearPoint(here[site].at,.85)) { if (wideOk() && !S.p.dungeons?.[site]?.resume) siteEnter(key); else enterCave(site); return; }
-    if (here.smelter && nearPoint(here.smelter.at,.85)) { enterCave('smelter'); return; }
+    if (!passBy && here.smelter && nearPoint(here.smelter.at,.85)) { enterCave('smelter'); return; }   // v2.30a 레이드 입구 앞에서 자동 사냥이 옛 용광로로 빨려 들지 않게
     if (here.wideCamp && nearPoint(here.wideCamp.at,.85) && wideOk()) { enterHordeCave(S.p,S.world,{dungeon:here.wideCamp.dungeon}); return; }
     if (here.dungeonSite && nearPoint(here.dungeonSite.at,.85) && wideOk()) { siteEnter(here.dungeonSite.dungeon); return; }
     if (here.quarry) {
@@ -29370,73 +29462,26 @@
     return [x,y];
   }
 
+  let teleDemo = null;   // 시안 스크린샷용(GAME.dev.teleDemo)
   function drawChargeWarnings(tt, rim) {
+    if (!rim && teleDemo) teleDemo(tt);
+    // v2.30a 돌진 예고를 바닥에 붙은 등각 통로로(주인 12-15): 차오르는 진행 · 흐르는 셰브론 · 끝점 원 · 막판 깜빡.
     for (const m of S.mons) {
       if (m.dead || m.dungeonBoss || m.state !== 'chargeWind') continue;
       const L = m.chargeLength ?? m.d.charge.dist, k = Math.max(0, Math.min(1, 1 - m.chargeT / m.d.charge.tell));
       const [ax, ay] = toScreen(m.x, m.y), [bx, by] = toScreen(m.x + m.chargeDir.x * L, m.y + m.chargeDir.y * L);
-      if (Math.max(ax, bx) < -24 || Math.min(ax, bx) > VW + 24 ||
-          Math.max(ay, by) < -24 || Math.min(ay, by) > VH + 24) continue;
-      if (D.TAIGA_MONSTERS[m.kind]) {
-        drawDungeonLane({x:m.x,y:m.y,dx:m.chargeDir.x,dy:m.chargeDir.y,length:L,width:.75},rim,'#6ad8e644','#e8c252');
+      if (Math.max(ax, bx) < -40 || Math.min(ax, bx) > VW + 40 ||
+          Math.max(ay, by) < -40 || Math.min(ay, by) > VH + 40) continue;
+      const taiga = !!D.TAIGA_MONSTERS[m.kind], beast = m.kind === 'boar' || m.kind === 'bison';
+      const width = taiga ? .75 : beast ? (m.elite ? .58 : .42) : .3;
+      const lane = { x: m.x, y: m.y, dx: m.chargeDir.x, dy: m.chargeDir.y, length: L, width };
+      if (rim) {   // 몸 위로 얇은 윤곽만(배우에 가려도 통로가 읽히게)
+        const P = (a, c) => toScreen(lane.x + a * lane.dx - c * lane.dy, lane.y + a * lane.dy + c * lane.dx);
+        cx.beginPath(); cx.moveTo(...P(0, -width)); cx.lineTo(...P(L, -width)); cx.moveTo(...P(0, width)); cx.lineTo(...P(L, width));
+        warningEdge(taiga ? '#bff2ff' : m.elite ? '#fff2a4' : '#ffdb91', 1.4);
         continue;
       }
-      if (m.kind === 'boar' || m.kind === 'bison') {
-        const isE = !!m.elite;
-        const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
-        const ang = Math.atan2(dy, dx);
-        const halfW = isE ? 11 : 7.5;
-        cx.save();
-        cx.translate(ax, ay);
-        cx.rotate(ang);
-        if (rim) {
-          cx.beginPath();
-          cx.moveTo(0,-halfW); cx.lineTo(len,-halfW);
-          cx.moveTo(0,halfW); cx.lineTo(len,halfW);
-          warningEdge(isE ? '#fff2a4' : '#ffdb91');
-          cx.restore();
-          continue;
-        }
-        // 통로 안을 주황으로 채우고 진행 방향으로 화살표를 보낸다.
-        cx.fillStyle = `rgba(190, 124, 45, ${0.22 + 0.24 * k})`;
-        cx.fillRect(0, -halfW, len, halfW * 2);
-        // 차오르는 진행 게이지
-        cx.fillStyle = `rgba(255, 118, 48, ${0.28 + 0.36 * k})`;
-        cx.fillRect(0, -halfW + 1.5, len * k, (halfW - 1.5) * 2);
-        // 양옆 이중 경계선
-        cx.strokeStyle = isE ? `rgba(255, 224, 110, ${0.65 + 0.35 * k})` : `rgba(255, 172, 66, ${0.65 + 0.35 * k})`;
-        cx.lineWidth = isE ? 1.8 : 1.4;
-        cx.beginPath();
-        cx.moveTo(0, -halfW); cx.lineTo(len, -halfW);
-        cx.moveTo(0, halfW); cx.lineTo(len, halfW);
-        cx.stroke();
-        // 2) 전진하는 경고 화살표 셰브론(>>>)
-        const step = 18, phase = (tt * 46) % step;
-        cx.strokeStyle = `rgba(255, 240, 166, ${0.55 + 0.45 * k})`;
-        cx.lineWidth = isE ? 2.0 : 1.5;
-        for (let px = phase; px < len - 6; px += step) {
-          cx.beginPath();
-          cx.moveTo(px - 4, -halfW * 0.55);
-          cx.lineTo(px + 2, 0);
-          cx.lineTo(px - 4, halfW * 0.55);
-          cx.stroke();
-        }
-        // 3) 돌진 종점 충격 마커
-        cx.strokeStyle = '#fff0a6'; cx.lineWidth = 1.6;
-        cx.beginPath();
-        cx.moveTo(len - 4, -halfW * 0.7); cx.lineTo(len + 3, 0); cx.lineTo(len - 4, halfW * 0.7);
-        cx.stroke();
-        cx.restore();
-      } else {
-        if (rim) {
-          cx.beginPath(); cx.moveTo(ax,ay); cx.lineTo(bx,by); warningEdge('#ffe7a1', 2);
-          continue;
-        }
-        cx.strokeStyle = `rgba(255,171,67,${0.35 + 0.4 * k})`; cx.lineWidth = 6;
-        cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.stroke();
-        cx.strokeStyle = `rgba(255,220,120,${0.5 + 0.5 * k})`; cx.lineWidth = 1;
-        cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); cx.stroke();
-      }
+      telegraphLane(lane, k, taiga ? 'frost' : m.elite ? 'gold' : 'fire', tt, !!m.elite);
     }
   }
 
@@ -36068,5 +36113,5 @@
       return {cls:p.cls,active:h.active,swings:h.totals.swings,maxZones,update:summary(updateMs),frame:summary(frameMs)};
     }finally{exitHorde();}
   }
-  window.GAME.dev = { settleBrewFront, wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel };
+  window.GAME.dev = { tele: { circle: telegraphCircle, lane: telegraphLane }, set teleDemo(f) { teleDemo = f; }, settleBrewFront, wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel };
 })();

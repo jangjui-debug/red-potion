@@ -54,6 +54,7 @@
   const DUNGEON_NAMES = { cave: '고블린 굴', den: '늑대 굴', mine: '오크 광산', crypt: '지하 묘지' };   // v2.26e 본부 던전 고르기
   // v2.29a D3a: 목적마다 갈 수 있는 땅. 광역=광역 던전 땅, 심층=분지+심층 던전 땅, 던전(돈·희귀·주문서)=분지+돌파 던전 땅, 분지 전용 목적=분지
   function aimLand(A, l) {
+    if (A.raid) return Object.values(window.CaveRooms?.config || {}).some(c => c.kind === 'raid' && c.land === l);   // v2.30a 레이드는 레이드 던전 땅만
     if (A.wide) return !!D().WIDE_DUNGEON_BY_LAND?.[l];
     if (A.deep) return l === 'basin' || !!D().DEEP_DUNGEON_BY_LAND?.[l];
     if (A.cave) return l === 'basin' || !!D().DELVE_DUNGEON_BY_LAND?.[l];
@@ -250,15 +251,17 @@
     const here = [...all].some(rec => rec.land === land);
     if (here && holdSecond) { a.sum.note = '대기(' + landName(land) + ' 들판 정원)'; return; }
     if (all.size >= maxWorkers()) {
-      if (here && !A.cave && !redirecting.has(a.id)) {
+      // v2.30a 코덱스 1-4/1-5/1-7: 들판 정원 때문일 때만(작업자 전체 정원이면 안 돌림) · 열린 목적만 · 합류 실패면 원래 임무로 · 돌린 이유는 따로 남김
+      const fieldFull = [...all].some(rec => rec.land === land && rec.members.size + size <= WORKER_ADV_MAX);
+      if (here && fieldFull && !A.cave && !redirecting.has(a.id) && aimOpen('gold')) {
         const b = bestDungeonFor(a, 'gold', { upgrade: true, allowed: [land] });
-        if (b && b.land === land) {
-          const from = A.name || '들판';
+        if (b && b.land === land && aimOpen(b.aim)) {
+          const from = A.name || '들판', old = a.task;
           a.task = { ...a.task, aim: b.aim, land: b.land, dungeon: b.dungeon };
           redirecting.add(a.id);
           try { startWorker(a); } finally { redirecting.delete(a.id); }
-          if (workers.has(a.id)) { a.sum.note = landName(land) + ' 들판이 꽉 차서 ' + (D().AUTO_HUNT.aims[b.aim]?.name || '던전') + '(으)로 돌림(원래 ' + from + ')'; save(); }
-          return;
+          if (workers.has(a.id)) { a.sum.redirect = landName(land) + ' 들판이 꽉 차서 ' + (D().AUTO_HUNT.aims[b.aim]?.name || '던전') + '(으)로 돌림(원래 ' + from + ')'; a.sum.note = a.sum.redirect; save(); return; }
+          a.task = old;
         }
       }
       a.sum.note = here ? '대기(' + landName(land) + ' 들판 꽉 참 · 작업자 ' + maxWorkers() + '개 모두 사용 중 — 다른 땅이나 던전으로 보내 주세요)' : '대기(작업자 ' + maxWorkers() + '개 사용 중)'; return;
@@ -396,9 +399,10 @@
     }
     if (m.status?.deposit > 0) { st.gold += m.status.deposit; save(); }
     if (m.status?.stash) { noteDeposit(a, m.status.stash); stashAdd(m.status.stash); delete m.status.stash; save(); }
-    if (m.status && m.status.help !== (a.sum?.help || '') && m.status.help)   // v2.26e 보스 지원 알림
+    if (m.status?.raid?.done && st.raid?.id === m.status.raid.id && st.raid.lead === id) finishRaid(m.status.raid.done);   // v2.30a 레이드 끝
+    if (m.status && !m.status.raid && m.status.help !== (a.sum?.help || '') && m.status.help)   // v2.26e 보스 지원 알림
       toast(m.status.help === 'ask' ? '🆘 ' + a.name + ' 파티 · 보스 2번 실패, 지원 요청' : '🤝 ' + a.name + ' 파티 · 보스 지원 출발');
-    if (m.status) { stripAlerts(a, a.sum || {}, m.status); trackRate(a, m.status); Object.assign(a.sum, m.status, { note: m.status.err ? '엔진 오류: ' + m.status.err : '' }); }
+    if (m.status) { stripAlerts(a, a.sum || {}, m.status); trackRate(a, m.status); Object.assign(a.sum, m.status, { note: m.status.err ? '엔진 오류: ' + m.status.err : a.sum.redirect || '' }); }
     if (m.status?.halted && rec?.ready) { recover(rec); return; }
     if (m.mask && rec) { rec.mask = m.mask; rec.maskImg = null; }
     if (m.rack?.length) rackEvents(m.rack);
@@ -439,6 +443,7 @@
     return done;
   }
   setInterval(() => { for (const id of workers.keys()) ask(id, { type: 'save' }); syncViewed(); save(); }, 60000);
+  setInterval(() => { try { raidTick(); } catch (e) { console.warn(e); } }, 5000);   // v2.30a
   // v2.22o 작업자 사고 대비: 멈췄거나(오류로 루프 정지) 15초 넘게 소식이 없으면(먹통) 끄고 마지막 저장본으로 다시 띄운다.
   //   10분에 3번 넘게 다시 켜면 그 모험가는 10분 쉬게 한다(계속 터지는 걸 무한 반복하지 않게).
   function recover(rec) {
@@ -516,6 +521,7 @@
   async function view(id) {
     const a = adv(id);
     if (!a) return;
+    if (inRaid(a)) return toast('🛡 레이드 중엔 보기로 못 옮겨요 — 끝나면 원래 일로 돌아와요');   // v2.30a 보기 화면은 혼자 쓰는 던전
     if (st.viewing && st.viewing !== id) {   // 지금 보던 모험가는 백그라운드로
       const prev = adv(st.viewing);
       syncViewed();
@@ -546,7 +552,7 @@
   }
   async function setTask(id, task) {
     const a = adv(id);
-    a.task = task; save();
+    a.task = task; if (a.sum) delete a.sum.redirect; save();
     if (st.viewing === id) { applyTaskHere(a); if (dungeonTask(task) && membersOf(id).length) toast('보기 중인 파티장은 던전에 혼자 들어가요 · 파티원과 같이 보내려면 다른 모험가를 보기로 바꿔 주세요'); return render(); }
     if (workers.has(id)) { await stopWorker(id, true); if (task) startWorker(a); }   // v2.22l 땅·목적이 바뀌면 맞는 채널로 다시
     else if (task) startWorker(a);
@@ -574,7 +580,7 @@
   async function setMaxWorkers(n) {
     st.workerLimit = n; save();
     while (realWorkers().size > n) {
-      const last = [...realWorkers()].pop();
+      const all = [...realWorkers()], last = all.reverse().find(r => all.some(o => o !== r && o.land === r.land)) || all[0];   // v2.30a 코덱스 1-3: 같은 땅 두 번째 채널부터 닫는다(다른 땅이 굶지 않게)
       for (const id of [...last.members]) await stopWorker(id, true);
     }
     for (const a of st.advs) if (a.task && !a.partyOf) a.sum.note = '';
@@ -624,9 +630,92 @@
     }
     return out;
   }
+  // ---- v2.30a D4a 레이드 소집(안티 D4 지시서, 주인 '추천대로' 12-15) ----
+  // 파티 여럿(8~12명)을 레이드 땅 작업자 하나에 태운다. 대장은 입구에서 모으고 들어가고, 나머지 파티장은 대장 지원으로 붙는다.
+  // 한 번 돌면(성공·전멸) 원래 하던 일로. 보기 화면은 혼자 쓰는 던전이라 레이드에 낄 수 없다 → 보기를 다른 모험가로 옮긴다.
+  const RAID_KEY = 'waste_smelter';
+  const raidCfg = () => window.CaveRooms?.config?.[RAID_KEY];
+  const inRaid = a => !!a && (a.task?.aim === 'raid' || adv(a.partyOf)?.task?.aim === 'raid');
+  const raidCdLeft = () => Math.max(0, (st.raidCd?.[RAID_KEY] || 0) - Date.now());
+  const partySize = id => 1 + membersOf(id).length;
+  const raidSet = ids => new Set(ids.flatMap(id => [id, ...membersOf(id).map(m => m.id)]));
+  function raidPick(leadId) {   // 처음 고른 파티: 대장 + 레벨 높은 파티부터 8명 넘을 때까지(12명 안)
+    const cfg = raidCfg(), R = D().RAID_RULES, out = [leadId];
+    let n = partySize(leadId);
+    for (const l of st.advs.filter(l => !l.partyOf && l.id !== leadId && (l.sum?.lands || []).includes(cfg?.land)).sort((x, y) => (y.sum?.lv || 1) - (x.sum?.lv || 1))) {
+      if (n >= R.minPlayers) break;
+      if (n + partySize(l.id) <= R.maxPlayers) { out.push(l.id); n += partySize(l.id); }
+    }
+    return out;
+  }
+  function raidCheck(leadId, ids) {
+    const R = D().RAID_RULES, cfg = raidCfg(), n = ids.reduce((x, id) => x + partySize(id), 0);
+    if (!cfg) return '레이드 준비 중';
+    if (st.raid) return '이미 레이드 진행 중';
+    if (raidCdLeft() > 0) return '재도전 ' + Math.ceil(raidCdLeft() / 60000) + '분 남음';
+    if (!aimOpen('raid')) return '작전실 ' + D().AUTO_HUNT.aims.raid.ops + '단계부터';
+    if (ids.some(id => !(adv(id)?.sum?.lands || []).includes(cfg.land))) return landName(cfg.land) + ' 야영지를 찾은 파티만';
+    if (n < R.minPlayers || n > R.maxPlayers) return '편성 ' + n + '명 — ' + R.minPlayers + '~' + R.maxPlayers + '명이어야 해요';
+    const set = raidSet(ids);
+    if (st.viewing && set.has(st.viewing) && !st.advs.some(x => !x.partyOf && !set.has(x.id))) return '화면에 비출 모험가 1명은 남겨야 해요';
+    const keep = [...realWorkers()].filter(r => [...r.members].some(m => !set.has(m)));   // 레이드로 빠지고 남는 작업자
+    if (!keep.some(r => r.land === cfg.land && r.members.size + n <= WORKER_ADV_MAX) && keep.length >= maxWorkers()) return '작업자 ' + maxWorkers() + '개 모두 사용 중 — 한 땅을 비워 주세요';
+    return '';
+  }
+  async function startRaid(leadId, ids, homeRed) {
+    ids = [leadId, ...ids.filter(x => x !== leadId)];
+    const why = raidCheck(leadId, ids); if (why) { toast(why); return false; }
+    const cfg = raidCfg(), set = raidSet(ids), size = set.size;
+    if (st.viewing && set.has(st.viewing)) {
+      const alt = st.advs.find(x => !x.partyOf && !set.has(x.id));
+      toast('🛡 ' + adv(st.viewing).name + ' 레이드 합류 · 보기는 ' + alt.name + '(으)로');
+      await view(alt.id);
+    }
+    const id = 'r' + Date.now().toString(36);
+    st.raid = { id, key: RAID_KEY, lead: leadId, parties: ids, size, prev: Object.fromEntries(ids.map(x => [x, adv(x).task || null])), at: Date.now() };
+    save();
+    const base = { land: cfg.land, aim: 'raid', dungeon: RAID_KEY, route: 'sweep', homeRed };
+    await setTask(leadId, { ...base, raid: { id, size, lead: null } });
+    for (const x of ids.slice(1)) await setTask(x, { ...base, raid: { id, size, lead: leadId } });
+    toast('🛡 레이드 소집 · ' + cfg.name + ' · ' + size + '명 · ' + adv(leadId).name + ' 대장');
+    stripAlert('🛡 ' + cfg.name + ' 레이드 소집 ' + size + '명', 'up');
+    return true;
+  }
+  async function finishRaid(outcome) {
+    const r = st.raid; if (!r) return;
+    st.raid = null;
+    const R = D().RAID_RULES, cd = outcome === 'clear' ? R.clearCd : outcome === 'fallen' ? R.wipeCd : 0;
+    if (cd) (st.raidCd ||= {})[r.key] = Date.now() + cd * 1000;
+    st.raidLog = [{ key: r.key, outcome, size: r.size, at: Date.now() }, ...(st.raidLog || [])].slice(0, 3);
+    save();
+    for (const x of r.parties) if (adv(x)?.task?.aim === 'raid') await setTask(x, r.prev[x] || null);
+    const name = window.CaveRooms?.config?.[r.key]?.name || '레이드', text = outcome === 'clear' ? '🏆 ' + name + ' 레이드 성공!' : outcome === 'fallen' ? '💀 ' + name + ' 레이드 전멸 · 5분 뒤 다시' : '🛡 ' + name + ' 레이드 해산';
+    toast(text + ' · 원래 일로'); stripAlert(text, outcome === 'clear' ? 'drop' : 'up'); render();
+  }
+  function raidTick() {   // 너무 오래 안 끝나면(입구에서 못 모임 등) 해산
+    const r = st.raid; if (!r) return;
+    const L = adv(r.lead);
+    if (!L || L.task?.aim !== 'raid' || L.task.raid?.id !== r.id || Date.now() - r.at > D().RAID_RULES.giveUpSec * 1000) finishRaid('cancel');
+  }
+  function raidLine(a) {
+    const r = a.sum?.raid, cfg = raidCfg(), lead = st.raid?.lead === a.id;
+    return '🛡 레이드 · ' + (cfg?.name || '') + ' · ' + (r?.inside ? '전투 중' : lead ? '입구 집결 ' + (r?.here || 1) + '/' + (st.raid?.size || '?') + '명' : (adv(st.raid?.lead)?.name || '대장') + '에게 합류 중');
+  }
+  function renderRaidSend(a) {
+    const cfg = raidCfg(), R = D().RAID_RULES;
+    if (!sending.raidWith) sending.raidWith = raidPick(a.id);
+    const ids = [a.id, ...sending.raidWith.filter(x => x !== a.id)], n = ids.reduce((x, id) => x + partySize(id), 0);
+    const why = raidCheck(a.id, ids), lv = Math.round([...raidSet(ids)].reduce((x, id) => x + (adv(id)?.sum?.lv || 1), 0) / Math.max(1, n));
+    const others = st.advs.filter(l => !l.partyOf && l.id !== a.id);
+    return '<p class="hq-help">🛡 ' + (cfg?.name || '') + ' · ' + landName(cfg?.land) + ' · 권장 Lv' + (cfg?.level || '?') + ' · 2층 · ' + R.minPlayers + '~' + R.maxPlayers + '명 · 인장 안 씀</p>' +
+      '<h3>파티 고르기 <small>' + a.name + ' 대장 · 파티 단위</small></h3><div class="hq-pick">' +
+      others.map(l => { const ok = (l.sum?.lands || []).includes(cfg?.land); return '<button type="button" data-raidp="' + l.id + '" aria-pressed="' + ids.includes(l.id) + '"' + (ok ? '' : ' disabled') + '>' + icon[l.cls] + ' ' + l.name + ' <small>Lv' + (l.sum?.lv || 1) + ' · ' + partySize(l.id) + '명' + (ok ? '' : ' · 야영지 없음') + '</small></button>'; }).join('') + '</div>' +
+      '<p class="hq-help" style="color:' + (why ? '#ffd166' : '#9be37a') + '">편성 ' + n + '/' + R.maxPlayers + '명 (최소 ' + R.minPlayers + ') · 평균 Lv' + lv + (why ? ' · ' + why : ' · 출발 가능') + '</p>' +
+      '<p class="hq-help">한 번 돌고(성공·전멸) 원래 하던 일로 돌아와요. 성공 뒤 ' + R.clearCd / 60 + '분 · 전멸 뒤 ' + R.wipeCd / 60 + '분 쉬어요.</p>';
+  }
   function applyPolicy(k) {
     const P = POLICY[k]; if (!P) return;
-    const list = st.advs.filter(a => !a.partyOf).sort((x, y) => (y.sum?.lv || 1) - (x.sum?.lv || 1)), slots = [];
+    const list = st.advs.filter(a => !a.partyOf && !inRaid(a)).sort((x, y) => (y.sum?.lv || 1) - (x.sum?.lv || 1)), slots = [];   // v2.30a 레이드 중인 파티는 방침에서 뺀다
     for (const [aim, n] of Object.entries(P.want)) for (let i = 0; i < (n < 1 ? Math.floor(list.length * n) : n); i++) slots.push(aim);
     const homeRed = D().AUTO_HUNT.homeRed[0];
     const plan = planPolicy(list, slots);
@@ -666,6 +755,7 @@
     if (a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (workers.has(a.id) ? '같은 세계에서 따라다니며 사냥 · 체력 ' + Math.round(100 * (a.sum.hp || 0) / (a.sum.maxhp || 1)) + '%' : s.note || adv(a.partyOf)?.sum?.note || '동료로 같이 싸우는 중');
     if (st.viewing === a.id) return '👁 보는 중 · ' + (phaseName[s.phase] || '') ;
     if (!a.task) return '쉬는 중';
+    if (a.task.aim === 'raid') return raidLine(a);   // v2.30a
     const dk = taskDungeonKey(a.task), dm = dk ? dungeonMeta(dk, D().AUTO_HUNT.aims?.[a.task.aim]?.deep) : {};
     const aimD = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'], where = (aimD && a.task.aim && a.task.aim !== 'xp' ? aimD.name + ' · ' : '') + landName(a.task.land) + ' · ' + (dk && !aimD.deep && !(a.task.land === 'basin' && !a.task.dungeon) ? dm.name + ' · ' : '') + (aimD?.deep ? (dk && a.task.land !== 'basin' ? dm.name + ' · ' : '') + '심층 ' + (dm.floors || D().DEEP_CAVE?.floors || 10) + '층' + ((st.lifts?.[dk] | 0) ? ' · 승강기 ' + ((st.lifts[dk] | 0) + 1) + '층' : '') : aimD?.cave ? '던전 끝까지' : D().AUTO_HUNT.routes[a.task.route]?.name || '');   // v2.29e 실제 던전 이름·층수·승강기
     if (s.note) return where + ' · ' + s.note;
@@ -783,13 +873,13 @@
     const rec = A.cave ? bestDungeonFor(a, aim) : null;   // v2.29e ★추천
     return setBox('<div class="sheet rpg-sheet hq-box"><header><h2>' + icon[a.cls] + ' ' + a.name + ' 보내기</h2></header>' +
       '<h3>목적 <small>🗺 작전실을 올리면 더 열림</small></h3><div class="hq-pick hq-aims">' + Object.entries(aims).map(([k, v]) => '<button type="button" data-aim="' + k + '" aria-pressed="' + (k === aim) + '"' + (aimOpen(k) ? '' : ' disabled') + '>' + (aimOpen(k) ? '' : '🔒') + v.name + (aimOpen(k) ? '' : ' <small>작전실 ' + v.ops + '</small>') + '</button>').join('') + '</div>' +
-      '<p class="hq-help">' + A.hint + '</p>' +
+      '<p class="hq-help">' + A.hint + '</p>' + (A.raid ? renderRaidSend(a) :
       (A.cave && !A.deep && !A.wide && sending.land !== 'basin' && !fixed ? '<p class="hq-help">던전: ' + (D().HORDE_DUNGEONS?.[taskDungeon(A, sending.land)]?.name || '') + '</p>' : '') +
       (A.cave && !A.deep && !A.wide && (sending.land === 'basin' || fixed) ? '<h3>던전 <small>분지 던전 중 고르기</small></h3><div class="hq-pick">' + [[null, '자동']].concat(Object.keys(DUNGEON_NAMES).map(k => [k, DUNGEON_NAMES[k]])).map(([k, n]) => '<button type="button" data-dun="' + (k || '') + '" aria-pressed="' + ((sending.dungeon || null) === k) + '">' + n + '</button>').join('') + '</div>' : '') +
       (fixed ? '<p class="hq-help">땅: 붉은샘 분지' + (A.cave ? ' · 던전 끝까지 돌고 나와 채비 후 다시' : '') + '</p>' :
       '<h3>땅 <small>야영지를 찾은 땅만</small></h3><div class="hq-pick">' + lands.map(l => '<button type="button" data-land="' + l + '" aria-pressed="' + (l === sending.land) + '">' + landName(l) + (A.cave ? landPill(a, A, aim, l, rec) : '') + '</button>').join('') + '</div>' +
       (A.cave ? '' : '<h3>동선</h3><div class="hq-pick">' + routes.map(r => '<button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === sending.route) + '">' + r.name + '</button>').join('') + '</div>')) +
-      (A.cave ? dungeonCard(a, A, sending.land) : '') + fullHint(a, sending.land) +
+      (A.cave ? dungeonCard(a, A, sending.land) : '') + fullHint(a, sending.land)) +
       '<h3>빨간 물약이 몇 병 남으면 귀환</h3><div class="hq-pick">' + [...D().AUTO_HUNT.homeRed].sort((x, y) => x - y).map(n => '<button type="button" data-red="' + n + '" aria-pressed="' + (n === sending.homeRed) + '">' + n + '병</button>').join('') + '</div>' +
       '<div class="hq-act"><button type="button" data-act="go">출발</button><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
   }
@@ -820,12 +910,14 @@
     }
     if (sending) {
       if (b.dataset.aim) { sending.aim = b.dataset.aim; return render(); }
+      if (b.dataset.raidp) { const w = sending.raidWith || [], x = b.dataset.raidp; sending.raidWith = w.includes(x) ? w.filter(y => y !== x) : [...w, x]; return render(); }   // v2.30a
       if (b.dataset.land) { sending.land = b.dataset.land; if (!BASIN_KEYS.includes(sending.dungeon)) sending.dungeon = null; return render(); }
       if (b.dataset.route) { sending.route = b.dataset.route; return render(); }
       if (b.dataset.red) { sending.homeRed = +b.dataset.red; return render(); }
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }
       if (b.dataset.act === 'back') { sending = null; return render(); }
-      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); toast(adv(id).name + ' 출발! · ' + (A.name || '')); return; }
+      if (b.dataset.act === 'go' && sending.aim === 'raid') { const { id, homeRed, raidWith } = sending; startRaid(id, raidWith || [], homeRed).then(ok => { if (ok) { sending = null; render(); } }); return; }
+      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); const solo = st.viewing === id && A.cave && membersOf(id).length; if (!solo) toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); return; }   // v2.30a 코덱스 1-6: 혼자 입장 안내가 묻히지 않게
       return;
     }
     const id = b.dataset.id, act = b.dataset.act;
@@ -932,5 +1024,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();

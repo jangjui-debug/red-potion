@@ -58,7 +58,7 @@ function status(mid) {
     const stash = p.vault?.slots?.length ? p.vault.slots.splice(0) : null;   // 장비·주문서·재료도 길드 창고로
     return { id: mid, err, halted: !timer, deposit, stash, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
       phase: p.autoHunt?.on ? p.autoHunt.phase : 'off', region: G.S.region, kills: p.kills || 0, cave: !!G.viewerHorde()?.cave, channel: members.size,
-      help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
+      help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, raid: p.autoHunt?.raid ? { id: p.autoHunt.raid.id, done: p.autoHunt.raidDone || '', here: p.autoHunt.raid.here | 0, inside: !!p.caveId, lead: !p.autoHunt.raid.lead && !p.autoHunt.raid.hq } : null, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
   });
 }
 function countInv() { let n = 0; for (const sg of G.S.world.sieges || []) if (sg.invasion) for (const m of sg.mons || []) if (!m.dead && m.hp > 0) n++; return n; }
@@ -77,8 +77,18 @@ function applyTask(mid, move) {
       else if (task.land && here !== task.land && task.land === 'basin' && R?.legacy) { G.dev.stashRegion(); G.dev.moveRegion(R.legacy.id, false, false, R.camp); }   // 분지로(역마차와 같은 길)
     }
     if (p.twoOptions) p.twoOptions.enabled = true;
-    G.dispatch({ type: 'autoHunt', op: 'start', route: task.route, homeRed: task.homeRed, aim: task.aim, dungeon: task.dungeon || null, actorId: p.id, follow: task.follow ? members.get(task.follow)?.actor || null : null });
+    // v2.30a D4a 레이드: 대장(raid.lead 없음)과 대장에 붙는 파티장. 대장이 아직 이 작업자에 없으면 linkRaids가 나중에 잇는다
+    const R = task.raid, raid = R ? { id: R.id, size: R.size, lead: R.lead ? members.get(R.lead)?.actor || null : null, hq: R.lead || null } : null;
+    G.dispatch({ type: 'autoHunt', op: 'start', route: task.route, homeRed: task.homeRed, aim: task.aim, dungeon: task.dungeon || null, actorId: p.id, follow: task.follow ? members.get(task.follow)?.actor || null : null, raid });
   });
+}
+function linkRaids() {   // v2.30a 늦게 들어온 레이드 대장을 지원 파티장에게 잇는다
+  for (const [mid, mem] of members) {
+    const lead = mem.task?.raid?.lead, la = lead && members.get(lead)?.actor;
+    if (!la) continue;
+    const p = G.S.players.get(mem.actor);
+    if (p) self.AutoHunt?.raidLink(p, la);
+  }
 }
 function blobOf(mid) {
   const mem = members.get(mid); if (!mem) return null;
@@ -134,6 +144,7 @@ self.onmessage = e => {
     timer = setInterval(loop, 50);
     setInterval(() => {   // v2.22h 작은 화면이 실제 모습을 따라가게 1초마다 · 장비대·파티 경험치 알림은 한 번만
       let first = true;
+      try { linkRaids(); } catch (x) { err = String(x); }
       const mk = G.S ? String(G.S.region) : '', mask = mk !== maskKey && G.mapMask ? G.mapMask(48) : null;   // v2.22p 채널 지도: 땅이 바뀔 때만 지도 모양을 보냄
       if (mask) maskKey = mk;
       for (const k of members.keys()) { postMessage({ type: 'status', id: k, status: status(k), ...(first ? { rack: G.rackEvents?.() || [], pxp: G.partyXp?.() || {}, mask } : {}) }); first = false; }
@@ -151,7 +162,7 @@ self.onmessage = e => {
     const R = self.DATA.WORLD_REGIONS[m.task?.land];
     const leader=targetLeader && G.S.players.get(targetLeader.actor);
     const resume=(m.task?.follow ? leader?.autoHunt?.cave : !g.autoHunt?.follow) && g.autoHunt?.on && g.autoHunt.phase==='toCave' && g.autoHunt.cave?.entry &&
-      g.autoHunt.land===m.task?.land && g.autoHunt.aim===m.task?.aim;
+      g.autoHunt.land===m.task?.land && g.autoHunt.aim===m.task?.aim && !m.task?.raid && (!m.task?.dungeon || g.autoHunt.cave.dungeon===m.task.dungeon);   // v2.30a 코덱스 검토 1-1: 던전을 바꿨으면 새 임무로
     if (!resume && R?.camp) { g.x = R.camp[0] + .5; g.y = R.camp[1] + .5; }   // 채널 땅 야영지(마을)에서 시작
     members.set(mid, { actor: mid, task: m.task });
     setup(mid, m);
