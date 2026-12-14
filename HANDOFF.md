@@ -49,7 +49,7 @@ Root: `/Volumes/Workspace/게임작업/rpg/붉은물약` (external SSD; `~/Deskt
 ## Who does what
 
 - **Claude:** writes the code directly (since 2026-12-14).
-- **Antigravity (`agy` CLI):** design docs, analysis and code review. It writes to `docs/design/` or `docs/reviews/` and never edits code.
+- **Antigravity (`agy` CLI):** design docs, analysis and code review. It writes to `docs/design/` or `docs/reviews/` and never edits code. Headless `agy -p` cannot ask for tool permission, so paste the needed docs and code excerpts into the prompt and tell it to use no tools (as `tools/ask_agy_*.sh` do); auto-approving all its tools was refused.
 - **Codex:** resting to save usage. Use it only when the owner asks, and only for large code jobs.
 - **ComfyUI server** on the home network does pixel art; the Codex image tool was used for cute character sheets.
 
@@ -65,7 +65,7 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
 ## Current state (v2.28)
 
 - **Done:** dungeon engine (many instances per world, parties enter together, boss help with mid-dungeon joining), deep 10-floor dungeon, two **wide dungeons** (Steppe "검은갈기 약탈 야영굴" 1 floor, Plateau "옛 난쟁이 대채석장" 2 floors), "wide sweep" auto-hunt aim and HQ dispatch. v2.28 closed the D2 list: quarry boss kills add `dungeons.quarry.wins`, steppe totem-gate prop placed, perf check `game/tools/m227b-wide-perf.js` (24 adventurers, 4 wide rooms: 15.9 ms per sim second, heap 43.9 MiB, within D2 targets).
-- **D3 work order:** Antigravity is writing `docs/design/설계_D3_작업지시_안티.md` (first chunk D3a in detail). Read it before starting D3.
+- **D3 work order:** `docs/design/설계_D3_작업지시_안티.md` (Antigravity, written from excerpts pasted into its prompt, not the full code). D3a = 6 new dungeons in desert/canyon/taiga/swamp/ice/jungle reusing existing art and monsters, plus a minimal gear-tier skeleton; D3b/D3c only outlined. Monster keys and the taiga/swamp entrance coordinates were checked; other code details marked `추정` (estimate) need checking. Three questions for the owner are in section 7, not yet answered.
 - **Web build:** last upload was v2.27c (2026-12-15, artifact version `1797262559-81e5`). v2.28 is not uploaded. Not yet played on the owner's phone.
 - **Screens:** the steppe totem gate and the inside of both wide dungeons were checked in Mac WebKit screenshots (no errors). The wide floors look bare: few props on big open floors; worth an art pass when ComfyUI is free.
 - **Not measured yet:** real-phone FPS and heat. All D2 perf targets are in m227b and pass (wide map build 0.16 ms avg; heap per room +0.47 MiB).
