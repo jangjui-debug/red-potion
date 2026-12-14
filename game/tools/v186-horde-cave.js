@@ -46,7 +46,8 @@ function functional(){
   peer.hp=0;delete two.p.haul;const bottles=two.p.inv.red;
   command('caveFloor');ahead(two.p,two.w);while(two.c.phase==='entry') G.update(dt);
   check(!two.c.shares[two.p.id].cart && two.p.inv.red===bottles,'수레 없는 쉼터');
-  check(command('caveReturn') && peer.gold===rewardGold+21 && two.p.gold===own+13+C.drop.chest.gold,'행위자별 귀환 결산');
+  // v2.26h(안티 검토 11): 층 중간에 쓰러진 대원은 다음 층에서 35%로 일어나므로, 쉼터 상자까지 받고 반감 없이 결산된다
+  check(peer.hp>0 && command('caveReturn') && peer.gold===rewardGold+41+C.drop.chest.gold && two.p.gold===own+13+C.drop.chest.gold,'행위자별 귀환 결산');
   const run=setup();Object.assign(HordeCave.share(run.c,run.p),{gold:5,weapon:3,east:7,gear:['shield','armor','sword']});
   const old=[run.p.gold,run.p.mats.weapon,run.p.gearBag.length,run.p.gear.weapon.id];
   run.p.hp=0;G.update(dt);

@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-15, at **v2.29a**.
+Last updated: 2026-12-15, at **v2.29b**.
 
 ## What the game is
 
@@ -42,8 +42,8 @@ Root: `/Volumes/Workspace/게임작업/rpg/붉은물약` (external SSD; `~/Deskt
 - **All checks:** `tools/run-tests.sh` from the root (about 40 min, 8 in parallel). It prints only failures outside the known list.
 - **Known failures (not regressions):**
   - `*-phone`, `v103`, `v108-*`: these need `osascript`/WebKit, not jsc.
-  - `v158-party-line`, `v176-skills`, `v186-horde-cave`, `v196-laps`: already failing before v2.27.
-  - `v174-horde`, `v177-fieldskills`: timing checks that can fail under load; rerun them alone.
+  - `v174-horde`, `v176-skills`, `v177-fieldskills`: timing checks that can fail under load; rerun them alone.
+  - (v158, v186 and v196 were fixed in v2.29b: their expectations predated later game changes.)
 - **Screenshots:** `tools/snap_game.js` (osascript + WebKit). Gotchas: WebKit won't load art through a symlink outside the page folder; optional art loads on first use, so wait and draw again before capturing; name labels are on a separate canvas and don't show in the capture.
 
 ## Who does what
@@ -69,7 +69,7 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
 - **Screens:** Mac WebKit screenshots of the steppe totem gate, desert and ice entrances, and inside the steppe/plateau wide dungeons, desert pyramid and jungle temple (no errors). Wide floors look bare, and the pyramid and temple reuse grey crypt tiles; worth an art pass when ComfyUI is free (the owner's ComfyUI PC is busy for now).
 - **Not done in D3a:** each new entrance sits at (22.5,14.5) in its land (walkable in all four; not hand-picked); the "(N티어)" tag on gear tiles was added after the last full test run.
 - **Owner decisions (D3):** basin deep stays the 10-floor crypt (no 해골 첨탑 for now); canyon delve uses existing aims via the HQ land choice; tier prefixes 단련/흑철/고대.
-- **D3b:** Antigravity is writing `docs/design/설계_D3b_작업지시_안티.md` (boss special gear, 토벌 인장 seals). Next after that: fix the long-failing checks (v158, v176, v186, v196), then D3b.
+- **D3b:** Antigravity is writing `docs/design/설계_D3b_작업지시_안티.md` (boss special gear, 토벌 인장 seals). Next: D3b.
 - **Balance notes:** new first values for the six dungeons and gear tiers are in `docs/balance/밸런스_나중_목록.md` (tier 4 gear scores ~3.7× tier 1).
 - **Not measured yet:** real-phone FPS and heat.
 

@@ -250,7 +250,8 @@ test('반납·재출발·만석·부상·저장·RP1 총량',()=>{
 });
 test('플레이어별 명령과 draw 이벤트 소비',()=>{
   const p=depart(['archer'],1),world=G.S.world;
-  const guest={id:'guest',dead:false,x:p.x,y:p.y};G.S.players.set(guest.id,guest);
+  // v2.29a 손님도 실제 모험가처럼 온전한 상태로(명령 뒤 저장이 손님 몫으로 돈다). 장부는 따로
+  const guest={...p,id:'guest',dead:false,x:p.x,y:p.y,guild:JSON.parse(JSON.stringify(p.guild)),partyState:undefined};G.S.players.set(guest.id,guest);
   const played=[],names=['formationShift','cartHit','cartRefill'],original=names.map(key=>G.SFX[key]);
   for(const key of names) G.SFX[key]=()=>played.push(key);
   mode('line','guest');check(!p.guild.behavior.formation && guest.guild.behavior.formation==='line' && guest.partyState!==p.partyState,'손님 장부 분리');

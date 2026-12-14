@@ -87,8 +87,10 @@ for(const [cls,kills,red,blue] of [['knight',507,132,0],['crossbow',817,135,0],[
       if(skill.delay)tick(skill.delay+.001);
       let hurt=w.monsters.filter(m=>m.hp<1e6);
       ok(hurt.length>0 && hurt.length<=(skill.cap||T.cap),'대상 상한 '+skill.name);
-      near(1e6-hurt[0].hp,skill.damage*100,'첫 피해 '+skill.name);
-      if(skill.count){tick((skill.count-1)*skill.gap+.001);ok(1e6-hurt[0].hp>=skill.damage*100*skill.count-.01,'연속 피해');}
+      // v2.25f 석궁 화력 임시 배율(jobs.crossbow.boost, 밸런스 때 다시)도 곱해서 본다
+      const boost=cls==='crossbow'?T.jobs.crossbow.boost??1:1;
+      near(1e6-hurt[0].hp,skill.damage*100*boost,'첫 피해 '+skill.name);
+      if(skill.count){tick((skill.count-1)*skill.gap+.001);ok(1e6-hurt[0].hp>=skill.damage*100*boost*skill.count-.01,'연속 피해');}
       if(skill.zone){ok(s.zones.length===1,'장판');tick(skill.zone+.01);ok(!s.zones.length,'장판 종료');}
     }
   }
