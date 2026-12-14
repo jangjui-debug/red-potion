@@ -29262,6 +29262,7 @@
     ...subzones.filter(h=>viaHomePath(h) && h.parentLink.viaRegion==='steppe').map(h=>[h.parentLink.parentArt,...h.parentLink.viaAt]),
     ...subzones.filter(h=>h.parentRegion==='steppe').map(h=>[h.parentLink.parentArt || 'props/torch',...h.parentLink.parentAt]),
     ['props/campfire',...D.WORLD_REGIONS.steppe.meadow.fire],
+    ['props/beast_totem_gate',...D.WORLD_REGIONS.steppe.wideCamp.at],   // v2.28 광역 던전 '검은갈기 약탈 야영굴' 입구 토템 문 (D2)
   ].map(([asset,x,y])=>({kind:'campProp',asset,x,y,depth:x+y,hw:50,topH:70}))
     .sort((a,b)=>a.depth-b.depth);
   // v2.16 황금 대사막 야영지: 천막 둘, 모닥불, 수레.

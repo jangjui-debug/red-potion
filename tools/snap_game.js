@@ -31,7 +31,7 @@ function run(args) {
   spin(secs);
   ev('return 1');
   // 게임 루프가 화면 밖 창에서 안 돌 수 있어 직접 몇 프레임 돌리고 그린다
-  ev('for(let i=0;i<Math.round(' + secs + '*60);i++){ GAME.update(1/60) } GAME.draw() return 1');
+  ev('for(let i=0;i<Math.round(' + secs + '*60);i++){ GAME.update(1/60) } GAME.draw(); return 1');
   const b64 = ev("const c=document.getElementById('view'); return c.toDataURL('image/png').split(',')[1]");
   if (!$.NSData.alloc.initWithBase64EncodedStringOptions(b64, 0).writeToFileAtomically(out, true)) throw Error('save');
   return 'saved ' + out + ' errors=' + ev('return JSON.stringify(qaErrors.slice(0,3))');

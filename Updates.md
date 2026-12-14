@@ -1,15 +1,16 @@
 # Red Potion (붉은 물약) — Updates
 
-One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.27c all live in one file, `game/v2.22_변경내역.md`.
+One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.28 all live in one file, `game/v2.22_변경내역.md`.
 
 **How to add an entry:** when a version goes into `game/`, add one line at the top of the right section: `| version | date | what changed | note file |`. Keep it to one sentence a player or a new teammate would understand. Detailed numbers and test results go in the change note, not here.
 
 Dates before 2026-12-14 are taken from the note files' timestamps (close, not exact).
 
-## v2.x — two-button combat, outer lands, guild auto-hunt, dungeon engine (Dec 9 – Dec 14)
+## v2.x — two-button combat, outer lands, guild auto-hunt, dungeon engine (Dec 9 – Dec 15)
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.28 | 12-15 | Quarry boss kills now count as quarry wins, totem gate at the steppe wide dungeon, new 24-adventurer performance check for wide dungeons | v2.22_변경내역.md |
 | v2.27c | 12-14 | "Wide sweep" auto-hunt aim: guild parties walk to the steppe/plateau wide dungeon, clear it in one loop, restock and go again; HQ can send them | v2.22_변경내역.md |
 | v2.27b | 12-14 | Two wide dungeons (80×84 maps, 250–300 monsters that wake as you approach, kill gauge opens the boss gate at 75%, breakable nodes, hidden chests) | v2.22_변경내역.md |
 | v2.27a | 12-14 | Groundwork for wide dungeons: 1–2-floor dungeons, crash guards for outer-land dungeons, big maps draw only the visible area (iPhone memory) | v2.22_변경내역.md |

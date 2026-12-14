@@ -205,6 +205,8 @@ window.HordeCave=(()=>{
     if(c.plan) CaveRooms.loot(w,p,s);
     c.phase='clear';c.opened=w.t;
     if(s.kind!=='passage') reward(w,p,'room',p);
+    // v2.28 대채석장 최종 보스: 참여 대원의 옛 채석장(quarry) 처치 기록도 올린다 (D2 문서 508행)
+    if(s.kind==='boss' && c.dungeon==='plateau_quarry' && depthOf(c)>=maxDepth(c)) for(const actor of w.players.filter(a=>a.caveInput)) ((actor.dungeons ||= {}).quarry ||= { wins: 0 }).wins=(actor.dungeons.quarry.wins|0)+1;
     if(s.kind==='boss' || c.plan && s.id==='R06' && !s.door && c.floor===3) for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)) KnightGear.award(actor,w,'chest',p,c.marks);
   }
   function start(w,p,api){

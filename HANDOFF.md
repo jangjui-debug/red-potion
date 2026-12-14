@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-15, at **v2.27c**.
+Last updated: 2026-12-15, at **v2.28**.
 
 ## What the game is
 
@@ -44,7 +44,7 @@ Root: `/Volumes/Workspace/게임작업/rpg/붉은물약` (external SSD; `~/Deskt
   - `*-phone`, `v103`, `v108-*`: these need `osascript`/WebKit, not jsc.
   - `v158-party-line`, `v176-skills`, `v186-horde-cave`, `v196-laps`: already failing before v2.27.
   - `v174-horde`: a timing check that can fail under load; rerun it alone.
-- **Screenshots:** `tools/snap_game.js` (osascript + WebKit). Gotcha: WebKit won't load art through a symlink outside the page folder.
+- **Screenshots:** `tools/snap_game.js` (osascript + WebKit). Gotchas: WebKit won't load art through a symlink outside the page folder; optional art loads on first use, so wait and draw again before capturing; name labels are on a separate canvas and don't show in the capture.
 
 ## Who does what
 
@@ -62,17 +62,14 @@ Workflow per version:
 
 Keep balance numbers as "first values" and log them in `docs/balance/밸런스_나중_목록.md`: systems first, balance later in one pass.
 
-## Current state (v2.27c)
+## Current state (v2.28)
 
-- **Done today:** dungeon engine (many instances per world, parties enter together, boss help with mid-dungeon joining), deep 10-floor dungeon, and two **wide dungeons** (Steppe "검은갈기 약탈 야영굴" with 1 floor, Plateau "옛 난쟁이 대채석장" with 2 floors), plus the "wide sweep" auto-hunt aim and HQ dispatch. All checks pass apart from the known list.
-- **Web build:** v2.27c uploaded to the main artifact on 2026-12-15 (artifact version `1797262559-81e5`; 9 changed files). Not yet played on the owner's phone.
-- **Not seen on a real screen:** the wide dungeons were checked headless only (no screenshot).
-- **Open items from D2** (`docs/design/설계_D2_광역던전_작업지시_안티.md`):
-  - steppe totem-gate prop at the entrance
-  - `dungeons.quarry.wins` on boss kill
-  - the 4-room/24-adventurer perf check `m227b`
-  - real-phone FPS and heat
-- **Odd result to look at:** in `game/tools/v227c-wide-auto.js`, changing the party level (40 → 16) gave identical results. Check that level is actually applied before using that test for balance.
+- **Done:** dungeon engine (many instances per world, parties enter together, boss help with mid-dungeon joining), deep 10-floor dungeon, two **wide dungeons** (Steppe "검은갈기 약탈 야영굴" 1 floor, Plateau "옛 난쟁이 대채석장" 2 floors), "wide sweep" auto-hunt aim and HQ dispatch. v2.28 closed the D2 list: quarry boss kills add `dungeons.quarry.wins`, steppe totem-gate prop placed, perf check `game/tools/m227b-wide-perf.js` (24 adventurers, 4 wide rooms: 15.9 ms per sim second, heap 43.9 MiB, within D2 targets).
+- **D3 work order:** Antigravity is writing `docs/design/설계_D3_작업지시_안티.md` (first chunk D3a in detail). Read it before starting D3.
+- **Web build:** last upload was v2.27c (2026-12-15, artifact version `1797262559-81e5`). v2.28 is not uploaded. Not yet played on the owner's phone.
+- **Screens:** the steppe totem gate and the inside of both wide dungeons were checked in Mac WebKit screenshots (no errors). The wide floors look bare: few props on big open floors; worth an art pass when ComfyUI is free.
+- **Not measured yet:** real-phone FPS and heat. All D2 perf targets are in m227b and pass (wide map build 0.16 ms avg; heap per room +0.47 MiB).
+- **Balance note:** a Lv16 party clears the steppe wide dungeon (Lv13) nearly as fast as Lv40. Level is applied correctly (the old "identical results" was a test mistake, fixed in v2.28); leave it for the balance pass.
 - **Next on the roadmap:** D3 and later in `docs/design/설계_던전고도화_안티.md` (raids, rifts, 15 dungeons per land). Balance pass later.
 
 ## Housekeeping (every session)

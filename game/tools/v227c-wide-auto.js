@@ -1,6 +1,7 @@
-// v2.27c 광역 소탕 자동 사냥: game/에서 jsc tools/v227c-wide-auto.js -- . [분]
+// v2.27c 광역 소탕 자동 사냥: game/에서 jsc tools/v227c-wide-auto.js -- . [분] [레벨]
+//   v2.28: 레벨은 맨 위에서 읽는다(함수 안의 arguments는 그 함수의 인자라서 예전 실험에서 레벨이 안 바뀌었다).
 //   대초원·고원에서 aim 'wide' 4인 파티가 야영지 → 입구 → 동반 입장 → 토벌 게이지 100% → 보스 → 귀환·채비 → 다시 입장.
-var keepFieldFeel=true;const root='.',dt=1/30,MIN=+(arguments[1]||8);load('./tools/party-engine.js');
+var keepFieldFeel=true;const root='.',dt=1/30,MIN=+(arguments[1]||8),LV=+(arguments[2]||40);load('./tools/party-engine.js');
 function setup(land,seed){
   localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(seed);
   window.SIM_WORKER=true;
@@ -11,7 +12,7 @@ function setup(land,seed){
   const team=[];
   for(const cls of ['knight','archer','crossbow','wizard']){
     const p=!team.length?L:G.addGuestBlob(null,'w'+land+cls,{cls,gender:'female'});
-    p.lv=40;p.gold=20000;p.inv.red=220;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};
+    p.lv=LV;p.gold=20000;p.inv.red=220;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};
     G.applyGearBench('normal',p.lv,p);G.dev.refreshStats(p);p.hp=p.maxhp;
     if(team.length){p.x=L.x+team.length*.4;p.y=L.y;if(p.regions?.[land])Object.assign(p.regions[land],{open:true,arrived:true,campFound:true});}
     check(G.dispatch({type:'autoHunt',actorId:p.id,op:'start',aim:team.length?'xp':'wide',follow:team[0]?.id,route:'sweep',homeRed:5}),'시작 '+cls);
@@ -47,6 +48,8 @@ function run(land,want){
   check((rec.bossSet?.size||0)>=1,'보스 처치 '+land);
   check(rec.rooms.size>=2,'다시 입장 '+land+' '+rec.rooms.size);
   check(!why.length,'멈춤 없음 '+why.join('|'));
+  if(land==='plateau')check(team.every(a=>(a.dungeons?.quarry?.wins|0)>=1),'채석장 처치 기록 '+team.map(a=>a.dungeons?.quarry?.wins|0).join(','));   // v2.28
+  if(land==='steppe')check(team.every(a=>!a.dungeons?.quarry?.wins),'야영굴은 채석장 기록 안 올림');
   if(land==='plateau')check((L.res?.ore||0)+(L.vault?.slots||[]).filter(e=>e?.id==='ore').reduce((n,e)=>n+(e.n|0),0)>0,'잿빛 광석 정산');
 }
 run('steppe','steppe_camp');
