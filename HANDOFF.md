@@ -65,7 +65,7 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
 ## Current state (v2.27c)
 
 - **Done today:** dungeon engine (many instances per world, parties enter together, boss help with mid-dungeon joining), deep 10-floor dungeon, and two **wide dungeons** (Steppe "검은갈기 약탈 야영굴" with 1 floor, Plateau "옛 난쟁이 대채석장" with 2 floors), plus the "wide sweep" auto-hunt aim and HQ dispatch. All checks pass apart from the known list.
-- **Not uploaded:** v2.27 is not on the web build yet.
+- **Web build:** v2.27c uploaded to the main artifact on 2026-12-15 (artifact version `1797262559-81e5`; 9 changed files). Not yet played on the owner's phone.
 - **Not seen on a real screen:** the wide dungeons were checked headless only (no screenshot).
 - **Open items from D2** (`docs/design/설계_D2_광역던전_작업지시_안티.md`):
   - steppe totem-gate prop at the entrance
@@ -74,6 +74,25 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
   - real-phone FPS and heat
 - **Odd result to look at:** in `game/tools/v227c-wide-auto.js`, changing the party level (40 → 16) gave identical results. Check that level is actually applied before using that test for balance.
 - **Next on the roadmap:** D3 and later in `docs/design/설계_던전고도화_안티.md` (raids, rifts, 15 dungeons per land). Balance pass later.
+
+## Housekeeping (every session)
+
+These keep the project readable after a crash or a fresh start. Do them as part of the work, not afterwards.
+
+1. **`Updates.md`:** add one line per version to the top of the right table (version, date, one plain sentence, note file).
+2. **`HANDOFF.md` (this file):** update the date and version at the top. Rewrite "Current state" so it shows what is done, half-done, untested or odd *now*, and delete lines that are no longer true. If folders, tools, roles or the test list change, update those sections too. Keep the file short; detail goes in the change notes.
+3. **Change note:** write or extend `game/v<version>_변경내역.md` (Korean): what changed, how it was checked, and what was left out.
+4. **Balance numbers:** log new "first values" in `docs/balance/밸런스_나중_목록.md`.
+5. **Tests:** add a `game/tools/vXXX-*.js` check for new systems. Run `tools/run-tests.sh` before committing. Update the known-failures list here if it changes.
+6. **Git:**
+   - Commit at the end of each version: `v2.xx — short summary`, with the attribution lines.
+   - Pushes go to the public repo `jangjui-debug/red-potion`, and only with the owner watching.
+   - Never commit secrets, the home-network address, or the owner's email (commits use the GitHub no-reply address set in this repo).
+7. **Loose files:** new design docs go in `docs/design/`, reviews in `docs/reviews/`, and agent logs and scratch output in `archive/` or the scratchpad, never the root. Keep the root to the folders in the table above.
+8. **Web build:** when the owner asks for an upload:
+   - Build: `python3 tools/build_web.py game <out dir>`.
+   - Compare sha256 with the live artifact's file list and upload only the changed files to the main artifact "붉은 물약" (slug `3f7ed80a-2c0e-4a73-a38b-d3900ce0264b`).
+   - Note the upload under "Current state".
 
 ## Gotchas
 
