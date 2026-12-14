@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-15, at **v2.29b**.
+Last updated: 2026-12-15, at **v2.29c**.
 
 ## What the game is
 
@@ -69,7 +69,7 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
 - **Screens:** Mac WebKit screenshots of the steppe totem gate, desert and ice entrances, and inside the steppe/plateau wide dungeons, desert pyramid and jungle temple (no errors). Wide floors look bare, and the pyramid and temple reuse grey crypt tiles; worth an art pass when ComfyUI is free (the owner's ComfyUI PC is busy for now).
 - **Not done in D3a:** each new entrance sits at (22.5,14.5) in its land (walkable in all four; not hand-picked); the "(N티어)" tag on gear tiles was added after the last full test run.
 - **Owner decisions (D3):** basin deep stays the 10-floor crypt (no 해골 첨탑 for now); canyon delve uses existing aims via the HQ land choice; tier prefixes 단련/흑철/고대.
-- **D3b:** work order `docs/design/설계_D3b_작업지시_안티.md` (boss special gear per dungeon, 토벌 인장 seals). Its recipe keys were outside the excerpt it saw, so its pool table names recipes by material and effect, marked 추정 (estimate); map them to real `KNIGHT_GEAR.recipes` keys when implementing. Two owner questions in its section 8.
+- **D3b:** work order `docs/design/설계_D3b_작업지시_안티.md` (boss special gear per dungeon, 토벌 인장 seals). Its recipe keys were outside the excerpt it saw, so its pool table names recipes by material and effect, marked 추정 (estimate); map them to real `KNIGHT_GEAR.recipes` keys when implementing. Two owner questions in its section 8 (asked 12-15, waiting). **Done in v2.29c:** boss special gear for tier 2+ dungeons (`DATA.DUNGEON_SPECIAL`, real recipe keys; check `v229c-boss-special.js`). **Left:** basin tier-1 specials and 토벌 인장 seals, both waiting on those answers.
 - **Balance notes:** new first values for the six dungeons and gear tiers are in `docs/balance/밸런스_나중_목록.md` (tier 4 gear scores ~3.7× tier 1).
 - **Not measured yet:** real-phone FPS and heat.
 

@@ -2810,6 +2810,27 @@ DATA.GEAR_TIER_TABLE = {
   3:{prefix:'흑철 ',baseBonus:6,optMul:1.55,saleMul:2.5,ashBonus:2},
   4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4}
 };
+// v2.29c D3b(안티 지시서 2장) 던전 보스 특화 완제품: 마지막 층 보스가 [벼]·[빛]을 떨굴 때 일정 확률로 대장간 특수 효과가 붙는다.
+// 풀은 대장간 레시피 키만 쓴다(새 효과 0). 던전마다 기사·석궁·마법사 무기 하나 이상 + 공용 갑옷/띠 하나 이상. 3~4티어 다섯 곳 합집합 = 17종 전부.
+// 분지 1티어(cave·den·mine·crypt) 풀은 토벌 인장(D3b 나머지) 때 쓴다 — 지금은 2티어 이상만 굴린다(분지 난수 그대로). 처음 값
+DATA.DUNGEON_SPECIAL = {
+  minTier:2, minRank:2, score:24,
+  chance:{boss:.18,caveBoss:.18,riskBoss:.30},
+  pools:{
+    cave:['wide','galeScatter','featherWand','boil'],
+    den:['hunger','hook','galeScatter','sinewBook','roomy'],
+    mine:['call','stakeBow','boneStaff','thick'],
+    crypt:['pierce','frostBow','boneStaff','dealer'],
+    steppe_camp:['wide','hook','galeScatter','featherWand','roomy'],
+    plateau_quarry:['call','ring','stakeBow','sinewBook','thick'],
+    desert_pyramid:['hunger','pierce','galeScatter','featherWand','boil'],
+    canyon_gorge:['hook','pierce','stakeBow','sinewBook','roomy'],
+    taiga_frostroot:['frost','wide','frostBow','boneStaff','thick'],
+    swamp_sunken:['hunger','call','stakeBow','sinewBook','dealer'],
+    ice_citadel:['frost','ring','frostBow','boneStaff','thick'],
+    jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer']
+  }
+};
 DATA.GEAR_GRADE = {
   rough:{rank:1,name:'거친',tag:'[거]',color:'#D8DEE9',mult:1,min:0,slots:1,ash:1,sale:15,ground:45,seconds:2.8,beam:14,pitch:420},
   forged:{rank:2,name:'벼린',tag:'[벼]',color:'#50FA7B',mult:1.1,min:1,slots:2,ash:3,sale:45,ground:90,seconds:4,beam:24,pitch:560},
@@ -2903,7 +2924,7 @@ window.KnightGear=(()=>{
   const basicOnly=p=>p.cls==='knight' && !!p.gear && (!p.gear.weapon || p.gear.weapon.kind==='sword' && !p.gear.shield);
   const TIER=it=>DATA.GEAR_TIER_TABLE[it?.tier]||DATA.GEAR_TIER_TABLE[1];
   const tierValue=(it,v)=>it?.tier>1?Math.max(1,Math.round(v*TIER(it).optMul)):v;   // v2.29a 상위 티어 옵션 값
-  const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+TIER(item).prefix+(item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
+  const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+TIER(item).prefix+(item.special && C.recipes[item.special]?C.recipes[item.special][0]:item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
   const full='가방이 가득 찼다';
   function item(p,kind,lv=0,special=null) {
     return {id:p.id+(p.cls==='crossbow'?'-bow-':'-')+(++p.gearSerial),kind,lv,special,grade:null,options:[],locked:false,star:false,origin:''};
@@ -2967,6 +2988,7 @@ window.KnightGear=(()=>{
   function score(it) {
     let n=stat(it)*DATA.GEAR_SCORE[slotOf(it.kind)==='weapon'?'atk':'def'];
     for(const opt of it.options || []) n+=DATA.GEAR_SCORE[opt.key]*opt.value;
+    if(it.grade && it.special) n+=DATA.DUNGEON_SPECIAL.score;   // v2.29c 던전 특화 완제품
     return Math.round(n);
   }
   function representative(p,kind,exclude) {
@@ -3007,6 +3029,15 @@ window.KnightGear=(()=>{
     }
     return p.gearAsh-start || 0;
   }
+  // v2.29c 마지막 층 보스 + 2티어 이상 + [벼] 이상일 때만 난수를 쓴다(그 밖의 판은 난수 순서 그대로)
+  function bossSpecial(p,w,dc,source,grade,tier) {
+    const X=DATA.DUNGEON_SPECIAL,HC=window.HordeCave;
+    if(!dc || tier<X.minTier || !(source in X.chance) || DATA.GEAR_GRADE[grade].rank<X.minRank) return null;
+    if(!HC || HC.depthOf(dc)<HC.maxDepth(dc)) return null;
+    const kinds=kindsFor(p),pool=(X.pools[dc.dungeon]||[]).filter(k=>C.recipes[k] && kinds.includes(C.recipes[k][1]));
+    if(!pool.length || w.rng()>=X.chance[source]) return null;
+    return pool[Math.floor(w.rng()*pool.length)];
+  }
   function award(p,w,source,at,marks,ground=false) {
     if(!supported(p) || !Array.isArray(p.gearBag)) return '';
     let grade=roll(w,source);
@@ -3015,7 +3046,9 @@ window.KnightGear=(()=>{
     const dc=w.horde?.cave;
     if(dc && window.HordeCave?.isDeep(dc) && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
     const tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
-    const it=tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
+    const sp=tier>1?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
+    const it=sp?generate(p,w,grade,C.recipes[sp][1],tier):tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
+    if(sp) it.special=sp;
     const text=ground || escrow?name(it):receive(p,it);
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
     if(escrow) HordeCave.share(w.horde.cave,p).gear.push(it);
