@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-15, at **v2.28**.
+Last updated: 2026-12-15, at **v2.29a**.
 
 ## What the game is
 
@@ -43,7 +43,7 @@ Root: `/Volumes/Workspace/게임작업/rpg/붉은물약` (external SSD; `~/Deskt
 - **Known failures (not regressions):**
   - `*-phone`, `v103`, `v108-*`: these need `osascript`/WebKit, not jsc.
   - `v158-party-line`, `v176-skills`, `v186-horde-cave`, `v196-laps`: already failing before v2.27.
-  - `v174-horde`: a timing check that can fail under load; rerun it alone.
+  - `v174-horde`, `v177-fieldskills`: timing checks that can fail under load; rerun them alone.
 - **Screenshots:** `tools/snap_game.js` (osascript + WebKit). Gotchas: WebKit won't load art through a symlink outside the page folder; optional art loads on first use, so wait and draw again before capturing; name labels are on a separate canvas and don't show in the capture.
 
 ## Who does what
@@ -62,15 +62,16 @@ Workflow per version:
 
 Keep balance numbers as "first values" and log them in `docs/balance/밸런스_나중_목록.md`: systems first, balance later in one pass.
 
-## Current state (v2.28)
+## Current state (v2.29a)
 
-- **Done:** dungeon engine (many instances per world, parties enter together, boss help with mid-dungeon joining), deep 10-floor dungeon, two **wide dungeons** (Steppe "검은갈기 약탈 야영굴" 1 floor, Plateau "옛 난쟁이 대채석장" 2 floors), "wide sweep" auto-hunt aim and HQ dispatch. v2.28 closed the D2 list: quarry boss kills add `dungeons.quarry.wins`, steppe totem-gate prop placed, perf check `game/tools/m227b-wide-perf.js` (24 adventurers, 4 wide rooms: 15.9 ms per sim second, heap 43.9 MiB, within D2 targets).
-- **D3 work order:** `docs/design/설계_D3_작업지시_안티.md` (Antigravity, written from excerpts pasted into its prompt, not the full code). D3a = 6 new dungeons in desert/canyon/taiga/swamp/ice/jungle reusing existing art and monsters, plus a minimal gear-tier skeleton; D3b/D3c only outlined. Monster keys and the taiga/swamp entrance coordinates were checked; other code details marked `추정` (estimate) need checking. Three questions for the owner are in section 7, not yet answered.
-- **Web build:** last upload was v2.27c (2026-12-15, artifact version `1797262559-81e5`). v2.28 is not uploaded. Not yet played on the owner's phone.
-- **Screens:** the steppe totem gate and the inside of both wide dungeons were checked in Mac WebKit screenshots (no errors). The wide floors look bare: few props on big open floors; worth an art pass when ComfyUI is free.
-- **Not measured yet:** real-phone FPS and heat. All D2 perf targets are in m227b and pass (wide map build 0.16 ms avg; heap per room +0.47 MiB).
-- **Balance note:** a Lv16 party clears the steppe wide dungeon (Lv13) nearly as fast as Lv40. Level is applied correctly (the old "identical results" was a test mistake, fixed in v2.28); leave it for the balance pass.
-- **Next on the roadmap:** D3 and later in `docs/design/설계_던전고도화_안티.md` (raids, rifts, 15 dungeons per land). Balance pass later.
+- **Done:** dungeon engine, deep 10-floor dungeon, wide dungeons, wide-sweep auto-hunt (D1–D2, closed in v2.28). **D3a (v2.29a):** six outer-land dungeons — desert `desert_pyramid` (deep 10), canyon `canyon_gorge` (delve 4, no gatekeepers/lifts), taiga `taiga_frostroot` (wide 2), swamp `swamp_sunken` (deep 9), ice `ice_citadel` (deep 10), jungle `jungle_temple` (wide 2); field entrances (taiga/swamp reuse the old cave mouths in horde mode); auto-hunt and HQ send screen for all of them; gear tiers 1–4 (`DATA.GEAR_TIER_TABLE`; tier 1 unchanged). Checks `game/tools/v229a-d3a-dungeons.js` and `m229a-d3a-perf.js`.
+- **Web build:** last upload was v2.27c. v2.28 and v2.29a are not uploaded; nothing played on the owner's phone since.
+- **Screens:** Mac WebKit screenshots of the steppe totem gate, desert and ice entrances, and inside the steppe/plateau wide dungeons, desert pyramid and jungle temple (no errors). Wide floors look bare, and the pyramid and temple reuse grey crypt tiles; worth an art pass when ComfyUI is free (the owner's ComfyUI PC is busy for now).
+- **Not done in D3a:** each new entrance sits at (22.5,14.5) in its land (walkable in all four; not hand-picked); the "(N티어)" tag on gear tiles was added after the last full test run.
+- **Owner decisions (D3):** basin deep stays the 10-floor crypt (no 해골 첨탑 for now); canyon delve uses existing aims via the HQ land choice; tier prefixes 단련/흑철/고대.
+- **D3b:** Antigravity is writing `docs/design/설계_D3b_작업지시_안티.md` (boss special gear, 토벌 인장 seals). Next after that: fix the long-failing checks (v158, v176, v186, v196), then D3b.
+- **Balance notes:** new first values for the six dungeons and gear tiers are in `docs/balance/밸런스_나중_목록.md` (tier 4 gear scores ~3.7× tier 1).
+- **Not measured yet:** real-phone FPS and heat.
 
 ## Housekeeping (every session)
 

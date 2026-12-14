@@ -25,14 +25,17 @@ window.HordeCave=(()=>{
   const DEEP=DATA.DEEP_CAVE={floors:10,gates:[3,6],hp:.16,damage:.08,loot:.22};
   const maxDepth=c=>c.depthMax||CaveRooms.config[c.dungeon]?.maxDepth||3;
   const depthOf=c=>c.depth||c.floor||1;
+  // v2.29a 돌파형(kind 'delve', 4층 협곡): 3층보다 깊어도 문지기·승강기·깊이 배율 없이 1·2·2…·3(마지막 보스) 틀
+  const isDeep=c=>maxDepth(c)>3 && CaveRooms.config[c.dungeon]?.kind!=='delve';
   function templateOf(c,depth){
     const n=maxDepth(c);
     if(n<3) return depth>=n?3:1;          // v2.27a 1~2층 던전: 마지막 층이 보스 틀
     if(n===3) return Math.min(3,depth);
+    if(!isDeep(c)) return depth>=n?3:depth===1?1:2;
     if(depth>=n || DEEP.gates.includes(depth)) return 3;
     return depth%2?1:2;
   }
-  const extraDepth=c=>maxDepth(c)<=3?0:Math.max(0,depthOf(c)-(c.floor||1));   // 틀보다 더 깊은 만큼
+  const extraDepth=c=>!isDeep(c)?0:Math.max(0,depthOf(c)-(c.floor||1));   // 틀보다 더 깊은 만큼
   const depthHp=c=>1+DEEP.hp*extraDepth(c);
   const depthDamage=c=>1+DEEP.damage*extraDepth(c);
   const depthLoot=c=>1+DEEP.loot*extraDepth(c);
@@ -166,7 +169,7 @@ window.HordeCave=(()=>{
     const at=c.map?.exit || (c.map?.stairs && {x:c.map.stairs[0],y:c.map.stairs[1]}) || alive[0] || {x:0,y:0};
     for(const a of alive){
       reward(w,a,'chest',at);share(c,a).cart=api?.refill?.(a,w);
-      if(maxDepth(c)>3 && DEEP.gates.includes(depthOf(c))){
+      if(isDeep(c) && DEEP.gates.includes(depthOf(c))){
         const r=a.deepReach ||= {};
         if((r[c.dungeon]||0)<depthOf(c)) r[c.dungeon]=depthOf(c);   // 다음엔 이 깊이 다음 층부터 바로 들어갈 수 있다
       }
@@ -205,8 +208,9 @@ window.HordeCave=(()=>{
     if(c.plan) CaveRooms.loot(w,p,s);
     c.phase='clear';c.opened=w.t;
     if(s.kind!=='passage') reward(w,p,'room',p);
-    // v2.28 대채석장 최종 보스: 참여 대원의 옛 채석장(quarry) 처치 기록도 올린다 (D2 문서 508행)
-    if(s.kind==='boss' && c.dungeon==='plateau_quarry' && depthOf(c)>=maxDepth(c)) for(const actor of w.players.filter(a=>a.caveInput)) ((actor.dungeons ||= {}).quarry ||= { wins: 0 }).wins=(actor.dungeons.quarry.wins|0)+1;
+    // v2.28 대채석장 최종 보스: 참여 대원의 옛 채석장(quarry) 처치 기록도 올린다 (D2 문서 508행). v2.29a 옛 입구를 이어받은 던전 모두(legacySite)
+    const site=CaveRooms.config[c.dungeon]?.legacySite;
+    if(site && s.kind==='boss' && depthOf(c)>=maxDepth(c)) for(const actor of w.players.filter(a=>a.caveInput)) ((actor.dungeons ||= {})[site] ||= { wins: 0 }).wins=(actor.dungeons[site].wins|0)+1;
     if(s.kind==='boss' || c.plan && s.id==='R06' && !s.door && c.floor===3) for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)) KnightGear.award(actor,w,'chest',p,c.marks);
   }
   function start(w,p,api){
@@ -297,7 +301,7 @@ window.HordeCave=(()=>{
     }
   }
   return {reward,begin:start,finish:clear,bossTick,enabled,create,resetFloor,placeActor,section,share,payShare,settle,tick,cover,ignite,mid,
-    deeper,depthOf,maxDepth,depthHp,depthDamage,templateOf,startDepth:c=>c.startDepth||1};
+    deeper,depthOf,maxDepth,isDeep,depthHp,depthDamage,templateOf,startDepth:c=>c.startDepth||1};
 })();
 
 // Layout randomness is isolated from combat and loot rolls.
@@ -353,7 +357,51 @@ window.CaveRooms=(()=>{
       bossName:'채석장 거신 바위주먹',bossDef:{from:'mine',name:'채석장 거신 바위주먹',kind:'stoneSpirit'},bossHp:1.55,bossAdds:[12,12],
       floors:[{melee:60,bomb:10,shot:20,armor:8,elite:2},{melee:60,bomb:10,shot:20,armor:8,elite:2},{melee:33,bomb:8,shot:14,armor:7,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],
-      drop:{normal:{gold:2.2,scroll:.055},elite:{gold:32,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:45,scroll:.5,ash:1},boss:{gold:260,scroll:5,material:3,ash:4}}}
+      drop:{normal:{gold:2.2,scroll:.055},elite:{gold:32,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:45,scroll:.5,ash:1},boss:{gold:260,scroll:5,material:3,ash:4}}},
+    // v2.29a D3a 바깥 땅 던전 6곳(설계_D3_작업지시_안티.md 2-1절). 몹·보스 패턴·그림은 있는 것만. 숫자는 처음 값 — 밸런스는 나중에.
+    //   kind: deep(심층, 3·6층 문지기·승강기) / delve(돌파, 문지기 없이 마지막 층 보스) / wide(광역). tier: 장비 티어(1~4).
+    desert_pyramid:{name:'파묻힌 태양 피라미드',kind:'deep',land:'desert',origin:'desert',reliefKey:null,level:16,maxDepth:10,tier:2,budget:[95,105,80],
+      art:'crypt',tile:'crypt',material:'stormGlass',extra:.25,gradeShift:.08,riskGoal:2,melee:'sandBandit',shooter:'desertScorpion',elite:'mummy',
+      kinds:{fast:'duneJackal',armor:'mummy',runner:'duneJackal',giant:'mummy'},guard:{melee:8,fast:5,shot:4,armor:2},
+      bossName:'태양무덤 파라오',bossDef:{from:'crypt',name:'태양무덤 파라오',kind:'mummy'},bossHp:1.45,bossAdds:[10,10],
+      floors:[{melee:54,fast:22,shot:20,armor:5,elite:2},{melee:46,fast:24,shot:26,armor:8,elite:3},{melee:26,fast:16,shot:13,armor:6,elite:1}],
+      props:['coffin_0','candle_stand','broken_statue'],stripExtras:['runner','giant'],roamRoles:['melee','fast','shot','armor','runner','giant'],
+      drop:{normal:{gold:2.2,scroll:.06},elite:{gold:30,scroll:.38,material:.6,ash:1},room:{gold:0},chest:{gold:50,scroll:.4,ash:1},boss:{gold:320,scroll:5,material:3,ash:3}}},
+    canyon_gorge:{name:'단층 바람회랑',kind:'delve',land:'canyon',origin:'canyon',reliefKey:null,level:23,maxDepth:4,tier:3,budget:[110,120,95],
+      art:'mine',tile:'fort',material:'faultTopaz',extra:.28,gradeShift:.10,riskGoal:2,melee:'canyonBoar',shooter:'cliffQuill',elite:'faultGiant',
+      kinds:{fast:'canyonRider',armor:'faultGiant',bomb:'powderRunner'},guard:{melee:9,fast:5,shot:4,armor:2},
+      bossName:'단층 파괴자 황옥거인',bossDef:{from:'mine',name:'단층 파괴자 황옥거인',kind:'faultGiant'},bossHp:1.75,bossAdds:[11,11],
+      floors:[{melee:66,fast:16,shot:18,armor:5,elite:2},{melee:62,fast:18,shot:25,armor:9,elite:3},{melee:33,fast:10,shot:14,armor:7,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],stripExtras:['fast','armor'],roamRoles:['melee','shot','fast','armor','bomb'],
+      drop:{normal:{gold:2.4,scroll:.065},elite:{gold:34,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:55,scroll:.45,ash:1},boss:{gold:340,scroll:6,material:3,ash:4}}},
+    taiga_frostroot:{name:'얼어붙은 세계수 뿌리굴',kind:'wide',land:'taiga',origin:'taiga',reliefKey:null,level:24,maxDepth:2,tier:3,wideBudget:[272,304],legacySite:'frostroot',
+      art:'den',tile:'cave',material:'frostResin',extra:.30,gradeShift:.11,riskGoal:2,melee:'snowWolf',shooter:'frostArcher',elite:'frostTroll',
+      kinds:{fast:'snowWolf',armor:'frostBear',giant:'frostTroll',charge:'iceStag'},guard:{melee:6,fast:6,shot:4},
+      bossName:'뿌리파수 고대 트롤',bossDef:{from:'den',name:'뿌리파수 고대 트롤',kind:'frostTroll'},bossHp:1.85,bossAdds:[12,12],
+      floors:[{melee:60,fast:20,armor:8,shot:12,elite:2},{melee:60,fast:20,armor:8,shot:12,elite:2},{melee:40,fast:14,armor:8,shot:6,elite:1}],
+      props:['gnawed_bones','paw_trail','claw_rock'],roamRoles:['fast','melee','armor','shot','charge','melee'],
+      drop:{normal:{gold:2.6,scroll:.06},elite:{gold:36,scroll:.42,material:.6,ash:1},room:{gold:0},chest:{gold:55,scroll:.5,ash:1},boss:{gold:380,scroll:6,material:3,ash:5}}},
+    swamp_sunken:{name:'수몰된 고대 수문 지하도',kind:'deep',land:'swamp',origin:'swamp',reliefKey:null,level:27,maxDepth:9,tier:3,budget:[98,108,84],legacySite:'sunken',
+      art:'crypt',tile:'fort',material:'mireAmber',extra:.32,gradeShift:.12,riskGoal:2,melee:'giantMireSlime',shooter:'marshJavelineer',elite:'shellGuard',
+      kinds:{armor:'carapaceCrab',shield:'shellGuard',giant:'shellGuard'},guard:{melee:8,shot:5,armor:3},
+      bossName:'수문지기 고대 갑각거수',bossDef:{from:'mine',name:'수문지기 고대 갑각거수',kind:'shellGuard'},bossHp:1.70,bossAdds:[12,12],
+      floors:[{melee:66,shot:20,armor:8,elite:2},{melee:62,shot:25,armor:12,elite:3},{melee:36,shot:14,armor:9,elite:1}],
+      props:['coffin_0','candle_stand','broken_statue'],stripExtras:['shield','giant'],roamRoles:['melee','shot','armor','shield','melee','shot'],
+      drop:{normal:{gold:2.8,scroll:.065},elite:{gold:38,scroll:.42,material:.65,ash:1},room:{gold:0},chest:{gold:60,scroll:.5,ash:1},boss:{gold:420,scroll:6,material:4,ash:4}}},
+    ice_citadel:{name:'만년빙 거울 성채',kind:'deep',land:'ice',origin:'ice',reliefKey:null,level:32,maxDepth:10,tier:4,budget:[102,112,88],
+      art:'crypt',tile:'fort',material:'iceCrystal',extra:.36,gradeShift:.14,riskGoal:2,melee:'frostRider',shooter:'frostArcher',elite:'permafrostShield',
+      kinds:{armor:'permafrostShield',shield:'permafrostShield',fast:'iceSlime'},guard:{melee:8,shot:5,armor:3},
+      bossName:'거울왕좌의 청빙 군주',bossDef:{from:'crypt',name:'거울왕좌의 청빙 군주',kind:'permafrostShield'},bossHp:1.95,bossAdds:[12,12],
+      floors:[{melee:54,fast:20,shot:20,armor:5,elite:2},{melee:46,fast:22,shot:26,armor:8,elite:3},{melee:26,fast:14,shot:13,armor:6,elite:1}],
+      props:['coffin_0','candle_stand','broken_statue'],stripExtras:['shield','fast'],roamRoles:['melee','shot','shield','fast','melee','shot'],
+      drop:{normal:{gold:3.2,scroll:.07},elite:{gold:44,scroll:.45,material:.7,ash:1},room:{gold:0},chest:{gold:70,scroll:.55,ash:2},boss:{gold:520,scroll:7,material:4,ash:5}}},
+    jungle_temple:{name:'고대 밀림 지하 사원',kind:'wide',land:'jungle',origin:'jungle',reliefKey:null,level:35,maxDepth:2,tier:4,wideBudget:[284,316],
+      art:'crypt',tile:'crypt',material:'venomSap',extra:.40,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
+      kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:6,armor:4,shot:5},
+      bossName:'밀림 사원 수호거수',bossDef:{from:'cave',name:'밀림 사원 수호거수',kind:'thornBrute'},bossHp:2.25,bossAdds:[14,14],
+      floors:[{melee:60,fast:10,shot:20,armor:8,elite:2},{melee:60,fast:10,shot:20,armor:8,elite:2},{melee:33,fast:8,shot:14,armor:7,elite:1}],
+      props:['coffin_0','candle_stand','broken_statue'],roamRoles:['fast','shot','armor','melee','slime','giant'],
+      drop:{normal:{gold:4.2,scroll:.07},elite:{gold:50,scroll:.48,material:.7,ash:1},room:{gold:0},chest:{gold:80,scroll:.6,ash:2},boss:{gold:600,scroll:8,material:4,ash:6}}}
   };
   const devices=DATA.HORDE_ROOM_DEVICES={
     powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
@@ -361,7 +409,8 @@ window.CaveRooms=(()=>{
     bone:{chance:.5,delay:5,hp:.4},urn:{hits:2,splash:.25},stone:{health:6,bonus:.1,stun:3,radius:3}
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
-  for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren']}))config[key].floorShapes=shapes;
+  for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -372,7 +421,11 @@ window.CaveRooms=(()=>{
   config.mine.roamRoles=['melee','shot','shield','bomb','chant','siege'];
   config.crypt.roamRoles=['melee','shot','runner','bomb','chant','giant'];
   config.den.roamRoles=['fast','chant','bomb','shot'];
-  DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry'};   // v2.27c 땅별 광역 던전
+  DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry',taiga:'taiga_frostroot',jungle:'jungle_temple'};   // v2.27c 땅별 광역 던전 (v2.29a 설림·밀림)
+  DATA.DEEP_DUNGEON_BY_LAND={basin:'crypt',desert:'desert_pyramid',swamp:'swamp_sunken',ice:'ice_citadel'};   // v2.29a 땅별 심층 던전
+  DATA.DELVE_DUNGEON_BY_LAND={canyon:'canyon_gorge'};   // v2.29a 분지 밖 돌파 던전(분지는 굴·광산·묘지·소굴 그대로)
+  for(const k of ['cave','den','mine','crypt'])config[k].tier=1;
+  config.steppe_camp.tier=config.plateau_quarry.tier=2;config.plateau_quarry.legacySite='quarry';
   config.steppe_camp.roamRoles=['fast','melee','shot','fast','armor','melee'];
   config.plateau_quarry.roamRoles=['melee','shot','armor','melee','bomb','shot'];
   DATA.HORDE_DUNGEONS=config;
@@ -759,7 +812,7 @@ window.CaveRooms=(()=>{
     if(t){
       for(const z of t.barriers||[]) c.objects.push(object(s,'bar',z,t.hits));
       for(const z of t.barrels||[]) c.objects.push(object(s,'barrel',z,t.hits));
-      const hp=s.id==='R09'?Math.round(HordeTrial.grade(DATA.MONSTERS[config[c.dungeon].melee],DATA.HORDE_CAVE.level,false,0).hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*t.target*HordeCave.depthHp(c)):t.target;
+      const hp=s.id==='R09'?Math.round(HordeTrial.grade(HordeTrial.monsterDef(config[c.dungeon].melee),DATA.HORDE_CAVE.level,false,0).hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*t.target*HordeCave.depthHp(c)):t.target;
       c.objects.push(object(s,'goal',r.length-1,hp));
     }
     spawn(w,p,count,roles);
@@ -905,7 +958,7 @@ window.CaveGround=(()=>{
     const n=c.floor===2?4:3,rand=GameRandom.randomFor('hordeMaze:'+c.dungeon+':'+c.seed+':'+c.floor);
     let plan;
     for(let i=0;i<8 && !plan;i++){
-      const v=DUNGEON.treePlan(n,DUNGEON.styles[c.dungeon],true,rand);
+      const v=DUNGEON.treePlan(n,DUNGEON.styles[c.dungeon]||DUNGEON.styles[CaveRooms.config[c.dungeon]?.art]||DUNGEON.styles.cave,true,rand);
       if(v && (c.floor!==3 || v.end!==4))plan=v;
     }
     if(!plan){

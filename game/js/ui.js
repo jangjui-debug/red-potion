@@ -5172,7 +5172,7 @@ window.UI = (() => {
       bagTiles.push(
         `<button type="button" data-kit="temperTarget" data-key="${escapeGuild(i.id)}" aria-pressed="${isSelected}" style="border-color:${color}"${hasPending && !isSelected ? ' disabled' : ''}>` +
           `<b>${isSelected ? '◆ ' : ''}+${i.lv}${sp ? ` <i class="kit-dot" style="color:${sp.accent}">●</i>` : ''}</b>` +
-          `<strong class="forge-tile-stat">${i.grade ? D.GEAR_GRADE[i.grade].name : sp ? '특별' : '기본'}</strong>` +
+          `<strong class="forge-tile-stat">${i.grade ? D.GEAR_GRADE[i.grade].name+(i.tier>1?' · '+i.tier+'티어':'') : sp ? '특별' : '기본'}</strong>` +
           `<span>${i.star ? '★' : ''}${KnightGear.name(i)}</span>` +
           `<small>${sub}</small>` +
         `</button>`

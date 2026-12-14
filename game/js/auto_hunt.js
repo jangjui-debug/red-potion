@@ -40,16 +40,22 @@
     const AIM = D().aims[aim];
     if (AIM.forceRoute && routes(api,p).some(r => r.id === AIM.forceRoute)) route = AIM.forceRoute;
     // v2.27c 광역 소탕: 이 땅에 광역 던전이 있어야 한다(대초원·고원). 들어가는 곳은 입구 앞 대기점.
-    const wKey = AIM.wide && !cv ? (dungeon && window.CaveRooms?.config?.[dungeon]?.kind === 'wide' ? dungeon : DATA.WIDE_DUNGEON_BY_LAND?.[land?.id]) : null;
-    if (AIM.wide && !cv && !wKey) { api.say('🤖 광역 소탕은 대초원·고원에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
-    if (!D().aims[aim].wide && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
+    const CFG = window.CaveRooms?.config || {};
+    const wKey = AIM.wide && !cv ? (dungeon && CFG[dungeon]?.kind === 'wide' ? dungeon : DATA.WIDE_DUNGEON_BY_LAND?.[land?.id]) : null;
+    if (AIM.wide && !cv && !wKey) { api.say('🤖 광역 소탕은 대초원·고원·설림·밀림에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
+    // v2.29a D3a 심층: 분지는 지하 묘지(예전 그대로 제자리 입장), 사막·늪·빙원은 그 땅 심층 던전 입구로 걸어간다
+    const dKey = AIM.deep && !cv && !basin ? (dungeon && CFG[dungeon]?.kind === 'deep' && CFG[dungeon].land === land?.id ? dungeon : DATA.DEEP_DUNGEON_BY_LAND?.[land?.id]) : null;
+    if (AIM.deep && !cv && !basin && !dKey) { api.say('🤖 심층 원정은 분지·사막·늪·빙원에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
+    // v2.29a D3a 돌파(협곡 4층): 던전을 콕 집어 보낸 경우에만(본부). 들판에서 그냥 켜면 예전처럼 분지 밖은 레벨업
+    const vKey = D().aims[aim].cave && !D().aims[aim].wide && !D().aims[aim].deep && !cv && !basin && dungeon && CFG[dungeon]?.kind === 'delve' && CFG[dungeon].land === land?.id ? dungeon : null;
+    if (!D().aims[aim].wide && !dKey && !vKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
     if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 그 자리에서 던전으로
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
     if (cv && !/^cave/.test(route)) route = 'cave3';
     p.autoHunt = {
       on: true, route, homeRed, aim, phase: !cv && api.inTown(p) ? 'town' : toCave ? 'toCave' : 'hunt', land: land.id,
-      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: { x: p.x, y: p.y }, floors: 3 }) : null,
+      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey ? siteCave(dKey || vKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: { x: p.x, y: p.y }, floors: 3 }) : null,
       anchor: { x: p.x, y: p.y }, wp: 0, next: 0, goal: null, goalAt: 0, lastPos: { x: p.x, y: p.y, t: w.t }, skip: {},
       recallTry: 0, recallSince: 0, deadAt: 0, townAt: 0,
       prev: { auto: !!p.twoOptions?.auto, swing: !!p.autoSwing, pot: !!p.autoPot },
@@ -471,9 +477,18 @@
       return;
     }
   }
-  function wideCave(key, land) {   // v2.27c 광역 던전 입구 앞(들판 대기점)
-    const at = key === 'plateau_quarry' ? land.quarry?.approach : land.wideCamp?.approach;
-    return { dungeon: key, entry: at ? { x: at[0], y: at[1] } : null, floors: window.CaveRooms.config[key].maxDepth || 1, wide: true };
+  // v2.27c 광역 던전 입구 앞(들판 대기점). v2.29a 늪·설림은 옛 입구, 사막·협곡·빙원·밀림은 dungeonSite
+  function siteApproach(key, land) {
+    const legacy = window.CaveRooms.config[key]?.legacySite;
+    const e = legacy && land[legacy] ? land[legacy] : land.wideCamp?.dungeon === key ? land.wideCamp : land.dungeonSite?.dungeon === key ? land.dungeonSite : null;
+    return e?.approach ? { x: e.approach[0], y: e.approach[1] } : null;
+  }
+  function wideCave(key, land) {
+    return { dungeon: key, entry: siteApproach(key, land), floors: window.CaveRooms.config[key].maxDepth || 1, wide: true };
+  }
+  function siteCave(key, land) {   // v2.29a 바깥 땅 심층·돌파 던전
+    const cfg = window.CaveRooms.config[key];
+    return { dungeon: key, entry: siteApproach(key, land), floors: cfg.maxDepth || 3, deep: cfg.kind === 'deep' || undefined, outer: true };
   }
   function toCave(p, w, api, s) {   // 채비를 마치고 동굴 입구로 걸어가 다시 들어간다
     const at = s.cave.entry;
@@ -488,7 +503,7 @@
       if (late && w.t < call.waitUntil) return;
     }
     // v2.26d 심층: 깬 문지기 다음 층부터(승강기). 승강기 해금은 모험가마다 기록된다
-    const deep = s.cave.deep ? { floors: s.cave.floors, startDepth: Math.min(s.cave.floors, (p.deepReach?.[s.cave.dungeon] || 0) + 1) } : null;
+    const deep = s.cave.deep ? { floors: s.cave.floors, startDepth: Math.min(s.cave.floors, (p.deepReach?.[s.cave.dungeon] || 0) + 1) } : s.cave.outer ? { floors: s.cave.floors } : null;
     if (api.caveEnter(p, s.cave.dungeon, deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; }
     else stop(p, w, api, '던전에 들어갈 수 없음');
   }

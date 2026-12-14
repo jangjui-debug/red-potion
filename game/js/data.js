@@ -1748,6 +1748,7 @@ window.DATA = (() => {
   });
   region('desert', '황금 대사막', '전갈·모래 도적·미라의 땅', [770,690], [230,198,124], 'dune', 12, 16, {
     camp: [12.5, 10.5], campName: '모래바람 야영지',   // v2.16 새로 연 땅. 보스는 아직 없음
+    dungeonSite: { name: '파묻힌 태양 피라미드', dungeon: 'desert_pyramid', label: '심층 10층', color: '#ffd166', prop: 'props/grave_arch', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 16, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '고블린 굴과 고블린 망루의 보스를 모두 처치한 뒤 분지 남쪽 길목으로 진입' });
   region('plateau', '잿빛 고원', '엄니 멧돼지와 바위 거인의 고원', [1010,315], [150,138,118], 'mesa', 12, 17, {
@@ -1821,6 +1822,7 @@ window.DATA = (() => {
   });
   region('canyon', '붉은 협곡', '칼날멧돼지 떼와 늑대기수가 들이받는 대협곡', [560,650], [196,108,74], 'mesa', 21, 26, {
     camp: [12.5, 10.5], campName: '단층 야영지',   // v2.16
+    dungeonSite: { name: '단층 바람회랑', dungeon: 'canyon_gorge', label: '돌파 4층', color: '#c77dff', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 25, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '무쇠 대족장 처치 후 무쇠 황무지 남쪽 길목으로 진입' });
   region('volcano', '불씨 화산지대', '잿불 망자 떼와 유황 불씨벌레가 터지는 분화구', [415,305], [92,70,68], 'volcano', 25, 30, {
@@ -1829,10 +1831,12 @@ window.DATA = (() => {
     condition: '벼랑의 철갑기수 처치 후 붉은 협곡 남쪽 길목으로 진입' });
   region('ice', '만년 빙원', '살얼음 응집체와 청빙 돌격기수가 몰려드는 얼음 벌판', [760,130], [232,240,247], 'ice', 30, 33, {
     more: [[470,105],[1080,105]], camp: [12.5, 10.5], campName: '청빙 야영지',   // v2.19
+    dungeonSite: { name: '만년빙 거울 성채', dungeon: 'ice_citadel', label: '심층 10층', color: '#8be9fd', prop: 'props/elf_frost_arch', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 30, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '불씨 화산지대 보스 처치 후 서리 침엽수림 동쪽 끝 길목으로 진입' });
   region('jungle', '깊은 밀림', '덩굴 점액괴와 독침 사냥꾼이 숨어 있는 짙은 밀림', [1010,900], [38,118,66], 'palm', 34, 37, {
     more: [[800,900],[1220,900]], camp: [12.5, 10.5], campName: '덩굴 야영지',   // v2.20
+    dungeonSite: { name: '고대 밀림 지하 사원', dungeon: 'jungle_temple', label: '광역 2층', color: '#9be37a', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 36, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '만년 빙원 보스 처치 후 황금 대사막 동쪽 끝 해안 항로로 진입' });
   region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
@@ -2799,6 +2803,13 @@ DATA.KNIGHT_GEAR = {
 };
 // v2.26e 보스 지원(헬프): 같은 던전 보스에서 연달아 쓰러지면 같은 땅 다른 파티가 와서 한 방에 같이 들어간다(처음 값)
 DATA.HELP_RAID = { fails: 2, open: 180, wait: 60, join: 600, parties: 2, near: 3, minRed: 10 };
+// v2.29a D3a 장비 티어(던전 설정 tier). 1티어는 예전과 똑같다(필드 없음·난수 그대로). 처음 값 — 밸런스는 나중에.
+DATA.GEAR_TIER_TABLE = {
+  1:{prefix:'',baseBonus:0,optMul:1,saleMul:1,ashBonus:0},
+  2:{prefix:'단련 ',baseBonus:3,optMul:1.25,saleMul:1.6,ashBonus:1},
+  3:{prefix:'흑철 ',baseBonus:6,optMul:1.55,saleMul:2.5,ashBonus:2},
+  4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4}
+};
 DATA.GEAR_GRADE = {
   rough:{rank:1,name:'거친',tag:'[거]',color:'#D8DEE9',mult:1,min:0,slots:1,ash:1,sale:15,ground:45,seconds:2.8,beam:14,pitch:420},
   forged:{rank:2,name:'벼린',tag:'[벼]',color:'#50FA7B',mult:1.1,min:1,slots:2,ash:3,sale:45,ground:90,seconds:4,beam:24,pitch:560},
@@ -2890,20 +2901,23 @@ window.KnightGear=(()=>{
   }
   const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind))?'weapon':kind;
   const basicOnly=p=>p.cls==='knight' && !!p.gear && (!p.gear.weapon || p.gear.weapon.kind==='sword' && !p.gear.shield);
-  const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+(item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
+  const TIER=it=>DATA.GEAR_TIER_TABLE[it?.tier]||DATA.GEAR_TIER_TABLE[1];
+  const tierValue=(it,v)=>it?.tier>1?Math.max(1,Math.round(v*TIER(it).optMul)):v;   // v2.29a 상위 티어 옵션 값
+  const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+TIER(item).prefix+(item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
   const full='가방이 가득 찼다';
   function item(p,kind,lv=0,special=null) {
     return {id:p.id+(p.cls==='crossbow'?'-bow-':'-')+(++p.gearSerial),kind,lv,special,grade:null,options:[],locked:false,star:false,origin:''};
   }
   const grades=Object.keys(DATA.GEAR_GRADE), A=DATA.GEAR_ASH;
-  function generate(p,w,grade,kind=kindsFor(p)[Math.floor(w.rng()*kindsFor(p).length)]) {
+  function generate(p,w,grade,kind=kindsFor(p)[Math.floor(w.rng()*kindsFor(p).length)],tier=1) {
     const g=DATA.GEAR_GRADE[grade],it=item(p,kind);
     it.grade=grade;
+    if(tier>1 && DATA.GEAR_TIER_TABLE[tier]) it.tier=tier;   // v2.29a 1티어는 필드를 안 붙인다(옛 저장·검사와 같게)
     const pool=Object.keys(DATA.GEAR_OPTIONS).filter(k=>DATA.GEAR_OPTIONS[k][2].includes(slotOf(kind)));
     while(it.options.length<g.slots) {
       const [key]=pool.splice(Math.floor(w.rng()*pool.length),1);
       const [low,high]=DATA.GEAR_OPTIONS[key][3][g.rank-1];
-      it.options.push({key,value:low+Math.floor(w.rng()*(high-low+1))});
+      it.options.push({key,value:tierValue(it,low+Math.floor(w.rng()*(high-low+1)))});
     }
     return it;
   }
@@ -2917,7 +2931,7 @@ window.KnightGear=(()=>{
   }
   function base(it,value) {
     const g=DATA.GEAR_GRADE[it?.grade];
-    return g?Math.max(value+g.min,Math.round(value*g.mult)):value;
+    return (g?Math.max(value+g.min,Math.round(value*g.mult)):value)+TIER(it).baseBonus;
   }
   function statAt(it,lv=it?.lv || 0) {
     if(!it) return 0;
@@ -2965,8 +2979,8 @@ window.KnightGear=(()=>{
     const a=score(it),b=score(ref);
     return a>b*(1+A.threshold)?'▲':a<b*(1-A.threshold)?'▼':'=';
   }
-  const ash=it=>(DATA.GEAR_GRADE[it.grade]?.ash ?? A.base)+A.perLevel*it.lv;
-  const sale=it=>it.grade?DATA.GEAR_GRADE[it.grade].sale+it.lv*A.salePerLevel:Math.floor(C.prices[it.kind]*C.saleRate);
+  const ash=it=>(DATA.GEAR_GRADE[it.grade]?.ash ?? A.base)+A.perLevel*it.lv+TIER(it).ashBonus;
+  const sale=it=>it.grade?Math.round((DATA.GEAR_GRADE[it.grade].sale+it.lv*A.salePerLevel)*TIER(it).saleMul):Math.floor(C.prices[it.kind]*C.saleRate);
   function reserved(p,it){
     return it.locked || it.star || (slotOf(it.kind)==='weapon' || it.kind==='shield') && representative(p,it.kind)===it;
   }
@@ -2999,8 +3013,9 @@ window.KnightGear=(()=>{
     if(!grade) return '';
     // v2.26d 심층 던전: 깊을수록 한 등급 위로 뛸 확률(층마다 +6%, 최대 60%)
     const dc=w.horde?.cave;
-    if(dc && (dc.depthMax||3)>3 && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
-    const it=generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
+    if(dc && window.HordeCave?.isDeep(dc) && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
+    const tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
+    const it=tier>1?generate(p,w,grade,undefined,tier):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     const text=ground || escrow?name(it):receive(p,it);
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
     if(escrow) HordeCave.share(w.horde.cave,p).gear.push(it);
@@ -3074,6 +3089,7 @@ window.KnightGear=(()=>{
     }
     for(const it of [...Object.values(p.gear),...p.gearBag]) if(it){
       it.grade??=null;it.options??=[];it.locked??=false;it.star??=false;it.origin??='';
+      if(!(it.tier>1 && DATA.GEAR_TIER_TABLE[it.tier]))delete it.tier;   // v2.29a 이상한 티어 값은 1티어로
     }
     p.pendingTemper=null;
     if(d.pendingTemper && typeof d.pendingTemper==='object') {
@@ -3168,9 +3184,9 @@ window.KnightGear=(()=>{
     if(pick.sameKey) {
       const vals=[];
       for(let v=pick.low;v<=pick.high;v++) if(v!==pick.excludeVal) vals.push(v);
-      return {key:pick.key,value:vals[Math.floor(w.rng()*vals.length)]};
+      return {key:pick.key,value:tierValue(it,vals[Math.floor(w.rng()*vals.length)])};
     }
-    return {key:pick.key,value:pick.low+Math.floor(w.rng()*(pick.high-pick.low+1))};
+    return {key:pick.key,value:tierValue(it,pick.low+Math.floor(w.rng()*(pick.high-pick.low+1)))};
   }
   function findOwnedItem(p,id) {
     const slot=slots.find(k=>p.gear[k]?.id===id);
@@ -3304,7 +3320,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.

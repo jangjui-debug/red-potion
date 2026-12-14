@@ -17441,12 +17441,16 @@
       saveGame();
     }
     if (!here.meadow && S.stage < 2) return;
-    if (here.sunken && nearPoint(here.sunken.at,.85)) { enterCave('sunken'); return; }
-    if (here.frostroot && nearPoint(here.frostroot.at,.85)) { enterCave('frostroot'); return; }
-    if (here.smelter && nearPoint(here.smelter.at,.85)) { enterCave('smelter'); return; }
     // v2.27b D2 광역 던전 입구: 물량 모드(두 단추)일 때만. 자동 사냥 중인 모험가는 지나가다 빨려 들지 않는다(자동은 toCave에서 직접 들어감).
     const wideOk = () => fieldHordeEnabled() && HordeTrial.twoEnabled(S.p) && window.HordeCave?.enabled() && KnightGear.supported(S.p) && !S.p.autoHunt?.on;
+    // v2.29a D3a: 심층 던전은 손으로 들어가도 깬 승강기 다음 층부터
+    const siteEnter = key => enterHordeCave(S.p,S.world,{dungeon:key,...(HordeCave.isDeep({dungeon:key}) && {startDepth:(S.p.deepReach?.[key]|0)+1})});
+    // v2.29a 늪·설림 옛 입구: 물량 모드면 새 던전(옛 모드·이어하기 중이면 옛 동굴 그대로 — 채석장과 같은 규칙)
+    for (const [site,key] of [['sunken','swamp_sunken'],['frostroot','taiga_frostroot']])
+      if (here[site] && nearPoint(here[site].at,.85)) { if (wideOk() && !S.p.dungeons?.[site]?.resume) siteEnter(key); else enterCave(site); return; }
+    if (here.smelter && nearPoint(here.smelter.at,.85)) { enterCave('smelter'); return; }
     if (here.wideCamp && nearPoint(here.wideCamp.at,.85) && wideOk()) { enterHordeCave(S.p,S.world,{dungeon:here.wideCamp.dungeon}); return; }
+    if (here.dungeonSite && nearPoint(here.dungeonSite.at,.85) && wideOk()) { siteEnter(here.dungeonSite.dungeon); return; }
     if (here.quarry) {
       if (nearPoint(here.quarry.at,.85)) { if (wideOk() && !S.p.dungeons?.quarry?.resume) enterHordeCave(S.p,S.world,{dungeon:'plateau_quarry'}); else enterCave('quarry'); return; }
       if (nearPoint(here.links[0].at,.75)) { enterPass(true); return; }
@@ -25163,6 +25167,14 @@
   // v2.20 정리: 넓힌 땅 안쪽 꾸밈 표(WIDE_THEME)는 js/land_themes.js로 옮겼다.
   const FIELD_CHIEF_AT = region => D.worldRegion(region)?.wide?.chief?.arena || null;
   const withWideProps = list => list && chunkedMeadow() ? [...list, ...visibleWideProps()].sort((a, b) => a.depth - b.depth) : list;
+  // v2.29a D3a: 사막·협곡·빙원·밀림은 야영지 소품을 같이 쓰므로 던전 입구 문 소품은 땅마다 붙여 둔다(땅별로 한 번 만들어 재사용)
+  const SITE_GATES = new Map();
+  function withSiteGate(list) {
+    const site = currentWorld().dungeonSite;
+    if (!site) return list;
+    if (!SITE_GATES.has(curMapRegion)) SITE_GATES.set(curMapRegion, [...list, {kind:'campProp',asset:site.prop,x:site.at[0],y:site.at[1],depth:site.at[0]+site.at[1],hw:50,topH:70}].sort((a,b)=>a.depth-b.depth));
+    return SITE_GATES.get(curMapRegion);
+  }
   function visibleWideProps() {
     const region = curMapRegion, M = D.worldRegion(region)?.meadow;
     if (!M?.chunked) return [];
@@ -31626,6 +31638,8 @@
       }
       if (currentWorld().quarry) label(...currentWorld().quarry.at,26,fieldHordeEnabled() && HordeTrial.twoEnabled(S.p)?'옛 난쟁이 대채석장 · 광역 2층':'옛 난쟁이 채석장 · 입구','#8be9fd');
       if (currentWorld().wideCamp && fieldHordeEnabled()) label(...currentWorld().wideCamp.at,26,currentWorld().wideCamp.name+' · 광역 1층','#9be37a');
+      const dsite=currentWorld().dungeonSite;   // v2.29a D3a 던전 입구 이름표
+      if (dsite && fieldHordeEnabled()) label(...dsite.at,26,dsite.name+' · '+dsite.label,dsite.color);
       const hunt=currentWorld().partyHunt;
       if (hunt) label(...hunt.at,26,hunt.name+' · 선택 · 권장 '+zoneParty(hunt)+'인','#ffe5a2');
       for (const c of S.bloomClouds || []) dungeonRing(c.x,c.y,D.JUNGLE_BLOOM.radius,'#b48cff2e','#9be37a');   // v2.20 독구름
@@ -32871,7 +32885,7 @@
           return k && (!BLOCKED[k] || k === 'forestEdge' || k === 'rockEdge');
         }),
       ] : []),
-    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' ? desertCampProps : null);
+    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' ? withSiteGate(desertCampProps) : null);
     const passPropsSorted = S.pass ? PASS_PROPS.slice().sort((a, b) => (a.x + a.y) - (b.x + b.y)) : [];
 
     const actors=[];
@@ -34517,7 +34531,7 @@
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,
     leaveOldCave: ()=>exitCave(false),
-    entrances: ()=>{ const W=currentWorld(); return [W.frostroot,W.sunken,W.smelter,fieldHordeEnabled()?null:W.quarry,W.partyHunt].filter(e=>e?.at).map(e=>({x:e.at[0],y:e.at[1]})); },
+    entrances: ()=>{ const W=currentWorld(),hz=fieldHordeEnabled(); return [hz?null:W.frostroot,hz?null:W.sunken,W.smelter,hz?null:W.quarry,W.partyHunt].filter(e=>e?.at).map(e=>({x:e.at[0],y:e.at[1]})); },
     caveFoes: (p=S.p)=>(instOf(p)?.mons || S.world.fieldScene?.mons || S.world.monsters).filter(m=>!m.dead && m.hp>0 && !m.ally),
     caveNext: p=>queueCaveAction(p,'caveNext'),
     caveLeave: p=>queueCaveAction(p,'caveReturn'),

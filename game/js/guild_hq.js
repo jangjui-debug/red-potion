@@ -52,6 +52,16 @@
   }
   const adv = id => st.advs.find(a => a.id === id);
   const DUNGEON_NAMES = { cave: '고블린 굴', den: '늑대 굴', mine: '오크 광산', crypt: '지하 묘지' };   // v2.26e 본부 던전 고르기
+  // v2.29a D3a: 목적마다 갈 수 있는 땅. 광역=광역 던전 땅, 심층=분지+심층 던전 땅, 던전(돈·희귀·주문서)=분지+돌파 던전 땅, 분지 전용 목적=분지
+  function aimLand(A, l) {
+    if (A.wide) return !!D().WIDE_DUNGEON_BY_LAND?.[l];
+    if (A.deep) return l === 'basin' || !!D().DEEP_DUNGEON_BY_LAND?.[l];
+    if (A.cave) return l === 'basin' || !!D().DELVE_DUNGEON_BY_LAND?.[l];
+    if (A.basin) return l === 'basin';
+    return true;
+  }
+  const pinLand = (A, l) => aimLand(A, l) ? l : 'basin';
+  const taskDungeon = (A, l, picked) => A.cave && !A.deep && !A.wide ? (l === 'basin' ? picked || null : D().DELVE_DUNGEON_BY_LAND?.[l] || null) : null;
   function aimOpen(k) { return (guild().ops | 0) >= (D().AUTO_HUNT.aims[k]?.ops | 0); }
   function hallCap(lv) { return 4 + 2 * lv; }   // v2.22i 길드 숙소: 모험가 정원
   function storeSlots(lv) { return 72 + 24 * lv; }   // 길드 창고 칸
@@ -174,7 +184,7 @@
     }
     if (!a.task) return;
     const A = D().AUTO_HUNT.aims[a.task.aim] || {};
-    const land = (A.cave && !A.wide) || A.basin ? 'basin' : a.task.land;
+    const land = pinLand(A, a.task.land);
     const size = 1 + membersOf(a.id).length;
     const all = realWorkers();
     for (const rec of all) {
@@ -536,7 +546,7 @@
     const homeRed = D().AUTO_HUNT.homeRed[0];
     list.forEach((a, i) => {
       const aim = slots[i] && aimOpen(slots[i]) ? slots[i] : 'xp', A = D().AUTO_HUNT.aims[aim] || {};   // 작전실이 아직 안 연 목적은 레벨업으로
-      setTask(a.id, { land: (A.cave && !A.wide) || A.basin ? 'basin' : bestLand(a), route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim });
+      setTask(a.id, { land: A.cave && !A.wide || A.basin ? 'basin' : bestLand(a), route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim });
     });
     st.policy = k; save();
     toast('🧭 ' + P.name + ' 방침 · ' + list.length + '명 배치');
@@ -648,18 +658,19 @@
       '<p id="hq-toast" hidden></p></div>')) window.HQLive?.mount(box);
   }
   function renderSend() {
-    const a = adv(sending.id), wideAim = D().AUTO_HUNT.aims[sending.aim]?.wide;
-    // v2.27c 광역 소탕은 광역 던전이 있는 땅(야영지를 찾은 곳)만
-    const lands = [...new Set(['basin', ...(a.sum?.lands || [])])].filter(l => D().WORLD_REGIONS[l] && (!wideAim || D().WIDE_DUNGEON_BY_LAND?.[l]));
+    const a = adv(sending.id), A0 = D().AUTO_HUNT.aims[sending.aim] || {}, wideAim = A0.wide;
+    // v2.27c 광역 소탕은 광역 던전이 있는 땅(야영지를 찾은 곳)만. v2.29a 심층·던전 목적도 그 던전이 있는 땅만
+    const lands = [...new Set(['basin', ...(a.sum?.lands || [])])].filter(l => D().WORLD_REGIONS[l] && aimLand(A0, l));
     if (wideAim && !lands.length) lands.push('steppe');
     if (!lands.includes(sending.land)) sending.land = lands.includes(a.task?.land) ? a.task.land : lands[lands.length - 1];
     const routes = routesFor(sending.land);
     if (!routes.some(r => r.id === sending.route)) sending.route = 'sweep';
-    const aims = D().AUTO_HUNT.aims, aim = aims[sending.aim] && aimOpen(sending.aim) ? sending.aim : 'xp', A = aims[aim], fixed = (A.cave && !A.wide) || A.basin;
+    const aims = D().AUTO_HUNT.aims, aim = aims[sending.aim] && aimOpen(sending.aim) ? sending.aim : 'xp', A = aims[aim], fixed = A.basin || A.cave && !A.wide && lands.length < 2;
     return setBox('<div class="sheet rpg-sheet hq-box"><header><h2>' + icon[a.cls] + ' ' + a.name + ' 보내기</h2></header>' +
       '<h3>목적 <small>🗺 작전실을 올리면 더 열림</small></h3><div class="hq-pick hq-aims">' + Object.entries(aims).map(([k, v]) => '<button type="button" data-aim="' + k + '" aria-pressed="' + (k === aim) + '"' + (aimOpen(k) ? '' : ' disabled') + '>' + (aimOpen(k) ? '' : '🔒') + v.name + (aimOpen(k) ? '' : ' <small>작전실 ' + v.ops + '</small>') + '</button>').join('') + '</div>' +
       '<p class="hq-help">' + A.hint + '</p>' +
-      (A.cave && !A.deep && !A.wide ? '<h3>던전 <small>분지 던전 중 고르기</small></h3><div class="hq-pick">' + [[null, '자동']].concat(Object.keys(DUNGEON_NAMES).map(k => [k, DUNGEON_NAMES[k]])).map(([k, n]) => '<button type="button" data-dun="' + (k || '') + '" aria-pressed="' + ((sending.dungeon || null) === k) + '">' + n + '</button>').join('') + '</div>' : '') +
+      (A.cave && !A.deep && !A.wide && sending.land !== 'basin' && !fixed ? '<p class="hq-help">던전: ' + (D().HORDE_DUNGEONS?.[taskDungeon(A, sending.land)]?.name || '') + '</p>' : '') +
+      (A.cave && !A.deep && !A.wide && (sending.land === 'basin' || fixed) ? '<h3>던전 <small>분지 던전 중 고르기</small></h3><div class="hq-pick">' + [[null, '자동']].concat(Object.keys(DUNGEON_NAMES).map(k => [k, DUNGEON_NAMES[k]])).map(([k, n]) => '<button type="button" data-dun="' + (k || '') + '" aria-pressed="' + ((sending.dungeon || null) === k) + '">' + n + '</button>').join('') + '</div>' : '') +
       (fixed ? '<p class="hq-help">땅: 붉은샘 분지' + (A.cave ? ' · 던전 끝까지 돌고 나와 채비 후 다시' : '') + '</p>' :
       '<h3>땅 <small>야영지를 찾은 땅만</small></h3><div class="hq-pick">' + lands.map(l => '<button type="button" data-land="' + l + '" aria-pressed="' + (l === sending.land) + '">' + landName(l) + '</button>').join('') + '</div>' +
       '<h3>동선</h3><div class="hq-pick">' + routes.map(r => '<button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === sending.route) + '">' + r.name + '</button>').join('') + '</div>') +
@@ -698,7 +709,7 @@
       if (b.dataset.red) { sending.homeRed = +b.dataset.red; return render(); }
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }
       if (b.dataset.act === 'back') { sending = null; return render(); }
-      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; setTask(id, { land: (A.cave && !A.wide) || A.basin ? 'basin' : land, route, homeRed, aim, ...(A.cave && !A.deep && !A.wide && dungeon ? { dungeon } : {}) }); toast(adv(id).name + ' 출발! · ' + (A.name || '')); return; }
+      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); toast(adv(id).name + ' 출발! · ' + (A.name || '')); return; }
       return;
     }
     const id = b.dataset.id, act = b.dataset.act;
