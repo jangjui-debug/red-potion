@@ -6781,6 +6781,10 @@ body.hq-mode #select{display:none!important}
 .hq-board td:first-child,.hq-board th:first-child{text-align:left;white-space:nowrap}
 .hq-pick button[data-act="policy"]{display:flex;flex-direction:column;align-items:center;gap:2px}
 .hq-pick button[data-act="policy"] small{display:block;font-size:10px;opacity:.85}
+/* v2.29e 보내기 땅 알약: 땅 이름 아래 던전 한 줄 */
+#hq .hq-pick button[data-land]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#hq .hq-pick button[data-land] small{display:block;font-size:10px;opacity:.9;white-space:nowrap}
+#hq .hq-dun-card{line-height:1.5}
 #hq .hq-card.hq-lead{border-color:#d9b25a}
 #hq .hq-card.hq-member{margin:-2px 0 6px 18px;border-left:3px solid #d9b25a;padding:6px 8px}
 #hq .hq-maps{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 8px}

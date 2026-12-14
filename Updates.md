@@ -1,6 +1,6 @@
 # Red Potion (붉은 물약) — Updates
 
-One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.29d all live in one file, `game/v2.22_변경내역.md`.
+One line per version, newest first. The detailed note for each version (Korean) is in `game/`, named `v<version>_변경내역.md`; versions v2.22f–v2.29e all live in one file, `game/v2.22_변경내역.md`.
 
 **How to add an entry:** when a version goes into `game/`, add one line at the top of the right section: `| version | date | what changed | note file |`. Keep it to one sentence a player or a new teammate would understand. Detailed numbers and test results go in the change note, not here.
 
@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.29e | 12-15 | D3c-1: HQ send-screen dungeon cards, policies pick level-matched dungeons and stay within the worker count | v2.22_변경내역.md |
 | v2.29d | 12-15 | D3b done: 토벌 인장 dungeon seals (earn, auto-use on entry, ×1.5 rewards) and basin boss specials on seal runs | v2.22_변경내역.md |
 | v2.29c | 12-15 | D3b part 1: final bosses of tier 2+ dungeons drop gear with forge special effects (per-dungeon pools) | v2.22_변경내역.md |
 | v2.29b | 12-15 | Three long-failing checks fixed (their expectations predated later game changes); no game changes | v2.22_변경내역.md |

@@ -63,6 +63,49 @@
   const pinLand = (A, l) => aimLand(A, l) ? l : 'basin';
   const taskDungeon = (A, l, picked) => A.cave && !A.deep && !A.wide ? (l === 'basin' ? picked || null : D().DELVE_DUNGEON_BY_LAND?.[l] || null) : null;
   function aimOpen(k) { return (guild().ops | 0) >= (D().AUTO_HUNT.aims[k]?.ops | 0); }
+  // ---- v2.29e D3c-1(안티 지시서): 던전 요약 · 레벨 맞춤 던전 고르기 · 작업자 수 안으로 땅 묶기 ----
+  const BASIN_LV = { cave: 5, den: 7, mine: 9, crypt: 11 };   // 분지 던전 권장 레벨(처음 값, 설정표에 없어서)
+  const KIND_NAME = { delve: '돌파', wide: '광역', deep: '심층' };
+  function dungeonMeta(k, deepAim) {
+    const c = D().DUNGEON_CONFIG_TABLE?.[k] || {};
+    if (BASIN_LV[k]) return { key: k, name: DUNGEON_NAMES[k], kind: deepAim && k === 'crypt' ? 'deep' : 'delve', level: BASIN_LV[k], tier: 1, floors: deepAim && k === 'crypt' ? (D().DEEP_CAVE?.floors || 10) : 3, land: 'basin', mat: null };
+    return { key: k, name: c.name || D().HORDE_DUNGEONS?.[k]?.name || k, kind: c.kind || 'delve', level: c.level || 1, tier: c.tier || 1, floors: c.maxDepth || 3, land: c.land, mat: c.material };
+  }
+  // 목적 A로 땅 l에서 갈 수 있는 던전 키들(분지 돌파는 네 곳)
+  function landDungeons(A, l) {
+    if (!aimLand(A, l)) return [];
+    if (A.wide) return [D().WIDE_DUNGEON_BY_LAND?.[l]].filter(Boolean);
+    if (A.deep) return [l === 'basin' ? 'crypt' : D().DEEP_DUNGEON_BY_LAND?.[l]].filter(Boolean);
+    if (A.cave) return l === 'basin' ? Object.keys(BASIN_LV) : [D().DELVE_DUNGEON_BY_LAND?.[l]].filter(Boolean);
+    return [];
+  }
+  function taskDungeonKey(t) {   // 맡긴 일의 실제 던전 키(상태 줄용)
+    const A = D().AUTO_HUNT.aims?.[t?.aim]; if (!A?.cave) return null;
+    if (t.dungeon) return t.dungeon;
+    return A.wide ? D().WIDE_DUNGEON_BY_LAND?.[t.land] : A.deep ? (t.land === 'basin' ? 'crypt' : D().DEEP_DUNGEON_BY_LAND?.[t.land]) : null;
+  }
+  function partyLv(a) {   // 파티 평균 + 인원 보정(최대 +3), 가장 낮은 대원
+    const party = [a, ...membersOf(a.id)], lvs = party.map(m => m.sum?.lv || 1);
+    return { eff: Math.round(lvs.reduce((x, y) => x + y, 0) / lvs.length) + Math.min(3, party.length - 1), min: Math.min(...lvs), n: party.length };
+  }
+  const UPGRADE = { gold: ['gold', 'wide', 'deep'], rare: ['rare', 'deep', 'wide'], scroll: ['scroll', 'wide', 'deep'] };
+  const AIM_BONUS = { gold: { wide: 3, deep: 2 }, rare: { deep: 3, wide: 2 }, scroll: { delve: 12, wide: 6 } };
+  // 레벨에 맞는 가장 높은 티어 던전. 분지 1티어만 맞으면 예전 그대로(분지·던전 자동)
+  function bestDungeonFor(a, want, o = {}) {
+    const AIMS = D().AUTO_HUNT.aims, { eff, min } = partyLv(a), R = D().WORLD_REGIONS;
+    const lands = [...new Set(['basin', ...(a.sum?.lands || [])])].filter(l => R[l] && !R[l].locked && (!o.allowed || o.allowed.includes(l)));
+    const aims = (o.upgrade && UPGRADE[want] || [want]).filter(k => k === want || aimOpen(k));
+    let best = null;
+    for (const k of aims) for (const l of lands) for (const d of landDungeons(AIMS[k] || {}, l)) {
+      const m = dungeonMeta(d, AIMS[k].deep);
+      if (m.level > eff || m.level - min > 6) continue;
+      const score = m.tier * 1000 + (AIM_BONUS[want]?.[m.kind] || 0) * 50 + m.level;
+      if (!best || score > best.score) best = { score, aim: k, land: l, dungeon: d, meta: m };
+    }
+    if (!best) return null;
+    // 분지는 예전처럼 던전 '자동'(심층은 묘지), 바깥 돌파 땅만 던전 키를 박는다
+    return { aim: best.aim, land: best.land, dungeon: best.land === 'basin' || best.meta.kind !== 'delve' ? null : best.dungeon, meta: best.meta };
+  }
   function hallCap(lv) { return 4 + 2 * lv; }   // v2.22i 길드 숙소: 모험가 정원
   function storeSlots(lv) { return 72 + 24 * lv; }   // 길드 창고 칸
   function guild() { const f = st.fac ||= {}, o = {}; for (const k in FAC) o[k] = f[k] ?? FAC[k].from; o.vaultSlots = storeSlots(o.store); o.lifts = { ...(st.lifts || {}) }; return o; }
@@ -452,7 +495,7 @@
     const blob = localStorage.getItem(SAVE_KEY);
     if (blob) a.blob = blob;
     Object.assign(a.sum, { lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, phase: p.autoHunt?.on ? p.autoHunt.phase : 'manual', region: g.S.region,
-      lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k) });
+      lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), seal: p.res?.dungeonSeal | 0 });
   }
   async function view(id) {
     const a = adv(id);
@@ -534,22 +577,44 @@
     gear: { name: '장비', hint: '희귀템 1 · 주문서 1 · 재료 1 · 나머지 레벨업', want: { rare: 1, scroll: 1, mats: 1 } },
     guard: { name: '수비', hint: '성 방어 2 · 나머지 레벨업', want: { defend: 2 } },
   };
-  function bestLand(a) {   // 레벨업용: 야영지 찾은 땅 중 권장 레벨이 (내 레벨-3) 이하에서 가장 높은 곳
+  function bestLand(a, allowed) {   // 레벨업용: 야영지 찾은 땅 중 권장 레벨이 (내 레벨-3) 이하에서 가장 높은 곳
     const lv = a.sum?.lv || 1, R = D().WORLD_REGIONS;
-    return [...new Set(['basin', ...(a.sum?.lands || [])])].filter(l => R[l]?.levels && R[l].levels.entry <= Math.max(1, lv - 3))
+    return [...new Set(['basin', ...(a.sum?.lands || [])])].filter(l => R[l]?.levels && R[l].levels.entry <= Math.max(1, lv - 3) && (!allowed || allowed.includes(l)))
       .sort((x, y) => R[y].levels.entry - R[x].levels.entry)[0] || 'basin';
+  }
+  // v2.29e 방침 배치: 먼저 각자 맞는 곳을 고르고(던전 목적은 레벨 맞는 높은 티어로 승격), 땅이 작업자 수보다 많으면
+  // 인원이 많은 땅부터 작업자 수만큼 남기고 나머지는 그 안에서 다시 고른다(열린 작업자에 합승 → '대기' 없음)
+  function planPolicy(list, slots) {
+    const AIMS = D().AUTO_HUNT.aims, out = new Map();
+    const pick = (a, aim, allowed) => {
+      const A = AIMS[aim] || {};
+      if (A.cave) { const b = bestDungeonFor(a, aim, { upgrade: true, allowed }); if (b) return { aim: b.aim, land: b.land, dungeon: b.dungeon }; }
+      return { aim, land: A.cave && !A.wide || A.basin ? 'basin' : bestLand(a, allowed) };
+    };
+    list.forEach((a, i) => { const aim = slots[i] && aimOpen(slots[i]) ? slots[i] : 'xp'; out.set(a.id, { want: aim, ...pick(a, aim) }); });   // 작전실이 아직 안 연 목적은 레벨업으로
+    const counted = list.filter(a => a.id !== st.viewing), cap = maxWorkers(), lands = new Map();
+    for (const a of counted) { const l = out.get(a.id).land, e = lands.get(l) || { n: 0, lv: 0, must: false }; e.n += 1 + membersOf(a.id).length; e.lv += a.sum?.lv || 1; e.must ||= !!AIMS[out.get(a.id).want]?.basin; lands.set(l, e); }
+    if (lands.size <= cap) return out;
+    const allowed = [...lands.entries()].sort(([, x], [, y]) => (y.must - x.must) || (y.n - x.n) || (y.lv - x.lv)).slice(0, cap).map(([l]) => l);
+    for (const a of counted) {
+      const t = out.get(a.id); if (allowed.includes(t.land)) continue;
+      let u = pick(a, t.want, allowed);
+      if (!allowed.includes(u.land)) u = { aim: 'xp', land: bestLand(a, allowed) };
+      if (!allowed.includes(u.land)) u = { aim: 'xp', land: allowed[0] };
+      out.set(a.id, { want: t.want, ...u });
+    }
+    return out;
   }
   function applyPolicy(k) {
     const P = POLICY[k]; if (!P) return;
     const list = st.advs.filter(a => !a.partyOf).sort((x, y) => (y.sum?.lv || 1) - (x.sum?.lv || 1)), slots = [];
     for (const [aim, n] of Object.entries(P.want)) for (let i = 0; i < (n < 1 ? Math.floor(list.length * n) : n); i++) slots.push(aim);
     const homeRed = D().AUTO_HUNT.homeRed[0];
-    list.forEach((a, i) => {
-      const aim = slots[i] && aimOpen(slots[i]) ? slots[i] : 'xp', A = D().AUTO_HUNT.aims[aim] || {};   // 작전실이 아직 안 연 목적은 레벨업으로
-      setTask(a.id, { land: A.cave && !A.wide || A.basin ? 'basin' : bestLand(a), route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim });
-    });
+    const plan = planPolicy(list, slots);
+    list.forEach(a => { const t = plan.get(a.id); setTask(a.id, { land: t.land, route: 'sweep', homeRed: a.task?.homeRed ?? homeRed, aim: t.aim, ...(t.dungeon && { dungeon: t.dungeon }) }); });
     st.policy = k; save();
-    toast('🧭 ' + P.name + ' 방침 · ' + list.length + '명 배치');
+    const landsUsed = new Set([...plan.values()].map(t => t.land)).size;
+    toast('🧭 ' + P.name + ' 방침 · ' + list.length + '명 배치 (' + landsUsed + '개 땅)');
   }
   function renderPolicy() {
     return '<h3>🧭 길드 방침 <small>누르면 파티원 빼고 전원 다시 배치</small></h3><div class="hq-pick">' +
@@ -579,7 +644,8 @@
     if (a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (workers.has(a.id) ? '같은 세계에서 따라다니며 사냥 · 체력 ' + Math.round(100 * (a.sum.hp || 0) / (a.sum.maxhp || 1)) + '%' : s.note || adv(a.partyOf)?.sum?.note || '동료로 같이 싸우는 중');
     if (st.viewing === a.id) return '👁 보는 중 · ' + (phaseName[s.phase] || '') ;
     if (!a.task) return '쉬는 중';
-    const aimD = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'], where = (aimD && a.task.aim && a.task.aim !== 'xp' ? aimD.name + ' · ' : '') + landName(a.task.land) + ' · ' + (aimD?.cave && !aimD.deep && a.task.dungeon ? (DUNGEON_NAMES[a.task.dungeon] || '') + ' · ' : '') + (aimD?.deep ? '심층 ' + (D().DEEP_CAVE?.floors || 10) + '층' + ((st.lifts?.[aimD.deep] | 0) ? ' · 승강기 ' + ((st.lifts[aimD.deep] | 0) + 1) + '층' : '') : aimD?.cave ? '던전 끝까지' : D().AUTO_HUNT.routes[a.task.route]?.name || '');
+    const dk = taskDungeonKey(a.task), dm = dk ? dungeonMeta(dk, D().AUTO_HUNT.aims?.[a.task.aim]?.deep) : {};
+    const aimD = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'], where = (aimD && a.task.aim && a.task.aim !== 'xp' ? aimD.name + ' · ' : '') + landName(a.task.land) + ' · ' + (dk && !aimD.deep && !(a.task.land === 'basin' && !a.task.dungeon) ? dm.name + ' · ' : '') + (aimD?.deep ? (dk && a.task.land !== 'basin' ? dm.name + ' · ' : '') + '심층 ' + dm.floors + '층' + ((st.lifts?.[dk] | 0) ? ' · 승강기 ' + ((st.lifts[dk] | 0) + 1) + '층' : '') : aimD?.cave ? '던전 끝까지' : D().AUTO_HUNT.routes[a.task.route]?.name || '');   // v2.29e 실제 던전 이름·층수·승강기
     if (s.note) return where + ' · ' + s.note;
     if (s.invading > 0 && workers.has(a.id)) return where + ' · 🚨 침공 ' + s.invading + '마리' + (s.calling ? ' · 막으러 감' : '');
     if (a.ahLast?.fallback && workers.has(a.id)) return where + ' · ⚠ ' + a.ahLast.fallback + ' · ' + (s.dead ? '쓰러짐' : phaseName[s.phase] || '');
@@ -657,6 +723,30 @@
       (workerBroken ? '<p class="hq-warn">이 주소에서는 백그라운드 엔진이 막혀 안 보는 모험가가 멈춰 있어요.</p>' : '') +
       '<p id="hq-toast" hidden></p></div>')) window.HQLive?.mount(box);
   }
+  // v2.29e 보내기 화면 던전 요약(새 단추 없음: 땅 알약 안 작은 줄 + 고른 땅 카드 + 작업자 만원 안내)
+  const TIER_COLOR = { 1: '#b8c4c2', 2: '#9be37a', 3: '#73edce', 4: '#c77dff' };
+  function openOn(l, a) { let n = 0; const mine = workers.get(a?.id); for (const r of realWorkers()) if (r.land === l && r !== mine) n += r.members.size; return n; }   // 남의 작업자만(합승할 자리)
+  function landPill(a, A, aim, l, rec) {
+    const ks = landDungeons(A, l); if (!ks.length) return '';
+    const ms = ks.map(k => dungeonMeta(k, A.deep)), m = ms[ms.length - 1], lv = ms.length > 1 ? ms[0].level + '~' + m.level : m.level, open = openOn(l, a);
+    return '<small>' + (rec?.land === l ? '<b style="color:#ffd166">★추천</b> ' : '') + KIND_NAME[m.kind] + ' ' + m.floors + '층 · Lv' + lv + ' · ' + m.tier + 'T' + (open ? ' <span style="color:#9be37a">● ' + open + '/24</span>' : '') + '</small>';
+  }
+  function dungeonCard(a, A, l) {
+    const ks = landDungeons(A, l); if (!ks.length) return '';
+    const auto = l === 'basin' && ks.length > 1 && !sending.dungeon, b = auto ? bestDungeonFor(a, sending.aim, { allowed: ['basin'] }) : null;
+    const k = l === 'basin' && ks.length > 1 ? (sending.dungeon || b?.meta?.key || 'cave') : ks[0], m = dungeonMeta(k, A.deep), { eff } = partyLv(a), gap = eff - m.level;
+    const fit = gap >= -2 ? ['적정', '#9be37a'] : gap >= -5 ? ['도전', '#ffd166'] : ['버거움', '#c77dff'];
+    const lift = m.kind === 'deep' ? ' · ' + ((st.lifts?.[k] | 0) ? '승강기 ' + ((st.lifts[k] | 0) + 1) + '층' : '승강기 아직(1층부터)') : '';
+    const spec = m.tier >= 2 ? '보스 특화 완제품' : '보스 특화는 인장 판에서만', seal = a.sum?.seal != null ? ' (보유 ' + a.sum.seal + '/' + (D().DUNGEON_SEAL?.cap || 30) + ')' : '';
+    return '<div class="hq-help hq-dun-card"><b>' + m.name + '</b>' + (auto ? ' <small>(자동 추천)</small>' : '') + ' · ' + KIND_NAME[m.kind] + ' ' + m.floors + '층 · <b style="color:' + TIER_COLOR[m.tier] + '">' + m.tier + '티어</b><br>' +
+      '권장 Lv' + m.level + ' · <b style="color:' + fit[1] + '">' + fit[0] + '</b> (파티 Lv' + eff + ')' + lift + '<br>' +
+      (m.mat ? itemName(m.mat) + ' · ' : '') + spec + ' · ' + (m.tier >= 2 ? '토벌 인장 자동 사용(0장이면 무료)' : '자동 사냥은 인장 아낌') + seal + '</div>';
+  }
+  function fullHint(a, l) {
+    const all = realWorkers(), open = new Set([...all].map(r => r.land)), mine = workers.get(a.id);
+    if (st.viewing === a.id || all.size < maxWorkers() || open.has(l) || mine && [...all].filter(r => r !== mine).length < maxWorkers()) return '';
+    return '<p class="hq-help" style="color:#ffd166">작업자 ' + all.size + '/' + maxWorkers() + ' 사용 중 — 열린 땅(' + [...open].map(landName).join(' · ') + ')으로 보내면 바로 합승해요</p>';
+  }
   function renderSend() {
     const a = adv(sending.id), A0 = D().AUTO_HUNT.aims[sending.aim] || {}, wideAim = A0.wide;
     // v2.27c 광역 소탕은 광역 던전이 있는 땅(야영지를 찾은 곳)만. v2.29a 심층·던전 목적도 그 던전이 있는 땅만
@@ -666,14 +756,16 @@
     const routes = routesFor(sending.land);
     if (!routes.some(r => r.id === sending.route)) sending.route = 'sweep';
     const aims = D().AUTO_HUNT.aims, aim = aims[sending.aim] && aimOpen(sending.aim) ? sending.aim : 'xp', A = aims[aim], fixed = A.basin || A.cave && !A.wide && lands.length < 2;
+    const rec = A.cave ? bestDungeonFor(a, aim) : null;   // v2.29e ★추천
     return setBox('<div class="sheet rpg-sheet hq-box"><header><h2>' + icon[a.cls] + ' ' + a.name + ' 보내기</h2></header>' +
       '<h3>목적 <small>🗺 작전실을 올리면 더 열림</small></h3><div class="hq-pick hq-aims">' + Object.entries(aims).map(([k, v]) => '<button type="button" data-aim="' + k + '" aria-pressed="' + (k === aim) + '"' + (aimOpen(k) ? '' : ' disabled') + '>' + (aimOpen(k) ? '' : '🔒') + v.name + (aimOpen(k) ? '' : ' <small>작전실 ' + v.ops + '</small>') + '</button>').join('') + '</div>' +
       '<p class="hq-help">' + A.hint + '</p>' +
       (A.cave && !A.deep && !A.wide && sending.land !== 'basin' && !fixed ? '<p class="hq-help">던전: ' + (D().HORDE_DUNGEONS?.[taskDungeon(A, sending.land)]?.name || '') + '</p>' : '') +
       (A.cave && !A.deep && !A.wide && (sending.land === 'basin' || fixed) ? '<h3>던전 <small>분지 던전 중 고르기</small></h3><div class="hq-pick">' + [[null, '자동']].concat(Object.keys(DUNGEON_NAMES).map(k => [k, DUNGEON_NAMES[k]])).map(([k, n]) => '<button type="button" data-dun="' + (k || '') + '" aria-pressed="' + ((sending.dungeon || null) === k) + '">' + n + '</button>').join('') + '</div>' : '') +
       (fixed ? '<p class="hq-help">땅: 붉은샘 분지' + (A.cave ? ' · 던전 끝까지 돌고 나와 채비 후 다시' : '') + '</p>' :
-      '<h3>땅 <small>야영지를 찾은 땅만</small></h3><div class="hq-pick">' + lands.map(l => '<button type="button" data-land="' + l + '" aria-pressed="' + (l === sending.land) + '">' + landName(l) + '</button>').join('') + '</div>' +
-      '<h3>동선</h3><div class="hq-pick">' + routes.map(r => '<button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === sending.route) + '">' + r.name + '</button>').join('') + '</div>') +
+      '<h3>땅 <small>야영지를 찾은 땅만</small></h3><div class="hq-pick">' + lands.map(l => '<button type="button" data-land="' + l + '" aria-pressed="' + (l === sending.land) + '">' + landName(l) + (A.cave ? landPill(a, A, aim, l, rec) : '') + '</button>').join('') + '</div>' +
+      (A.cave ? '' : '<h3>동선</h3><div class="hq-pick">' + routes.map(r => '<button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === sending.route) + '">' + r.name + '</button>').join('') + '</div>')) +
+      (A.cave ? dungeonCard(a, A, sending.land) : '') + fullHint(a, sending.land) +
       '<h3>빨간 물약이 몇 병 남으면 귀환</h3><div class="hq-pick">' + [...D().AUTO_HUNT.homeRed].sort((x, y) => x - y).map(n => '<button type="button" data-red="' + n + '" aria-pressed="' + (n === sending.homeRed) + '">' + n + '병</button>').join('') + '</div>' +
       '<div class="hq-act"><button type="button" data-act="go">출발</button><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
   }
@@ -816,5 +908,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); } };
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();
