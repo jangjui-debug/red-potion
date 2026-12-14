@@ -31,7 +31,7 @@ Root: `/Volumes/Workspace/게임작업/rpg/붉은물약` (external SSD; `~/Deskt
 | `tools/` | Build/art scripts: `build_web.py` (web bundle), `pixel_patch.py`, ComfyUI (`comfy/`), Blender/3D (`blender/`, `3d보조/`), agent prompt scripts (`ask_agy_*.sh`), **`run-tests.sh`** | yes |
 | `desktop-strip/` | Mac "small strip" app draft (Swift) | source only |
 | `art-source/` | Art originals: AI/3D pipeline (`새그림판/`, 7 GB), reference images, concepts, world map, knight FBX | **no (local only, large)** |
-| `archive/` | Old agent logs, 322 agent sandbox copies, 307 version snapshots (`backups/`), old builds. Nothing here is needed to run or build. `archive/MOVES.txt` lists where every file came from | **no (local only)** |
+| `archive/` | Leftovers kept after the 2026-12-15 cleanup: `agent-logs.zip` (old agent logs), `work-orders/` (instruction files from 174 old agent jobs), `work-copies/작업_픽셀_*` (raw art output), `backups/` (art originals + last few code snapshots), `old/` (old builds). `MOVES.txt` lists where every file came from. Nothing here is needed to run or build | **no (local only)** |
 
 ## Running and testing
 
@@ -85,7 +85,7 @@ These keep the project readable after a crash or a fresh start. Do them as part 
 4. **Balance numbers:** log new "first values" in `docs/balance/밸런스_나중_목록.md`.
 5. **Tests:** add a `game/tools/vXXX-*.js` check for new systems. Run `tools/run-tests.sh` before committing. Update the known-failures list here if it changes.
 6. **Git:**
-   - Commit at the end of each version: `v2.xx — short summary`, with the attribution lines.
+   - Commit at the end of each version. The commit title is the version number only (e.g. `v2.28`); details go in the commit body and the change note. Add the attribution lines.
    - Pushes go to the public repo `jangjui-debug/red-potion`, and only with the owner watching.
    - Never commit secrets, the home-network address, or the owner's email (commits use the GitHub no-reply address set in this repo).
 7. **Loose files:** new design docs go in `docs/design/`, reviews in `docs/reviews/`, and agent logs and scratch output in `archive/` or the scratchpad, never the root. Keep the root to the folders in the table above.
