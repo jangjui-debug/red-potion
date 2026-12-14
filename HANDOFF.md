@@ -69,7 +69,7 @@ Keep balance numbers as "first values" and log them in `docs/balance/밸런스_�
 - **Screens:** Mac WebKit screenshots of the steppe totem gate, desert and ice entrances, and inside the steppe/plateau wide dungeons, desert pyramid and jungle temple (no errors). Wide floors look bare, and the pyramid and temple reuse grey crypt tiles; worth an art pass when ComfyUI is free (the owner's ComfyUI PC is busy for now).
 - **Not done in D3a:** each new entrance sits at (22.5,14.5) in its land (walkable in all four; not hand-picked); the "(N티어)" tag on gear tiles was added after the last full test run.
 - **Owner decisions (D3):** basin deep stays the 10-floor crypt (no 해골 첨탑 for now); canyon delve uses existing aims via the HQ land choice; tier prefixes 단련/흑철/고대.
-- **D3b:** Antigravity is writing `docs/design/설계_D3b_작업지시_안티.md` (boss special gear, 토벌 인장 seals). Next: D3b.
+- **D3b:** work order `docs/design/설계_D3b_작업지시_안티.md` (boss special gear per dungeon, 토벌 인장 seals). Its recipe keys were outside the excerpt it saw, so its pool table names recipes by material and effect, marked 추정 (estimate); map them to real `KNIGHT_GEAR.recipes` keys when implementing. Two owner questions in its section 8.
 - **Balance notes:** new first values for the six dungeons and gear tiers are in `docs/balance/밸런스_나중_목록.md` (tier 4 gear scores ~3.7× tier 1).
 - **Not measured yet:** real-phone FPS and heat.
 
