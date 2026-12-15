@@ -3305,6 +3305,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
+      (G.scoutReports?.(world) || []).map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
@@ -3317,6 +3318,7 @@ window.UI = (() => {
     if ($('defense-wall-badge')) $('defense-wall-badge').textContent=`성벽 ${w.lv}/5단`;
 
     // v2.33e 지휘소: 위는 성 도면(지도 탁자) — 문 4개가 말처럼 놓이고, 적 무리가 붙은 문 옆에 보라 마름모와 수
+    const scouts=G.scoutReports?.(world) || [];   // v2.34d 디펜스 D-1 정찰 보고
     const gateInfo=s=>{
       const sg=G.S.sieges?.find(x=>x.side===s), foes=sg?sg.mons.filter(m=>!m.dead).length:0;
       const gMax=G.gateMax(w,s), hp=w.gates[s]?.hp || 0;
@@ -3333,13 +3335,14 @@ window.UI = (() => {
         return `<button type="button" role="tab" class="def-piece at-${s}${gi.foes?' hot':''}${gi.pct<=0?' broken':''}" data-def-gate="${s}" aria-selected="${s===side}" style="--ring:${th.ring};--hp:${gi.pct}%">
           <span class="def-gate-top">${nm.replace('문','')}${gi.thr?`<em>★${gi.thr}</em>`:''}</span>
           <span class="def-gate-sub">${sub}</span>
-        </button>${gi.foes?`<span class="def-foe at-${s}" aria-hidden="true"><i></i><i></i><i></i><b>적 ${gi.foes}</b></span>`:''}`;
+        </button>${gi.foes?`<span class="def-foe at-${s}" aria-hidden="true"><i></i><i></i><i></i><b>적 ${gi.foes}</b></span>`:''}${(()=>{ const r=!gi.foes && scouts.find(x=>x.side===s && x.stage); return r?`<span class="def-scout at-${s} stage-${r.stage}" aria-hidden="true"><b>${Math.round(r.ratio*100)}%</b></span>`:''; })()}`;
       }).join('');
     }
     const moodEl=$('defense-mood');
     if (moodEl) {
       const hot=['east','south','west','north'].map(s=>[s,gateInfo(s)]).filter(([,g])=>g.foes).sort((a,b)=>b[1].foes-a[1].foes);
-      moodEl.textContent=hot.length?hot.map(([s,g])=>`${DEF_GATE_NAMES[s]}에 적 ${g.foes}`).join(' · ')+' 접근':'네 문 모두 조용함';
+      const sc=scouts.find(r=>r.stage);
+      moodEl.textContent=hot.length?hot.map(([s,g])=>`${DEF_GATE_NAMES[s]}에 적 ${g.foes}`).join(' · ')+' 접근':sc?'🔭 '+sc.text:'네 문 모두 조용함';
     }
 
     const hg=D.FRONT.heavyGuard;
@@ -3477,6 +3480,23 @@ window.UI = (() => {
       : `<button type="button" class="def-full-btn defense-aux-toggle" data-def-act="toggleAux" aria-expanded="${defenseAuxOpen}">${defenseAuxOpen?'▴ 보조 포대 접기':'▾ 보조 포대 펼치기'} (${gName} 망루·보조 2칸 / 전체 8칸)</button>
          ${defenseAuxOpen?auxIds.map((idx,k)=>renderSlotCard(idx,k===0?`🏰 ${gName} 모서리 망루`:`🧱 ${gName} 외벽 보조포대`,null)).join(''):''}`;
 
+    // v2.34d 디펜스 D-1: 정찰 패 + 북 울리기 + 수성 장부(최근 5줄) + 밀린 수리 한 번에
+    const renderScoutCard=side=>{
+      const R=D.DEFENSE.scout, r=scouts.find(x=>x.side===side), lv=r?r.level:0;
+      const others=scouts.filter(x=>x.side!==side && x.stage);
+      const jobs=G.repairJobs?.() || [], due=jobs.filter(j=>j.cost && !j.state.repair), cost=due.reduce((n,j)=>n+j.cost,0);
+      const log=(world.lastDefenseLog || []).slice(0,5);
+      const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · 압력 ${Math.round(R.earlyCallAt*100)}%부터 (지금 ${Math.round(r.ratio*100)}%)`;
+      return `<section class="defense-card defense-scout-card">
+        <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?` · ${lv?'망루와 수비 인원 둘 다면 2단':'전초 망루나 수비 인원이 있으면 1단'}`:''}</span></div>
+        <p class="def-scout-line stage-${r?.stage||0}">${r?esc(r.text):`${DEF_GATE_NAMES[side]}: 침공이 이미 예고됐거나 싸우는 중 — 맨 위 경보 띠를 보세요`}</p>
+        ${others.length?`<p class="def-scout-sub">${others.map(x=>esc(x.text)).join('<br>')}</p>`:''}
+        <button type="button" class="def-full-btn def-drum-btn" data-def-act="drum" data-side="${side}" ${r?.canCall?'':'disabled'}>${drumTxt}</button>
+        <div class="def-ledger"><b>📜 수성 장부</b>${log.length?log.map(t=>`<span>${esc(t)}</span>`).join(''):'<span>아직 기록 없음</span>'}</div>
+        <button type="button" class="def-full-btn" data-def-act="repairAll" ${cost?'':'disabled'}>🔧 밀린 수리 전부 맡기기${cost?` · ${due.length}곳 ${cost}G`:' · 없음'}</button>
+      </section>`;
+    };
     const bodyEl=$('defense-sheet-body');
     if (bodyEl) {
       const prevScroll=[...bodyEl.querySelectorAll('.defense-overview-col, .defense-towers-col')].map(el=>el.scrollTop).concat(bodyEl.scrollTop);
@@ -3505,6 +3525,7 @@ window.UI = (() => {
             </div>
             ${basin?`<button type="button" class="def-full-btn def-to-anvil" data-def-act="pick" data-pick="guard" aria-pressed="${defensePick==='guard'}">⚒ 문지기만 강화 모루에 올리기 (+${gPlusNow}${gPlusNow>=D.DEFENSE.plus.max?' 최고':` ▸ +${gPlusNow+1}`})</button>`:''}
           </section>
+          ${basin?renderScoutCard(side):''}
           <section class="defense-card defense-quick-box">
             <div class="def-card-head">
               <span class="def-card-title">📯 현장 지휘 · 성문 정비</span>
@@ -3654,6 +3675,16 @@ window.UI = (() => {
         ui.closeDefenseSheet(true);
         G.openGateCamera?.(s);
         return;
+      }
+      if (act==='drum') {   // v2.34d
+        const s=btn.dataset.side || defenseSide, r=G.dispatch({type:'castleDefense',actorId:p.id,op:'drum',side:s});
+        defenseNote=r===true?`🥁 ${DEF_GATE_NAMES[s]} 북을 울렸습니다 — 곧 적이 출발합니다.`:String(r || '북을 울릴 수 없어요');
+        renderDefenseSheet(p,true); return;
+      }
+      if (act==='repairAll') {
+        const r=G.repairAll?.();
+        defenseNote=r===true?'🔧 밀린 수리를 전부 맡겼습니다.':String(r || '수리를 맡길 수 없어요');
+        renderDefenseSheet(p,true); return;
       }
       if (act==='horn') {
         const s=btn.dataset.side || defenseSide;

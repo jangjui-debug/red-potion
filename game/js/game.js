@@ -3968,6 +3968,7 @@
       const pos=!inv.caveKey && walkable(sx,sy) && !inTown(sx,sy)?[sx,sy]:[x,y];
       const m=siegeMonster(sg,kind,...pos);
       m.siegePath=inv.path.slice();m.hordeOpen=w.fieldHorde.open;
+      if(inv.drum)m.d={...m.d,gold:Math.round((m.d.gold||0)*(1+D.DEFENSE.scout.earlyBonus))};   // v2.34d 북 울려 부른 침공
     }
     inv.remaining-=batch;inv.waveWait=coalition.waveGapSec;
     w.fieldHorde.refreshGroups(true);
@@ -4003,6 +4004,7 @@
     f.inside=!outside.length;
     populationTick(w,dt,f.inside,w.region===1 && !w.raid && !w.boss && !w.horde && w.t>=f.returnAt);
     settleCoalition(w);
+    if((w.scoutAt=(w.scoutAt||0)+dt)>=1){w.scoutAt=0;tickScout(w);}
     const ready=[],sides={};
     for(const side of SIDES){
       const camps=h.camps.filter(c=>c.side===side),s=f.sectors[side];
@@ -4088,6 +4090,63 @@
       reports.push({id:o.id,side:sg.side,count:alive.length || o.remaining,kind:o.kind,caveKey:o.caveKey,phase:!alive.length?'후속 집결':eta===0?'성문 공격':'행군',eta:Number.isFinite(eta)?eta:Math.max(0,o.waveWait)});
     }
     return reports.sort((a,b)=>a.eta-b.eta);
+  }
+  // ── v2.34d 디펜스 D-1: 정찰 보고 · 북 울려 바로 부르기 ─────────────────────────────
+  const SCOUT_RACE={east:'고블린',west:'오크',north:'해골',south:'야수'};
+  function scoutLevel(w,side){
+    const post=watchWarning(w,side)>0,guards=guildGateMembers(side).filter(a=>a.hp>0).length+mobileAt(side).length;
+    return post && guards?2:post || guards?1:0;
+  }
+  function scoutCamp(w,side){
+    const tiers=frontRules.tiers,ratio=c=>c.pop/tiers[c.tier].cap;
+    return w.fieldHorde.camps.filter(c=>c.side===side && c.fallUntil==null && !(c.rebuildUntil>w.t)).sort((a,b)=>ratio(b)-ratio(a))[0];
+  }
+  function scoutReports(w=S.world){
+    if(!basinDefense(w) || !(w.basinStage>=2))return [];
+    const R=D.DEFENSE.scout,out=[],sectors=D.WORLD_REGIONS.basin.wideHorde.sectors;
+    for(const side of SIDES){
+      if(invasionReserved(w,side) || w.sieges.some(s=>s.side===side))continue;
+      const c=scoutCamp(w,side);if(!c)continue;
+      const tier=frontRules.tiers[c.tier],ratio=c.pop/tier.cap,full=tier.cap*frontRules.triggers.overflow.ratio;
+      const stage=ratio>=R.stage2At?2:ratio>=R.stage1At?1:0,level=scoutLevel(w,side),count=tier.overflowSend;
+      const kind=sectors.find(s=>s.id===side)?.front,main=D.MONSTERS[kind]?.name || SCOUT_RACE[side];
+      const eta=Math.max(0,(full-c.pop)/Math.max(.001,tier.regenPerSec))+frontRules.triggers.overflow.warnSec+watchWarning(w,side);
+      const size=count>=R.bigAt?'대군':count>=R.midAt?'큰 무리':'작은 무리';
+      const wall=wallOf(1,w),gate=wall.gates[side],towers=defsOf(wall).filter((df,i)=>df && df.hp!==0 && castle().slots[i]?.side===side && !slotCollapsed(i)).length;
+      const verdict=gate.hp>=.6*gateMax(wall,side) && towers>=2?'방어 충분':'돌파 위험';
+      let text=NEST_DIRECTIONS[side]+'쪽 '+(stage>=2?'대열 집결':stage?'술렁임':'조용함')+' '+Math.round(ratio*100)+'%';
+      if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+size;
+      if(stage>=1 && level>=1)text+=' · 약 '+Math.ceil(eta)+'초';
+      if(stage>=2 && level>=1)text+=' · '+(level>=2?count+'기':'약 '+Math.round(count/10)*10+'기');
+      if(stage>=2 && level>=2)text+=' · '+verdict;
+      out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,canCall:ratio>=R.earlyCallAt});
+    }
+    return out.sort((a,b)=>b.ratio-a.ratio);
+  }
+  function tickScout(w){
+    const R=D.DEFENSE.scout;
+    for(const r of scoutReports(w)){
+      const c=w.fieldHorde.camps.find(x=>x.id===r.camp);
+      if(r.ratio<R.stage1At-.05){c.scoutSaid=0;continue;}
+      if(r.stage>(c.scoutSaid|0)){
+        c.scoutSaid=r.stage;
+        if(w===S.world && !w.instances?.size)say((r.stage>=2?'🔭 정찰 확정 · ':'🔭 정찰 징후 · ')+r.text+(r.canCall?' — 지휘소에서 북을 울릴 수 있음':''),'gold');
+      }
+    }
+  }
+  function drumCall(side,actor=S.world.localActor,w=S.world){
+    const R=D.DEFENSE.scout;
+    if(!SIDES.includes(side))return '문을 고르세요';
+    const r=scoutReports(w).find(x=>x.side===side);
+    if(!r)return NEST_DIRECTIONS[side]+'문은 이미 싸우는 중이거나 조용해요';
+    if(!r.canCall)return '압력 '+Math.round(R.earlyCallAt*100)+'%부터 부를 수 있어요 (지금 '+Math.round(r.ratio*100)+'%)';
+    const c=w.fieldHorde.camps.find(x=>x.id===r.camp),tier=frontRules.tiers[c.tier];
+    planInvasion(w,c,'overflow',tier.overflowSend,0);
+    c.queuedInvasion.at=w.t+R.callDelay;c.queuedInvasion.drum=true;c.scoutSaid=2;
+    if(!frontAway()){SFX.hordeDrum?.(true);}
+    say('🥁 '+NEST_DIRECTIONS[side]+'문 북 울림! '+r.main+' '+r.count+'기를 지금 부른다 · 이기면 보상 +'+Math.round(R.earlyBonus*100)+'%','gold');
+    saveGame();
+    return true;
   }
   function beaconFor(actor,w,reports=marchReports(w)){
     return reports.find(row=>!actor.beacons?.includes(row.id));
@@ -10119,6 +10178,7 @@
     if (!actor || !world) return false;
     const op = action?.op;
     if (op === 'horn') return SIDES.includes(action.side) && hornCall(action.side);
+    if (op === 'drum') return drumCall(action.side, actor, world);   // v2.34d
     if (op === 'wallRepair') return wallRepair(action.debt ? 'debt' : 'all', actor);
     if (op === 'wallUpgrade') return (inTown(actor.x, actor.y) || !!S.interior) && wallUpgrade(actor, world);
     if (op === 'enhance' || op === 'enhanceGate') return defenseEnhanceAction(action, actor, world);
@@ -10507,6 +10567,23 @@
     if(paired && !paired.repair && paired.hp<D.WALL.innerGateHp[wallOf().lv-1]) paired.repair=job.state.repair=48;
     say(`🛠 ${job.name} 수리 시작 · ${Math.ceil(job.state.repair)}초`, 'gold');
     saveGame(); return true;
+  }
+  // v2.34d 지휘소 장부의 '전부 수리': 성안이면 대장장이를 찾아가지 않아도 밀린 수리를 한 번에 맡긴다(전투 중엔 불가)
+  function repairAll(p=S.world.localActor,world=S.world) {
+    if (!inTown(p.x,p.y) && !S.interior) return '성안에서 맡길 수 있어요';
+    if (townUnderAttack()) return '전투 중엔 수리를 못 맡겨요';
+    let n=0,spent=0;
+    for (const job of repairJobs()) {
+      if (!job.cost || job.state.repair || (SIDES.includes(job.key) && sideLocked(job.key)) || (job.key==='wall' && wallLocked())) continue;
+      const grant=Math.max(0,job.cost-p.gold);
+      if (world.depotShared.gold < grant) break;
+      p.gold-=job.cost-grant; world.depotShared.gold-=grant; spent+=job.cost;
+      const labor = job.key.startsWith('inner') ? 24 : job.key === 'wall' || SIDES.includes(job.key) ? 48 : 36;
+      job.state.repair = labor; n++;
+    }
+    if (!n) return '맡길 수리가 없거나 골드가 모자라요';
+    say(`🛠 일괄 수리 ${n}곳 · ${spent}G`, 'gold'); saveGame();
+    return true;
   }
   function updateTownRepairs(dt,world=S.world) {
     const w = wallOf();
@@ -34157,6 +34234,11 @@
       }
       for(const p of world.players)if(!p.dead && p.hp>0)p.renown=(p.renown||0)+1;
       stats.rewardSummary='상자+명성+1';
+      if(sg.invasion?.drum){   // v2.34d 북 울려 부른 침공: 상자 골드·종족 재료 +15%
+        const ch=(wall.chests || []).at(-1),k=1+D.DEFENSE.scout.earlyBonus;
+        if(ch && !ch.drum){ch.drum=true;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
+        stats.rewardSummary+=' · 🥁+'+Math.round(D.DEFENSE.scout.earlyBonus*100)+'%';
+      }
       text='🛡 '+name+' 방어 승리! 처치 '+stats.killed+'(길 요격 '+stats.roadCut+' · 초소 '+stats.postKills+') · 성문 '+
         Math.round(gate.hp/gateMax(wall,sg.side)*100)+'% · '+stats.rewardSummary;
       color='#ffd266';
@@ -36257,7 +36339,7 @@
     frameOnce: frame,   // 화면 캡처 도구용: 한 프레임 전체(그리기 + 화면 조작부 갱신)
     guildAllowed: caveFlows, nestReady, guildClasses, GUILD_TRAITS, GUILD_CAPS, updateWell, upgradeWell, canUpgradeWell, nearWellSupply, bagSpace, fillBagFromShop, depotOf, depotPts, depotPut, depotTake, depotStep, facilityRepair, wallLocked, gateMax, gateDefOf, defenseTrial, pilotSide, fortifyLocked, fortifyActions, fortifyAction, fortifyHint, hasWallMaterials, openGateCamera, gateRepair, slotLocked, sideLocked, canRepairGate,
     switchClass, playerRange, feelToggle, feelDummy, feelApply, FEEL_DEFAULT,
-    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
+    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, drumCall, repairAll, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
     buy, sellLoot, tidyUp, tidyTarget, weight, inTown, enterTown, exitTown, interact:()=>localInput('interact'), townSpots, wellDoor, townReturn, attackNearest, heavy, SFX,
     start() { resize(); requestAnimationFrame((t) => { last = t; frame(t); }); },
   };

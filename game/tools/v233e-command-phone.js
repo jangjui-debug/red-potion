@@ -224,8 +224,46 @@ function testViewport(view, root, source, url, width, height) {
     return { metrics: m2 };
   });
   capture('2_지휘소_포대');
+  // v2.34d 디펜스 D-1: 정찰 보고 · 북 울리기 · 수성 장부
+  const step3 = page(() => {
+    const w = GAME.S.world, p = w.localActor;
+    if (!(w.basinStage >= 2)) GAME.dispatch({ type: 'fieldStageNext' });
+    check(w.basinStage >= 2, '분지 2단계');
+    const t = DATA.FIELD1.town; [p.x, p.y] = [(t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2];
+    const camps = w.fieldHorde.camps.filter(c => c.side === 'west');
+    const cap = c => GAME.S.world.fieldHorde && (c.cap || 0);
+    const tiers = DATA.FRONT_RULES?.tiers;
+    for (const c of camps) c.pop = 0;
+    const rep0 = GAME.scoutReports(w).find(r => r.side === 'west');
+    check(rep0, '서문 정찰 대상');
+    // 비율 0.78이 되게: 보고의 ratio로 cap을 역산
+    const c0 = camps.find(c => c.id === rep0.camp); c0.pop = 1; const r1 = GAME.scoutReports(w).find(r => r.side === 'west');
+    c0.pop = .78 / r1.ratio;
+    w.lastDefenseLog = ['🛡 동문 방어 승리! 처치 31(길 요격 4 · 초소 2) · 성문 82% · 상자+명성+1', '⚠ 남문 피해 · 수리비 40G · 물약 피해 없음'];
+    const wl = GAME.wallOf(); wl.gates.east.hp = Math.floor(GAME.gateMax(wl, 'east') * .6);
+    UI.closeDefenseSheet(true); UI.openDefenseSheet('west');
+    const dlg = document.getElementById('defense-sheet');
+    defRoom('gate');
+    const card = dlg.querySelector('.defense-scout-card');
+    check(card && card.getClientRects().length, '정비 서랍에 정찰 패');
+    check(/술렁임 78%/.test(card.textContent), '정찰 줄 ' + card.textContent.slice(0, 80));
+    const drum = card.querySelector('[data-def-act="drum"]'), all = card.querySelector('[data-def-act="repairAll"]');
+    check(drum && !drum.disabled && /북 울려 바로 부르기/.test(drum.textContent), '북 단추 켜짐');
+    for (const b of [drum, all]) { const r = b.getBoundingClientRect(); check(r.height >= 44, '단추 44px ' + r.height); assertNoRed(b, '정찰 단추'); }
+    check(card.querySelectorAll('.def-ledger span').length === 2 && !all.disabled, '장부 2줄 · 수리 단추');
+    for (const el of [card, ...card.querySelectorAll('*')]) assertNoRed(el, '정찰 패 ' + (el.className || el.tagName));
+    if (innerHeight > innerWidth) check(dlg.querySelector('.def-scout.at-west'), '도면 서문 옆 압력 표시');
+    card.scrollIntoView?.();
+    const m3 = inspectDefense('3_정찰');
+    touchBtn(drum, '북 울리기');
+    check(/북을 울렸습니다/.test(dlg.querySelector('.defense-note-strip').textContent), '북 결과 줄');
+    check(c0.queuedInvasion?.drum, '서문 북 예약');
+    check(!window.qaErrors.length, '콘솔 오류 0: ' + JSON.stringify(window.qaErrors));
+    return { metrics: m3 };
+  });
+  capture('3_정찰_북');
 
-  return { viewport: tagRes, sheetMin: [step1, step2].map(s => s.metrics.minW + 'x' + s.metrics.minH).join(' '), screenshots: savedFiles.length };
+  return { viewport: tagRes, sheetMin: [step1, step2, step3].map(s => s.metrics.minW + 'x' + s.metrics.minH).join(' '), screenshots: savedFiles.length };
 }
 
 function run() {

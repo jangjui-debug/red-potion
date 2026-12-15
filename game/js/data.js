@@ -898,6 +898,9 @@ window.DATA = (() => {
     hp: [60, 90, 130],
     // Each new flood distributes hero-facing troops across its marching lanes.
     screen: { east: { share: .56 }, south: { share: .65, attack: .54 }, north: { share: .68, attack: .85, reach: 2.1 } },
+    // v2.34d 디펜스 D-1(설계_찐디펜스 2·9장): 거점 인구 비율 = 압력. 65% 징후 · 85% 확정 · 100% 넘침(출발).
+    //   정찰 눈금: 전초 망루 또는 그 문 수비 인원 → 1단, 둘 다 → 2단. 70%부터 지휘소 '북 울려 바로 부르기'(callDelay초 뒤 출발, 골드·종족 재료 +15%)
+    scout: { stage1At: .65, stage2At: .85, earlyCallAt: .70, earlyBonus: .15, callDelay: 2, bigAt: 70, midAt: 40 },
     types: ['archer', 'catapult', 'oil', 'ballista', 'herb', 'saw'],
     allTypes: ['archer', 'ballista', 'saw', 'magic', 'catapult', 'oil', 'herb'],
     // v2.08a 두 갈래 정리 및 4문 주포대(4..11) 기본 타워 자동 배치 + 보조 포대(성벽 3단계~)
