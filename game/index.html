@@ -586,7 +586,7 @@ window.bossCard = function (name) {
 // v0.99 세계지도: 고른 지역 이름이 바뀌면 그 지역 그림을 카드에 건다.
 (function () {
   var card = document.getElementById('world-card'), nameEl = document.getElementById('world-name'); if (!card || !nameEl || !window.MutationObserver) return;
-  var ids = { '붉은샘 분지': 'basin', '바람 대초원': 'steppe', '황금 대사막': 'desert', '잿빛 고원': 'plateau', '무쇠 황무지': 'waste', '서리 침엽수림': 'taiga', '안개 늪': 'swamp', '붉은 협곡': 'canyon', '불씨 화산지대': 'volcano', '만년 빙원': 'ice', '깊은 밀림': 'jungle', '산호 군도': 'coral', '용의 둥지 섬': 'dragon', '???': 'lost' };
+  var ids = { '붉은샘 분지': 'basin', '바람 대초원': 'steppe', '황금 대사막': 'desert', '잿빛 고원': 'plateau', '무쇠 황무지': 'waste', '서리 침엽수림': 'taiga', '안개 늪': 'swamp', '붉은 협곡': 'canyon', '불씨 화산지대': 'volcano', '만년 빙원': 'ice', '깊은 밀림': 'jungle', '백염 소금벌': 'saltflat', '산호 군도': 'coral', '용의 둥지 섬': 'dragon', '???': 'lost' };
   new MutationObserver(function () { var id = ids[nameEl.textContent]; if (id) card.dataset.region = id; else delete card.dataset.region; })
     .observe(nameEl, { childList: true, characterData: true, subtree: true });
 })();

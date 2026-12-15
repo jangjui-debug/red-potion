@@ -101,7 +101,9 @@ window.DATA = (() => {
   // 밸런스 v2: 봇 실측 Lv5 ≈ 5분(목표 13분, 사람은 봇보다 느림) → 요구 경험치 ×1.6 (v1: 120,180,240,300,420,560,730,930,1160)
   // 밸런스 v3(코덱스, 사장님 OK 2026-11-22): 47마리 들판에서 봇 Lv5 4.7분 → 사람 약 13분 목표 (v2: 192,288,384,480,672,896,1168,1488,1856)
   const XP_NEXT = [350, 520, 690, 860, 1200, 1610, 2100, 2680, 3340, 4100, 4950, 5900, 6950, 8100, 9350, 10700, 12150, 13700, 15350, 17100, 18950, 20900, 22950, 25150, 27500, 30000, 32700, 35600, 38700]; // Lv1→2 … Lv29→30
-  const MAX_LV = 30;
+  // v2.35d 새 땅(Lv38~54): 상한 30 → 54. Lv30부터는 DATA.STATS.xpNext50과 같은 이차식(38700 + 3300·n + 180·n²)
+  for (let lv = 30; lv < 54; lv++) XP_NEXT.push(38700 + 3300 * (lv - 29) + 180 * (lv - 29) ** 2);
+  const MAX_LV = 54;
 
   // 사장님 결정(2026-11-22, A안): 물약은 싸고 가볍게, 잔뜩 들고 줄줄이 빨기. (v2: 빨강 9골드/0.35, 주황 25/0.60, 파랑 30/0.45)
   const POTIONS = {
@@ -285,6 +287,17 @@ window.DATA = (() => {
     ancientTreant: { ...MONSTERS.graveGiant, name: '고목 수호자', material: 'wood', deathSplit: null, tombSlam: null, hp: 1100, atk: 82, def: 14, xp: 140, gold: 20, aggro: 6.5, loot: 'fang' },   // 보스 전용
   };
   Object.assign(WASTE_MONSTERS, JUNGLE_MONSTERS);
+  // v2.35d 백염 소금벌(Lv38~43, 안티 설계서 1-2절 ①). 새 그림 전까지 밀림·화산 종을 흰 소금·청록으로 물들여 쓴다(art_dir.js). 체급은 밀림의 ×1.2 안팎, 처음 값
+  const SALT_MONSTERS = {
+    brineCrab: { ...MONSTERS.orcShield, name: '소금껍질 집게', material: 'stone', hp: 520, atk: 90, def: 16, xp: 98, gold: 15, aggro: 6.5, loot: 'fang',
+      shieldBash: { ...MONSTERS.orcShield.shieldBash, color: '#73edce' } },
+    saltHarpooner: { ...MONSTERS.skelarcher, name: '갯벌 작살꾼', material: 'flesh', hp: 290, atk: 100, def: 8, xp: 70, gold: 12, aggro: 8.5, loot: 'fang', shotColor: '#73edce' },
+    brineHound: { ...MONSTERS.wilddog, name: '염수 아귀개', hp: 320, atk: 96, def: 8, spd: 4.0, xp: 68, gold: 11, aggro: 9, loot: 'fang' },
+    crystalCaller: { ...JUNGLE_MONSTERS.blowgunner, ...MONSTERS.wraithCaster, name: '소금기둥 술사', hp: 290, atk: 92, def: 7, xp: 72, gold: 12, aggro: 8.5, loot: 'fang' },
+    wreckBrute: { ...MONSTERS.ogre, name: '난파선 철갑거구', material: 'stone', hp: 640, atk: 96, def: 15, xp: 110, gold: 17, aggro: 6.5, loot: 'fang' },
+    saltKingCrab: { ...MONSTERS.graveGiant, name: '백염 거대 집게왕', material: 'stone', deathSplit: null, tombSlam: null, hp: 1300, atk: 98, def: 16, xp: 170, gold: 24, aggro: 6.5, loot: 'fang' },   // 보스 전용
+  };
+  Object.assign(WASTE_MONSTERS, SALT_MONSTERS);
   const TAIGA_MONSTERS = {
     snowWolf: {
       ...MONSTERS.wolf, name: '눈늑대', material: 'flesh', bodySize: 'm', poiseMax: 0,
@@ -1840,7 +1853,18 @@ window.DATA = (() => {
         [{ vineSlime: 3, blowgunner: 2, jungleStalker: 1 }, { barkShield: 2, vineSlime: 3, blowgunner: 2 }, { thornBrute: 1, jungleStalker: 3 }, { barkShield: 1, blowgunner: 3, vineSlime: 2 }],
         [{ thornBrute: 2, vineSlime: 4, blowgunner: 2 }, { barkShield: 3, jungleStalker: 2, blowgunner: 3 }, { thornBrute: 2, barkShield: 2, vineSlime: 3 }, { jungleStalker: 4, barkShield: 2, blowgunner: 2 }],
       ],
-      holdMix: [{ barkShield: 1, vineSlime: 3, blowgunner: 2 }, { barkShield: 2, thornBrute: 1, blowgunner: 2, jungleStalker: 2 }, { barkShield: 3, thornBrute: 2, blowgunner: 3, jungleStalker: 3 }] },
+      holdMix: [{ barkShield: 1, vineSlime: 3, blowgunner: 2 }, { barkShield: 2, thornBrute: 1, blowgunner: 2, jungleStalker: 2 }, { barkShield: 3, thornBrute: 2, blowgunner: 3, jungleStalker: 3 }],
+      east: { at: [508.5, 240.5], arrival: [505.5, 240.5] } },   // v2.35d 밀림 갯벌 물길(백염 소금벌로)
+    // v2.35d 백염 소금벌: 하얀 염전(모래 바닥 재사용) + 소금 결정 기둥(빙원 쇄빙 수정 기물 재사용)
+    saltflat: { old: 0, prefix: '염전', base: 'sand', rim: 'rockEdge', road: 'dirt2', hold: 'cobble', water: 'water', shore: 'sand', pondScale: 1.1, iceCrystals: true,
+      lead: [[1, 10], [13, 10], [30, 18]], levels: [38, 40, 42],
+      chief: { gate: [470.5, 330.5], arena: [465.5, 329.5] },
+      plans: [
+        [{ brineHound: 3, saltHarpooner: 2 }, { brineHound: 4 }, { saltHarpooner: 3, brineCrab: 1 }, { brineHound: 2, crystalCaller: 1, saltHarpooner: 1 }],
+        [{ brineCrab: 2, saltHarpooner: 2, brineHound: 2 }, { wreckBrute: 1, brineHound: 3 }, { crystalCaller: 1, brineCrab: 2, saltHarpooner: 2 }, { brineHound: 4, saltHarpooner: 2 }],
+        [{ wreckBrute: 2, brineCrab: 2, saltHarpooner: 3 }, { crystalCaller: 2, brineHound: 4, brineCrab: 2 }, { wreckBrute: 2, saltHarpooner: 3, brineHound: 2 }, { brineCrab: 3, crystalCaller: 2, saltHarpooner: 2 }],
+      ],
+      holdMix: [{ brineCrab: 1, brineHound: 3, saltHarpooner: 2 }, { brineCrab: 2, wreckBrute: 1, saltHarpooner: 2, crystalCaller: 1 }, { brineCrab: 3, wreckBrute: 2, saltHarpooner: 3, crystalCaller: 2, brineHound: 2 }] },
   };
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
     more: [[1260,520]], camp: [13.5,10.5],
@@ -1944,6 +1968,11 @@ window.DATA = (() => {
     altarSite: { name: '네 수호자의 제단', dungeon: 'four_altar', label: '필드 레이드 8~16인', color: '#73edce', prop: 'props/grave_arch', at: [38.5,30.5], approach: [36.5,30.5] },   // v2.35b 필드 레이드 1차 입구(본부 소집 전용, 새 땅 생기기 전 임시로 밀림)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 36, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '만년 빙원 보스 처치 후 황금 대사막 동쪽 끝 해안 항로로 진입' });
+  region('saltflat', '백염 소금벌', '하얗게 갈라진 염전과 청록 소금물 웅덩이, 난파선 뼈대가 꽂힌 해안', [1255,695], [214,210,190], 'dune', 38, 43, {
+    camp: [12.5, 10.5], campName: '소금꽃 야영지',   // v2.35d 새 땅 1
+    dungeonSite: { name: '침수된 소금 광갱', dungeon: 'saltflat_mine', label: '돌파 4층', color: '#73edce', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },
+    meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 40, campRadius: 3.2, fire: [12, 11.8], nests: [] },
+    condition: '깊은 밀림 보스(고목 수호자) 처치 후 밀림 동쪽 갯벌 물길로 진입' });
   region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
     { condition: '대초원 해안 항로 개방(안)' });
   region('dragon', '용의 둥지 섬', '마지막 땅', [175,560], [118,78,96], 'volcano', 60, 60,
@@ -1972,6 +2001,7 @@ window.DATA = (() => {
   connect('canyon', 'volcano', '화산 길목', WIDE_LANDS.canyon.south, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.17
   connect('taiga', 'ice', '빙원 길목', WIDE_LANDS.taiga.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.19
   connect('desert', 'jungle', '사막 해안 항로', WIDE_LANDS.desert.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.20
+  connect('jungle', 'saltflat', '밀림 갯벌 물길', WIDE_LANDS.jungle.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35d
   connect('steppe', 'coral', '대초원 해안 항로');
   connect('coral', 'dragon', '군도 바깥 항로');
   // v2.13 바깥 땅 물량 난전(두 단추): 각 땅의 둥지 표에서 무리를 만든다. 숫자는 전부 임시값(밸런스는 나중).
@@ -2097,7 +2127,7 @@ window.DATA = (() => {
     R.wide = W;
   }
   for (const [id, W] of Object.entries(WIDE_LANDS)) buildWideLand(id, W);
-  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle'], scale: 3, minCount: 6, spread: 1.6 };
+  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat'], scale: 3, minCount: 6, spread: 1.6 };
   for (const id of OUTER_HORDE.regions) {
     const r = WORLD_REGIONS[id], nests = r?.meadow?.nests;
     if (!nests) continue;
@@ -2348,6 +2378,30 @@ window.DATA = (() => {
     reward:{gold:500,xp:3200,scrolls:3,venomSap:5,repeatSap:2}, repeat:.5
   };
   WORLD_REGIONS.jungle.boss = { name: JUNGLE_TREANT.name, def: JUNGLE_TREANT };
+  // v2.35d 백염 거대 집게왕(Lv43, 설계: 비취 거품 도넛 + 양집게 3연타 + 패링 가능 내려찍기). 고목 수호자의 ×1.2 안팎, 처음 값
+  const SALT_BOSS = {
+    name:'백염 거대 집게왕', kind:'saltKingCrab', level:43, gate:WIDE_LANDS.saltflat.chief.gate, arena:WIDE_LANDS.saltflat.chief.arena, allowParry:true,
+    hp:23500, atk:98, def:14, armor:{reserve:320,perSecond:120,pass:.2}, scale:2.4, first:2.2, interval:3.9,
+    basicPower:98, basicDelay:.85, basicWarn:.6, reach:1.9, cap:.12, addScale:.9,
+    telegraphPalette: { line: '#73edce', fill: '#73edce44', ring: '#ffd166' },
+    phases:[
+      {patterns:[
+        wastePattern('집게 내려찍기','sweep',{warn:.8,radius:3.6,power:112,parryable:true}),
+        wastePattern('비취 거품 도넛','ring',{warn:1.1,inner:2.4,radius:5.2,power:106}),
+        wastePattern('양집게 3연타','flurry',{warn:.65,radius:3,beats:[0,.3,.6],power:150})]},
+      {summon:0, prop:{kind:'flag',name:'소금 결정탑',hp:270,life:18,atkBonus:10}, supplyCart:{offset:[3,2.4],hp:230,red:22,orange:2}, patterns:[
+        wastePattern('소금 파편 여섯 갈래','lines',{angles:[0,60,120,180,240,300],width:.6,warn:.9,power:108}),
+        wastePattern('갯벌 돌진','charge',{warn:.7,length:6,speed:13,width:1.1,power:114}),
+        wastePattern('집게 내려찍기','sweep',{warn:.75,radius:3.6,power:114,parryable:true})]},
+      {patterns:[
+        wastePattern('갯벌 왕복 돌진','return',{warn:.6,turnWarn:.3,length:6.5,speed:14,width:1.1,power:114}),
+        wastePattern('바깥 거품 도넛','ring',{warn:.55,inner:3,radius:5.8,power:110}),
+        wastePattern('소금 팔방 파편','lines',{angles:[0,45,90,135,180,225,270,315],width:.6,warn:.8,power:110}),
+        wastePattern('집게왕의 대연타','flurry',{warn:.8,radius:3.5,beats:[0,.35,.7,1.05,1.4],power:170})]}],
+    adds:[['brineCrab','brineCrab','saltHarpooner','saltHarpooner','brineHound']], clearAddsOnPhase3:true,
+    reward:{gold:600,xp:4200,scrolls:3,saltBloom:5,repeatSalt:2}, repeat:.5
+  };
+  WORLD_REGIONS.saltflat.boss = { name: SALT_BOSS.name, def: SALT_BOSS };
   // v2.16 석회 낙석 기둥: 세 번 치면 무너져 둘레 몬스터에게만 큰 피해와 경직. 주인공은 다치지 않는다.
   // v2.17 새 땅 재료(보스 첫 처치 5, 다시 잡으면 2)와 대장간 각인(장비 칸마다 하나, 다른 각인을 새기면 갈아끼움).
   const LAND_MATS = {
@@ -2356,6 +2410,7 @@ window.DATA = (() => {
     whiteSulfur: { name: '백열 유황', repeat: 'repeatSulfur' },
     iceCrystal: { name: '청빙 결정', repeat: 'repeatIce' },
     venomSap: { name: '독포자 수액', repeat: 'repeatSap' },   // v2.20 깊은 밀림
+    saltBloom: { name: '결정 소금꽃', repeat: 'repeatSalt' },   // v2.35d 백염 소금벌
   };
   const ENGRAVINGS = {
     sandwind: { name: '모래바람 각인', res: 'stormGlass',
@@ -2417,6 +2472,7 @@ window.DATA = (() => {
       volcano: { key: 'whiteSulfur', name: '백열 유황' },
       ice:     { key: 'iceCrystal',  name: '청빙 결정' },
       jungle:  { key: 'venomSap',    name: '독포자 수액' },
+      saltflat:{ key: 'saltBloom',   name: '결정 소금꽃' },
     },
     // 땅별 호위대 몹 종류 (모두 data.js에 이미 등록된 들판 종만 사용 — 보스 전용 종 제외)
     roster: {
@@ -2430,6 +2486,7 @@ window.DATA = (() => {
       volcano: { leader: 'obsidianShield',   subs: ['cinderCaster', 'cinderCaster'],     troops: [['emberGhoul', 7], ['sulfurBomber', 3], ['cinderCaster', 2]] },
       ice:     { leader: 'permafrostShield', subs: ['frostRider', 'frostRider'],         troops: [['iceSlime', 6], ['frostArcher', 4], ['frostRider', 2]] },
       jungle:  { leader: 'thornBrute',       subs: ['barkShield', 'jungleStalker'],      troops: [['jungleStalker', 5], ['vineSlime', 4], ['blowgunner', 3]] },
+      saltflat:{ leader: 'wreckBrute',       subs: ['brineCrab', 'crystalCaller'],       troops: [['brineHound', 5], ['saltHarpooner', 4], ['brineCrab', 3]] },
     },
   };
   const WHITE_POLISH = { name:'백열 연마 주문서', chance:.3, dur:180, buff:{atk:3, move:10} };
@@ -2837,7 +2894,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { SALT_MONSTERS, SALT_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).
@@ -2913,7 +2970,8 @@ DATA.GEAR_TIER_TABLE = {
   1:{prefix:'',baseBonus:0,optMul:1,saleMul:1,ashBonus:0},
   2:{prefix:'단련 ',baseBonus:3,optMul:1.25,saleMul:1.6,ashBonus:1},
   3:{prefix:'흑철 ',baseBonus:6,optMul:1.55,saleMul:2.5,ashBonus:2},
-  4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4}
+  4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4},
+  5:{prefix:'백금 ',baseBonus:15,optMul:2.3,saleMul:6,ashBonus:6}   // v2.35d 새 땅(Lv41~54) 던전 · 안티 설계 처음 값
 };
 // v2.29c D3b(안티 지시서 2장) 던전 보스 특화 완제품: 마지막 층 보스가 [벼]·[빛]을 떨굴 때 일정 확률로 대장간 특수 효과가 붙는다.
 // 풀은 대장간 레시피 키만 쓴다(새 효과 0). 던전마다 기사·석궁·마법사 무기 하나 이상 + 공용 갑옷/띠 하나 이상. 3~4티어 다섯 곳 합집합 = 17종 전부.
@@ -2938,7 +2996,8 @@ DATA.DUNGEON_SPECIAL = {
     waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer'],   // v2.30a D4a 레이드
     volcano_caldera:['pierce','ring','stakeBow','sinewBook','boil','thick','roomy'],   // v2.30b D4b 레이드
     jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
-    four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil']
+    four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
+    saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil']
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
@@ -2954,7 +3013,7 @@ DATA.HQ_WORKSHOP = {
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
   mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액'},
   raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, venomSap:6}},   // v2.35b 필드 레이드(설계의 사방 봉인핵은 새 땅과 함께)
-  salvage:{tier:[0,2,4,7,10], raid:2, perLevel:1, raidMat:1},
+  salvage:{tier:[0,2,4,7,10,14], raid:2, perLevel:1, raidMat:1},
   recipes:[
     {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
     {id:'scrolls', name:'주문서 5장', cost:{ash:12}, give:{scroll:5}},

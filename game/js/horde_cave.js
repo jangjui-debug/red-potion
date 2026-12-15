@@ -387,6 +387,14 @@ window.CaveRooms=(()=>{
       floors:[{melee:66,fast:16,shot:18,armor:5,elite:2},{melee:62,fast:18,shot:25,armor:9,elite:3},{melee:33,fast:10,shot:14,armor:7,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],stripExtras:['fast','armor'],roamRoles:['melee','shot','fast','armor','bomb'],
       drop:{normal:{gold:2.4,scroll:.065},elite:{gold:34,scroll:.4,material:.6,ash:1},room:{gold:0},chest:{gold:55,scroll:.45,ash:1},boss:{gold:340,scroll:6,material:3,ash:4}}},
+    // v2.35d 새 땅 1 백염 소금벌 돌파 4층(5티어 백금 첫 장비). 단층 바람회랑 판을 소금 몹으로, 수치는 Lv41에 맞춘 처음 값
+    saltflat_mine:{name:'침수된 소금 광갱',kind:'delve',land:'saltflat',origin:'saltflat',reliefKey:null,level:41,maxDepth:4,tier:5,budget:[125,135,105],
+      art:'mine',tile:'fort',material:'saltBloom',extra:.3,gradeShift:.12,riskGoal:2,melee:'brineHound',shooter:'saltHarpooner',elite:'wreckBrute',
+      kinds:{fast:'brineHound',armor:'brineCrab',shield:'brineCrab',chant:'crystalCaller',giant:'wreckBrute'},guard:{melee:9,fast:5,shot:4,armor:3},
+      bossName:'염수갱 감독관 백각거인',bossDef:{from:'mine',name:'염수갱 감독관 백각거인',kind:'wreckBrute'},bossHp:2.1,bossAdds:[12,12],
+      floors:[{melee:66,fast:16,shot:18,armor:6,elite:2},{melee:62,fast:18,shot:25,armor:10,elite:3},{melee:34,fast:10,shot:14,armor:8,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],stripExtras:['fast','armor'],roamRoles:['melee','shot','fast','armor','chant'],
+      drop:{normal:{gold:4.8,scroll:.08},elite:{gold:58,scroll:.55,material:.7,ash:1},room:{gold:0},chest:{gold:95,scroll:.7,ash:2},boss:{gold:620,scroll:9,material:4,ash:8}}},
     taiga_frostroot:{name:'얼어붙은 세계수 뿌리굴',kind:'wide',land:'taiga',origin:'taiga',reliefKey:null,level:24,maxDepth:2,tier:3,wideBudget:[272,304],legacySite:'frostroot',
       art:'den',tile:'cave',material:'frostResin',extra:.30,gradeShift:.11,riskGoal:2,melee:'snowWolf',shooter:'frostArcher',elite:'frostTroll',
       kinds:{fast:'snowWolf',armor:'frostBear',giant:'frostTroll',charge:'iceStag'},guard:{melee:6,fast:6,shot:4},
@@ -451,7 +459,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],four_altar:['altar','altar','altar']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -464,7 +472,7 @@ window.CaveRooms=(()=>{
   config.den.roamRoles=['fast','chant','bomb','shot'];
   DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry',taiga:'taiga_frostroot',jungle:'jungle_temple'};   // v2.27c 땅별 광역 던전 (v2.29a 설림·밀림)
   DATA.DEEP_DUNGEON_BY_LAND={basin:'crypt',desert:'desert_pyramid',swamp:'swamp_sunken',ice:'ice_citadel'};   // v2.29a 땅별 심층 던전
-  DATA.DELVE_DUNGEON_BY_LAND={canyon:'canyon_gorge'};   // v2.29a 분지 밖 돌파 던전(분지는 굴·광산·묘지·소굴 그대로)
+  DATA.DELVE_DUNGEON_BY_LAND={canyon:'canyon_gorge',saltflat:'saltflat_mine'};   // v2.35d 소금 광갱   // v2.29a 분지 밖 돌파 던전(분지는 굴·광산·묘지·소굴 그대로)
   for(const k of ['cave','den','mine','crypt'])config[k].tier=1;
   config.steppe_camp.tier=config.plateau_quarry.tier=2;config.plateau_quarry.legacySite='quarry';
   config.steppe_camp.roamRoles=['fast','melee','shot','fast','armor','melee'];

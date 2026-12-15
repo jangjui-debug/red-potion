@@ -508,6 +508,10 @@ window.DIR8 = (() => {
     jungleStalker: ['wilddog','#b9a548',.8,'#3d4a2a'], blowgunner: ['skelarcher','#6f8f52',.78,'#cdb6ff'],
     thornBrute: ['ogre','#3f6a38',.86,'#a9d48a'], barkShield: ['orcShield','#5a4a32',.84,'#b9f0a8'],
     ancientTreant: ['graveGiant','#4a6a34',.86,'#cfe8a8'],
+    // v2.35d 백염 소금벌: 흰 소금·청록(새 그림 전 임시 — docs/design 그릴 그림 목록)
+    brineCrab: ['orcShield','#d8d2bc',.8,'#73edce'], saltHarpooner: ['skelarcher','#c9c2a8',.78,'#73edce'],
+    brineHound: ['wilddog','#e2dccb',.8,'#5d7f86'], crystalCaller: ['wraithCaster','#e8e6dc',.78,'#73edce'],
+    wreckBrute: ['ogre','#9a948a',.86,'#e8e2d0'], saltKingCrab: ['graveGiant','#ece6d4',.86,'#73edce'],
   };
   for (const [id,[base]] of Object.entries(steppeColors)) UNITS[id] = UNITS[base];
   // v2.16 사막 종 전용 시트(코덱스 그림). 적힌 동작만 자기 시트를 쓰고, 나머지 동작은 물들인 바탕 종을 쓴다.

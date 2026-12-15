@@ -1425,6 +1425,12 @@
           if (raw === 'dirt') return {kind:pick(['gravel_road','gravel_road','bone_dust']),family:'ash',noDetail:true};
           if (raw === 'ash' || raw === 'grass') return {kind:pick(['ash','ash_stubble','ash','ash_cracks']),family:'ash',noDetail:true};
         }
+        if (region === 'saltflat') {   // v2.35d 소금벌: 눈빛으로 다시 칠한 모래 = 하얀 염전, 길은 젖은 모래·진흙(소금 타일 그리기 전 임시)
+          const n=patchNoise(i,j,523);
+          if (raw === 'sand') return {kind:'snow:'+(n<.6?'sand':n<.85?'wet_sand':'dirt'),family:'snow',noDetail:true};
+          if (raw === 'dirt2' || raw === 'dirt') return {kind:n<.55?'wet_sand':'dry_mud',family:'road'};
+          if (raw === 'rockEdge' || raw === 'rocky2') return {kind:'scree',family:'orcland',noDetail:true};
+        }
         if (region === 'canyon' && raw === 'rocky2') return {kind:'scree',family:'orcland',noDetail:true};   // v2.16 협곡 바위 부스러기
         if (region === 'canyon' && raw === 'dirt') { const k=['trampled','red_cracks','scree'][Math.min(2,Math.floor(patchNoise(i,j,509)*3))]; return {kind:k,family:'orcland'}; }
         if ((region === 'taiga' || region === 'ice') && raw === 'cobble') return {kind:'ice:cobble',family:'cobble'};   // v2.19 맵 점검: 눈밭 거점 바닥이 거무죽죽한 돌길로 보이던 것
@@ -2819,6 +2825,7 @@
     records.desert.open ||= eastBossesWon(save.dungeons);
     records.canyon.open ||= records.waste.bossFirst;
     if (records.ice) records.ice.open ||= records.volcano.bossFirst;
+    if (records.saltflat) records.saltflat.open ||= !!records.jungle?.bossFirst;   // v2.35d 고목 수호자 뒤 소금벌
     if (records.jungle) records.jungle.open ||= !!records.ice?.bossFirst;   // v2.20 청빙 거신 뒤 밀림   // v2.19 불씨거인 뒤 빙원
     records.volcano.open ||= records.canyon.bossFirst;   // v2.17 철갑기수 뒤 화산   // v2.16 무쇠 대족장 뒤 협곡   // v2.16 사막은 대초원과 같은 때 열린다
     records.basin.bossFirst ||= !!(save.bossWin1 || save.prog?.[1]?.bossWin);
@@ -7324,7 +7331,7 @@
     } else updateMon(m,dt);
     if (insideCamp(m.x,m.y)) { m.x = x; m.y = y; }
   }
-  const fieldBoss=()=>S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
+  const fieldBoss=()=>S.region==='saltflat' ? D.SALT_BOSS : S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
   function startSteppeChief() {
     const b=fieldBoss(), p=S.p;
     if (activeHome() || !currentWorld().meadow || !freeToTravel()) return false;
@@ -7419,6 +7426,7 @@
         const P=D.WHITE_POLISH; p.polishBuff={...P.buff,until:S.t+P.dur}; refreshStats(p);
         say(P.name+'를 얻어 바로 읽었다 · '+(P.dur/60)+'분 동안 공격 +'+P.buff.atk+' · 이동 +'+P.buff.move+'%','gold');
       }
+      if (S.region==='jungle' && p.regions.saltflat && !p.regions.saltflat.open) { p.regions.saltflat.open=true; say('깊은 밀림 동쪽 갯벌 물길이 열렸다. 백염 소금벌로 갈 수 있다.','gold'); }   // v2.35d
       if (S.region==='ice' && p.regions.jungle && !p.regions.jungle.open) { p.regions.jungle.open=true; say('황금 대사막 동쪽 끝 해안 항로가 열렸다. 깊은 밀림으로 갈 수 있다.','gold'); }   // v2.20
       if (S.region==='volcano' && p.regions.ice && !p.regions.ice.open) { p.regions.ice.open=true; say('서리 침엽수림 동쪽 끝 빙원 길목이 열렸다. 만년 빙원으로 갈 수 있다.','gold'); }   // v2.19
       if (S.region==='canyon' && !p.regions.volcano.open) { p.regions.volcano.open=true; say('남쪽 화구 길목이 열렸다. 불씨 화산지대로 갈 수 있다.','gold'); }   // v2.17
@@ -33754,7 +33762,7 @@
           return k && (!BLOCKED[k] || k === 'forestEdge' || k === 'rockEdge');
         }),
       ] : []),
-    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' ? withSiteGate(desertCampProps) : null);
+    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' ? withSiteGate(desertCampProps) : null);
     const passPropsSorted = S.pass ? PASS_PROPS.slice().sort((a, b) => (a.x + a.y) - (b.x + b.y)) : [];
 
     const actors=[];

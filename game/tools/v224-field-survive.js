@@ -98,7 +98,7 @@ function checkGuest(){
   const hostXp=host.xp;
   for(const [lv,auto,boss,xp,loss] of [[5,true,false,1000,Math.floor(D.XP_NEXT[4]*.005)],
     [21,true,false,1000,Math.floor(r.outerHorde.xp*D.AUTO_HUNT.reward*20)],
-    [21,true,false,2,2],[21,false,false,1000,Math.floor(D.XP_NEXT[20]*.05)],[21,true,true,1000,0],[30,true,false,1000,0]]){
+    [21,true,false,2,2],[21,false,false,1000,Math.floor(D.XP_NEXT[20]*.05)],[21,true,true,1000,0],[D.MAX_LV,true,false,1000,0]]){   // v2.35d 최고 레벨 30→54
     Object.assign(guest,{lv,xp,dead:true,bossDeath:boss,autoHunt:{on:auto}});
     G.withActor(guest.id,()=>G.respawn());
     check(guest.xp===xp-loss && host.xp===hostXp,'손님 사망 손실 '+[lv,auto,boss,xp,loss]);
