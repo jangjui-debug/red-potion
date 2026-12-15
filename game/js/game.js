@@ -15254,13 +15254,16 @@
   }
   // ---- v2.30a 예고 이펙트 다듬기(주인 12-15 '돌진 라인·범위 이펙트 세련되게') ----
   // 바닥에 붙은 등각 좌표로 그린다: 끝으로 갈수록 진해지는 바닥 빛 · 차오르는 진행(꽉 차면 터짐) · 흐르는 셰브론 · 막판 깜빡임.
-  const TELE = {
-    fire:  { core: '255,138,52',  hi: '255,232,168', edge: '#ffc861' },
-    gold:  { core: '255,190,72',  hi: '255,246,196', edge: '#ffe08a' },
-    frost: { core: '96,206,228',  hi: '224,250,255', edge: '#bff2ff' },
-    mire:  { core: '96,196,170',  hi: '214,255,238', edge: '#98e6cf' },
-    venom: { core: '180,140,72',  hi: '255,228,160', edge: '#ffcd76' },
+  const TELE = {   // base = 옅은 바탕색(검사 표지)
+    fire:  { core: '255,138,52',  hi: '255,232,168', edge: '#ffc861', base: '#ff8a3414' },
+    gold:  { core: '255,190,72',  hi: '255,246,196', edge: '#ffe08a', base: '#ffbe4814' },
+    frost: { core: '96,206,228',  hi: '224,250,255', edge: '#bff2ff', base: '#60cee414' },
+    mire:  { core: '96,196,170',  hi: '214,255,238', edge: '#98e6cf', base: '#60c4aa14' },
+    venom: { core: '180,140,72',  hi: '255,228,160', edge: '#ffcd76', base: '#b48c4814' },
+    violet: { core: '170,110,240', hi: '240,222,255', edge: '#c77dff', base: '#aa6ef014' },
+    lime:  { core: '130,210,100', hi: '232,255,214', edge: '#9be37a', base: '#82d26414' },
   };
+  const CAVE_TONE = { waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
   const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
   function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
     const c = toScreen(x, y);
@@ -15277,6 +15280,7 @@
     const g = cx.createRadialGradient(0, 0, rx * Math.max(ir, .12), 0, 0, rx);
     g.addColorStop(0, `rgba(${T.core},.05)`); g.addColorStop(.72, `rgba(${T.core},${.12 + .1 * k})`); g.addColorStop(1, `rgba(${T.core},${.3 + .22 * k})`);
     cx.beginPath(); cx.arc(0, 0, rx, 0, Math.PI * 2); if (ir) cx.arc(0, 0, rx * ir, 0, Math.PI * 2, true);
+    cx.fillStyle = T.base; cx.fill('evenodd');   // 옅은 바탕(검사도 이 색으로 예고를 찾는다)
     cx.fillStyle = g; cx.fill('evenodd'); cx.restore();
     // 차오르는 안쪽: 가장자리에 닿는 순간 터진다
     if (k > 0) {
@@ -15309,7 +15313,7 @@
     // 바탕: 출발은 옅고 끝으로 갈수록 진하게
     const g = cx.createLinearGradient(ax, ay, bx, by);
     g.addColorStop(0, `rgba(${T.core},.08)`); g.addColorStop(1, `rgba(${T.core},${.24 + .16 * k})`);
-    quad(0, L, w); cx.fillStyle = g; cx.fill();
+    quad(0, L, w); cx.fillStyle = T.base; cx.fill(); cx.fillStyle = g; cx.fill();
     // 차오르는 진행 + 앞머리 밝은 선
     if (k > 0) {
       quad(0, L * k, w * .78); cx.fillStyle = `rgba(${T.core},${.18 + .24 * k})`; cx.fill();
@@ -25267,9 +25271,9 @@
   // v2.29a D3a: 사막·협곡·빙원·밀림은 야영지 소품을 같이 쓰므로 던전 입구 문 소품은 땅마다 붙여 둔다(땅별로 한 번 만들어 재사용)
   const SITE_GATES = new Map();
   function withSiteGate(list) {
-    const site = currentWorld().dungeonSite;
-    if (!site) return list;
-    if (!SITE_GATES.has(curMapRegion)) SITE_GATES.set(curMapRegion, [...list, {kind:'campProp',asset:site.prop,x:site.at[0],y:site.at[1],depth:site.at[0]+site.at[1],hw:50,topH:70}].sort((a,b)=>a.depth-b.depth));
+    const sites = [currentWorld().dungeonSite, currentWorld().raidSite].filter(Boolean);   // v2.30b 레이드 입구 문도
+    if (!sites.length) return list;
+    if (!SITE_GATES.has(curMapRegion)) SITE_GATES.set(curMapRegion, [...list, ...sites.map(site => ({kind:'campProp',asset:site.prop,x:site.at[0],y:site.at[1],depth:site.at[0]+site.at[1],hw:50,topH:70}))].sort((a,b)=>a.depth-b.depth));
     return SITE_GATES.get(curMapRegion);
   }
   function visibleWideProps() {
@@ -31145,7 +31149,15 @@
       const at=CaveRooms.pit(s,s.holes[wave.hole%s.holes.length]);glow(at.x,at.y,18,'#ffea94');
     }
     for(const m of c.marks) if(!m.grade)drawCaveMark(m,w);
-    for(const shape of [...(c.fight?.action?.circles||[]),...(c.fight?.pools||[])])glow(shape.x,shape.y,shape.r*45,'#ffe49b');
+    // v2.30b 던전 보스 예고도 새 모양(차오르는 원·통로). 레이드는 지시서 색(황금·보라·연두)
+    const fa=c.fight?.action,tone=CAVE_TONE[c.dungeon]||'gold';
+    if(fa && fa.remaining>0){
+      const k=fa.warn?1-fa.remaining/fa.warn:0;
+      for(const s of fa.circles||[])telegraphCircle(s.x,s.y,s.r,k,tone,w.t,s.inner||0);
+      for(const l of fa.rays||(fa.lane?[fa.lane]:[]))telegraphLane(l,k,tone,w.t,true);
+      for(const s of fa.rock||[])telegraphCircle(s.x,s.y,s.r,k,tone,w.t);
+    }else for(const shape of fa?.circles||[])glow(shape.x,shape.y,shape.r*45,'#ffe49b');
+    for(const s of c.fight?.pools||[])telegraphCircle(s.x,s.y,s.r,0,tone==='gold'?'venom':tone,w.t);
   }
   function drawCaveStrip(p,w){
     const c=w.horde.cave,L=c.map,s=HordeCave.section(c),mid=HordeCave.mid;
@@ -31696,6 +31708,8 @@
       if (currentWorld().wideCamp && fieldHordeEnabled()) label(...currentWorld().wideCamp.at,26,currentWorld().wideCamp.name+' · 광역 1층','#9be37a');
       const dsite=currentWorld().dungeonSite;   // v2.29a D3a 던전 입구 이름표
       if (dsite && fieldHordeEnabled()) label(...dsite.at,26,dsite.name+' · '+dsite.label,dsite.color);
+      const rsite=currentWorld().raidSite;   // v2.30b 레이드 입구(본부 소집 전용 — 손으로는 못 들어감)
+      if (rsite && fieldHordeEnabled()) label(...rsite.at,26,rsite.name+' · '+rsite.label+' · 본부 소집',rsite.color);
       const hunt=currentWorld().partyHunt;
       if (hunt) label(...hunt.at,26,hunt.name+' · 선택 · 권장 '+zoneParty(hunt)+'인','#ffe5a2');
       for (const c of S.bloomClouds || []) dungeonRing(c.x,c.y,D.JUNGLE_BLOOM.radius,'#b48cff2e','#9be37a');   // v2.20 독구름

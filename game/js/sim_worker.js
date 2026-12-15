@@ -58,7 +58,7 @@ function status(mid) {
     const stash = p.vault?.slots?.length ? p.vault.slots.splice(0) : null;   // 장비·주문서·재료도 길드 창고로
     return { id: mid, err, halted: !timer, deposit, stash, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
       phase: p.autoHunt?.on ? p.autoHunt.phase : 'off', region: G.S.region, kills: p.kills || 0, cave: !!G.viewerHorde()?.cave, channel: members.size,
-      help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, raid: p.autoHunt?.raid ? { id: p.autoHunt.raid.id, done: p.autoHunt.raidDone || '', here: p.autoHunt.raid.here | 0, inside: !!p.caveId, lead: !p.autoHunt.raid.lead && !p.autoHunt.raid.hq } : null, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
+      help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, raid: p.autoHunt?.raid ? { id: p.autoHunt.raid.id, done: p.autoHunt.raidDone || '', here: p.autoHunt.raid.here | 0, inside: !!p.caveId, lead: !p.autoHunt.raid.lead && !p.autoHunt.raid.hq, ...raidInfo(p) } : null, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
   });
 }
 function countInv() { let n = 0; for (const sg of G.S.world.sieges || []) if (sg.invasion) for (const m of sg.mons || []) if (!m.dead && m.hp > 0) n++; return n; }
@@ -81,6 +81,12 @@ function applyTask(mid, move) {
     const R = task.raid, raid = R ? { id: R.id, size: R.size, lead: R.lead ? members.get(R.lead)?.actor || null : null, hq: R.lead || null } : null;
     G.dispatch({ type: 'autoHunt', op: 'start', route: task.route, homeRed: task.homeRed, aim: task.aim, dungeon: task.dungeon || null, actorId: p.id, follow: task.follow ? members.get(task.follow)?.actor || null : null, raid });
   });
+}
+function raidInfo(p) {   // v2.30c D4c 본부 레이드 현황: 층 · 보스 체력% · 생존/인원
+  const inst = p.caveId && G.S.world.instances?.get(p.caveId); if (!inst) return {};
+  const c = inst.horde?.cave, b = c?.bossId != null ? inst.horde.byId?.get(c.bossId) : null, ids = [...inst.memberIds];
+  return { floor: c ? self.HordeCave.depthOf(c) : 0, boss: b && b.max ? Math.max(0, Math.round(b.hp / b.max * 100)) : null, members: ids.length,
+    alive: ids.filter(id => { const a = G.S.players.get(id); return a && a.hp > 0 && !a.dead; }).length };
 }
 function linkRaids() {   // v2.30a 늦게 들어온 레이드 대장을 지원 파티장에게 잇는다
   for (const [mid, mem] of members) {

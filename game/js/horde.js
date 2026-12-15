@@ -1257,6 +1257,7 @@ window.HordeTrial = (() => {
       const hold=h.holds.get(h.groups[m.packId]?.holdId);
       if(hold && hold.state!=='cooldown' && w.players.includes(owner)) hold.contributors.add(owner.id);
     }
+    if(m.boss && h.cave?.fight?.action?.type==='shield' && h.cave.bossId===m.id) amount=BOSS_PARTS.shieldHit(h.cave.fight,amount);   // v2.30b 레이드 보스 방패: 반감, 맞을수록 깨짐
     m.hp-=amount;m.hitT=.12;
     if(!skill && m.elite && m.hp>0 && m.breakUntil<=w.t) api.poise(m,finish?12:6);
     if(!skill) emit(h,{type:'number',x:m.x,y:m.y,value:amount,lethal:m.hp<=0,crit:isCrit});

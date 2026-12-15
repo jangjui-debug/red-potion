@@ -170,7 +170,7 @@ for (const scene of ['beastfolk','guildBeastfolk']) {
     var realUI=UI;
     window.UI=controls;
     if (scene==='guildBeastfolk') controls.openShop=(...args)=>realUI.openShop(...args);
-    canvasProbe=(ctx,method)=>{if(method==='fillRect') colors.push(ctx.fillStyle);};
+    canvasProbe=(ctx,method)=>{if(method==='fillRect'||method==='fill') colors.push(ctx.fillStyle);};
     GAME.gfx.demo(scene).then(()=>result=true,e=>failure=String(e));
   `);
   drainMicrotasks();
@@ -182,7 +182,7 @@ for (const scene of ['beastfolk','guildBeastfolk']) {
       Object.assign(m,{state:'chargeWind',chargeT:.45,chargeDir:{x:-1,y:0},chargeLength:5});
       colors.length=0; GAME.draw();
       const mark=colors.indexOf(DATA.RACES.beastfolk.mark.color);
-      return mark>=0 && colors.findIndex(c=>c?.startsWith?.('rgba(190, 124, 45,'))>mark;
+      return mark>=0 && colors.findIndex(c=>c?.startsWith?.('rgba(190, 124, 45,') || c==='#ff8a3414')>mark;   // v2.30b 새 돌진 예고 바탕색
     })()`),'발밑 발톱을 그린 뒤 들소의 예고 통로를 덮어 그림');
   } else {
     check(env.eval(`(() => {

@@ -178,7 +178,7 @@ for(const size of [640,800]) for(const scene of ['steppeBoss','steppeBoss2','rac
     return GAME.S.p.race==='beastfolk' && document.getElementById('guild-wide').innerHTML.includes('다시 변경까지');
   })()`),'길드 시설에서 카드 선택·실제 변경·대기 표시');
   if(scene.startsWith('steppeBoss')) check(env.eval(`(()=>{const f=GAME.S.steppeFight;return f.action.lane && f.adds.length===(scene==='steppeBoss'?0:3) &&
-    inks.indexOf(DATA.RACES.human.mark.color)>=0 && inks.indexOf('#e5a53957')>inks.indexOf(DATA.RACES.human.mark.color);})()`),'실제 전장 예고가 발밑 문양 위');
+    inks.indexOf(DATA.RACES.human.mark.color)>=0 && Math.max(inks.indexOf('#e5a53957'),inks.indexOf('#ffbe4814'))>inks.indexOf(DATA.RACES.human.mark.color);})()`),'실제 전장 예고가 발밑 문양 위');
   if(scene==='beastfolk') check(env.eval("new Set(GAME.guildMembers(GAME.escortParty()).map(a=>a.race)).size===2"),'두 종족 나란히');
 }
 print('v0.93 족장·왕복·뿔피리·십자·피해 한도·창 저지·해금·재도전·종족 변경·저장·다섯 시연 통과');

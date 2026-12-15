@@ -1394,7 +1394,7 @@ window.DATA = (() => {
       hq: { ops: 1, name: '본거지·보스 재료', hint: '바깥 땅 본거지 세 곳을 제압해 정예 호위대 사냥(보스 재료·주문서)', forceRoute: 'hq', elite: 2.5, guardBonus: 4 },
       boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
       defend: { name: '성 방어', hint: '분지 · 쳐들어오는 무리부터 · 꽉 찬 거점 정리', basin: true },
-      raid: { ops: 2, name: '레이드', hint: '8~12명이 한 방 · 무쇠 황무지 용광로 2층 보스 · ★레이드 장비 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
+      raid: { ops: 2, name: '레이드', hint: '8~12명이 한 방 · 용광로·칼데라·제단 2층 보스 · ★레이드 장비 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
     },
     scrollKeep: 600,   // 주문서 살 때 남길 골드(물약 값)
     safety: { deaths: 3, window: 600 },   // v2.22g 안전 장치: 10분에 3번 쓰러지면 한 단계 쉽게(돌기→땅 전체, 던전 층↓, 더 쉬운 땅, 귀환 물약↑)
@@ -1828,6 +1828,7 @@ window.DATA = (() => {
     condition: '무쇠 대족장 처치 후 무쇠 황무지 남쪽 길목으로 진입' });
   region('volcano', '불씨 화산지대', '잿불 망자 떼와 유황 불씨벌레가 터지는 분화구', [415,305], [92,70,68], 'volcano', 25, 30, {
     camp: [12.5, 10.5], campName: '잿불 야영지',   // v2.17
+    raidSite: { name: '화산 칼데라', dungeon: 'volcano_caldera', label: '레이드 8~12인', color: '#c77dff', prop: 'props/grave_arch', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.30b D4b 레이드 입구(본부 소집 전용)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 29, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '벼랑의 철갑기수 처치 후 붉은 협곡 남쪽 길목으로 진입' });
   region('ice', '만년 빙원', '살얼음 응집체와 청빙 돌격기수가 몰려드는 얼음 벌판', [760,130], [232,240,247], 'ice', 30, 33, {
@@ -1838,6 +1839,7 @@ window.DATA = (() => {
   region('jungle', '깊은 밀림', '덩굴 점액괴와 독침 사냥꾼이 숨어 있는 짙은 밀림', [1010,900], [38,118,66], 'palm', 34, 37, {
     more: [[800,900],[1220,900]], camp: [12.5, 10.5], campName: '덩굴 야영지',   // v2.20
     dungeonSite: { name: '고대 밀림 지하 사원', dungeon: 'jungle_temple', label: '광역 2층', color: '#9be37a', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
+    raidSite: { name: '밀림 제단', dungeon: 'jungle_altar', label: '레이드 8~12인', color: '#9be37a', prop: 'props/grave_arch', at: [36.5,24.5], approach: [34.5,24.5] },   // v2.30b D4b 레이드 입구(본부 소집 전용)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 36, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '만년 빙원 보스 처치 후 황금 대사막 동쪽 끝 해안 항로로 진입' });
   region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
@@ -2816,7 +2818,7 @@ DATA.GEAR_TIER_TABLE = {
 // 분지 1티어(cave·den·mine·crypt) 풀은 토벌 인장(D3b 나머지) 때 쓴다 — 지금은 2티어 이상만 굴린다(분지 난수 그대로). 처음 값
 DATA.DUNGEON_SPECIAL = {
   minTier:2, minRank:2, score:24,
-  chance:{boss:.18,caveBoss:.18,riskBoss:.30,raidBoss:.45},   // v2.30a D4 레이드 보스 45%
+  chance:{boss:.18,caveBoss:.18,riskBoss:.30,raidBoss:.45,raidBossHi:.5,raidBossTop:.6},   // v2.30b 칼데라 50%·제단 60%   // v2.30a D4 레이드 보스 45%
   sealBonus:.15, sealTier1:.35,   // 토벌 인장 판: 2티어 이상은 +15%p, 분지 1티어는 인장 판에서만 35%
   pools:{
     cave:['wide','galeScatter','featherWand','boil'],
@@ -2831,13 +2833,39 @@ DATA.DUNGEON_SPECIAL = {
     swamp_sunken:['hunger','call','stakeBow','sinewBook','dealer'],
     ice_citadel:['frost','ring','frostBow','boneStaff','thick'],
     jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer'],
-    waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer']   // v2.30a D4a 레이드
+    waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer'],   // v2.30a D4a 레이드
+    volcano_caldera:['pierce','ring','stakeBow','sinewBook','boil','thick','roomy'],   // v2.30b D4b 레이드
+    jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil']
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
 // 인장은 안 씀. 성공 10분·전멸 5분 쿨다운. 끝나면 원래 하던 일로. 레이드 장비는 ★(그 티어보다 조금 위). 처음 값
-DATA.RAID_RULES = {minPlayers:8, maxPlayers:12, gatherSec:90, giveUpSec:1200, clearCd:600, wipeCd:300, hpPerExtra:.12, enrageSec:300, enrageMul:2};
+DATA.RAID_RULES = {minPlayers:8, maxPlayers:12, gatherSec:90, giveUpSec:1200, clearCd:600, wipeCd:300, hpPerExtra:.12, enrageSec:300, enrageMul:2, bossHpMul:30};   // v2.30b 10명이 보스를 4~7초에 녹여서(시험) 보스 체력 ×30 — 권장 레벨 10명 기준 2~3분 목표
 DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ashBonus:2};
+// v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
+//   용광로: 슬래그 고리(무작위 3곳 장판 폭발) · 호위 방패(맞을수록 깨지는 피해 반감 방패 → 풀리면 충격 고리)
+//   칼데라: 균열 십자(보스 중심 4방향 직선) · 분출 기둥(3곳 터진 뒤 불씨 웅덩이)
+//   제단: 포자 파동(보스 곁 안전 원만 빼고 넓게) · 제단 뿌리(3곳 지속 피해 장판, 이속 저하 없음)
+(()=>{
+  const P=(id,rest,...parts)=>({id,rest,parts:parts.map(x=>({cap:.12,...x}))});
+  const slagRing=P('슬래그 고리',.8,{type:'impact',count:3,radius:1.7,warn:1.8,power:84});
+  const slagPool=P('슬래그 웅덩이',.8,{type:'impact',count:3,radius:1.7,warn:1.6,power:80,linger:3,tickPower:3});
+  const shieldAdds=P('용광로 방패',.6,{type:'shield',warn:12,hits:14,pass:.5,down:3,release:{type:'ring',inner:1.65,radius:5,warn:.9,power:92,cap:.12}});
+  const smash=P('군주 내려찍기',.8,{type:'sweep',radius:2.9,warn:.85,power:86,parryable:true});
+  const fissure=P('균열 십자',.8,{type:'lines',angles:[0,90,180,270],width:.85,warn:1.6,power:98});
+  const fissureX=P('균열 엇십자',.8,{type:'lines',angles:[45,135,225,315],width:.85,warn:1.4,power:98});
+  const vents=P('분출 기둥',.8,{type:'impact',count:3,radius:1.8,warn:1.4,power:92,linger:4,tickPower:4});
+  const quake=P('흑요 짓밟기',.7,{type:'flurry',radius:3.2,warn:.9,beats:[0,.45,.9],power:150});
+  const spore=P('포자 파동',.7,{type:'ring',inner:2.4,radius:9,warn:2,power:112});
+  const roots=P('제단 뿌리',.8,{type:'impact',count:3,radius:1.6,warn:1.2,power:96,linger:5,tickPower:5});
+  const thorns=P('가시 세 줄기',.8,{type:'lines',angles:[-25,0,25],aimed:true,width:.6,warn:.9,power:104});
+  const sweep=P('가시왕 휩쓸기',.7,{type:'sweep',radius:3,warn:.85,power:100,parryable:true});
+  DATA.RAID_BOSS_PHASES={
+    waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],
+    volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],
+    jungle_altar:[{patterns:[spore,thorns]},{patterns:[roots,spore,sweep]},{patterns:[spore,roots,thorns,sweep]}],
+  };
+})();
 // v2.29d D3b 토벌 인장(안티 지시서 3장, 주인 '추천대로' 12-15): 모험가마다 p.res.dungeonSeal(상한 30).
 // 던전 판을 새로 열 때 들어가는 모험가가 1장 자동으로 쓴다(자동 사냥은 2티어 이상 던전에서만). 0장이면 그냥 무료 판.
 // 인장 판: 골드·주문서 ×1.5, 보스 장비는 위험 문 보스 표(riskBoss), 특화 확률 +15%p, 분지 1티어도 특화(35%).

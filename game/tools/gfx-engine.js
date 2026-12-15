@@ -55,7 +55,7 @@ function boot(quality, touch = false, sheets = false, gameRoot = root, instrumen
           if (record && !isGfx) {
             if (name === 'drawImage' && args[0]?.darkness) events.push('dark');
             if (name === 'fill' && obj.fillStyle === '#c589392b') events.push('warning');
-            if (name === 'fill' && obj.fillStyle === '#e5a53957') events.push('boss');
+            if (name === 'fill' && ['#e5a53957','#ffbe4814'].includes(obj.fillStyle)) events.push('boss');   // v2.30b 새 예고 바탕색
             if (name === 'drawImage' && args[0]?.tint && obj.globalCompositeOperation==='screen') events.push(args[0].tint);
             if (name === 'fillRect' && obj.fillStyle === '#3a1820') events.push('hp');
             if (name === 'fillText' && args[0] === '1' && obj.strokeStyle === ART.P.ink && obj.font.includes('Galmuri9')) events.push('damage');

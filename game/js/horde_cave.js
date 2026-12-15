@@ -138,7 +138,7 @@ window.HordeCave=(()=>{
     const scroll=quantity((d.scroll || 0)*(type==='normal' && section(c).door?.loot.double?2:1),w);
     for(let i=0;i<scroll;i++) b[w.rng()<.5?'weapon':'armor']++;
     const gearOk=gearScale>=1 || w.rng()<gearScale;
-    const bossSrc=cfg.kind==='raid'?'raidBoss':c.sealRun || c.riskDoorCount>=cfg.riskGoal?'riskBoss':'caveBoss';   // v2.30a 레이드 보스 표
+    const bossSrc=cfg.kind==='raid'?cfg.raidTable||'raidBoss':c.sealRun || c.riskDoorCount>=cfg.riskGoal?'riskBoss':'caveBoss';   // v2.30a 레이드 보스 표
     if(type==='boss' && gearOk && cfg.drop && w.rng()<cfg.extra)KnightGear.award(p,w,bossSrc,at,c.marks);
     const before=c.marks.length;
     const source=(c.plan || c.sealRun) && type==='boss'?bossSrc:   // v2.29d 인장 판 보스는 위험 문 보스 표
@@ -237,7 +237,7 @@ window.HordeCave=(()=>{
       const m=chief(),b=CaveRooms.bossOf(c);
       if(c.dungeon==='den'||CaveRooms.config[c.dungeon]?.bossDef?.kind)m.kind=b.kind;
       const RR=DATA.RAID_RULES,raidN=CaveRooms.config[c.dungeon]?.kind==='raid'?w.players.filter(a=>a.caveInput && a.hp>0).length:0;   // v2.30a 레이드: 8명 넘는 1명마다 보스 체력 +12%
-      m.boss=true;m.hp=m.max=Math.round(m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp)*(raidN?1+Math.max(0,raidN-RR.minPlayers)*RR.hpPerExtra:1));
+      m.boss=true;m.hp=m.max=Math.round(m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp)*(raidN?(1+Math.max(0,raidN-RR.minPlayers)*RR.hpPerExtra)*(RR.bossHpMul||1):1));
       m.dungeonBoss={...b,name:CaveRooms.config[c.dungeon].bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
       c.bossId=m.id;
       c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
@@ -412,10 +412,25 @@ window.CaveRooms=(()=>{
     waste_smelter:{name:'무쇠 용광로',kind:'raid',land:'waste',origin:'waste',reliefKey:null,level:22,maxDepth:2,tier:3,budget:[110,120,100],legacySite:'smelter',
       art:'mine',tile:'fort',material:'blackIron',extra:.5,gradeShift:.10,riskGoal:2,melee:'ironOrc',shooter:'orcSpear',elite:'ironShielder',
       kinds:{fast:'chainRider',armor:'ironShielder',shield:'ironShielder',bomb:'powderRunner'},guard:{melee:10,fast:6,shot:5,armor:3},
-      bossName:'용광로 군주 철혈거인',bossDef:{from:'mine',name:'용광로 군주 철혈거인',kind:'ironShielder'},bossHp:4.8,bossAdds:[10,10],
+      bossName:'용광로 군주 철혈거인',bossDef:{from:'mine',name:'용광로 군주 철혈거인',kind:'ironShielder',phases:DATA.RAID_BOSS_PHASES.waste_smelter},bossHp:4.8,bossAdds:[10,10],
       floors:[{melee:70,fast:16,shot:18,armor:6,elite:3},{melee:70,fast:16,shot:18,armor:6,elite:3},{melee:40,fast:10,shot:14,armor:8,elite:2}],
       props:['ore_pile','lantern_post','support_arch'],stripExtras:['fast','shield'],roamRoles:['melee','shot','fast','armor','bomb'],
-      drop:{normal:{gold:2.6,scroll:.07},elite:{gold:40,scroll:.45,material:.7,ash:1},room:{gold:0},chest:{gold:70,scroll:.6,ash:2},boss:{gold:650,scroll:8,material:4,ash:8}}}
+      drop:{normal:{gold:2.6,scroll:.07},elite:{gold:40,scroll:.45,material:.7,ash:1},room:{gold:0},chest:{gold:70,scroll:.6,ash:2},boss:{gold:650,scroll:8,material:4,ash:8}}},
+    // v2.30b D4b 레이드 2종(안티 지시서 2-3절 표 · 처음 값). 입구는 땅의 raidSite. 4티어 레이드급(칼데라 벼린/빛 반반, 제단 빛 확정)
+    volcano_caldera:{name:'화산 칼데라',kind:'raid',land:'volcano',origin:'volcano',reliefKey:null,level:30,maxDepth:2,tier:4,budget:[120,120,100],raidTable:'raidBossHi',
+      art:'cave',tile:'cave',material:'whiteSulfur',extra:.5,gradeShift:.12,riskGoal:2,melee:'emberGhoul',shooter:'cinderCaster',elite:'obsidianShield',
+      kinds:{armor:'obsidianShield',shield:'obsidianShield',bomb:'sulfurBomber'},guard:{melee:10,shot:5,armor:3,bomb:3},
+      bossName:'칼데라 심장 흑요거수',bossDef:{from:'crypt',name:'칼데라 심장 흑요거수',kind:'obsidianShield',phases:DATA.RAID_BOSS_PHASES.volcano_caldera},bossHp:5.8,bossAdds:[12,12],
+      floors:[{melee:72,shot:20,armor:8,bomb:12,elite:3},{melee:72,shot:20,armor:8,bomb:12,elite:3},{melee:40,shot:14,armor:8,bomb:8,elite:2}],
+      props:['gnawed_bones','claw_rock','broken_statue'],stripExtras:['shield','bomb'],roamRoles:['melee','shot','armor','bomb'],
+      drop:{normal:{gold:3,scroll:.075},elite:{gold:46,scroll:.5,material:.7,ash:1},room:{gold:0},chest:{gold:80,scroll:.65,ash:2},boss:{gold:900,scroll:10,material:4,ash:10}}},
+    jungle_altar:{name:'밀림 제단',kind:'raid',land:'jungle',origin:'jungle',reliefKey:null,level:38,maxDepth:2,tier:4,budget:[130,130,110],raidTable:'raidBossTop',
+      art:'crypt',tile:'crypt',material:'venomSap',extra:.5,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
+      kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:8,fast:4,armor:4,shot:5},
+      bossName:'고대 제단 군주 가시왕',bossDef:{from:'cave',name:'고대 제단 군주 가시왕',kind:'thornBrute',phases:DATA.RAID_BOSS_PHASES.jungle_altar},bossHp:7.2,bossAdds:[12,14],
+      floors:[{melee:66,fast:12,shot:22,armor:10,elite:3},{melee:66,fast:12,shot:22,armor:10,elite:3},{melee:36,fast:8,shot:14,armor:8,elite:2}],
+      props:['coffin_0','candle_stand','broken_statue'],roamRoles:['fast','shot','armor','melee','slime','giant'],
+      drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1250,scroll:12,material:5,ash:12}}}
   };
   const devices=DATA.HORDE_ROOM_DEVICES={
     powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
@@ -424,7 +439,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -459,7 +474,7 @@ window.CaveRooms=(()=>{
     R09:{limit:12.5,period:1.5,damage:9,step:2.5,minWidth:2,target:4},
     R10:{limit:15,period:3,warn:1.5,damage:24,lock:.3,chunk:3,sections:5,barrels:[6,12],hits:2,splash:.45,radius:3,target:2}
   };
-  DATA.DUNGEON_DROP_GRADE_TABLE={raidBoss:[0,.6,.4],caveBoss:[.30,.58,.12],riskBoss:[0,.75,.25],forkForged:[0,.85,.15],forkRadiant:[0,.65,.35],forkHalf:[.30,.16,.04],forkElite:[.20,.08,.02],wideChest:[.12,.12,.04]};
+  DATA.DUNGEON_DROP_GRADE_TABLE={raidBoss:[0,.6,.4],raidBossHi:[0,.5,.5],raidBossTop:[0,0,1],caveBoss:[.30,.58,.12],riskBoss:[0,.75,.25],forkForged:[0,.85,.15],forkRadiant:[0,.65,.35],forkHalf:[.30,.16,.04],forkElite:[.20,.08,.02],wideChest:[.12,.12,.04]};
   for(const [dungeon,cfg] of Object.entries(themes)){
     for(const source of ['riskBoss','forkForged','forkRadiant']){
       const [rough,forged,radiant]=DATA.DUNGEON_DROP_GRADE_TABLE[source];

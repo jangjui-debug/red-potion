@@ -502,7 +502,7 @@
   }
   function siteApproach(key, land) {
     const legacy = window.CaveRooms.config[key]?.legacySite;
-    const e = legacy && land[legacy] ? land[legacy] : land.wideCamp?.dungeon === key ? land.wideCamp : land.dungeonSite?.dungeon === key ? land.dungeonSite : null;
+    const e = legacy && land[legacy] ? land[legacy] : land.wideCamp?.dungeon === key ? land.wideCamp : land.dungeonSite?.dungeon === key ? land.dungeonSite : land.raidSite?.dungeon === key ? land.raidSite : null;   // v2.30b 레이드 입구
     return e?.approach ? { x: e.approach[0], y: e.approach[1] } : null;
   }
   function wideCave(key, land) {
@@ -570,12 +570,31 @@
     if (!best) return false;
     p.x = best.x; p.y = best.y; p.destination = null; return true;
   }
+  // v2.30b 보스 예고(원·도넛·통로) 안에 서 있으면 가장 가까운 안전한 곳으로 피한다(레이드 포자 파동은 보스 곁 안전 원으로).
+  function inDanger(a, x, y) {
+    for (const s of a.circles || []) { const d = Math.hypot(x - s.x, y - s.y); if (d <= s.r + .3 && !(s.inner && d < s.inner - .3)) return true; }
+    for (const l of a.rays || (a.lane ? [a.lane] : [])) {
+      const dx = x - l.x, dy = y - l.y, along = dx * l.dx + dy * l.dy;
+      if (along >= -.5 && along <= l.length + .5 && Math.abs(dx * l.dy - dy * l.dx) <= l.width + .35) return true;
+    }
+    return false;
+  }
+  function dodge(p, w, open) {
+    const a = w.horde?.cave?.fight?.action;
+    if (!a || !(a.remaining > 0) || !inDanger(a, p.x, p.y)) return false;
+    for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
+      const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
+      if ((!open || open(x, y)) && !inDanger(a, x, y)) { p.destination = { x, y }; return true; }
+    }
+    return false;
+  }
   function caveFollowerTick(p, leader, w, c) {
     const s = p.autoHunt;
     if (!s?.on || w.t < s.next) return;
     s.next = w.t + D().think;
     combat(p, true);
     if (unwall(p, w.horde?.open)) return;   // v2.26h 안티 검토 11: 대원도 문간 벽 끼임에서 빠져나온다
+    if (dodge(p, w, w.horde?.open)) return;   // v2.30b
     if (dist(p, leader) <= 1) return;
     if (CaveGround.isWide?.(c.map.shape)) combat(p, dist(p, leader) <= 9);   // v2.27c 넓은 맵: 9칸 넘게 처지면 싸움 멈추고 리더에게 붙는다
     // 미로와 둥지에서는 몹도 쓰는 리더 쪽 길을 세 대원이 같이 본다.
@@ -603,6 +622,7 @@
     }
     combat(p, true);
     if (unwall(p, cv.open)) { s.path = null; return; }
+    if (dodge(p, w, cv.open)) { s.path = null; return; }   // v2.30b 보스 예고 피하기
     const foes = api.caveFoes(p), near = foes.some(m => dist(m, p) <= A.engage), kills = p.kills || 0;
     // 진전 = 처치가 늘거나 가까운 몹 피가 줄었을 때(굴은 둥지에서 계속 나와 몹 수로는 못 잰다)
     const nearHp = foes.reduce((n, m) => n + (dist(m, p) <= A.engage ? m.hp : 0), 0);

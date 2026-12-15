@@ -60,7 +60,7 @@ for (const [d,hit] of [[0,false],[1,false],[2,true],[6,false]]) {
   const t=room('fort'), a=t.next('ring'), hp=t.p.hp;
   t.p.x=t.m.x+d; t.p.y=t.m.y;
   let annulus=false; const fill=context.fill;
-  context.fill=rule=>{if(rule==='evenodd' && context.fillStyle==='#e5a53957')annulus=true;};
+  context.fill=rule=>{if(rule==='evenodd' && ['#e5a53957','#ffbe4814'].includes(context.fillStyle))annulus=true;};   // v2.30b 새 예고 바탕색
   GAME.draw(); context.fill=fill;
   check(annulus,'속 빈 고리 채우기');
   t.until(()=>t.f.action!==a);

@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.30b | 12-15 | Two more raids (Volcano Caldera Lv30, Jungle Altar Lv38), boss mechanics for all three raids, auto-hunters now dodge boss warnings, dungeon boss warnings use the new effects, HQ raid picker and raid progress line | v2.30_변경내역.md |
 | v2.30a | 12-15 | First raid: the Iron Smelter in the wasteland (8–12 adventurers, 2 floors, ★ raid gear); HQ can call several parties into it and they return to their old jobs afterwards; charge lines and boss area warnings redrawn on the ground with a fill-up timer; fixes from Codex's review of v2.29g–h | v2.30_변경내역.md |
 | v2.29h | 12-15 | Dungeon loot bag: gear that doesn't fit a full gear bag becomes ash with a notice, instead of silently vanishing | v2.22_변경내역.md |
 | v2.29g | 12-15 | HQ: when a land's field is full, a 4th party opens a second channel on that land (or goes to that land's dungeon) instead of waiting forever; auto-hunt now walks to the basin dungeon entrances instead of entering on the spot; dungeon gear visibly flies into the adventurer (it was already in the loot bag) | v2.22_변경내역.md |

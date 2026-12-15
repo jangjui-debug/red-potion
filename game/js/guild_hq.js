@@ -633,14 +633,20 @@
   // ---- v2.30a D4a 레이드 소집(안티 D4 지시서, 주인 '추천대로' 12-15) ----
   // 파티 여럿(8~12명)을 레이드 땅 작업자 하나에 태운다. 대장은 입구에서 모으고 들어가고, 나머지 파티장은 대장 지원으로 붙는다.
   // 한 번 돌면(성공·전멸) 원래 하던 일로. 보기 화면은 혼자 쓰는 던전이라 레이드에 낄 수 없다 → 보기를 다른 모험가로 옮긴다.
+  // v2.30b D4b: 레이드 3종(용광로 Lv22 · 칼데라 Lv30 · 제단 Lv38). 키를 안 주면 용광로(v2.30a 호환)
   const RAID_KEY = 'waste_smelter';
-  const raidCfg = () => window.CaveRooms?.config?.[RAID_KEY];
+  const RAIDS = () => Object.entries(window.CaveRooms?.config || {}).filter(([, c]) => c.kind === 'raid').sort((x, y) => x[1].level - y[1].level).map(([k]) => k);
+  const raidCfg = (key = RAID_KEY) => window.CaveRooms?.config?.[key];
   const inRaid = a => !!a && (a.task?.aim === 'raid' || adv(a.partyOf)?.task?.aim === 'raid');
-  const raidCdLeft = () => Math.max(0, (st.raidCd?.[RAID_KEY] || 0) - Date.now());
+  const raidCdLeft = (key = RAID_KEY) => Math.max(0, (st.raidCd?.[key] || 0) - Date.now());
   const partySize = id => 1 + membersOf(id).length;
   const raidSet = ids => new Set(ids.flatMap(id => [id, ...membersOf(id).map(m => m.id)]));
-  function raidPick(leadId) {   // 처음 고른 파티: 대장 + 레벨 높은 파티부터 8명 넘을 때까지(12명 안)
-    const cfg = raidCfg(), R = D().RAID_RULES, out = [leadId];
+  function raidFor(a) {   // 대장이 야영지를 찾은 레이드 중 대장 레벨에 맞는 가장 높은 것(없으면 가장 낮은 것)
+    const lands = a.sum?.lands || [], open = RAIDS().filter(k => lands.includes(raidCfg(k).land));
+    return open.filter(k => raidCfg(k).level <= (a.sum?.lv || 1)).pop() || open[0] || RAID_KEY;
+  }
+  function raidPick(leadId, key = RAID_KEY) {   // 처음 고른 파티: 대장 + 레벨 높은 파티부터 8명 넘을 때까지(12명 안)
+    const cfg = raidCfg(key), R = D().RAID_RULES, out = [leadId];
     let n = partySize(leadId);
     for (const l of st.advs.filter(l => !l.partyOf && l.id !== leadId && (l.sum?.lands || []).includes(cfg?.land)).sort((x, y) => (y.sum?.lv || 1) - (x.sum?.lv || 1))) {
       if (n >= R.minPlayers) break;
@@ -648,11 +654,11 @@
     }
     return out;
   }
-  function raidCheck(leadId, ids) {
-    const R = D().RAID_RULES, cfg = raidCfg(), n = ids.reduce((x, id) => x + partySize(id), 0);
+  function raidCheck(leadId, ids, key = RAID_KEY) {
+    const R = D().RAID_RULES, cfg = raidCfg(key), n = ids.reduce((x, id) => x + partySize(id), 0);
     if (!cfg) return '레이드 준비 중';
     if (st.raid) return '이미 레이드 진행 중';
-    if (raidCdLeft() > 0) return '재도전 ' + Math.ceil(raidCdLeft() / 60000) + '분 남음';
+    if (raidCdLeft(key) > 0) return '재도전 ' + Math.ceil(raidCdLeft(key) / 60000) + '분 남음';
     if (!aimOpen('raid')) return '작전실 ' + D().AUTO_HUNT.aims.raid.ops + '단계부터';
     if (ids.some(id => !(adv(id)?.sum?.lands || []).includes(cfg.land))) return landName(cfg.land) + ' 야영지를 찾은 파티만';
     if (n < R.minPlayers || n > R.maxPlayers) return '편성 ' + n + '명 — ' + R.minPlayers + '~' + R.maxPlayers + '명이어야 해요';
@@ -662,19 +668,20 @@
     if (!keep.some(r => r.land === cfg.land && r.members.size + n <= WORKER_ADV_MAX) && keep.length >= maxWorkers()) return '작업자 ' + maxWorkers() + '개 모두 사용 중 — 한 땅을 비워 주세요';
     return '';
   }
-  async function startRaid(leadId, ids, homeRed) {
+  async function startRaid(leadId, ids, homeRed, key = RAID_KEY) {
     ids = [leadId, ...ids.filter(x => x !== leadId)];
-    const why = raidCheck(leadId, ids); if (why) { toast(why); return false; }
-    const cfg = raidCfg(), set = raidSet(ids), size = set.size;
+    const why = raidCheck(leadId, ids, key); if (why) { toast(why); return false; }
+    const cfg = raidCfg(key), set = raidSet(ids), size = set.size;
     if (st.viewing && set.has(st.viewing)) {
       const alt = st.advs.find(x => !x.partyOf && !set.has(x.id));
       toast('🛡 ' + adv(st.viewing).name + ' 레이드 합류 · 보기는 ' + alt.name + '(으)로');
       await view(alt.id);
     }
     const id = 'r' + Date.now().toString(36);
-    st.raid = { id, key: RAID_KEY, lead: leadId, parties: ids, size, prev: Object.fromEntries(ids.map(x => [x, adv(x).task || null])), at: Date.now() };
+    st.raid = { id, key, lead: leadId, parties: ids, size, prev: Object.fromEntries(ids.map(x => [x, adv(x).task || null])), at: Date.now() };
+    st.lastRaidSquad = { key, ids: ids.slice() };
     save();
-    const base = { land: cfg.land, aim: 'raid', dungeon: RAID_KEY, route: 'sweep', homeRed };
+    const base = { land: cfg.land, aim: 'raid', dungeon: key, route: 'sweep', homeRed };
     await setTask(leadId, { ...base, raid: { id, size, lead: null } });
     for (const x of ids.slice(1)) await setTask(x, { ...base, raid: { id, size, lead: leadId } });
     toast('🛡 레이드 소집 · ' + cfg.name + ' · ' + size + '명 · ' + adv(leadId).name + ' 대장');
@@ -697,21 +704,37 @@
     const L = adv(r.lead);
     if (!L || L.task?.aim !== 'raid' || L.task.raid?.id !== r.id || Date.now() - r.at > D().RAID_RULES.giveUpSec * 1000) finishRaid('cancel');
   }
-  function raidLine(a) {
-    const r = a.sum?.raid, cfg = raidCfg(), lead = st.raid?.lead === a.id;
-    return '🛡 레이드 · ' + (cfg?.name || '') + ' · ' + (r?.inside ? '전투 중' : lead ? '입구 집결 ' + (r?.here || 1) + '/' + (st.raid?.size || '?') + '명' : (adv(st.raid?.lead)?.name || '대장') + '에게 합류 중');
+  // v2.30c D4c 레이드 현황: 작업자가 대장 상태에 층·보스 체력%·생존을 실어 보낸다
+  function raidFight(r) {
+    if (!r?.inside) return '';
+    return (r.floor ? r.floor + '층' : '') + (r.boss != null ? ' 보스 ' + r.boss + '%' : r.floor === 1 ? ' 전초' : '') + (r.members ? ' · 생존 ' + r.alive + '/' + r.members : '');
   }
+  const mins = ms => Math.max(0, Math.floor(ms / 60000)) + '분';
+  function raidLine(a) {
+    const r = a.sum?.raid, cfg = raidCfg(st.raid?.key || a.task?.dungeon || RAID_KEY), lead = st.raid?.lead === a.id;
+    return '🛡 레이드 · ' + (cfg?.name || '') + ' · ' + (r?.inside ? '전투 중' + (lead && raidFight(r) ? ' · ' + raidFight(r) : '') : lead ? '입구 집결 ' + (r?.here || 1) + '/' + (st.raid?.size || '?') + '명' : (adv(st.raid?.lead)?.name || '대장') + '에게 합류 중');
+  }
+  function raidBanner() {   // 본부 위 한 줄(새 단추 없음)
+    const R = st.raid; if (!R) return '';
+    const cfg = raidCfg(R.key), r = adv(R.lead)?.sum?.raid;
+    return '<p class="hq-help" style="color:#ffd166">🛡 레이드 진행 중 · ' + (cfg?.name || '') + ' · ' + R.size + '명 · ' + (r?.inside ? raidFight(r) || '전투 중' : '입구 집결 ' + (r?.here || 1) + '/' + R.size) + ' · ' + mins(Date.now() - R.at) + ' 지남</p>';
+  }
+  const OUT_NAME = { clear: '성공', fallen: '전멸', cancel: '해산' };
   function renderRaidSend(a) {
-    const cfg = raidCfg(), R = D().RAID_RULES;
-    if (!sending.raidWith) sending.raidWith = raidPick(a.id);
+    if (!sending.raidKey || !raidCfg(sending.raidKey)) sending.raidKey = raidFor(a);
+    const key = sending.raidKey, cfg = raidCfg(key), R = D().RAID_RULES;
+    if (!sending.raidWith || sending.raidWithKey !== key) { sending.raidWith = raidPick(a.id, key); sending.raidWithKey = key; }
     const ids = [a.id, ...sending.raidWith.filter(x => x !== a.id)], n = ids.reduce((x, id) => x + partySize(id), 0);
-    const why = raidCheck(a.id, ids), lv = Math.round([...raidSet(ids)].reduce((x, id) => x + (adv(id)?.sum?.lv || 1), 0) / Math.max(1, n));
+    const why = raidCheck(a.id, ids, key), lv = Math.round([...raidSet(ids)].reduce((x, id) => x + (adv(id)?.sum?.lv || 1), 0) / Math.max(1, n));
     const others = st.advs.filter(l => !l.partyOf && l.id !== a.id);
-    return '<p class="hq-help">🛡 ' + (cfg?.name || '') + ' · ' + landName(cfg?.land) + ' · 권장 Lv' + (cfg?.level || '?') + ' · 2층 · ' + R.minPlayers + '~' + R.maxPlayers + '명 · 인장 안 씀</p>' +
-      '<h3>파티 고르기 <small>' + a.name + ' 대장 · 파티 단위</small></h3><div class="hq-pick">' +
-      others.map(l => { const ok = (l.sum?.lands || []).includes(cfg?.land); return '<button type="button" data-raidp="' + l.id + '" aria-pressed="' + ids.includes(l.id) + '"' + (ok ? '' : ' disabled') + '>' + icon[l.cls] + ' ' + l.name + ' <small>Lv' + (l.sum?.lv || 1) + ' · ' + partySize(l.id) + '명' + (ok ? '' : ' · 야영지 없음') + '</small></button>'; }).join('') + '</div>' +
+    const last = st.lastRaidSquad?.key === key && st.lastRaidSquad.ids[0] === a.id && st.lastRaidSquad.ids.length > 1 && st.lastRaidSquad.ids.every(x => adv(x) && !adv(x).partyOf);
+    return '<h3>레이드 <small>본부 소집 전용</small></h3><div class="hq-pick">' + RAIDS().map(k => { const c = raidCfg(k), cd = raidCdLeft(k); return '<button type="button" style="flex-direction:column;gap:2px" data-raid="' + k + '" aria-pressed="' + (k === key) + '">' + c.name + '<small>Lv' + c.level + (cd ? ' · 재도전 ' + Math.ceil(cd / 60000) + '분' : '') + '</small></button>'; }).join('') + '</div>' +
+      '<p class="hq-help">🛡 ' + (cfg?.name || '') + ' · ' + landName(cfg?.land) + ' · 권장 Lv' + (cfg?.level || '?') + ' · 2층 · ' + R.minPlayers + '~' + R.maxPlayers + '명 · ★' + cfg.tier + '티어 · 인장 안 씀</p>' +
+      '<h3>파티 고르기 <small>' + a.name + ' 대장 · 파티 단위</small>' + (last ? ' <button type="button" data-act="raidLast" class="ghost">지난 편성</button>' : '') + '</h3><div class="hq-pick">' +
+      others.map(l => { const ok = (l.sum?.lands || []).includes(cfg?.land); return '<button type="button" style="flex-direction:column;gap:2px" data-raidp="' + l.id + '" aria-pressed="' + ids.includes(l.id) + '"' + (ok ? '' : ' disabled') + '>' + '<span>' + icon[l.cls] + ' ' + l.name + '</span><small>Lv' + (l.sum?.lv || 1) + ' · ' + partySize(l.id) + '명' + (ok ? '' : ' · 야영지 없음') + '</small></button>'; }).join('') + '</div>' +
       '<p class="hq-help" style="color:' + (why ? '#ffd166' : '#9be37a') + '">편성 ' + n + '/' + R.maxPlayers + '명 (최소 ' + R.minPlayers + ') · 평균 Lv' + lv + (why ? ' · ' + why : ' · 출발 가능') + '</p>' +
-      '<p class="hq-help">한 번 돌고(성공·전멸) 원래 하던 일로 돌아와요. 성공 뒤 ' + R.clearCd / 60 + '분 · 전멸 뒤 ' + R.wipeCd / 60 + '분 쉬어요.</p>';
+      '<p class="hq-help">한 번 돌고(성공·전멸) 원래 하던 일로 돌아와요. 성공 뒤 ' + R.clearCd / 60 + '분 · 전멸 뒤 ' + R.wipeCd / 60 + '분 쉬어요.' +
+      (st.raidLog?.length ? '<br>최근: ' + st.raidLog.map(x => (raidCfg(x.key)?.name || x.key) + ' ' + (OUT_NAME[x.outcome] || x.outcome) + ' ' + x.size + '명').join(' · ') : '') + '</p>';
   }
   function applyPolicy(k) {
     const P = POLICY[k]; if (!P) return;
@@ -818,7 +841,7 @@
       '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
       (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>' +
       '<p class="hq-help">모험가를 보내면 알아서 자동 사냥 · 👁 보기를 누르면 그 모험가 시점(직접 조작은 오른쪽 위 자동 단추를 끄면)</p>' +
-      awayHtml() + mapsHtml() +
+      awayHtml() + raidBanner() + mapsHtml() +
       '<div class="hq-list">' + ordered().map(a => '<div class="hq-card' + (st.viewing === a.id ? ' viewing' : '') + (a.partyOf ? ' hq-member' : membersOf(a.id).length ? ' hq-lead' : '') + '"><div class="hq-who"><b>' + icon[a.cls] + ' ' + a.name + '</b><span>' + clsName(a.cls) + ' · Lv' + (a.sum?.lv || 1) + (a.sum?.gold != null ? ' · ' + a.sum.gold + '골드' : '') + '</span><small>' + statusLine(a) + '</small>' + (a.log?.min ? '<small class="hq-log">' + logLine(a.log) + '</small>' : '') + '</div>' + (a.partyOf ? '' : '<div class="hq-live" data-live="' + a.id + '"></div>') +
         (membersOf(a.id).length ? '<small class="hq-party">🤝 파티원: ' + membersOf(a.id).map(m => icon[m.cls] + m.name).join(' · ') + '</small>' : '') +
         '<div class="hq-btns">' + (a.partyOf ? '' : '<button type="button" data-act="view" data-id="' + a.id + '">👁 보기</button><button type="button" data-act="send" data-id="' + a.id + '">보내기</button>') +
@@ -910,13 +933,15 @@
     }
     if (sending) {
       if (b.dataset.aim) { sending.aim = b.dataset.aim; return render(); }
+      if (b.dataset.raid) { sending.raidKey = b.dataset.raid; return render(); }   // v2.30b
+      if (b.dataset.act === 'raidLast') { sending.raidWith = st.lastRaidSquad.ids.slice(1); sending.raidWithKey = sending.raidKey; return render(); }
       if (b.dataset.raidp) { const w = sending.raidWith || [], x = b.dataset.raidp; sending.raidWith = w.includes(x) ? w.filter(y => y !== x) : [...w, x]; return render(); }   // v2.30a
       if (b.dataset.land) { sending.land = b.dataset.land; if (!BASIN_KEYS.includes(sending.dungeon)) sending.dungeon = null; return render(); }
       if (b.dataset.route) { sending.route = b.dataset.route; return render(); }
       if (b.dataset.red) { sending.homeRed = +b.dataset.red; return render(); }
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }
       if (b.dataset.act === 'back') { sending = null; return render(); }
-      if (b.dataset.act === 'go' && sending.aim === 'raid') { const { id, homeRed, raidWith } = sending; startRaid(id, raidWith || [], homeRed).then(ok => { if (ok) { sending = null; render(); } }); return; }
+      if (b.dataset.act === 'go' && sending.aim === 'raid') { const { id, homeRed, raidWith, raidKey } = sending; startRaid(id, raidWith || [], homeRed, raidKey).then(ok => { if (ok) { sending = null; render(); } }); return; }
       if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); const solo = st.viewing === id && A.cave && membersOf(id).length; if (!solo) toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); return; }   // v2.30a 코덱스 1-6: 혼자 입장 안내가 묻히지 않게
       return;
     }
@@ -1024,5 +1049,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();
