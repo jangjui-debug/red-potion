@@ -178,7 +178,7 @@ self.onmessage = e => {
   } else if (m.type === 'save') {
     const st = status(mid);   // v2.34f 코덱스 12: 금고를 본부로 비운 뒤에 저장본을 만든다(복구 때 금고가 다시 들어오지 않게)
     let blob = null; try { blob = blobOf(mid); } catch (x) { err = String(x); }
-    postMessage({ type: 'saved', id: mid, blob, status: st, final: false });
+    postMessage({ type: 'saved', id: mid, blob, status: st, final: false, retry: !!m.retry });   // v2.34h retry: 장착 저장 재요청(대기 줄과 무관)
   } else if (m.type === 'stop') {
     const st = status(mid);
     let blob = null; try { blob = leave(mid); } catch (x) { err = String(x); }

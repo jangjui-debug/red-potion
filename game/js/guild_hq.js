@@ -410,7 +410,8 @@
     if (m.type === 'equipped') equipReply(a, m);   // v2.31b
     if (m.type === 'saved' && m.blob) { a.blob = m.blob; finishUnsaved(a); save(); }
     if (m.type === 'collected') { st.gold += m.n; save(); toast(a.name + '에게서 회비 ' + m.n + '골드'); }
-    if ((m.type === 'saved' || m.type === 'collected') && rec?.waits.length) rec.waits.shift()(m);
+    if ((m.type === 'saved' || m.type === 'collected') && !m.retry && rec?.waits.length) rec.waits.shift()(m);   // v2.34h 코덱스 2: 장착 재저장 응답은 대기 줄을 소비하지 않는다
+    if (m.type === 'status') retryUnsaved(a, rec);
     // 여러 명의 상태가 한꺼번에 도착해도 화면은 한 번만 그린다.
     if (!workerRenderPending) {
       workerRenderPending = true;
@@ -954,12 +955,18 @@
       const m = q.unsaved; settleEquip(a, m.applied.filter(u => q.uids.includes(u)), m.returned || []);
     }
   }
+  // v2.34h 코덱스 3: 저장본이 계속 안 오면 5초마다 다시 요청(잠금은 저장본이 올 때까지, 쉬기·복구 때는 dropEquipWaits가 푼다)
+  function retryUnsaved(a, rec) {
+    for (const q of eqWaits.values()) if (q.id === a.id && q.unsaved && q.rec === rec && Date.now() - (q.retryAt || 0) > 5000) {
+      q.retryAt = Date.now(); try { rec.w.postMessage({ type: 'save', id: a.id, retry: true }); } catch {}
+    }
+  }
   function equipReply(a, m) {
     const q = eqWaits.get(m.reqId);
     if (!q || q.unsaved) return;   // 모르는(이미 정산했거나 버린) 요청은 무시
     if (m.applied?.length && !m.blob) {
       q.unsaved = m; if (m.gear) a.sum.gear = m.gear;
-      try { q.rec?.w.postMessage({ type: 'save', id: a.id }); } catch {}
+      q.retryAt = Date.now(); try { q.rec?.w.postMessage({ type: 'save', id: a.id, retry: true }); } catch {}
       if (q.res) { const f = q.res; q.res = null; f(m); }
       return;
     }

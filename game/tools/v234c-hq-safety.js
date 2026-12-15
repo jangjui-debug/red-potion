@@ -89,6 +89,12 @@ let n=0;const ok=(c,m)=>{n++;check(c,m);};
   ok(/장착 중|본부/.test(H.workshop.salvage(unb,true)),'그동안 잠금 유지');
   W.get('A').w.onmessage({data:{type:'saved',id:'A',blob:JSON.stringify({cls:'knight',gear:WP.A.gear,gearBag:[]})}});await tick();
   ok(!st.stash.some(e=>e.uid===unb) && JSON.parse(A('A').blob).gear.armor.id===nb.id,'저장본 도착 → 정산');
+  // v2.34h 코덱스 2: 장착 재저장 응답(retry)은 쉬기·저장 대기 줄을 소비하지 않는다
+  { const r=W.get('A');let got=0;r.waits.push(()=>got++);
+    r.w.onmessage({data:{type:'saved',id:'A',retry:true,blob:A('A').blob}});await tick();
+    ok(got===0 && r.waits.length===1,'재저장 응답은 대기 줄 그대로');
+    r.w.onmessage({data:{type:'saved',id:'A',blob:A('A').blob}});await tick();
+    ok(got===1 && r.waits.length===0,'일반 저장 응답이 대기 줄 소비'); }
   // ── 4 전경 모험가가 있을 때 재련 적용이 원복되지 않음
   G.newGame('knight');const fp=G.S.world.localActor;fp.vault={gold:0,slots:[],nextUid:1};
   st.viewing='E';

@@ -3484,7 +3484,7 @@ window.UI = (() => {
     const renderScoutCard=side=>{
       const R=D.DEFENSE.scout, r=scouts.find(x=>x.side===side), lv=r?r.level:0;
       const others=scouts.filter(x=>x.side!==side && x.stage);
-      const jobs=G.repairJobs?.() || [], due=jobs.filter(j=>j.cost && !j.state.repair), cost=due.reduce((n,j)=>n+j.cost,0);
+      const jobs=G.repairJobs?.() || [], due=jobs.filter(j=>j.cost && !j.state.repair), outerDown=new Set(due.filter(j=>!j.key.includes('-') && j.key!=='wall' && j.key!=='innerWall' && !j.state.hp).map(j=>j.key)), cost=due.filter(j=>!(j.key.startsWith('inner-') && outerDown.has(j.key.slice(6)))).reduce((n,j)=>n+j.cost,0);   // v2.34h 무너진 외문 비용에 내문이 이미 포함
       const log=(world.lastDefenseLog || []).slice(0,5);
       const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
       const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · 압력 ${Math.round(R.earlyCallAt*100)}%부터 (지금 ${Math.round(r.ratio*100)}%)`;
