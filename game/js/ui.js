@@ -3317,7 +3317,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      defensePostPick,JSON.stringify(G.S.p.guild?.posts||[]),(G.S.p.guild?.parties||[]).map(pt=>pt.mission?.target||'').join(),(G.S.p.guild?.roster||[]).map(a=>a.hp>0?1:0).join(''),G.aftermathOf?.(world)?.step,Math.ceil(((G.aftermathOf?.(world)?.until)||0)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
+      defensePostPick,JSON.stringify(G.S.p.guild?.posts||[]),(G.S.p.guild?.parties||[]).map(pt=>pt.mission?.target||'').join(),(G.S.p.guild?.roster||[]).map(a=>a.hp>0?1:0).join(''),G.aftermathOf?.(world)?.step,Math.ceil(Math.max(0,((G.aftermathOf?.(world)?.until)||0)-world.t)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;

@@ -48,7 +48,7 @@ ok(a.step===3 && p.gold===400-60 && p.wallDebt===120 && /응급 복구 180G/.tes
 ok(Q.aftermathWell(w)===.6,'3단 우물 -40%');
 // 6 그 방면 거점 토벌하면 해제
 const camp=w.fieldHorde.camps.find(c=>c.side==='west');
-G.wallOf(1,w).after.at=-1;camp.fallUntil=w.t+30;Q.tickAftermath(w);
+G.wallOf(1,w).after.at=-1;camp.fallUntil=w.t+30;camp.fellAt=w.t;Q.tickAftermath(w);   // v2.34q 실제 토벌 시각(fellAt)
 ok(!G.aftermathOf(w),'서쪽 거점 토벌 → 해제');
 camp.fallUntil=null;
 // 7 우물 양수 감소 실제 적용

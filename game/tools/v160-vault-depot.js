@@ -57,7 +57,9 @@ test('무게·비상금·야영지와 마차 총량',()=>{
   const free=G.carryMax(p)-G.weight(p);
   check(vault('takeItem',{key:'jelly',count:10}) && p.inv.jelly===Math.floor(free/D.LOOT.jelly.w) && G.weight(p)<=G.carryMax(p),'무게 한도');
   p.gold=110;p.wallDebt=10;check(vault('putGold',{count:100}),'예치');
-  G.update(.05);w.well.autoBuy=true;w.depot.red=0;B.guildResupply({cls:'archer',name:'대원',pots:{red:0,orange:0}});
+  G.update(.05);check(p.gold===10 && p.wallDebt===10,'v2.34q 가진 돈으로는 외상 안 갚음');
+  p.gold+=10;G.update(.05);check(p.gold===10 && !p.wallDebt,'새로 번 10G로 갚음');p.gold=0;
+  w.well.autoBuy=true;w.depot.red=0;B.guildResupply({cls:'archer',name:'대원',pots:{red:0,orange:0}});
   check(p.vault.gold===100 && !p.gold && !p.wallDebt,'외상·자동구매');
   p.gold=10000;w.depot.red=500;hire('archer');check(G.guildOrder(0,'escort'),'출정');
   const land=D.WORLD_REGIONS.steppe;

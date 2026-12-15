@@ -2659,7 +2659,7 @@ window.HordeTrial = (() => {
       const source=siblings.find(other=>!other.queuedInvasion && other.pop>=cfg.tiers[other.tier].cap*cfg.triggers.revenge.minSourceRatio);
       if(source && w.requestRevenge)w.requestRevenge(source,c);
     }
-    c.clearAt=c.fallUntil=w.t+c.peaceSec;c.engaged=c.alarmed=false;
+    c.clearAt=c.fallUntil=w.t+c.peaceSec;c.fellAt=w.t;c.engaged=c.alarmed=false;   // v2.34q fellAt: 실제 토벌 시각
     for(const g of w.fieldHorde.groups)if(g.strongholdId===c.id)g.respawnAt=c.fallUntil;
     // v2.08b 들판 거점을 함락하면 기여자 전원에게 수성 쐐기돌(성 방어 +4~+7 강화 재료)
     const fort=DATA.DEFENSE.plus?.fortStone,stones=reward && fort?.camp?.[c.tier];

@@ -2634,6 +2634,10 @@
         for (const df of wall.defs || []) if (df?.t === 'herb') df.on = df.on === true;
       }
     }
+    if(d.walls && d.defenseAt!=null){   // v2.34q 후유증 시각도 새 세계 시각 기준으로(끝난 건 버림 — 코덱스 13-1)
+      const wall=S.world.walls[1],a=wall?.after;
+      if(a)wall.after=a.until>d.defenseAt?{...a,until:a.until-d.defenseAt+S.world.t,at:a.at-d.defenseAt+S.world.t}:null;
+    }
     if(d.lastStand){
       const shift=S.world.t-d.defenseAt;
       S.world.lastStand={...d.lastStand,startAt:d.lastStand.startAt+shift,endAt:d.lastStand.endAt+shift};
@@ -14620,7 +14624,7 @@
   }
   function addSiegeChest(x, y, large, threat = 0, side, random=Math.random) {
     const tier = FRONT.threat[threat], [min, max] = tier.scrolls;
-    (wallOf().chests ||= []).push({ x, y, gold: large ? tier.gold : 35,
+    (wallOf().chests ||= []).push({ x, y, side, gold: large ? tier.gold : 35,
       ...(side==='south' && threat>=1 && S.world.localActor.regions.swamp.bossFirst && {mireAmber:threat}),
       ...(side==='north' && threat>=1 && S.p.regions.taiga.bossFirst && {frostResin:threat}),
       ...(side==='west' && threat>=1 && S.p.regions.waste.bossFirst && {blackIron:threat}),
@@ -15787,7 +15791,7 @@
     g.restore();
   }
   // v2.27a view: {s0,s1,d0,d1}를 주면 그 대각 범위(합 x+y, 차 x-y)만 그린다 — 큰 광역 맵을 카메라 시야만 바로 그릴 때.
-  function paintPixelDungeon(g, layout, theme, view) {
+  function paintPixelDungeon(g, layout, theme, view, floor = theme) {   // v2.34p floor: 던전별 바닥 타일(없으면 theme 바닥)
     const open = (x, y) => layout.tiles[y]?.[x] === 'tfloor';
     const seen = view ? (x, y) => x + y >= view.s0 && x + y <= view.s1 && x - y >= view.d0 && x - y <= view.d1 : null;
     const sums = view ? [Math.max(0, view.s0), Math.min(layout.width + layout.height - 1, view.s1)] : [0, layout.width + layout.height - 1];
@@ -15801,12 +15805,12 @@
     };
     g.imageSmoothingEnabled = false;
     if (!view) for (let y = 0; y < layout.height; y++) for (let x = 0; x < layout.width; x++) {
-      if (open(x, y)) PX.tile(g, theme + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16);
+      if (open(x, y)) PX.tile(g, floor + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16) || PX.tile(g, theme + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16);
     }
     else for (let y = 0; y < layout.height; y++) {
       // 시야 줄만: 합·차 범위에서 이 줄의 x 구간을 바로 구한다.
       const x0 = Math.max(0, view.s0 - y, view.d0 + y), x1 = Math.min(layout.width - 1, view.s1 - y, view.d1 + y);
-      for (let x = x0; x <= x1; x++) if (open(x, y)) PX.tile(g, theme + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16);
+      for (let x = x0; x <= x1; x++) if (open(x, y)) PX.tile(g, floor + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16) || PX.tile(g, theme + '_floor', x, y, (x - y) * 32 + MAP * 32, (x + y) * 16 + 16);
     }
     if (layout.boss) {
       const [x, y] = layout.center;
@@ -17016,7 +17020,7 @@
     for (const L of Object.values(w.ladders || {})) {
       if (!(L.hp > 0)) continue;
       const [x, y] = toScreen(L.x, L.y);
-      for (const [col, lw] of [['#141e28', 4], [C.ladder, 2]]) {   // v2.34k 어두운 밑선 위에 덧그려 난전에서도 보이게
+      if (!PX.draw(cx, 'siege/ladder', x, y)) for (const [col, lw] of [['#141e28', 4], [C.ladder, 2]]) {   // v2.34k 어두운 밑선 위에 덧그려 난전에서도 보이게(v2.34p 그림 없을 때만)
         cx.strokeStyle = col; cx.lineWidth = lw; cx.beginPath();
         cx.moveTo(x - 4, y); cx.lineTo(x - 4, y - 34); cx.moveTo(x + 4, y); cx.lineTo(x + 4, y - 34);
         for (let k = 5; k < 34; k += 6) { cx.moveTo(x - 4, y - k); cx.lineTo(x + 4, y - k); }
@@ -17058,21 +17062,36 @@
         const [x, y] = toScreen(m.x, m.y);
         if (m.sapDig) {   // 굴착 흙더미 + 진행 고리
           const k = Math.min(1, (S.t - m.sapDig) / U.sapper.dig);
-          cx.fillStyle = '#6b5236'; cx.beginPath(); cx.ellipse(x, y + 2, 9, 4, 0, 0, Math.PI * 2); cx.fill();
+          if (!PX.has('siege/mound')) { cx.fillStyle = '#6b5236'; cx.beginPath(); cx.ellipse(x, y + 2, 9, 4, 0, 0, Math.PI * 2); cx.fill(); }   // v2.34p 그림이면 drawSiegeProps가 병사 위에
           cx.strokeStyle = C.tunnel; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y - 18, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); cx.stroke();
         }
-        if (m.special === 'banner') {
-          cx.fillStyle = C.banner; cx.fillRect(x + 6, y - 30, 2, 24);
-          cx.fillStyle = C.flag; cx.beginPath(); cx.moveTo(x + 8, y - 30); cx.lineTo(x + 18, y - 26); cx.lineTo(x + 8, y - 22); cx.fill();
-        } else if (m.special === 'ram') {
-          cx.fillStyle = C.ram; cx.fillRect(x - 12, y - 14, 24, 5); cx.fillStyle = '#5a4428'; cx.fillRect(x - 12, y - 14, 3, 5);
-        } else if (m.special === 'ladder') {
-          cx.strokeStyle = C.ladder; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x - 7, y - 4); cx.lineTo(x - 2, y - 26); cx.moveTo(x - 3, y - 2); cx.lineTo(x + 2, y - 24); cx.stroke();
-        } else if (m.special === 'catapult') {
-          cx.fillStyle = '#5a4428'; cx.fillRect(x - 12, y - 8, 24, 7);
-          cx.strokeStyle = '#7c9ab8'; cx.lineWidth = 3; const a = -Math.PI / 2 - .9 * Math.max(0, Math.min(1, (m.catCd ?? 0) / U.catapult.every));
-          cx.beginPath(); cx.moveTo(x, y - 6); cx.lineTo(x + Math.cos(a) * 16, y - 6 + Math.sin(a) * 16); cx.stroke();
-        }
+      }
+    }
+    cx.restore();
+  }
+  function drawSiegeProps() {   // v2.34p 특수병 소품은 병사 그림 위에(필드에선 병사가 drawSiegeKit 뒤에 그려져 가려졌다)
+    if (!defenseField() || !S.sieges.length) return;
+    const C = D.SIEGE_UNITS.colors, U = D.SIEGE_UNITS;
+    cx.save();
+    for (const sg of S.sieges) for (const m of sg.mons) {
+      if (m.dead || !m.special && !m.sapDig) continue;
+      const [x, y] = toScreen(m.x, m.y);
+      if (m.sapDig) { PX.draw(cx, 'siege/mound', x - 8, y + 9); continue; }   // 굴착 흙더미(파는 병사 앞)
+      if (m.special === 'banner') {
+        if (PX.draw(cx, 'siege/banner', x + 11, y + 1)) continue;   // v2.34p 그림
+        cx.fillStyle = C.banner; cx.fillRect(x + 6, y - 30, 2, 24);
+        cx.fillStyle = C.flag; cx.beginPath(); cx.moveTo(x + 8, y - 30); cx.lineTo(x + 18, y - 26); cx.lineTo(x + 8, y - 22); cx.fill();
+      } else if (m.special === 'ram') {
+        if (PX.draw(cx, 'siege/ram', x, y + 6, 1, (m.x - castle().gates[m.flankSide || sg.side].x) > 0 ? -1 : 1)) continue;
+        cx.fillStyle = C.ram; cx.fillRect(x - 12, y - 14, 24, 5); cx.fillStyle = '#5a4428'; cx.fillRect(x - 12, y - 14, 3, 5);
+      } else if (m.special === 'ladder') {
+        if (PX.draw(cx, 'siege/ladder', x + 12, y + 2)) continue;
+        cx.strokeStyle = C.ladder; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x - 7, y - 4); cx.lineTo(x - 2, y - 26); cx.moveTo(x - 3, y - 2); cx.lineTo(x + 2, y - 24); cx.stroke();
+      } else if (m.special === 'catapult') {
+        if (PX.draw(cx, 'siege/catapult', x + 8, y + 8)) continue;
+        cx.fillStyle = '#5a4428'; cx.fillRect(x - 12, y - 8, 24, 7);
+        cx.strokeStyle = '#7c9ab8'; cx.lineWidth = 3; const a = -Math.PI / 2 - .9 * Math.max(0, Math.min(1, (m.catCd ?? 0) / U.catapult.every));
+        cx.beginPath(); cx.moveTo(x, y - 6); cx.lineTo(x + Math.cos(a) * 16, y - 6 + Math.sin(a) * 16); cx.stroke();
       }
     }
     cx.restore();
@@ -17693,9 +17712,10 @@
     if (S.region===1 && S.sieges.some(sg=>sg.mons.some(m=>!m.dead && m.intruder && inTown(m.x,m.y)))) return true;
     return S.parkedSieges?.[1]?.some(b=>b.mons?.some(m=>m.intruder));
   }
-  function produceWell(secs) {
+  function produceWell(secs, slow) {
     const w=S.world.well, cfg=D.WELL.levels[w.lv], d=depotOf();
-    secs*=aftermathWell();   // v2.34n 함락 후유증: 우물 양수 감소
+    // v2.34n 함락 후유증: 우물 양수 감소. v2.34q 오프라인은 후유증이 남아 있던 구간(slow.secs)에만(코덱스 13-6)
+    secs=slow?secs-slow.secs*(1-slow.k):secs*aftermathWell();
     w.rRem+=(cfg.redPerMin+(w.lotusFilter?2:0)+(w.frostCoil?3:0))*secs/60; w.oRem+=(cfg.orangePerMin+(w.lotusFilter ? .5 : 0)+(w.ironValve ? .5 : 0))*secs/60;
     const red=Math.floor(w.rRem+1e-9), orange=Math.floor(w.oRem+1e-9);
     if (!red && !orange) return;
@@ -17715,7 +17735,10 @@
     if (elapsed<5 || activeHome() && !S.homeland.done) return false;
     const secs=wellBlocked() || stun>0 ? 0 : Math.min(elapsed,(D.WELL.levels[w.lv].offlineHrs+(w.frostCoil?2:0))*3600);
     const dpt=depotOf(), {red,orange}=dpt;
-    produceWell(secs);
+    const A=d.walls?.[1]?.after, rem=A && d.defenseAt!=null ? Math.max(0,A.until-d.defenseAt) : 0;
+    produceWell(secs, {secs:Math.min(secs,rem), k:rem?D.DEFENSE.aftermath[A.step].well:1});
+    const wall=S.world.walls?.[1];   // 후유증도 오프라인 동안 흐른 것으로(restoreGame이 이미 새 세계 시각으로 옮겨 둠)
+    if(wall?.after){wall.after.until-=elapsed;if(wall.after.until<=S.world.t)wall.after=null;}
     drainWell(secs, Math.max(red,D.DEPOT.publicFloor));
     w.lastOffline={red:dpt.red-red,orange:dpt.orange-orange,secs};
     return true;
@@ -21261,7 +21284,11 @@
     if(HordeTrial.spellActor(p)){
       if(!HordeTrial.fieldKnight(p,S.world)) p.mp=Math.min(p.maxmp,p.mp+dt*(S.t-(p.spellCombat??-Infinity)<=D.WIZARD.mana.recent?D.WIZARD.mana.combat:D.WIZARD.mana.rest));
     }else if(!heavy()) p.mp=Math.min(p.maxmp,p.mp+D.MP_REGEN*dt);
-    if (p.wallDebt > 0 && p.gold > 0) { const pay = Math.min(p.gold, p.wallDebt); p.gold -= pay; p.wallDebt -= pay; if (!p.wallDebt) say('🧱 성벽 외상 빚을 다 갚았다.', 'gold'); }
+    if (p.wallDebt > 0) {   // v2.34q 외상은 새로 번 골드에서만 갚는다(가진 돈은 그대로 — 코덱스 13-3)
+      const pay = Math.min(p.wallDebt, Math.max(0, p.gold - (p.debtMark ?? p.gold)));
+      if (pay) { p.gold -= pay; p.wallDebt -= pay; if (!p.wallDebt) say('🧱 성벽 외상 빚을 다 갚았다.', 'gold'); }
+      p.debtMark = p.gold;
+    } else if (p.debtMark != null) delete p.debtMark;
     if (p.c.pixel) {
       const g = p.tech;
       if (S.t - g.lastHit > 1.4) g.combo = 0;
@@ -31258,6 +31285,8 @@
     cx.setLineDash([]);
     for(const e of h.spellFx || []){
       if(e.until<=w.t) continue;
+      {const q=e.points?.[0] || e,[qx,qy]=toScreen(q.x,q.y),R=(e.r||3)*46+(e.points?e.points.length*60:0);   // v2.34q 화면 밖은 안 그림
+        if(qx+R<0 || qx-R>VW || qy+R<-40 || qy-R>VH+40) continue;}
       // v2.34n 주문 효과 강화: 굵은 빛 테두리 + 흰 심지 + 터지는 원 안쪽 채움, 끝으로 갈수록 옅어짐
       const life=(w.t-e.at)/(e.until-e.at),fade=1-life*life;
       if(e.points){
@@ -31543,27 +31572,32 @@
         const [bx,by]=toScreen(barrel.x,barrel.y);
         cx.fillStyle='#b89948';cx.fillRect(bx-5,by-10,10,10);cx.fillStyle='#e4edf0';cx.fillRect(bx-5,by-7,10,2);
       }
+      cx.restore();
+    }
+    if(h.bolts?.length){   // v2.34q 석궁 화살은 보는 사람 직업과 상관없이(동굴 파티원 화살도 보이게 — 코덱스 13-11)
+      cx.save();
       for(const bolt of h.bolts || []){
-        const t=(w.t-bolt.at)/(bolt.life||.24);if(t>=1) continue;
-        const end=bolt.thick?bolt.length:Math.min(1,t+.22)*bolt.length,start=bolt.thick?0:Math.max(0,end-(bolt.kind==='heavybow'?1.2:.8));
-        const a=toScreen(bolt.x+bolt.dx*Math.max(start,Math.min(.45,end*.5)),bolt.y+bolt.dy*Math.max(start,Math.min(.45,end*.5))),b=toScreen(bolt.x+bolt.dx*end,bolt.y+bolt.dy*end);
-        const ink=bolt.thick?D.TWO_BUTTON.colors[bolt.level-1]:D.CROSSBOW.weapons[bolt.kind].color,wide=bolt.thick?9:bolt.kind==='heavybow'?4:2.5;   // v2.34n 화살 효과 강화(굵게)
-        cx.lineCap='round';cx.globalAlpha=(bolt.thick?.3:.22)*(1-t*t);cx.strokeStyle=ink;cx.lineWidth=wide*2.6;   // 바깥 빛
-        cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();
-        if(t>.45){   // 끝에 맞는 자리 번쩍
-          const k=(t-.45)/.55,rr=(bolt.thick?16:9)*(.5+k);
-          cx.globalAlpha=.75*(1-k);cx.strokeStyle=ink;cx.lineWidth=bolt.thick?3:2;cx.beginPath();cx.ellipse(b[0],b[1]-15,rr,rr*.55,0,0,Math.PI*2);cx.stroke();
-          cx.globalAlpha=.9*(1-k);cx.fillStyle='#ffffff';cx.beginPath();cx.ellipse(b[0],b[1]-15,rr*.35,rr*.22,0,0,Math.PI*2);cx.fill();
-        }
-        const fade=cx.createLinearGradient(a[0],a[1]-15,b[0],b[1]-15);
-        fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(bolt.thick?.12:.5,ink);fade.addColorStop(1,ink);
-        cx.lineCap='round';cx.globalAlpha=bolt.thick?.55*(1-t*t):.8;cx.strokeStyle=fade;cx.lineWidth=wide;
-        cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();
-        const mid=cx.createLinearGradient(a[0],a[1]-15,b[0],b[1]-15);
-        mid.addColorStop(0,'rgba(255,255,255,0)');mid.addColorStop(bolt.thick?.2:.65,'#ffffff');mid.addColorStop(1,'#ffffff');
-        cx.globalAlpha=bolt.thick?1-t*t:1;cx.strokeStyle=mid;cx.lineWidth=Math.max(1,wide/3);
-        cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();cx.globalAlpha=1;
+      const t=(w.t-bolt.at)/(bolt.life||.24);if(t>=1) continue;
+      const end=bolt.thick?bolt.length:Math.min(1,t+.22)*bolt.length,start=bolt.thick?0:Math.max(0,end-(bolt.kind==='heavybow'?1.2:.8));
+      const a=toScreen(bolt.x+bolt.dx*Math.max(start,Math.min(.45,end*.5)),bolt.y+bolt.dy*Math.max(start,Math.min(.45,end*.5))),b=toScreen(bolt.x+bolt.dx*end,bolt.y+bolt.dy*end);
+      if(Math.max(a[0],b[0])< -60 || Math.min(a[0],b[0])>VW+60 || Math.max(a[1],b[1])< -60 || Math.min(a[1],b[1])>VH+60) continue;   // v2.34q 화면 밖은 안 그림(코덱스 13-12)
+      const ink=bolt.thick?D.TWO_BUTTON.colors[bolt.level-1]:D.CROSSBOW.weapons[bolt.kind].color,wide=bolt.thick?9:bolt.kind==='heavybow'?4:2.5;   // v2.34n 화살 효과 강화(굵게)
+      cx.lineCap='round';cx.globalAlpha=(bolt.thick?.3:.22)*(1-t*t);cx.strokeStyle=ink;cx.lineWidth=wide*2.6;   // 바깥 빛
+      cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();
+      if(t>.45){   // 끝에 맞는 자리 번쩍
+        const k=(t-.45)/.55,rr=(bolt.thick?16:9)*(.5+k);
+        cx.globalAlpha=.75*(1-k);cx.strokeStyle=ink;cx.lineWidth=bolt.thick?3:2;cx.beginPath();cx.ellipse(b[0],b[1]-15,rr,rr*.55,0,0,Math.PI*2);cx.stroke();
+        cx.globalAlpha=.9*(1-k);cx.fillStyle='#ffffff';cx.beginPath();cx.ellipse(b[0],b[1]-15,rr*.35,rr*.22,0,0,Math.PI*2);cx.fill();
       }
+      const fade=cx.createLinearGradient(a[0],a[1]-15,b[0],b[1]-15);
+      fade.addColorStop(0,'rgba(255,255,255,0)');fade.addColorStop(bolt.thick?.12:.5,ink);fade.addColorStop(1,ink);
+      cx.lineCap='round';cx.globalAlpha=bolt.thick?.55*(1-t*t):.8;cx.strokeStyle=fade;cx.lineWidth=wide;
+      cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();
+      const mid=cx.createLinearGradient(a[0],a[1]-15,b[0],b[1]-15);
+      mid.addColorStop(0,'rgba(255,255,255,0)');mid.addColorStop(bolt.thick?.2:.65,'#ffffff');mid.addColorStop(1,'#ffffff');
+      cx.globalAlpha=bolt.thick?1-t*t:1;cx.strokeStyle=mid;cx.lineWidth=Math.max(1,wide/3);
+      cx.beginPath();cx.moveTo(a[0],a[1]-15);cx.lineTo(b[0],b[1]-15);cx.stroke();cx.globalAlpha=1;
+    }
       cx.restore();
     }
     for(const r of h.rings) {
@@ -31899,16 +31933,16 @@
       const [ox,oy]=toScreen(0,0);
       const view={s0:Math.floor((-oy-48)/16),s1:Math.ceil((VH-oy+128)/16),d0:Math.floor((-ox-64)/32),d1:Math.ceil((VW-ox+64)/32)};
       cx.save();cx.translate(ox-MAP*32,oy);
-      paintPixelDungeon(cx,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave',view);
+      paintPixelDungeon(cx,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave',view,c.plan?(CaveRooms.config[c.dungeon].floor||CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave');
       cx.restore();
     }else if(!cached || !cached.ready && caveArtReady){
       const canvas=document.createElement('canvas');
       canvas.width=(L.width+L.height+4)*32;canvas.height=(L.width+L.height+8)*16;
       const g=canvas.getContext('2d');g.translate(offset-MAP*32,80);
-      paintPixelDungeon(g,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave');cached={canvas,ready:caveArtReady};caveBackgrounds.set(L,cached);
+      paintPixelDungeon(g,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave',undefined,c.plan?(CaveRooms.config[c.dungeon].floor||CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave');cached={canvas,ready:caveArtReady};caveBackgrounds.set(L,cached);
     }
     if(cached){const [ox,oy]=toScreen(0,0);cx.drawImage(cached.canvas,ox-offset,oy-80);}
-    if(HordeTrial.spellActor(p)) drawSpellFloor(p,w,w.horde);
+    if(HordeTrial.spellActor(p) || w.horde?.spellFx?.length || w.horde?.vortices?.length) drawSpellFloor(p,w,w.horde);   // v2.34q 파티원 주문도(코덱스 13-11)
     const prop=(key,x,y)=>PX.draw(cx,key,...toScreen(x,y));
     const glow=(x,y,r,color)=>pixelRing(...toScreen(x,y),r,r/2,color);
     if(c.plan){drawRoomDevices(p,w,c,s,prop,glow);return;}
@@ -33896,6 +33930,7 @@
     }
 
     if (shade) cx.restore();
+    drawSiegeProps();   // v2.34p
     if (focus) {
       for (const it of frontActors) if (it.e !== focus) drawActor(it);
       const target = frontActors.find(it => it.e === focus);
@@ -34720,7 +34755,8 @@
   }
   function tickAftermath(w){   // 그 방면 거점이 무너지면(토벌) 2·3단 해제
     const a=aftermathOf(w);
-    if(a && a.step>=2 && w.fieldHorde?.camps?.some(c=>c.side===a.side && c.fallUntil>a.at))clearAftermath(NEST_DIRECTIONS[a.side]+'쪽 거점 토벌',w);
+    if(a && a.step>=2 && w.fieldHorde?.camps?.some(c=>c.side===a.side && c.fallUntil!=null && c.fellAt>a.at))   // v2.34q 후유증 뒤에 무너뜨린 거점만(코덱스 13-5)
+      clearAftermath(NEST_DIRECTIONS[a.side]+'쪽 거점 토벌',w);
   }
   function aftermathWell(world=S.world){const a=aftermathOf(world);return a?D.DEFENSE.aftermath[a.step].well:1;}
   function aftermathRespawn(ally,world=S.world){const a=aftermathOf(world);return a && ally.kind==='guard' && ally.side===a.side?D.DEFENSE.aftermath[a.step].respawnAdd:0;}
@@ -34729,9 +34765,14 @@
     const name=NEST_DIRECTIONS[sg.side]+'문', breached=!!(sg.invaded || sg.sanctumFallen || !gate.hp || wall.wallBreach===sg.side);
     let text,color;
     // v2.34l 철벽 연승(wall.streak, 성벽과 같이 저장)
-    const SK=D.DEFENSE.streak,pct=gate.hp/gateMax(wall,sg.side),was=wall.streak|0;
-    wall.streak=how==='lastStandWin'?Math.floor(was/2):breached?(sg.sanctumFallen?0:Math.max(0,was-1)):
+    const SK=D.DEFENSE.streak,pct=gate.hp/gateMax(wall,sg.side),inv=sg.invasion?.id;
+    // v2.34q 연합 침공·결사항전은 문이 여럿이어도 한 사건: 같은 침공이면 처음 값에서 가장 나쁜 결과 하나만(코덱스 13-4)
+    const again=inv!=null && wall.streakRun?.id===inv,was=again?wall.streakRun.was:wall.streak|0;
+    let next=how==='lastStandWin'?Math.floor(was/2):breached?(sg.sanctumFallen?0:Math.max(0,was-1)):
       pct>=SK.ironAt?Math.min(SK.max,was+1):pct<SK.holdAt?Math.max(0,was-1):was;
+    if(again)next=Math.min(next,wall.streak|0);
+    if(inv!=null && !again)wall.streakRun={id:inv,was};
+    wall.streak=next;
     const streakTxt=wall.streak>was?' · 🧱철벽 '+wall.streak+'연승':wall.streak<was?' · 연승 '+was+'→'+wall.streak:'';
     // v2.34n 패배 계단 후유증(더 무거운 단계만 덮어씀)
     const step=sg.sanctumFallen?3:how==='lastStandWin'?2:breached || pct<SK.holdAt?1:0;
@@ -34741,7 +34782,8 @@
       if(!cur || cur.step<=step){
         wall.after={step,side:sg.side,until:world.t+A.dur,at:world.t};
         afterTxt=' · 🩹'+A.name+' 후유증 '+A.dur+'초';
-        if(A.emergency){
+        if(A.emergency && !(inv!=null && wall.feeId===inv)){   // v2.34q 응급 복구비는 침공 한 번에 한 번(코덱스 13-2)
+          if(inv!=null)wall.feeId=inv;
           const actor=world.localActor,pay=Math.min(A.emergency,Math.floor((actor.gold||0)*A.payShare),A.payCap);
           actor.gold-=pay;actor.wallDebt=(actor.wallDebt||0)+A.emergency-pay;
           afterTxt+=' · 응급 복구 '+A.emergency+'G(바로 '+pay+'G·외상 '+(A.emergency-pay)+'G)';
@@ -34767,12 +34809,12 @@
       for(const p of world.players)if(!p.dead && p.hp>0)p.renown=(p.renown||0)+1;
       stats.rewardSummary='상자+명성+1';
       if(sg.invasion?.drum){   // v2.34d 북 울려 부른 침공: 상자 골드·종족 재료 +15%
-        const ch=(wall.chests || []).at(-1),k=1+D.DEFENSE.scout.earlyBonus;
+        const ch=(wall.chests || []).filter(c=>c.side===sg.side).at(-1),k=1+D.DEFENSE.scout.earlyBonus;   // v2.34q 그 문 상자(코덱스 13-7)
         if(ch && !ch.drum){ch.drum=true;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
         stats.rewardSummary+=' · 🥁+'+Math.round(D.DEFENSE.scout.earlyBonus*100)+'%';
       }
       if(wall.streak>0){   // v2.34l 철벽 연승 상자 보너스
-        const ch=(wall.chests || []).at(-1),k=1+SK.chestPer*wall.streak;
+        const ch=(wall.chests || []).filter(c=>c.side===sg.side).at(-1),k=1+SK.chestPer*wall.streak;
         if(ch && !ch.streak){ch.streak=wall.streak;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
       }
       text='🛡 '+name+' 방어 승리! 처치 '+stats.killed+'(길 요격 '+stats.roadCut+' · 초소 '+stats.postKills+') · 성문 '+

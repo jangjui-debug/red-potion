@@ -176,7 +176,8 @@
       center = { x: L.x, y: L.y }; radius = A.followFight;
       // v2.34n 원거리 파티장은 멀리서 쏜다: 파티장이 노리는 무리 쪽까지 범위를 넓혀 파티원도 같은 무리를 친다
       const lg = rangedCls(L) && L.autoHunt.goal;
-      if (lg && lg.id != null && dist(lg, L) > 3) { center = { x: (L.x + lg.x) / 2, y: (L.y + lg.y) / 2 }; radius = A.followFight + dist(lg, L) / 2; }
+      // v2.34q 실제 쏘는 거리 안의 목표만(먼 목표로 파티원이 흩어지지 않게 — 코덱스 13-8)
+      if (lg && lg.id != null && dist(lg, L) > 3 && dist(lg, L) <= A.followR) { center = { x: (L.x + lg.x) / 2, y: (L.y + lg.y) / 2 }; radius = A.followFight + dist(lg, L) / 2; }
     }
     else if (s.aim === 'defend') { const g = defendGoal(p, w, api, s, list); if (!g.center) return g; center = g.center; radius = g.radius; }
     else if (s.route === 'here') { center = s.anchor; radius = A.leash; }
@@ -212,6 +213,7 @@
       return { x: best.x, y: best.y, id: best.id };
     }
     if (L && center && dist(L, p) > (rangedCls(p) ? D().rangedFollow : 3)) return { x: L.x, y: L.y, id: null, follow: true };   // 파티장 곁이 비었으면 붙어 다닌다(원거리는 조금 떨어져도 그대로)
+    if (L && center && rangedCls(p)) return { x: p.x, y: p.y, id: null, rest: true };   // v2.34q 원거리 파티원은 6칸 안이면 제자리 대기(코덱스 13-9)
     return center ? { x: center.x, y: center.y, id: null, rest: true } : null;
   }
   const RANGED = new Set(['archer', 'crossbow', 'thrower', 'wizard', 'mage']);

@@ -373,7 +373,7 @@ window.CaveRooms=(()=>{
     // v2.29a D3a 바깥 땅 던전 6곳(설계_D3_작업지시_안티.md 2-1절). 몹·보스 패턴·그림은 있는 것만. 숫자는 처음 값 — 밸런스는 나중에.
     //   kind: deep(심층, 3·6층 문지기·승강기) / delve(돌파, 문지기 없이 마지막 층 보스) / wide(광역). tier: 장비 티어(1~4).
     desert_pyramid:{name:'파묻힌 태양 피라미드',kind:'deep',land:'desert',origin:'desert',reliefKey:null,level:16,maxDepth:10,tier:2,budget:[95,105,80],
-      art:'crypt',tile:'crypt',material:'stormGlass',extra:.25,gradeShift:.08,riskGoal:2,melee:'sandBandit',shooter:'desertScorpion',elite:'mummy',
+      art:'crypt',tile:'crypt',floor:'sand',material:'stormGlass',extra:.25,gradeShift:.08,riskGoal:2,melee:'sandBandit',shooter:'desertScorpion',elite:'mummy',
       kinds:{fast:'duneJackal',armor:'mummy',runner:'duneJackal',giant:'mummy'},guard:{melee:8,fast:5,shot:4,armor:2},
       bossName:'태양무덤 파라오',bossDef:{from:'crypt',name:'태양무덤 파라오',kind:'mummy'},bossHp:1.45,bossAdds:[10,10],
       floors:[{melee:54,fast:22,shot:20,armor:5,elite:2},{melee:46,fast:24,shot:26,armor:8,elite:3},{melee:26,fast:16,shot:13,armor:6,elite:1}],
@@ -408,7 +408,7 @@ window.CaveRooms=(()=>{
       props:['coffin_0','candle_stand','broken_statue'],stripExtras:['shield','fast'],roamRoles:['melee','shot','shield','fast','melee','shot'],
       drop:{normal:{gold:3.2,scroll:.07},elite:{gold:44,scroll:.45,material:.7,ash:1},room:{gold:0},chest:{gold:70,scroll:.55,ash:2},boss:{gold:520,scroll:7,material:4,ash:5}}},
     jungle_temple:{name:'고대 밀림 지하 사원',kind:'wide',land:'jungle',origin:'jungle',reliefKey:null,level:35,maxDepth:2,tier:4,wideBudget:[284,316],
-      art:'crypt',tile:'crypt',material:'venomSap',extra:.40,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
+      art:'crypt',tile:'crypt',floor:'jungle',material:'venomSap',extra:.40,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
       kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:6,armor:4,shot:5},
       bossName:'밀림 사원 수호거수',bossDef:{from:'cave',name:'밀림 사원 수호거수',kind:'thornBrute'},bossHp:2.25,bossAdds:[14,14],
       floors:[{melee:60,fast:10,shot:20,armor:8,elite:2},{melee:60,fast:10,shot:20,armor:8,elite:2},{melee:33,fast:8,shot:14,armor:7,elite:1}],
@@ -431,7 +431,7 @@ window.CaveRooms=(()=>{
       props:['gnawed_bones','claw_rock','broken_statue'],stripExtras:['shield','bomb'],roamRoles:['melee','shot','armor','bomb'],
       drop:{normal:{gold:3,scroll:.075},elite:{gold:46,scroll:.5,material:.7,ash:1},room:{gold:0},chest:{gold:80,scroll:.65,ash:2},boss:{gold:900,scroll:10,material:4,ash:10}}},
     jungle_altar:{name:'밀림 제단',kind:'raid',land:'jungle',origin:'jungle',reliefKey:null,level:38,maxDepth:2,tier:4,budget:[130,130,110],raidTable:'raidBossTop',
-      art:'crypt',tile:'crypt',material:'venomSap',extra:.5,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
+      art:'crypt',tile:'crypt',floor:'jungle',material:'venomSap',extra:.5,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
       kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:8,fast:4,armor:4,shot:5},
       bossName:'고대 제단 군주 가시왕',bossDef:{from:'cave',name:'고대 제단 군주 가시왕',kind:'thornBrute',phases:DATA.RAID_BOSS_PHASES.jungle_altar},bossHp:7.2,bossAdds:[12,14],
       floors:[{melee:66,fast:12,shot:22,armor:10,elite:3},{melee:66,fast:12,shot:22,armor:10,elite:3},{melee:36,fast:8,shot:14,armor:8,elite:2}],

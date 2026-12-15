@@ -14,7 +14,7 @@ window.PIXEL_ENV = (() => {
   function addGroup(group, anchors) {
     for (const [name, [ax, ay]] of Object.entries(anchors)) add(group + '/' + name, ax, ay);
   }
-  for (const name of 'grass grass_dark flowers dirt water sand cobble plaza ash orcland cave_floor tower_floor fort_floor crypt_floor approach forest_edge rock_edge outer_shade outer_fog far_fog'.split(' ')) {
+  for (const name of 'grass grass_dark flowers dirt water sand cobble plaza ash orcland cave_floor tower_floor fort_floor crypt_floor sand_floor jungle_floor approach forest_edge rock_edge outer_shade outer_fog far_fog'.split(' ')) {
     for (let frame = 0; frame < 3; frame++) add('tiles/' + name + '_' + frame, 32, 16);
   }
   // Rows follow tools/draw-v049-tiles.py. Columns are 8 variants, 8 edge masks and 4 corners.
@@ -72,6 +72,8 @@ window.PIXEL_ENV = (() => {
     ctx.drawImage(atlas.image, column * 64, row, 64, 32, x - 32, y - 16, 64, 32);
     return true;
   }
+  // v2.34p 공성 특수병 소품(ComfyUI): 기준점은 발밑 가운데
+  addGroup('siege', { ram: [24, 37], catapult: [24, 41], banner: [10, 46], ladder: [10, 47], mound: [20, 27] });
   addGroup('props', {
     broadleaf: [42, 82],
     pine: [42, 82],
