@@ -237,7 +237,9 @@ window.HordeCave=(()=>{
       const m=chief(),b=CaveRooms.bossOf(c);
       if(c.dungeon==='den'||CaveRooms.config[c.dungeon]?.bossDef?.kind)m.kind=b.kind;
       const RR=DATA.RAID_RULES,raidN=CaveRooms.config[c.dungeon]?.kind==='raid'?w.players.filter(a=>a.caveInput && a.hp>0).length:0;   // v2.30a 레이드: 8명 넘는 1명마다 보스 체력 +12%
-      m.boss=true;m.hp=m.max=Math.round(m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp)*(raidN?(1+Math.max(0,raidN-RR.minPlayers)*RR.hpPerExtra)*(RR.bossHpMul||1):1));
+      const base=m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp)*(raidN?(RR.bossHpMul||1):1);
+      m.boss=true;m.hp=m.max=Math.round(base*(raidN?1+Math.max(0,raidN-RR.minPlayers)*RR.hpPerExtra:1));
+      if(raidN){c.raidBase=base;c.raidN=raidN;}   // v2.32b 코덱스 검토 5: 늦게 합류하면 bossTick이 체력 비율을 지킨 채 늘린다
       m.dungeonBoss={...b,name:CaveRooms.config[c.dungeon].bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
       c.bossId=m.id;
       c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
@@ -291,6 +293,10 @@ window.HordeCave=(()=>{
     const h=w.horde,c=h.cave;
     if(c.fight){
       const m=h.byId.get(c.bossId);
+      if(c.raidBase && m && m.hp>0){   // v2.32b 레이드 보스전 중 늦게 들어온 대원만큼 최대 체력(비율 유지)
+        const RR=DATA.RAID_RULES,n=Math.min(RR.maxPlayers,alive.length);
+        if(n>c.raidN){const r=m.hp/m.max;c.raidN=n;m.max=Math.round(c.raidBase*(1+Math.max(0,n-RR.minPlayers)*RR.hpPerExtra));m.hp=Math.max(1,Math.round(m.max*r));}
+      }
       while(c.waves<C.thresholds.length && m.hp<=m.max*C.thresholds[c.waves]){
         if(c.dungeon==='mine') CaveRooms.launchCart(w,c.waves);
         if(c.plan) CaveRooms.spawn(w,alive[0],CaveRooms.config[c.dungeon].bossAdds[c.waves]);

@@ -3117,6 +3117,7 @@ window.KnightGear=(()=>{
   }
   function takeSeal(p,dungeon,w){
     const S=DATA.DUNGEON_SEAL,tier=CaveRooms.config[dungeon]?.tier||1;
+    if(CaveRooms.config[dungeon]?.kind==='raid') return false;   // v2.32b 코덱스 검토 1: 레이드는 인장을 안 쓴다
     if(seals(p)<1 || p.autoHunt?.on && tier<S.autoMinTier) return false;
     p.res.dungeonSeal--;
     if(w){const notes=p.gearNotes ||= [];if(notes.length>=4)notes.shift();notes.push({text:S.name+' 사용 · 이번 판 보상 ×'+S.goldMul+' (남은 '+seals(p)+')',until:w.t+3});}

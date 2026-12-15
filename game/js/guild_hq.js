@@ -1151,12 +1151,85 @@
   function render() {
     if (!st || box.classList.contains('hidden')) return;
     // 1초마다 다시 그려도 내려 둔 자리를 지킨다(전에는 매번 맨 위로 튀었다)
-    const view = sending ? 'send' : partyPick ? 'party' : equipPick ? 'equip' : temperOpen ? 'temper' : 'main', keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
+    const view = sending ? 'send' : partyPick ? 'party' : equipPick ? 'equip' : temperOpen ? 'temper' : hqRoom, keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
     lastView = view;
     renderView(); drawMaps();
     const sh = box.querySelector('.hq-box'); if (sh && keep) sh.scrollTop = keep;
   }
   let lastBox = '';
+  // ---- v2.33a 현황판(U3): 돌고 있는 모든 파티를 한 판에. 줄 하나 = 그 파티의 옆으로 흐르는 요약 화면(HQLive) ----
+  //   틀(누가 어느 줄)은 사람이 바뀔 때만 다시 만들고, 숫자·막대·위험 표시는 boardTick이 0.5초마다 그 칸만 고친다(폰 발열).
+  let hqRoom = 'board';
+  const ROOM_ICON = { board: 'M1 2h6v6H1zM9 2h6v6H9zM1 10h6v5H1zM9 10h6v5H9z', manage: 'M3 1h10v14H3zM5 3v2h6V3zM5 7v1h6V7zM5 10v1h4v-1z' };
+  function roomsHtml() {
+    return '<nav class="hq-rooms" aria-label="본부 방">' + [['board', '현황판'], ['manage', '관리']].map(([k, n]) =>
+      '<button type="button" data-act="room" data-room="' + k + '" aria-pressed="' + (hqRoom === k) + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="' + ROOM_ICON[k] + '"/></svg>' + n + '</button>').join('') + '</nav>';
+  }
+  const leadersOf = () => ordered().filter(a => !a.partyOf || !adv(a.partyOf));
+  const runningLead = a => st.viewing === a.id || workers.has(a.id) || !!a.task;
+  function whereOf(a) {
+    if (!a.task) return st.viewing === a.id ? '직접 조작' : '쉬는 중';
+    const A = D().AUTO_HUNT.aims?.[a.task.aim || 'xp'] || {}, dk = taskDungeonKey(a.task), dm = dk ? dungeonMeta(dk, A.deep) : null;
+    return (dm?.name && (a.sum?.cave || a.task.aim === 'raid') ? dm.name : landName(a.task.land)) + (A.name ? ' · ' + A.name : '');
+  }
+  function crewOf(a) { return [a, ...membersOf(a.id)]; }
+  function vitals(m) { const p = st.viewing === m.id && G()?.S?.p, q = m.sum || {}; return p ? { hp: p.hp, maxhp: p.maxhp, dead: !!p.dead, red: p.inv?.red || 0 } : { hp: q.hp, maxhp: q.maxhp, dead: !!q.dead, red: q.red }; }
+  function rowState(a) {   // 태그 · 위험도(높을수록 급함) · 알림 글
+    const s = a.sum || {}, live = st.viewing === a.id ? G()?.liveState?.(G().S.p) : s.live;
+    let worst = null, risk = 0;
+    for (const m of crewOf(a)) {
+      const v = vitals(m), r = v.maxhp ? v.hp / v.maxhp : 1;
+      if (v.dead) { risk = Math.max(risk, 3); worst ||= m.name + ' 쓰러짐'; continue; }
+      if (r < .35 && (st.viewing === a.id || workers.has(a.id))) { const k = 2 + (.35 - r); if (k > risk) { risk = k; worst = m.name + ' 체력 ' + Math.round(r * 100) + '%' + (v.red != null ? ' · 물약 ' + v.red + '병' : ''); } }
+    }
+    const homeRed = a.task?.homeRed ?? 0, lowRed = workers.has(a.id) && s.red != null && s.red <= homeRed + 5 && s.phase === 'hunt';
+    if (lowRed && risk < 1) { risk = 1; worst = a.name + ' 물약 ' + s.red + '병 · 곧 귀환'; }
+    const running = st.viewing === a.id || workers.has(a.id);
+    const tag = !a.task && st.viewing !== a.id ? ['쉬는 중', 'rest'] : s.dead ? ['쓰러짐', 'warn'] : live?.act === 'boss' ? ['보스 ' + Math.round(100 * (live.boss?.r ?? 1)) + '%', 'boss'] :
+      risk >= 2 ? ['위험', 'warn'] : !running ? ['대기', 'rest'] : s.phase === 'town' || s.phase === 'recall' || live?.town ? ['채비', 'rest'] : live?.cave ? ['던전', 'ok'] : live?.act === 'fight' ? ['사냥', 'ok'] : ['이동', 'ok'];
+    return { tag, risk, worst };
+  }
+  function renderBoardHQ() {
+    const L = leadersOf(), run = L.filter(runningLead), idle = L.filter(a => !runningLead(a));
+    const people = run.reduce((n, a) => n + crewOf(a).length, 0);
+    const html = '<div class="sheet rpg-sheet hq-box hq-board-room"><header><h2>현황판</h2><span class="hq-gold" data-bt="gold">금고 ' + st.gold + '골드</span>' +
+      '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
+      (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>' +
+      '<p class="hqb-sum">' + run.length + '팀 · ' + people + '명 움직이는 중' + (idle.length ? ' · 쉬는 ' + idle.reduce((n, a) => n + crewOf(a).length, 0) + '명' : '') + '</p>' +
+      '<button type="button" class="hqb-alert" data-bt="alert" data-act="view" hidden><i></i><span></span><u>보러 가기</u></button>' + raidBanner() +
+      (run.length ? run.map(a => '<section class="hqb-row" data-row="' + a.id + '"><div class="hqb-hd"><b>' + a.name + (membersOf(a.id).length ? ' 팀' : '') + '</b><small data-bt="where"></small><em data-bt="tag"></em></div>' +
+        '<button type="button" class="hqb-cv" data-act="view" data-id="' + a.id + '" aria-label="' + a.name + ' 보기"><span data-live="' + a.id + '"></span></button>' +
+        '<div class="hqb-crew">' + crewOf(a).map(m => '<span data-m="' + m.id + '">' + m.name + '<u><b></b></u></span>').join('') + '</div></section>').join('')
+        : '<p class="hqb-empty">돌고 있는 파티가 없어요 · 관리에서 모험가를 보내 주세요</p>') +
+      (idle.length ? '<div class="hqb-idle"><small>쉬는 중</small>' + idle.map(a => '<button type="button" data-act="send" data-id="' + a.id + '">' + a.name + (membersOf(a.id).length ? ' +' + membersOf(a.id).length : '') + '</button>').join('') + '</div>' : '') +
+      '<p id="hq-toast" hidden></p>' + roomsHtml() + '</div>';
+    if (setBox(html)) window.HQLive?.mount(box);
+    boardTick();
+  }
+  let boardSig = '';
+  function boardTick() {   // 0.5초마다: 이미 있는 칸의 글·막대만 고친다(innerHTML 다시 쓰기 없음)
+    if (hqRoom !== 'board' || box.classList.contains('hidden') || sending || partyPick || equipPick || temperOpen) return;
+    const sig = leadersOf().map(a => a.id + ':' + runningLead(a) + ':' + membersOf(a.id).map(m => m.id).join(',')).join('|') + '|' + st.viewing;
+    if (sig !== boardSig) { boardSig = sig; return renderBoardHQ(); }
+    const set = (el, k, v) => { if (el && el[k] !== v) el[k] = v; };
+    let top = null;
+    for (const row of box.querySelectorAll('.hqb-row')) {
+      const a = adv(row.dataset.row); if (!a) continue;
+      const r = rowState(a);
+      set(row.querySelector('[data-bt="where"]'), 'textContent', whereOf(a));
+      const tg = row.querySelector('[data-bt="tag"]'); set(tg, 'textContent', r.tag[0]); set(tg, 'className', 't-' + r.tag[1]);
+      row.classList.toggle('warn', r.risk >= 2);
+      for (const sp of row.querySelectorAll('[data-m]')) {
+        const m = adv(sp.dataset.m); if (!m) continue;
+        const v = vitals(m), pct = v.dead ? 0 : v.maxhp ? Math.max(0, Math.min(100, Math.round(100 * v.hp / v.maxhp))) : 100, b = sp.querySelector('b');
+        if (b) { set(b.style, 'width', pct + '%'); set(b, 'className', v.dead ? 'dead' : pct < 35 ? 'low' : ''); }
+      }
+      if (r.risk >= 1 && (!top || r.risk > top.r.risk)) top = { a, r };
+    }
+    const al = box.querySelector('[data-bt="alert"]');
+    if (al) { al.hidden = !top; if (top) { al.dataset.id = top.a.id; set(al.querySelector('span'), 'textContent', top.a.name + (membersOf(top.a.id).length ? ' 팀' : '') + ' · ' + top.r.worst); } }
+    set(box.querySelector('[data-bt="gold"]'), 'textContent', '금고 ' + st.gold + '골드');
+  }
   function setBox(h) { if (h === lastBox && box.firstChild) return false; lastBox = h; box.innerHTML = h; return true; }   // v2.22w 바뀐 게 없으면 다시 안 그린다(폰 발열)
   function renderView() {
     const clsName = c => D().CLASSES[c]?.name || c;
@@ -1164,6 +1237,7 @@
     if (partyPick) return renderParty();
     if (equipPick) return renderEquip();
     if (temperOpen) return renderTemper();
+    if (hqRoom === 'board') return renderBoardHQ();
     if (setBox('<div class="sheet rpg-sheet hq-box"><header><h2>🏰 길드 본부</h2><span class="hq-gold">금고 ' + st.gold + '골드</span>' +
       '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
       (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>' +
@@ -1183,7 +1257,7 @@
       '<h3>🧪 시험 <small>작업자 ' + realWorkers().size + '개 · 모험가 ' + workers.size + '명</small></h3><p class="hq-help">동시 작업자(땅) 수</p><div class="hq-pick">' + WORKER_STEPS.map(n => '<button type="button" data-act="maxw" data-n="' + n + '" aria-pressed="' + (n === maxWorkers()) + '">' + n + '개</button>').join('') + '</div>' +
       '<div class="hq-pick"><button type="button" data-act="tgold">금고 +10000</button><button type="button" data-act="thire">4명 공짜 고용</button><button type="button" data-act="tsend">쉬는 모험가 전부 출발</button></div>' +
       (workerBroken ? '<p class="hq-warn">이 주소에서는 백그라운드 엔진이 막혀 안 보는 모험가가 멈춰 있어요.</p>' : '') +
-      '<p id="hq-toast" hidden></p></div>')) window.HQLive?.mount(box);
+      '<p id="hq-toast" hidden></p>' + roomsHtml() + '</div>')) window.HQLive?.mount(box);
   }
   // v2.29e 보내기 화면 던전 요약(새 단추 없음: 땅 알약 안 작은 줄 + 고른 땅 카드 + 작업자 만원 안내)
   const TIER_COLOR = { 1: '#b8c4c2', 2: '#9be37a', 3: '#73edce', 4: '#c77dff' };
@@ -1292,6 +1366,7 @@
     const id = b.dataset.id, act = b.dataset.act;
     if (act === 'close') return close();
     if (act === 'strip') return openStrip();
+    if (act === 'room') { hqRoom = b.dataset.room === 'manage' ? 'manage' : 'board'; boardSig = ''; const sh = box.querySelector('.hq-box'); render(); const nb = box.querySelector('.hq-box'); if (nb && nb !== sh) nb.scrollTop = 0; return; }
     if (act === 'awayOk') { st.away = null; save(); return render(); }
     if (act === 'view') return view(id);
     if (act === 'send') { const a = adv(id); sending = { id, aim: a.task?.aim || 'xp', land: a.task?.land, route: a.task?.route || 'sweep', homeRed: a.task?.homeRed ?? D().AUTO_HUNT.homeRed[0], dungeon: a.task?.dungeon || null }; return render(); }
@@ -1371,10 +1446,13 @@
     const running = st.viewing === id || workers.has(id);
     const mode = dead ? 'dead' : (!running || phase === 'off' || !phase) ? 'rest' : (phase === 'recall' || phase === 'town') ? 'town' : 'hunt';
     const label = { dead: '쓰러짐', rest: phase === 'off' ? '멈춤' : a.task ? '대기' : '쉬는 중', town: phase === 'recall' ? '귀환 중' : '채비 중', hunt: st.viewing === id && phase === 'manual' ? '직접 조작' : '' }[mode];
-    return { cls: a.cls, gender: a.gender, look: a.look, land: live?.land || a.task?.land || 'basin', mode, live: running && !dead ? live : null, kills, hp, maxhp, label, dropSeq, dropGrade,
-      party: membersOf(id).map(m => ({ cls: m.cls, gender: m.gender, look: m.look })) };
+    const vit = m => { const p = st.viewing === m.id && g?.S?.p; const q = m.sum || {};   // v2.33a 현황판: 대원마다 실제 체력·물약·레벨·드랍
+      return p ? { hp: p.hp, maxhp: p.maxhp, dead: !!p.dead, red: p.inv?.red || 0, lv: p.lv, dropSeq: p.hqDropSeq || 0, dropGrade: p.hqDropGrade } : { hp: q.hp, maxhp: q.maxhp, dead: !!q.dead, red: q.red, lv: q.lv, dropSeq: q.dropSeq || 0, dropGrade: q.dropGrade }; };
+    const me = vit(a);
+    return { cls: a.cls, gender: a.gender, look: a.look, land: live?.land || a.task?.land || 'basin', mode, live: running && !dead ? live : null, kills, hp, maxhp, label, dropSeq, dropGrade, red: me.red, lv: me.lv,
+      party: membersOf(id).map(m => ({ cls: m.cls, gender: m.gender, look: m.look, ...vit(m) })) };
   }
-  setInterval(() => { if (!strip.classList.contains('hidden')) window.HQLive?.tick(liveInfo); if (!box.classList.contains('hidden') && !sending && !partyPick) { window.HQLive?.tick(liveInfo); if (performance.now() - mapAt > 500) { mapAt = performance.now(); drawMaps(); } } }, 66);
+  setInterval(() => { if (!strip.classList.contains('hidden')) window.HQLive?.tick(liveInfo); if (!box.classList.contains('hidden') && !sending && !partyPick) { window.HQLive?.tick(liveInfo); if (performance.now() - mapAt > 500) { mapAt = performance.now(); boardTick(); drawMaps(); } } }, 66);
   setInterval(() => {   // 단추 보이기·본부 화면 새로 그리기
     const g = G();
     btn.hidden = !ready || !st?.viewing || !box.classList.contains('hidden') || !g?.S;

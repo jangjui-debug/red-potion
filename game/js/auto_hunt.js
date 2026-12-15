@@ -79,6 +79,7 @@
     const s = p.autoHunt;
     if (!s?.on) return null;
     s.on = false; s.why = why || '';
+    if (s.raid && !s.raid.lead && !s.raid.hq && !s.raidDone) { s.raidDone = 'retreat'; w.helpCalls?.delete(p.id); }   // v2.32b 코덱스 검토 3: 대장이 멈추면 본부가 바로 해산
     if (p.twoOptions?.enabled) p.twoOptions.auto = s.prev.auto;
     else { p.autoSwing = s.prev.swing; p.autoPot = s.prev.pot; }
     if (s.goal) p.moveTo = null;
@@ -526,6 +527,11 @@
       const here = 1 + (w.players || []).filter(a => a !== p && !a.dead && !a.caveId && raidHead(a, api) === p.id && dist(a, at) <= H.near * 2).length;
       s.raid.here = here;
       if (here < s.raid.size && w.t < s.raid.gatherUntil) return;
+      if (here < R.minPlayers) {   // v2.32b 코덱스 검토 2: 집결 시간이 지나도 최소 인원이 안 되면 들어가지 않고 해산
+        s.raidDone = 'retreat'; s.cave = null; s.phase = 'hunt'; w.helpCalls?.delete(p.id);
+        api.say?.('🤖 레이드 인원 ' + here + '/' + R.minPlayers + ' · 모이지 않아 해산', 'dim');
+        return;
+      }
     } else if (call && !call.raid) {   // 아직 아무도 안 받았어도 잠깐은 기다린다(받을 틈)
       call.waitUntil ||= w.t + H.wait;
       const late = !call.helpers.size || [...call.helpers].map(id => api.actor(id)).some(a => a?.autoHunt?.helping?.id === p.id && !a.caveId && dist(a, at) > H.near);
@@ -581,7 +587,8 @@
   }
   function dodge(p, w, open) {
     const a = w.horde?.cave?.fight?.action;
-    if (!a || !(a.remaining > 0) || !inDanger(a, p.x, p.y)) return false;
+    const more = a?.type === 'flurry' && a.index < (a.part?.beats?.length || 0);   // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험
+    if (!a || !(a.remaining > 0 || more) || !inDanger(a, p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
       if ((!open || open(x, y)) && !inDanger(a, x, y)) { p.destination = { x, y }; return true; }

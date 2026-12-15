@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+/* 자동 게임 현황판: 돌고 있는 모든 파티를 한 판에. 칸 하나 = 실제 사냥 화면(작업자 화면을 작게) */
+body{background:#0b0c0e}
+.top{height:64px;padding:10px 12px 0;background:linear-gradient(#2a1f17,#1d1610);border-bottom:3px solid #000;position:relative}
+.top b{font:700 20px "G11";color:var(--gold-hi);text-shadow:2px 2px 0 #000}
+.top small{display:block;font:12px "G9";color:var(--paper2);margin-top:3px}
+.top .coin{top:14px}
+.alert{display:flex;align-items:center;gap:8px;margin:8px 8px 0;padding:6px 8px;background:#2e2414;border:2px solid #000;box-shadow:inset 0 0 0 1px #c9a14a;font:12px "G11";color:#ffd98c}
+.alert i{width:8px;height:8px;background:#ffd98c;border:1px solid #000;flex:none}
+.alert span{margin-left:auto;color:var(--paper2);text-decoration:underline;text-underline-offset:3px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+.scr{position:relative;height:168px;border:2px solid #000;box-shadow:0 0 0 1px #4a3826;overflow:hidden;background:#111 center/cover no-repeat;image-rendering:pixelated}
+.scr.wide{grid-column:1/-1;height:196px}
+.scr::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.55),transparent 28%,transparent 58%,rgba(0,0,0,.8))}
+.scr .where{position:absolute;left:6px;top:5px;z-index:1;font:700 12px "G11";color:var(--paper);text-shadow:1px 1px 0 #000}
+.scr .where small{display:block;font:10px "G9";color:var(--paper2)}
+.scr .tag{position:absolute;right:5px;top:5px;z-index:1;font:11px "G11";padding:2px 5px;background:rgba(0,0,0,.7);border:1px solid #000;color:var(--lime)}
+.scr .tag.boss{color:#c9a6ff}
+.scr .tag.warn{color:#ffd98c}
+.scr .tag.home{color:var(--paper2)}
+.crew{position:absolute;left:5px;right:5px;bottom:5px;z-index:1;display:flex;gap:4px}
+.m{flex:1;min-width:0}
+.m em{display:block;font-style:normal;font:10px "G9";color:var(--paper);text-shadow:1px 1px 0 #000;white-space:nowrap;overflow:hidden}
+.m u{display:block;height:4px;background:#2a2a2a;border:1px solid #000;text-decoration:none}
+.m u b{display:block;height:100%;background:#7fbf5a}
+.m u b.low{background:#e0bf7a}
+.scr.dim{filter:saturate(.35) brightness(.7)}
+.live{position:absolute;left:6px;top:36px;z-index:1;width:6px;height:6px;background:var(--lime);border:1px solid #000}
+.bossbar{position:absolute;left:8px;right:8px;bottom:34px;z-index:1}
+.bossbar em{font-style:normal;font:11px "G11";color:#c9a6ff;text-shadow:1px 1px 0 #000}
+.bossbar u{display:block;height:6px;margin-top:2px;background:#2a2a2a;border:1px solid #000}
+.bossbar u b{display:block;height:100%;width:64%;background:#9c7ad6}
+.rooms{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;background:#1a120c;border-top:3px solid #000}
+.room{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font:12px "G11";color:var(--dim);gap:3px}
+.room svg{width:22px;height:22px}
+.room.on{color:var(--gold-hi);background:linear-gradient(#2e2218,#1a120c);box-shadow:inset 0 3px 0 var(--gold)}
+</style></head><body>
+<div class="top"><b>현황판</b><small>4팀 · 14명 사냥 중 · 시간당 약 1,240 G</small><div class="coin">금고 12,480</div></div>
+<div class="alert"><i></i>밀림 신전 · 루나 체력 31% · 물약 4병<span>보러 가기</span></div>
+<div class="grid">
+  <div class="scr wide" style="background-image:url(shots/cave_desert_desert_pyramid_30.png);background-size:200%;background-position:center 50%">
+    <div class="where">레이드 · 화산 칼데라<small>로웬 외 9명 · 2층</small></div><div class="tag boss">보스</div><i class="live"></i>
+    <div class="bossbar"><em>용암 거인 64%</em><u><b></b></u></div>
+    <div class="crew"><div class="m"><em>로웬</em><u><b style="width:82%"></b></u></div><div class="m"><em>이브</em><u><b style="width:70%"></b></u></div><div class="m"><em>미르</em><u><b style="width:91%"></b></u></div><div class="m"><em>한</em><u><b class="low" style="width:38%"></b></u></div><div class="m"><em>+6</em><u><b style="width:76%"></b></u></div></div>
+  </div>
+  <div class="scr" style="background-image:url(shots/field_desert.png);background-size:260%">
+    <div class="where">사막 들판<small>경험치</small></div><div class="tag">사냥</div><i class="live"></i>
+    <div class="crew"><div class="m"><em>핀</em><u><b style="width:88%"></b></u></div><div class="m"><em>타오</em><u><b style="width:64%"></b></u></div></div>
+  </div>
+  <div class="scr" style="background-image:url(shots/cave_jungle_jungle_temple_30.png);background-size:250%">
+    <div class="where">밀림 신전<small>3층 · 전리품</small></div><div class="tag warn">위험</div><i class="live"></i>
+    <div class="crew"><div class="m"><em>루나</em><u><b class="low" style="width:31%"></b></u></div><div class="m"><em>세라</em><u><b style="width:72%"></b></u></div><div class="m"><em>바론</em><u><b style="width:80%"></b></u></div></div>
+  </div>
+  <div class="scr" style="background-image:url(shots/field_ice.png);background-size:260%">
+    <div class="where">얼음 들판<small>재료</small></div><div class="tag">사냥</div><i class="live"></i>
+    <div class="crew"><div class="m"><em>카이</em><u><b style="width:95%"></b></u></div><div class="m"><em>노아</em><u><b style="width:83%"></b></u></div></div>
+  </div>
+  <div class="scr dim" style="background-image:url(shots/steppe_gate.png);background-size:240%">
+    <div class="where">마을<small>쉬는 중 2명</small></div><div class="tag home">대기</div>
+    <div class="crew"><div class="m"><em>유나</em><u><b style="width:100%"></b></u></div><div class="m"><em>도윤</em><u><b style="width:100%"></b></u></div></div>
+  </div>
+</div>
+<div class="rooms">
+  <div class="room on"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M1 2h6v6H1zM9 2h6v6H9zM1 10h6v5H1zM9 10h6v5H9z"/></svg>현황판</div>
+  <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 1h10v14H3zM5 3v2h6V3zM5 7v1h6V7zM5 10v1h4v-1z"/></svg>명부</div>
+  <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 2h12v9H2zM7 11h2v4H7zM4 4h5v1H4zM4 6h7v1H4z"/></svg>모집</div>
+  <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M1 6l7-4 7 4v9H1zM4 9h8v5H4z"/></svg>창고</div>
+  <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 14V6l3-3 3 3 3-3 3 3v8zM6 9h4v5H6z"/></svg>시설</div>
+</div>
+</body></html>

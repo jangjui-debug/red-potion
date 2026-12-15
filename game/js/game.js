@@ -6527,7 +6527,8 @@
     if (action.type==='autoHunt') {   // v2.21 자동 사냥 켜기·끄기
       if (actor.id!==world.localId) return false;
       if (action.op==='stop') return AutoHunt.stop(actor,world,autoHuntApi)?.text || false;
-      const ok=AutoHunt.start(actor,world,autoHuntApi,action.route,action.homeRed,action.aim,action.dungeon || null);   // v2.26e 본부에서 고른 던전
+      const raidOk=!(action.aim==='raid') || !!(window.SIM_WORKER && action.raid);   // v2.32b 코덱스 검토 4: 레이드는 작업자에서 본부 소집으로만
+      const ok=AutoHunt.start(actor,world,autoHuntApi,action.route,action.homeRed,action.aim,raidOk ? action.dungeon || null : null);   // v2.26e 본부에서 고른 던전
       if (ok && actor.autoHunt) actor.autoHunt.follow=action.follow||null;   // v2.22m 진짜 파티: 파티장(같은 세계 플레이어)을 따라다님
       if (ok && action.raid && actor.autoHunt?.aim==='raid') {   // v2.30a D4a 레이드: 대장은 소집 지원 요청을 열고(아무나 못 낌), 나머지는 대장에게 붙는다
         AutoHunt.raidSetup(actor,world,autoHuntApi,action.raid);
@@ -34564,7 +34565,11 @@
     const pos=inst?.entryPos.get(p.id) || p;
     const at={x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10};   // v2.22p 채널 지도 점
     if (p.dead) return {act:'dead',cave,land,...at};
-    if (!cave && S.steppeFight) { const m=S.steppeFight.m; return {act:'boss',foes:[[m.kind,m.d?.sprite]],n:1,cave:false,land,...at}; }
+    if (!cave && S.steppeFight) { const m=S.steppeFight.m; return {act:'boss',foes:[[m.kind,m.d?.sprite]],n:1,cave:false,land,boss:{r:Math.round(100*Math.max(0,m.hp)/(m.max||1))/100},...at}; }
+    if (cave) {   // v2.33a 현황판: 던전 보스전이면 진짜 보스 그림과 체력
+      const h=hordeOf(p,w), c=h?.cave, bm=c?.fight && c.bossId!=null && h.byId?.get(c.bossId);
+      if (bm && bm.hp>0 && !bm.dead) return {act:'boss',foes:[[bm.kind,bm.d?.sprite]],n:1,cave:true,land,boss:{r:Math.round(100*bm.hp/(bm.max||1))/100,enrage:!!(c.fight.age>D.RAID_RULES.enrageSec && CaveRooms.config[c.dungeon]?.kind==='raid')},...at};
+    }
     const foes=[]; let n=0;
     for (const m of inst?.mons || w.fieldScene?.mons || S.mons) {
       if (m.dead || !(m.hp>0) || m.asleep || m.ally || m.canyonPillar || m.supplyCart || m.bossProp) continue;
