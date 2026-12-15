@@ -56,7 +56,13 @@ function run(args){
     ok(ms<12,'틱 '+ms.toFixed(2)+'ms');
     const room=(k,re,m)=>{document.querySelector('[data-act=room][data-room='+k+']').click();ok(re.test(document.getElementById('hq').textContent) && !document.querySelector('.hqb-row') && document.querySelector('[data-act=room][data-room='+k+']').getAttribute('aria-pressed')==='true',m);};
     ok(document.querySelectorAll('#hq .hq-rooms button').length===5,'방 줄 5칸');
-    room('roster',/모험가 명부/,'명부 방');ok(/로웬/.test(document.getElementById('hq').textContent),'명부에 로웬');ok(!document.querySelector('#hq [data-act=hire]') && !document.querySelector('#hq [data-act=fac]'),'명부엔 고용·시설 없음');
+    room('roster',/모험가 명부/,'명부 방');const lr=[...document.querySelectorAll('#hq .hq-lrow')];ok(lr.length===13,'명부 13줄 '+lr.length);
+    ok(document.querySelectorAll('#hq .hq-lrow:not(.member) .hq-lgo').length===lr.filter(r=>!r.classList.contains('member')).length && !document.querySelector('#hq .hq-lrow.member .hq-lgo'),'대장·혼자만 행동 하나');
+    ok(!document.querySelector('#hq .hq-ltools'),'처음엔 접힘');
+    document.querySelector('#hq [data-act=rexp][data-id=a1]').click();
+    ok(document.querySelectorAll('#hq .hq-ltools').length===1 && document.querySelector('#hq .hq-ltools [data-act=party]') && document.querySelector('#hq .hq-ltools [data-act=equip]'),'줄 누르면 펼침');
+    document.querySelector('#hq [data-act=rexp][data-id=a1]').click();ok(!document.querySelector('#hq .hq-ltools'),'다시 누르면 접힘');
+    for(const b of document.querySelectorAll('#hq .hq-lgo, #hq .hq-lmain')){const r=b.getBoundingClientRect();ok(r.height>=44 && r.right<=390,'단추 크기 '+b.textContent.slice(0,6)+' '+r.height);}ok(/로웬/.test(document.getElementById('hq').textContent),'명부에 로웬');ok(!document.querySelector('#hq [data-act=hire]') && !document.querySelector('#hq [data-act=fac]'),'명부엔 고용·시설 없음');
     room('hire',/고용 게시판/,'모집 방');room('stock',/장비대|공방/,'창고 방');room('fac',/마을 시설/,'시설 방');
     ok(!/[\\u{1F300}-\\u{1FAFF}]/u.test([...document.querySelectorAll('#hq .hq-rooms button')].map(b=>b.textContent).join('')),'방 줄 이모지 없음');
     document.querySelector('[data-act=room][data-room=board]').click();

@@ -1210,6 +1210,22 @@
     if (setBox(html)) window.HQLive?.mount(box);
     boardTick();
   }
+  // v2.33d 명부: 장부 한 줄(얼굴·이름·상태·체력) + 행동 하나. 줄을 누르면 나머지 단추가 펼쳐진다.
+  let rosterOpen = null;
+  const LEDGER_FACE = ['knight', 'archer', 'crossbow', 'wizard', 'mage', 'lancer', 'berserker', 'dual', 'thrower', 'peddler'];   // art/room/cls_*.png
+  function ledgerRow(a) {
+    const v = vitals(a), pct = v.dead ? 0 : v.maxhp ? Math.max(0, Math.min(100, Math.round(100 * v.hp / v.maxhp))) : 100;
+    const working = st.viewing === a.id || workers.has(a.id) || !!a.task || !!a.partyOf, dot = v.dead ? 'dead' : !working ? 'rest' : pct < 35 ? 'low' : 'ok';
+    const main = a.partyOf ? '' : working ? '<button type="button" class="hq-lgo" data-act="view" data-id="' + a.id + '">보기</button>' : '<button type="button" class="hq-lgo go" data-act="send" data-id="' + a.id + '">보내기</button>';
+    const n = upCount(a), open = rosterOpen === a.id;
+    const tools = open ? '<div class="hq-ltools">' + (a.partyOf ? '' : working ? '<button type="button" data-act="send" data-id="' + a.id + '">보내기</button>' : '<button type="button" data-act="view" data-id="' + a.id + '">보기</button>') +
+      (a.task && !a.partyOf ? '<button type="button" data-act="rest" data-id="' + a.id + '">쉬기</button>' : '') + '<button type="button" data-act="party" data-id="' + a.id + '">파티</button>' +
+      '<button type="button" data-act="equip" data-id="' + a.id + '"' + (n ? ' class="up"' : '') + '>장비' + (n ? ' ↑' + n : '') + '</button>' + (a.partyOf ? '' : '<button type="button" data-act="collect" data-id="' + a.id + '">회비</button>') +
+      (a.log?.min ? '<small>' + logLine(a.log) + '</small>' : '') + '</div>' : '';
+    return '<div class="hq-lrow' + (a.partyOf ? ' member' : '') + (open ? ' open' : '') + (st.viewing === a.id ? ' viewing' : '') + '"><button type="button" class="hq-lmain" data-act="rexp" data-id="' + a.id + '" aria-expanded="' + open + '">' +
+      '<i class="hq-face" style="background-image:url(art/room/cls_' + (LEDGER_FACE.includes(a.cls) ? a.cls : 'knight') + '.png)"></i><span class="hq-ltxt"><b>' + a.name + '</b><em>' + (D().CLASSES[a.cls]?.name || a.cls) + ' Lv' + (a.sum?.lv || 1) + (n ? ' · <span class="up">장비 ↑' + n + '</span>' : '') + '</em>' +
+      '<small><i class="hq-dot ' + dot + '"></i>' + (a.partyOf ? (adv(a.partyOf)?.name || '') + ' 파티 · ' + (v.dead ? '쓰러짐' : '체력 ' + pct + '%') : statusLine(a)) + '</small><u><b class="' + dot + '" style="width:' + pct + '%"></b></u></span></button>' + main + '</div>' + tools;
+  }
   let boardSig = '';
   function boardTick() {   // 0.5초마다: 이미 있는 칸의 글·막대만 고친다(innerHTML 다시 쓰기 없음)
     if (hqRoom !== 'board' || box.classList.contains('hidden') || sending || partyPick || equipPick || temperOpen) return;
@@ -1248,10 +1264,7 @@
       '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
       (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>';
     const roster = () => awayHtml() + raidBanner() +
-      '<div class="hq-list">' + ordered().map(a => '<div class="hq-card' + (st.viewing === a.id ? ' viewing' : '') + (a.partyOf ? ' hq-member' : membersOf(a.id).length ? ' hq-lead' : '') + '"><div class="hq-who"><b>' + icon[a.cls] + ' ' + a.name + '</b><span>' + clsName(a.cls) + ' · Lv' + (a.sum?.lv || 1) + (a.sum?.gold != null ? ' · ' + a.sum.gold + '골드' : '') + '</span><small>' + statusLine(a) + '</small>' + (a.log?.min ? '<small class="hq-log">' + logLine(a.log) + '</small>' : '') + '</div>' +
-        (membersOf(a.id).length ? '<small class="hq-party">파티원: ' + membersOf(a.id).map(m => m.name).join(' · ') + '</small>' : '') +
-        '<div class="hq-btns">' + (a.partyOf ? '' : '<button type="button" data-act="view" data-id="' + a.id + '">보기</button><button type="button" data-act="send" data-id="' + a.id + '">보내기</button>') +
-        (a.task && !a.partyOf ? '<button type="button" data-act="rest" data-id="' + a.id + '">쉬기</button>' : '') + '<button type="button" data-act="party" data-id="' + a.id + '">파티</button>' + (n => '<button type="button" data-act="equip" data-id="' + a.id + '"' + (n ? ' style="border-color:#9be37a"' : '') + '>장비' + (n ? ' ↑' + n : '') + '</button>')(upCount(a)) + (a.partyOf ? '' : '<button type="button" data-act="collect" data-id="' + a.id + '">회비</button>') + '</div></div>').join('') + '</div>' +
+      '<div class="hq-ledger"><div class="hq-lhead"><b>모험가 명부</b><span>정원 ' + st.advs.length + '/' + hallCap(guild().hall) + '</span></div>' + ordered().map(ledgerRow).join('') + '</div>' +
       renderPolicy() + mapsHtml() + renderBoard();
     const hireRoom = () => '<h3>고용 게시판 <small>' + hireCost() + '골드 · 정원 ' + st.advs.length + '/' + hallCap(guild().hall) + '</small></h3><div class="hq-board">' + st.board.map((r, i) => '<button type="button" data-act="hire" data-i="' + i + '"><b>' + icon[r.cls] + ' ' + r.name + '</b><small>' + clsName(r.cls) + ' · Lv1</small></button>').join('') +
       '<button type="button" class="ghost" data-act="reroll">새로 뽑기<small>100골드</small></button></div>';
@@ -1372,6 +1385,7 @@
     const id = b.dataset.id, act = b.dataset.act;
     if (act === 'close') return close();
     if (act === 'strip') return openStrip();
+    if (act === 'rexp') { rosterOpen = rosterOpen === id ? null : id; return render(); }   // v2.33d 명부 줄 펼치기
     if (act === 'room') { hqRoom = ROOMS[b.dataset.room] ? b.dataset.room : 'board'; boardSig = ''; const sh = box.querySelector('.hq-box'); render(); const nb = box.querySelector('.hq-box'); if (nb && nb !== sh) nb.scrollTop = 0; return; }
     if (act === 'awayOk') { st.away = null; save(); return render(); }
     if (act === 'view') return view(id);
