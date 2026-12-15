@@ -3102,19 +3102,30 @@ window.UI = (() => {
     for (const s of ['east','south','west','north']) if ((w?.gates?.[s]?.threat || 0)>0) return s;
     return ['east','south','west','north'].includes(defenseSide)?defenseSide:'east';
   }
+  // v2.34k 안티 TOP5: 포대 카드에 상성(강 ≥1.3 · 약 ≤0.85)과 모서리 고지 표시
+  const FOE_KO={shield:'방패',banner:'깃발',archer:'사수',rush:'돌격',breaker:'파쇄',ram:'충차',ladder:'사다리',tunnel:'땅굴',catapult:'투석기'};
+  function matchupLine(t) {
+    const M=window.DATA.DEFENSE.matchup, row=M && M.on && M[M.rows[t]];
+    if (!row) return '';
+    const pick=f=>Object.keys(FOE_KO).filter(k=>f(row[k] ?? 1)).map(k=>FOE_KO[k]);
+    const st=pick(v=>v>=M.strong), wk=pick(v=>v<=M.weak);
+    return (st.length?' · 강:'+st.slice(0,3).join('·'):'')+(wk.length?' / 약:'+wk.slice(0,2).join('·'):'');
+  }
   function defenseTowerStatLine(df, slotIdx) {
     const D=window.DATA, G=window.GAME;
-    if (!df) return '빈 보조 포대 · 아래에서 타워를 골라 설치하세요';
+    const corner=Number.isInteger(slotIdx) && G.castleSlots?.()[slotIdx]?.tower;
+    if (!df) return corner?`빈 모서리 망루 · 고지 사거리 +${D.DEFENSE.matchup.cornerRange}칸 (기름·톱날은 문 옆 자리)`:'빈 보조 포대 · 아래에서 타워를 골라 설치하세요';
     const T=D.DEFENSE[df.t];
     if (!T) return '';
     const st=G.towerStats?.(df,slotIdx);
     if (st) {
-      if (df.t==='archer') return `피해 ${st.dmg} · ${fmtSec(st.every)}초 연사 · 사거리 ${st.range}${st.fire?' · 호박빛 점화 화살':' · 원거리 사수 우선'}`;
-      if (df.t==='magic') return `피해 ${st.dmg} · ${fmtSec(st.every)}초 · 반경 ${st.splash}(최대 ${st.limit}기) · 청록·보라 밀집 폭발`;
-      if (df.t==='ballista') return `피해 ${st.dmg} · ${T.every}초 · 사거리 ${T.range} · 직선 ${st.limit}기 관통(대형 ×1.5)`;
-      if (df.t==='saw') return `피해 ${st.dmg}×3타 · ${T.every}초 쿨 · 문 앞 ${T.count}기 밀집 시 10칸 분쇄`;
-      if (df.t==='catapult') return `피해 ${st.dmg} · ${T.every}초 · 사거리 ${T.range} · 범위 ${st.splash}(최대 ${st.limit}기)`;
-      if (df.t==='oil') return `틱당 ${st.dmg} · ${T.every}초마다 문턱 3초 장판(점화 시 ×2)`;
+      const hi=corner && D.DEFENSE.matchup.on && df.t!=='oil' && df.t!=='saw' && df.t!=='herb'?'(고지)':'', mu=matchupLine(df.t);
+      if (df.t==='archer') return `피해 ${st.dmg} · ${fmtSec(st.every)}초 연사 · 사거리 ${st.range}${hi}${st.fire?' · 점화 화살':''}${mu}`;
+      if (df.t==='magic') return `피해 ${st.dmg} · ${fmtSec(st.every)}초 · 사거리 ${st.range}${hi} · 반경 ${st.splash}(${st.limit}기)${mu}`;
+      if (df.t==='ballista') return `피해 ${st.dmg} · ${T.every}초 · 사거리 ${T.range} · ${st.limit}기 관통(대형 ×1.5)${mu}`;
+      if (df.t==='saw') return `피해 ${st.dmg}×3타 · ${T.every}초 · 문 앞 ${T.count}기 밀집 분쇄${mu}`;
+      if (df.t==='catapult') return `피해 ${st.dmg} · ${T.every}초 · 사거리 ${st.range}${hi} · 범위 ${st.splash}(${st.limit}기)${mu}`;
+      if (df.t==='oil') return `틱당 ${st.dmg} · ${T.every}초마다 문턱 장판(불화살 점화 ×2 · 방패 ${D.DEFENSE.matchup.oilStrip}초 해제)${mu}`;
       if (df.t==='herb') return `주인공 물약 회복 +${Math.round(st.bonus*100)}% (반경 ${T.range}칸 · ${df.on?'켜짐':'꺼짐'})`;
     }
     const lv=df.lv | 0;
@@ -3487,15 +3498,16 @@ window.UI = (() => {
       const jobs=G.repairJobs?.() || [], due=jobs.filter(j=>j.cost && !j.state.repair), outerDown=new Set(due.filter(j=>!j.key.includes('-') && j.key!=='wall' && j.key!=='innerWall' && !j.state.hp).map(j=>j.key)), cost=due.filter(j=>!(j.key.startsWith('inner-') && outerDown.has(j.key.slice(6)))).reduce((n,j)=>n+j.cost,0);   // v2.34h 무너진 외문 비용에 내문이 이미 포함
       const log=(world.lastDefenseLog || []).slice(0,5);
       const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-      const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · 압력 ${Math.round(R.earlyCallAt*100)}%부터 (지금 ${Math.round(r.ratio*100)}%)`;
+      const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · ${Math.round(R.earlyCallAt*100)}%부터 보상 +${Math.round(R.earlyBonus*100)}% (지금 ${Math.round(r.ratio*100)}%)`;
+      // v2.34k 안티 TOP6: 정찰 줄 → 구멍 판독 → 북 → 밀린 수리 → 다른 문 → 장부(최근 1줄, 제목 눌러 5줄)
       return `<section class="defense-card defense-scout-card">
-        <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?` · ${lv?'망루와 수비 인원 둘 다면 2단':'전초 망루나 수비 인원이 있으면 1단'}`:''}</span></div>
+        <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?' · 망루·수비 시 +1단':''}</span></div>
         <p class="def-scout-line stage-${r?.stage||0}">${r?esc(r.text):`${DEF_GATE_NAMES[side]}: 침공이 이미 예고됐거나 싸우는 중 — 맨 위 경보 띠를 보세요`}</p>
-        ${r?.gap?`<p class="def-scout-gap${r.gap.hole?' hole':''}">${esc(r.gap.text)}</p>`:''}
-        ${others.length?`<p class="def-scout-sub">${others.map(x=>esc(x.text)).join('<br>')}</p>`:''}
+        ${r?.gap?`<p class="def-scout-gap${r.gap.hole?' hole':''}"${r.gap.hole?' data-def-act="room" data-room="towers"':''}>${esc(r.gap.text)}${r.gap.hole?' ▸':''}</p>`:''}
         <button type="button" class="def-full-btn def-drum-btn" data-def-act="drum" data-side="${side}" ${r?.canCall?'':'disabled'}>${drumTxt}</button>
-        <div class="def-ledger"><b>📜 수성 장부</b>${log.length?log.map(t=>`<span>${esc(t)}</span>`).join(''):'<span>아직 기록 없음</span>'}</div>
         <button type="button" class="def-full-btn" data-def-act="repairAll" ${cost?'':'disabled'}>🔧 밀린 수리 전부 맡기기${cost?` · ${due.length}곳 ${cost}G`:' · 없음'}</button>
+        ${others.length?`<p class="def-scout-sub">${others.map(x=>esc(x.text)).join('<br>')}</p>`:''}
+        <details class="def-ledger"><summary><b>📜 수성 장부</b> <small>${log.length?esc(log[0]):'아직 기록 없음'}</small></summary>${log.map(t=>`<span>${esc(t)}</span>`).join('')}</details>
       </section>`;
     };
     const bodyEl=$('defense-sheet-body');
@@ -3508,7 +3520,7 @@ window.UI = (() => {
       bodyEl.className='defense-sheet-body room-'+defenseRoom;
       bodyEl.innerHTML=`
         <div class="def-drawer-head"><b>${gName}</b><span>${theme.armorName} · 문 ${gi0.pct<=0?'붕괴':gi0.pct+'%'} · 문지기 ${aliveCnt}/${hg.count}${gi0.foes?` · 적 ${gi0.foes}`:''}${segTxt?`<br><small class="def-seg-line">${segTxt}</small>`:''}</span></div>
-        <nav class="def-rooms" aria-label="서랍">${roomBtn('forge','단련')}${roomBtn('towers','포대')}${roomBtn('gate','정비')}</nav>
+        <nav class="def-rooms" aria-label="서랍">${roomBtn('forge','단련')}${roomBtn('towers','포대')}${roomBtn('gate',(G.scoutReports?.(world) || []).some(r=>r.side===side && r.canCall)?'정찰·🥁':'정찰·정비')}</nav>
         <div class="defense-overview-col">
           <div class="defense-note-strip" role="status">${defenseNote || `${gName}: 중장 문지기 2명(${theme.armorName}) + 기본 석궁·마법 타워 수비 중 · 타워 교체 시 자리 강화 유지`}</div>
           ${basin?renderDefenseAnvil(G,D,p,world,w,side):''}
@@ -3570,7 +3582,12 @@ window.UI = (() => {
     if (['east','south','west','north'].includes(side)) defenseSide=side;
     else if (!wasOpen) defenseSide=pickDefaultDefenseSide(G,w);
     if (!wasOpen) defenseNote='';
-    if (!wasOpen) defenseRoom=G.S.sieges?.some(x=>x.side===defenseSide && x.mons?.some(m=>!m.dead))?'gate':'forge';
+    if (!wasOpen) {   // v2.34k 안티 TOP1: 공성 중이거나 그 문 징후·밀린 수리가 있으면 정찰·정비 서랍부터
+      const fight=G.S.sieges?.some(x=>x.side===defenseSide && x.mons?.some(m=>!m.dead));
+      const sign=(G.scoutReports?.(G.S.world) || []).some(r=>r.side===defenseSide && r.stage>=1);
+      const due=(G.repairJobs?.() || []).some(j=>j.cost && !j.state.repair);
+      defenseRoom=fight || sign || due?'gate':'forge';
+    }
     if (typeof pick==='string' && /^(gate|guard|bolt|magic|slot:\d+)$/.test(pick)) defensePick=pick;
     else if (!wasOpen) defensePick='gate';
     if (String(defensePick).startsWith('slot:') && w.lv>=DATA.DEFENSE.auxUnlockWallLv) defenseAuxOpen=true;
@@ -4116,7 +4133,7 @@ window.UI = (() => {
       <div class="forge-stat">${Object.entries({east:'동',south:'남',west:'서',north:'북'}).map(([side,name])=>{
         const danger=command.danger[side] || 0;
         const level = w.gates[side].threat;
-        const star = level ? ` <b style="color:${level === 3 ? '#ff8826' : '#f2b84b'}">★${level}</b>` : '';
+        const star = level ? ` <b style="color:${level === 3 ? '#c77dff' : '#f2b84b'}">★${level}</b>` : '';
         return `<span style="color:${commanderColor(danger)}">${name}문${star} ${command.assigned[side]}명 · D${Math.round(danger)}</span>`;
       }).join('　')}</div></div>` : '';
     const jobs = G.repairJobs();

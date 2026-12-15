@@ -155,7 +155,7 @@ const gates = GAME.wallOf().gates;
 GAME.S.p.lv = DATA.CAVE.minLv;
 UI.testWall(GAME.S.p,true);
 const card = document.getElementById('wall-box').innerHTML;
-for (const [level,color] of [[1,'#f2b84b'],[2,'#f2b84b'],[3,'#ff8826']])
+for (const [level,color] of [[1,'#f2b84b'],[2,'#f2b84b'],[3,'#c77dff']])
   check(card.includes(`style="color:${color}">★${level}</b>`),'별표 색상 '+level);
 check(!card.includes('★0'),'0단 숨김');
 check(DATA.FRONT.sideCap===140 && DATA.FRONT.globalCap===250,'동시 출현 상한');

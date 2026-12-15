@@ -7055,3 +7055,9 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 /* v2.34g D-2 구멍 판독 1줄 */
 .def-scout-gap { margin: 2px 0 4px; font-size: 12px; color: #9fd0a0; }
 .def-scout-gap.hole { color: #f2d36b; }
+
+/* v2.34k 장부 접기 · 구멍 판독 줄 누르면 포대 서랍 */
+.def-ledger summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 28px; }
+.def-ledger summary::-webkit-details-marker { display: none; }
+.def-ledger:not([open]) > span { display: none; }
+.def-scout-gap.hole { cursor: pointer; text-decoration: underline dotted; }

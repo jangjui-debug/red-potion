@@ -938,7 +938,7 @@ window.DATA = (() => {
       archer: { name: '석궁 타워', icon: '🏹', hp: 50, dmg: 5, every: 1.25, range: 7.5, rangedBonus: 2.5, text: '빠른 단일 연사 · 적 원거리 사수 우선 저격' },
       magic:  { name: '마법 타워', icon: '🔮', hp: 50, dmg: 7, every: 2.80, range: 7.5, splash: 1.35, limit: 4, fly: 0.32, impactLife: 0.32, text: '뭉친 적 중심에 청록·보라 비전 범위 폭발' },
     },
-    oil: { name: '기름 가마', short: '연금 가마', icon: '♨', cost: [120, 260, 510], dmg: [5, 8, 11], every: 14,
+    oil: { name: '기름 가마', short: '기름 가마', icon: '♨', cost: [120, 260, 510], dmg: [5, 8, 11], every: 14,
       range: 1.6, lip: .5, warn: .5, duration: 3, tick: 1, fireDuration: 5, fireMult: 2, text: '문턱에 기름을 붓는다' },
     ballista: { name: '쇠뇌 포대', short: '쇠뇌 포대', icon: '➶', cost: [130, 280, 560], dmg: [14, 22, 32], every: 3,
       range: 8, width: .8, limit: 3, largeMult: 1.5, text: '큰 적에게 강한 관통 사격' },
@@ -1023,7 +1023,7 @@ window.DATA = (() => {
     catapult: { hp: 260, spd: .45, range: 7.2, every: 5.5, warn: 1.5, segDmg: 45 },
     choke:    { radius: 2.2, life: 7, warn: 1.3, every: 16, guards: 2, gateTaken: 1.25, allyDps: 6 },
     decoy:    { minCount: 40, chance: .35, size: 6, speed: 1.5 },
-    colors:   { ladder: '#b8dcf8', tunnel: '#a674ff', catapult: '#e6d26a', choke: '#98e05c', banner: '#7c9ab8', flag: '#a674ff', ram: '#8a6a40' },
+    colors:   { ladder: '#b8dcf8', tunnel: '#a674ff', catapult: '#f2b84b', choke: '#98e05c', banner: '#7c9ab8', flag: '#e0aaff', ram: '#8a6a40' },
   };
   const SIEGE_ROLE = {
     bomber: { gate: 1, wall: 1, cooldown: 1, range: 1 },
@@ -1400,7 +1400,7 @@ window.DATA = (() => {
     targetPriority: { wallPostRangedBonus: 4.5, archerTowerRangedBonus: 2 },
     guard: { hp: [82,94,106,118,130], damage: [12,14,17,19,22], every: 1.6, range: 2.4, block: 1, respawn: 45 },
     guest: { hp: [70,82,94,106,118], damage: [11,13,15,18,20], every: 1.45, range: 2.6, block: 1, respawn: 45 },
-    colors: { calm: '#9ec7be', warn: '#f2b84b', danger: '#ff8826', move: '#ffe08a', alert: '#ffd266', horn: '#8ceeff' },
+    colors: { calm: '#9ec7be', warn: '#f2b84b', danger: '#c77dff', move: '#ffe08a', alert: '#ffd266', horn: '#8ceeff' },
   };
 
 

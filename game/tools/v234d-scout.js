@@ -28,11 +28,11 @@ ok(camps('east')[0].scoutSaid===1,'징후 알림 한 번');
 // 3 전초 망루 → 1단: 병종·예상 초
 check(G.dispatch({type:'fortify',actorId:p.id,side:'east',target:'roadPost',key:'watchpost'}),'망루 건설');
 rep=G.scoutReports(w).find(r=>r.side==='east');
-ok(rep.level===1 && /약 \d+초/.test(rep.text) && rep.text.includes(rep.main),'망루 1단: 병종·초 '+rep.text);
+ok(rep.level===1 && /\(\d+초\)/.test(rep.text) && rep.text.includes(rep.main),'망루 1단: 병종·초 '+rep.text);
 // 4 85% 확정: 1단은 대략 마릿수, 판정은 2단부터
 setRatio('east',.86);
 rep=G.scoutReports(w).find(r=>r.side==='east');
-ok(rep.stage===2 && /약 \d+기/.test(rep.text) && !/방어 충분|돌파 위험/.test(rep.text) && rep.canCall,'85% 확정 1단 '+rep.text);
+ok(rep.stage===2 && /약\d+기/.test(rep.text) && !/방어충분|돌파위험/.test(rep.text) && rep.canCall,'85% 확정 1단 '+rep.text);
 Q.tickScout(w);Q.tickScout(w);
 ok(camps('east')[0].scoutSaid===2,'확정 알림');
 // 5 70% 미만은 북 못 울림

@@ -244,6 +244,7 @@ function testViewport(view, root, source, url, width, height) {
     const wl = GAME.wallOf(); wl.gates.east.hp = Math.floor(GAME.gateMax(wl, 'east') * .6);
     UI.closeDefenseSheet(true); UI.openDefenseSheet('west');
     const dlg = document.getElementById('defense-sheet');
+    check(dlg.querySelector('[data-room="gate"]')?.getAttribute('aria-pressed') === 'true' && /정찰/.test(dlg.querySelector('[data-room="gate"]').textContent), 'v2.34k 징후 있으면 정찰·정비 서랍부터');
     defRoom('gate');
     const card = dlg.querySelector('.defense-scout-card');
     check(card && card.getClientRects().length, '정비 서랍에 정찰 패');

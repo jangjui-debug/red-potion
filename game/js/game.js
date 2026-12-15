@@ -4123,13 +4123,13 @@
       const size=count>=R.bigAt?'대군':count>=R.midAt?'큰 무리':'작은 무리';
       const wall=wallOf(1,w),gate=wall.gates[side],towers=defsOf(wall).filter((df,i)=>df && df.hp!==0 && castle().slots[i]?.side===side && !slotCollapsed(i)).length;
       const verdict=gate.hp>=.6*gateMax(wall,side) && towers>=2?'방어 충분':'돌파 위험';
-      let text=NEST_DIRECTIONS[side]+'쪽 '+(stage>=2?'대열 집결':stage?'술렁임':'조용함')+' '+Math.round(ratio*100)+'%';
-      if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+size;
-      if(stage>=1 && level>=1)text+=' · 약 '+Math.ceil(eta)+'초';
-      if(stage>=2 && level>=1)text+=' · '+(level>=2?count+'기':'약 '+Math.round(count/10)*10+'기');
-      if(stage>=2 && level>=1)text+=' · 위협 ★'+siegeThreat(count);   // v2.34i
-      if(stage>=2 && level>=2)text+=' · '+verdict;
-      const gap=stage>=1 && level>=1?gapRead(side,kind,count,w):null;
+      // v2.34k 안티 TOP3: 폰 한 줄(약 30자) — "서문 집결 88% · 오크 48기(19초) ★2 · 돌파위험"
+      let text=NEST_DIRECTIONS[side]+'문 '+(stage>=2?'집결':stage?'술렁임':'조용함')+' '+Math.round(ratio*100)+'%';
+      if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+(stage>=2 && level>=1?(level>=2?count+'기':'약'+Math.round(count/10)*10+'기'):size);
+      if(stage>=1 && level>=1)text+='('+Math.ceil(eta)+'초)';
+      if(stage>=2 && level>=1)text+=' ★'+siegeThreat(count);   // v2.34i 위협
+      if(stage>=2 && level>=2)text+=' · '+verdict.replace(' ','');
+      const gap=stage>=1 && level>=1?gapRead(side,kind,count,w):stage>=2?gapRead(side,kind,0,w):null;   // v2.34k 안티 TOP7: 망루 없어도 85%면 주력 병종만 판독
       out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,gap,canCall:ratio>=R.earlyCallAt});
     }
     return out.sort((a,b)=>b.ratio-a.ratio);
@@ -4150,10 +4150,14 @@
     const R=D.DEFENSE.scout;
     for(const r of scoutReports(w)){
       const c=w.fieldHorde.camps.find(x=>x.id===r.camp);
-      if(r.ratio<R.stage1At-.05){c.scoutSaid=0;continue;}
+      if(r.ratio<R.stage1At-.05){c.scoutSaid=0;c.drumSaid=0;continue;}
       if(r.stage>(c.scoutSaid|0)){
         c.scoutSaid=r.stage;
-        if(w===S.world && !w.instances?.size)say((r.stage>=2?'🔭 정찰 확정 · ':'🔭 정찰 징후 · ')+r.text+(r.canCall?' — 지휘소에서 북을 울릴 수 있음':''),'gold');
+        if(w===S.world && !w.instances?.size)say('🔭 '+r.text,'gold');
+      }
+      if(r.canCall && !c.drumSaid){   // v2.34k 70% 북 해금 알림 한 번
+        c.drumSaid=1;
+        if(w===S.world && !w.instances?.size)say(`🥁 ${NEST_DIRECTIONS[r.side]}문 ${Math.round(r.ratio*100)}% · 지휘소 북 울리면 보상 +${Math.round(R.earlyBonus*100)}%`,'gold');
       }
     }
   }
@@ -4186,7 +4190,7 @@
     const scout=w.sieges.find(s=>s.outbreak?.elapsed<0 && watchWarning(w,s.side));
     if(!text && scout)text=NEST_DIRECTIONS[scout.side]+'문 범람 예고 · '+Math.ceil(-scout.outbreak.elapsed)+'초';
     if(text && !w.lastStand?.active && !(result?.until>w.t) && (row?watchWarning(w,row.side):scout))text='👁 '+text;
-    return {text,color:w.lastStand?.active?'#ffd266':result?.until>w.t?result.color:'#ff9b38',beacon:!!beaconFor(actor,w,reports)};
+    return {text,color:w.lastStand?.active?'#ffd266':result?.until>w.t?result.color:'#f2b84b',beacon:!!beaconFor(actor,w,reports)};
   }
   function invasionCommand(w,c,op){
     const f=invasionState(w),r=frontRules.triggers;
@@ -10724,7 +10728,7 @@
     const brokenFront=world.sieges.find(s=>s.side===side);
     if(defenseFront(brokenFront,world))rememberBroken(brokenFront,outer?'성벽':NEST_DIRECTIONS[side]+'문');
     gate.lastBreach = outer ? 'wall' : 'gate';
-    say(`💥 ${NEST_DIRECTIONS[side]}쪽 ${outer ? '성벽' : '성문'} 붕괴 · 마을로 진입한다!`, 'bad');
+    say(`💥 ${NEST_DIRECTIONS[side]}쪽 ${outer ? '성벽' : '성문'} 붕괴 · 마을로 진입한다!`, 'gold');
     world.events.push({kind:"outerCollapse",x:g.x,y:g.y}); saveGame();
   }
   function raidDepot(band,world=S.world) {
@@ -11026,6 +11030,14 @@
   const segSlots = key => Object.entries(SEG_SLOT).filter(([, k]) => k === key).map(([i]) => +i);
   const sideSlots = side => castle().slots.map((pos, i) => pos.side === side ? i : -1).filter(i => i >= 0);
   // 침공 첫 무리에 특수병 섞기(새 그림 없음: 앞줄 병종에 표식 + 능력)
+  // v2.34k 안티 TOP4: 공성 기믹 경보는 방면·종류별 최소 간격(같은 종류가 한꺼번에 여러 번 뜨지 않게)
+  const KIT_GAP = { ladder: 20, choke: 20, dig: 15, catapult: 15, tunnel: 8, flank: 20 };
+  const kitAlertAt = new Map();
+  function kitSay(kind, side, text) {
+    const k = kind + ':' + side, at = kitAlertAt.get(k);
+    if (at != null && S.t >= at && S.t - at < KIT_GAP[kind]) return false;
+    kitAlertAt.set(k, S.t); say(text, 'gold'); return true;
+  }
   function armSpecial(m, kind) {
     const U = SU();
     m.special = kind; if (m.siege) bannerCache.delete(m.siege);
@@ -11090,7 +11102,7 @@
     m.state = 'ladderSet'; m.setT = (m.setT || 0) + dt;
     if (m.setT < U.setup) return true;
     ladders[key] = { key, side: sideOfSeg(key), x: at.x, y: at.y, hp: U.hp, max: U.hp, nextClimb: S.t, sg: null };
-    say(`🪜 ${NEST_DIRECTIONS[sideOfSeg(key)]}쪽 성벽에 사다리! 초소가 위험합니다!`, 'gold');
+    kitSay('ladder', sideOfSeg(key), `🪜 ${NEST_DIRECTIONS[sideOfSeg(key)]}문 성벽에 사다리! 포대 피격 주의`);
     m.special = null; m.climb = { key, phase: 'queue' };
     return true;
   }
@@ -11137,7 +11149,7 @@
       const towers = segSlots(key).filter(i => liveSlot(w, i)).length;
       const hero = w === S.world.walls?.[1] || true ? S.world.players.some(p => !p.dead && dist(p, L) <= U.heroR) : false;
       L.hp = Math.max(0, L.hp - dt * (towers * U.towerDps + (hero ? U.heroDps : 0)));
-      if (!L.hp) { say(`🪜 ${NEST_DIRECTIONS[L.side]}쪽 사다리 파괴!`, 'gold'); burst(L.x, L.y, 10, [P.dirtHi, P.white], 12, .8, 40); }
+      if (!L.hp) { floatText(L.x, L.y, '사다리 파괴!', SU().colors.ladder, false); burst(L.x, L.y, 10, [P.dirtHi, P.white], 12, .8, 40); }
     }
   }
   function recruitClimbers(sg, w) {   // 걸린 사다리마다 근처 경보병을 등반 대열에 넣는다
@@ -11160,7 +11172,7 @@
     }
     const at = segOut(m.tunnelSeg, U.out);
     if (!m.sapDig && dist(m, at) > .7) { m.state = 'siegeGo'; stepToward(m, at.x, at.y, m.d.spd, dt); return true; }
-    if (!m.sapDig) { m.sapDig = S.t; say(`⛏ ${NEST_DIRECTIONS[fs]}쪽 성벽 밖 땅굴 징후! 흙더미를 치십시오!`, 'gold'); }
+    if (!m.sapDig) { m.sapDig = S.t; kitSay('dig', fs, `⛏ ${NEST_DIRECTIONS[fs]}문 밖 땅굴 징후! 흙더미를 치십시오`); }
     m.state = 'sapDig';
     if (S.t - m.sapDig < U.dig) return true;
     (sg.tunnels ||= []).push({ x: m.x, y: m.y, key: m.tunnelSeg, side: fs, popAt: S.t + U.move, kind: m.kind, escort: sg.mons.find(o => !o.dead && !o.special && o !== m)?.kind || m.kind });
@@ -11180,7 +11192,7 @@
         const m = siegeMonster(sg, i ? t.escort : t.kind, walkable(x, y) ? x : inner.x, walkable(x, y) ? y : inner.y);
         m.outerIntruder = true; m.outerLimitAt = S.t + 60; m.fallUntil = S.t + U.popStun; m.flankSide = t.side;
       }
-      say(`⛏ ${NEST_DIRECTIONS[t.side]}쪽 성벽 밑 땅굴 통과! 안쪽 마당 경계!`, 'gold');
+      kitSay('tunnel', t.side, `⛏ ${NEST_DIRECTIONS[t.side]}문 땅굴 관통! 성안 마당에 적 출현`);
       burst(inner.x, inner.y, 14, [P.dirtHi, P.stoneHi], 14, 1, 50);
     }
   }
@@ -11192,7 +11204,7 @@
     const tgt = slots.length ? { slot: slots[0], ...castle().slots[slots[0]] } : { key, ...segPoint(key) };
     const g = castle().gates[fs], stand = { x: tgt.x + g.dx * U.range, y: tgt.y + g.dy * U.range };
     if (!m.catSet && dist(m, stand) > .8) { m.state = 'siegeGo'; stepToward(m, stand.x, stand.y, m.d.spd, dt); return true; }
-    if (!m.catSet) { m.catSet = true; say(`🪨 ${NEST_DIRECTIONS[fs]}쪽 성 밖에 적 투석기 등장! 출격해 부수십시오!`, 'gold'); }
+    if (!m.catSet) { m.catSet = true; kitSay('catapult', fs, `🪨 ${NEST_DIRECTIONS[fs]}문 밖 적 투석기 포진! 출격 요망`); }
     m.state = 'siegeWait'; faceTo(m, tgt);
     m.catCd = (m.catCd ?? U.every) - dt;
     if (m.catCd > 0) return true;
@@ -11217,7 +11229,7 @@
     q.chokeAt = S.t + U.every;
     const g = castle().gates[side];
     (sg.chokes ||= []).push({ side, x: g.x + g.dx * 1.4, y: g.y + g.dy * 1.4, r: U.radius, on: S.t + U.warn, until: S.t + U.warn + U.life });
-    say(`☁ ${NEST_DIRECTIONS[side]}문 앞 독안개 살포! 수비조 방어력 약화!`, 'gold');
+    kitSay('choke', side, `☁ ${NEST_DIRECTIONS[side]}문 앞 독안개! 수비·문 방어 약화`);
   }
   function updateChokes(sg, w, dt) {
     const U = SU().choke;
@@ -11326,7 +11338,7 @@
         q.scores = scored.map(([c, v]) => c.plan + ':' + c.target + '=' + Math.round(v));
         if (best.plan !== q.plan || best.target !== q.target) {
           q.plan = best.plan; q.target = best.target; q.lock = S.t + P.lock;
-          if (best.plan === 'WEAK_FLANK') { q.flanks++; q.side = best.target; }
+          if (best.plan === 'WEAK_FLANK') { q.flanks++; q.side = best.target; kitSay('flank', best.target, `🐾 빠른 적 분대가 ${NEST_DIRECTIONS[best.target]}문으로 우회!`); }   // v2.34k
         }
       }
     }
@@ -13762,7 +13774,7 @@
       const n=gatherGuards(c,target,false);
       if (n) {
         c.nextOrderAt=S.t+CMD.orderCooldown;
-        commanderNotice(c,`🛡 ${NEST_DIRECTIONS[target]}문 위기(D${Math.round(c.danger[target])}) · 기동대 ${n}명 증원!`,CMD.colors.alert);
+        commanderNotice(c,`🛡 ${NEST_DIRECTIONS[target]}문 급박 · 기동대 ${n}명 증원!`,CMD.colors.alert);   // v2.34k 내부 수치(D74) 노출 제거
       }
     }
     const live=c.units.filter(u=>u.hp && !(u.orderSide && (u.orderSide===c.hornSide || u.orderSide===target)));
@@ -14186,7 +14198,7 @@
     gate.warning = FRONT.floodWarning;
     frontAlarm(gate);
     if (!frontAway()) { SFX.hordeDrum(); SFX.outbreakSiren(N.side); }
-    say(`⚠ ${NEST_DIRECTIONS[N.side]}쪽 ${N.name} 범람!`, 'bad');
+    say(`⚠ ${NEST_DIRECTIONS[N.side]}쪽 ${N.name} 범람!`, 'gold');
     saveGame();
     return true;
   }
@@ -14499,7 +14511,7 @@
         SFX.hordeDrum(true);
       }
       const name = { east: '고블린', south: '늑대', west: '오크', north: '언데드' }[sg.side];
-      say(`⚔ ${name} 대군이 ${NEST_DIRECTIONS[sg.side]}문으로 돌격!`, 'bad');
+      say(`⚔ ${name} 대군이 ${NEST_DIRECTIONS[sg.side]}문으로 돌격!`, 'gold');
     }
     if (!wave.rewarded && (sg.guideWave!=null ? wave.captain || wave.killed>=Math.ceil(wave.total*.8) : wave.captain && !wave.innerBreached && !wave.heroDied)) {
       wave.rewarded = true;
@@ -16783,11 +16795,11 @@
       const phase = Math.floor(S.t * 7);
       for (let j = -5; j <= 5; j++) {
         const width = Math.round(Math.sqrt(1-(j/5.5)**2)*T.range*44);
-        cx.fillStyle = pool.fire ? '#983e24' : '#423735';
+        cx.fillStyle = pool.fire ? '#5c4318' : '#423735';
         cx.fillRect(x-width,y+j*6,width*2,6);
         for (let k = -width+4; k < width-5; k += 11) {
           const n = Math.abs(k*7+j*11+(pool.fire ? phase : 0))%9;
-          cx.fillStyle = pool.fire ? n<4 ? '#ffce68' : '#e77639' : '#716053';
+          cx.fillStyle = pool.fire ? n<4 ? '#ffce68' : '#f2b84b' : '#716053';
           cx.fillRect(x+k,y+j*6-(pool.fire ? n : 0),pool.fire ? 4 : 7,pool.fire ? n+4 : 2);
         }
       }
@@ -16989,10 +17001,12 @@
     for (const L of Object.values(w.ladders || {})) {
       if (!(L.hp > 0)) continue;
       const [x, y] = toScreen(L.x, L.y);
-      cx.strokeStyle = C.ladder; cx.lineWidth = 2; cx.beginPath();
-      cx.moveTo(x - 4, y); cx.lineTo(x - 4, y - 34); cx.moveTo(x + 4, y); cx.lineTo(x + 4, y - 34);
-      for (let k = 5; k < 34; k += 6) { cx.moveTo(x - 4, y - k); cx.lineTo(x + 4, y - k); }
-      cx.stroke();
+      for (const [col, lw] of [['#141e28', 4], [C.ladder, 2]]) {   // v2.34k 어두운 밑선 위에 덧그려 난전에서도 보이게
+        cx.strokeStyle = col; cx.lineWidth = lw; cx.beginPath();
+        cx.moveTo(x - 4, y); cx.lineTo(x - 4, y - 34); cx.moveTo(x + 4, y); cx.lineTo(x + 4, y - 34);
+        for (let k = 5; k < 34; k += 6) { cx.moveTo(x - 4, y - k); cx.lineTo(x + 4, y - k); }
+        cx.stroke();
+      }
       cx.fillStyle = '#1b1f24'; cx.fillRect(x - 11, y - 42, 22, 4);
       cx.fillStyle = C.ladder; cx.fillRect(x - 10, y - 41, Math.round(20 * L.hp / L.max), 2);
     }
@@ -17001,17 +17015,28 @@
         const [x0, y0] = toScreen(t.x, t.y), pt = segPoint(t.key), [x1, y1] = toScreen(pt.x, pt.y);
         cx.strokeStyle = C.tunnel; cx.lineWidth = 2; cx.setLineDash([4, 5]); cx.lineDashOffset = -S.t * 20;
         cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke(); cx.setLineDash([]);
+        const ip = segOut(t.key, -2.2), [ix, iy] = toScreen(ip.x, ip.y);   // v2.34k 성안 출현 지점 ✕ 점멸
+        if (Math.sin(S.t * 10) > -.3) { cx.strokeStyle = '#1b1f24'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(ix - 9, iy - 5); cx.lineTo(ix + 9, iy + 5); cx.moveTo(ix + 9, iy - 5); cx.lineTo(ix - 9, iy + 5); cx.stroke();
+          cx.strokeStyle = C.tunnel; cx.lineWidth = 2; cx.stroke(); }
       }
       for (const r of sg.rocks || []) {   // 탄착 예고 원(줄어듦)
         const [x, y] = toScreen(r.x, r.y), k = Math.max(0, (r.at - S.t) / U.catapult.warn), R = px(r.x, r.y, 1.3);
-        cx.strokeStyle = C.catapult; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, R, 0, Math.PI * 2); cx.stroke();
-        cx.globalAlpha = .35; cx.fillStyle = C.catapult; cx.beginPath(); cx.arc(x, y, R * (1 - k), 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1;
+        cx.strokeStyle = '#1b1f24'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(x, y, R, R * .55, 0, 0, Math.PI * 2); cx.stroke();   // v2.34k 바닥 타원 과녁
+        cx.strokeStyle = C.catapult; cx.lineWidth = 2; cx.stroke();
+        cx.beginPath(); cx.moveTo(x - 8, y); cx.lineTo(x + 8, y); cx.moveTo(x, y - 4); cx.lineTo(x, y + 4); cx.stroke();
+        cx.globalAlpha = .35; cx.fillStyle = C.catapult; cx.beginPath(); cx.ellipse(x, y, R * (1 - k), R * .55 * (1 - k), 0, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1;
       }
       for (const z of sg.chokes || []) {   // 독안개 장판
         const [x, y] = toScreen(z.x, z.y), R = px(z.x, z.y, z.r), on = S.t >= z.on;
         cx.strokeStyle = C.choke; cx.lineWidth = 2; if (!on) cx.setLineDash([5, 4]);
         cx.beginPath(); cx.ellipse(x, y, R, R * .55, 0, 0, Math.PI * 2); cx.stroke(); cx.setLineDash([]);
-        if (on) { cx.globalAlpha = .22 + .08 * Math.sin(S.t * 5); cx.fillStyle = C.choke; cx.fill(); cx.globalAlpha = 1; }
+        if (on) {   // v2.34k 구름 세 덩이 + 떠오르는 거품
+          cx.globalAlpha = .22 + .08 * Math.sin(S.t * 5); cx.fillStyle = C.choke;
+          for (const [ox, oy] of [[-.28, 0], [.28, .06], [0, -.08]]) { cx.beginPath(); cx.ellipse(x + ox * R, y + oy * R, R * .68, R * .38, 0, 0, Math.PI * 2); cx.fill(); }
+          cx.globalAlpha = .8;
+          for (let b = 0; b < 4; b++) { const ph = (S.t * .7 + b / 4) % 1; cx.fillRect(Math.round(x + (b - 1.5) * R * .35), Math.round(y - ph * R * .9), 3, 3); }
+          cx.globalAlpha = 1;
+        }
       }
       for (const m of sg.mons) {
         if (m.dead) continue;
@@ -17113,7 +17138,7 @@
       }
       const [ax, ay] = toScreen(sh.fx, sh.fy), [bx2, by2] = toScreen(sh.m.x, sh.m.y), u = Math.min(1, sh.t / 0.18);
       const x = ax + (bx2 - ax) * u, y = (ay - (sh.top || 78)) + (by2 - 20 - (ay - (sh.top || 78))) * u;
-      cx.strokeStyle = sh.kind === 'bolt' ? '#afd8cf' : sh.fire ? '#ff933f' : '#f0e0b0'; cx.lineWidth = sh.kind === 'bolt' ? 3 : 2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - (bx2 - ax) * 0.06, y - (by2 - ay) * 0.06); cx.stroke();
+      cx.strokeStyle = sh.kind === 'bolt' ? '#afd8cf' : sh.fire ? '#ffe066' : '#f0e0b0'; cx.lineWidth = sh.kind === 'bolt' ? 3 : 2; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x - (bx2 - ax) * 0.06, y - (by2 - ay) * 0.06); cx.stroke();
     }
     cx.restore();
   }
@@ -34655,7 +34680,7 @@
       const cost=jobs.reduce((n,j)=>n+j.cost,0);
       text='⚠ '+name+' 피해 · '+(stats.brokenNames.length?'파손 '+stats.brokenNames.join('·')+' · ':'')+'수리비 '+cost+'G · '+
         (stats.lootedBottles?'창고 물약 -'+stats.lootedBottles+'병':'물약 피해 없음');
-      color='#ff9b38';
+      color='#f2b84b';   // v2.34k 적 관련 경보에 빨강·진한 주황 금지
     }else{
       if(!stats.chest){
         const g=castle().gates[sg.side];addSiegeChest(g.x-g.dx*2,g.y-g.dy*2,true,gate.threat,sg.side,()=>world.rng());
@@ -36156,7 +36181,7 @@
       for(const m of group)minimapCtx.fillRect(m.x-1,m.y-1,2,2);
       const lead=group.reduce((a,b)=>a.siegePath.length<=b.siegePath.length?a:b);
       const [tx,ty]=lead.siegePath[0],angle=Math.atan2(ty-lead.y,tx-lead.x);
-      minimapCtx.fillStyle="#ff9b38";
+      minimapCtx.fillStyle="#f2b84b";
       minimapCtx.save();minimapCtx.translate(lead.x,lead.y);minimapCtx.rotate(angle);
       minimapCtx.beginPath();minimapCtx.moveTo(6,0);minimapCtx.lineTo(-2,-3);minimapCtx.lineTo(-2,3);
       minimapCtx.closePath();minimapCtx.fill();minimapCtx.restore();
@@ -36767,7 +36792,7 @@
     frameOnce: frame,   // 화면 캡처 도구용: 한 프레임 전체(그리기 + 화면 조작부 갱신)
     guildAllowed: caveFlows, nestReady, guildClasses, GUILD_TRAITS, GUILD_CAPS, updateWell, upgradeWell, canUpgradeWell, nearWellSupply, bagSpace, fillBagFromShop, depotOf, depotPts, depotPut, depotTake, depotStep, facilityRepair, wallLocked, gateMax, gateDefOf, defenseTrial, pilotSide, fortifyLocked, fortifyActions, fortifyAction, fortifyHint, hasWallMaterials, openGateCamera, gateRepair, slotLocked, sideLocked, canRepairGate,
     switchClass, playerRange, feelToggle, feelDummy, feelApply, FEEL_DEFAULT,
-    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, siegeThreat, mixCell, gapRead, matchMul, foeClass, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
+    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, castleSlots: () => castle().slots, scoutReports, siegeThreat, mixCell, gapRead, matchMul, foeClass, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
     buy, sellLoot, tidyUp, tidyTarget, weight, inTown, enterTown, exitTown, interact:()=>localInput('interact'), townSpots, wellDoor, townReturn, attackNearest, heavy, SFX,
     start() { resize(); requestAnimationFrame((t) => { last = t; frame(t); }); },
   };

@@ -112,7 +112,7 @@ G.hornCall('north'); tick(.05);
 // 서문은 차출할 수 없으므로 광장에 있는 예비조로 증원한다.
 c.units.find(u=>u.orderSide==='west').orderSide=null;
 damage('west',.58); damage('east',.8); tick(2.1);
-check(assigned('north')===6 && c.banner.text.includes('동문 위기') && assigned('west')>=1,'집결 중 남은 병력으로 위험도 높은 문부터 증원');
+check(assigned('north')===6 && c.banner.text.includes('동문 급박') && assigned('west')>=1,'집결 중 남은 병력으로 위험도 높은 문부터 증원');
 c=fresh(); damage('east',.5); T.recordGateHit(G.wallOf().gates.east,30); tick(.05);
 check(c.danger.east===58 && assigned('east')===2,'위험도 58 경계');
 c=fresh(); G.hornCall('north'); tick(2.95);
@@ -146,6 +146,6 @@ for (const [i,side] of ['east','south','west','north',null].entries()) {
 const labels=[];
 T.captureLabels((x,y,h,text,color)=>labels.push([h,text,color]));
 for (const [i,arrow] of ['↘동','↙남','↖서','↗북','▫광장'].entries()) {
-  check(labels.some(([h,t,color])=>h===48 && t===arrow && color===(['#ff8826','#8ceeff'][i] || '#ffe08a')),'머리 위 화살표 '+arrow);
+  check(labels.some(([h,t,color])=>h===48 && t===arrow && color===(['#c77dff','#8ceeff'][i] || '#ffe08a')),'머리 위 화살표 '+arrow);
 }
 print('v1.18 증원·차출 고정·뿔나팔·저장·서랍·알림·화살표 통과');
