@@ -111,6 +111,6 @@ check(/\(m\.decoy \? SU\(\)\.decoy\.speed : 1\)/.test(src), '행군 속도에 �
 w = field();
 const eastSlots = F.castle().slots.map((s, i) => s.side === 'east' ? i : -1).filter(i => i >= 0);
 G.defBuild(eastSlots[0], 'saw'); G.defBuild(eastSlots[1], 'oil');
-const gap = G.gapRead('east', 'goblin', 24);
+const gap = G.gapRead('east', 'goblin', 40);   // v2.34m 판독이 편성표를 따름: 동 ★1(24기)엔 깃발병 없음, ★2(40기)부터
 check(gap.hole === 'banner' && gap.pick === 'magic', '깃발병 구멍 → 마법 추천 ' + gap.text);
 print('v234h-kit-fixes 통과 · 단언 ' + n + '개');

@@ -3943,7 +3943,7 @@
   }
   function deployInvasion(w,c,sg){
     const order=sg?.invasion || c.queuedInvasion;
-    if(!order || w.sieges.some(other=>other.side===c.side && other!==sg))return;
+    if(!order || sg?.sanctumFallen || w.sieges.some(other=>other.side===c.side && other!==sg))return;
     const {coalition,revenge,overflow}=frontRules.triggers;
     const count=order.remaining ?? order.count;
     const batch=order.kind==='coalition'?Math.min(count,coalition.waveBatch):count;
@@ -4143,7 +4143,9 @@
   const FOE_NAME={shield:'방패병',archer:'사수',rush:'돌격병',breaker:'파쇄병',ram:'충차',ladder:'사다리',tunnel:'땅굴',catapult:'투석기',banner:'깃발병'};
   function gapRead(side,kind,count,w=S.world){
     const M=MU(),wall=wallOf(1,w),foes=[M.cls[kind] || 'breaker'];
-    for(const [k,min] of Object.entries(SU().minCount || {}))if(count>=min)foes.push(k==='sapper'?'tunnel':k);
+    const cell=count && mixCell(side,count);   // v2.34m 코덱스 2: 편성표가 있으면 그 칸의 특수병만
+    if(cell){for(const [k,v] of Object.entries(cell.specials))if(v)foes.push(k==='sapper'?'tunnel':k);}
+    else if(count && !D.SIEGE_MIX[side])for(const [k,min] of Object.entries(SU().minCount || {}))if(count>=min)foes.push(k==='sapper'?'tunnel':k);
     const towers=defsOf(wall).map((df,i)=>df && df.hp!==0 && castle().slots[i]?.side===side && !slotCollapsed(i) && M.rows[df.t]?df.t:null).filter(Boolean);
     const best=c=>Math.max(0,...towers.map(t=>M[M.rows[t]][c] ?? 1));
     const hole=foes.find(c=>best(c)<M.strong);
@@ -4156,13 +4158,14 @@
     for(const r of scoutReports(w)){
       const c=w.fieldHorde.camps.find(x=>x.id===r.camp);
       if(r.ratio<R.stage1At-.05){c.scoutSaid=0;c.drumSaid=0;continue;}
-      if(r.stage>(c.scoutSaid|0)){
+      const can=w===S.world && !w.instances?.size;   // v2.34m 코덱스 6: 실제로 알린 때만 기록(던전 안이면 돌아와서)
+      if(r.stage>(c.scoutSaid|0) && can){
         c.scoutSaid=r.stage;
-        if(w===S.world && !w.instances?.size)say('🔭 '+r.text,'gold');
+        say('🔭 '+r.text,'gold');
       }
-      if(r.canCall && !c.drumSaid){   // v2.34k 70% 북 해금 알림 한 번
+      if(r.canCall && !c.drumSaid && can){   // v2.34k 70% 북 해금 알림 한 번
         c.drumSaid=1;
-        if(w===S.world && !w.instances?.size)say(`🥁 ${NEST_DIRECTIONS[r.side]}문 ${Math.round(r.ratio*100)}% · 지휘소 북 울리면 보상 +${Math.round(R.earlyBonus*100)}%`,'gold');
+        say(`🥁 ${NEST_DIRECTIONS[r.side]}문 ${Math.round(r.ratio*100)}% · 지휘소 북 울리면 보상 +${Math.round(R.earlyBonus*100)}%`,'gold');
       }
     }
   }
@@ -4236,7 +4239,7 @@
         members:g.members.map(m=>g.id?[m.hp,m.x,m.y,m.id,...(m.shieldBroken?[true]:[])]:[m.hp,m.x,m.y])})};
     if(h.layoutVersion===200)record.invasionFront=w.invasionFront && {...w.invasionFront,at:w.t};
     if(h.layoutVersion===200)record.holds=h.camps.map(c=>({id:c.id,pop:c.pop,rebuildWait:Math.max(0,(c.rebuildUntil||0)-w.t),queued:c.queuedInvasion,wait:c.fallUntil==null?null:Math.max(0,c.fallUntil-w.t),
-      chest:c.chest,deployed:c.deployed,alarmed:c.alarmed,joinWait:Math.max(0,c.next-w.t),waveWait:Math.max(0,(c.waveAt||0)-w.t),contributors:c.contributors.slice()}));
+      chest:c.chest,deployed:c.deployed,alarmed:c.alarmed,scoutSaid:c.scoutSaid||undefined,drumSaid:c.drumSaid||undefined,joinWait:Math.max(0,c.next-w.t),waveWait:Math.max(0,(c.waveAt||0)-w.t),contributors:c.contributors.slice()}));
     if(!h.layoutVersion && w.basinRecord)record.parkedBasin=fieldRecord(w,null);
     return record;
   }
@@ -4269,7 +4272,7 @@
       c.pop=row.pop ?? (row.wait==null?D.STRONGHOLD_FRONT.tiers[c.tier].initial:0);
       c.rebuildUntil=w.t+(row.rebuildWait||0);c.queuedInvasion=row.queued || null;
       if(Number.isFinite(row.wait))c.clearAt=c.fallUntil=w.t+row.wait;
-      Object.assign(c,{chest:row.chest,deployed:row.deployed,alarmed:row.alarmed,engaged:row.alarmed,next:w.t+(row.joinWait||0),waveAt:w.t+(row.waveWait||0),contributors:row.contributors||[]});
+      Object.assign(c,{chest:row.chest,deployed:row.deployed,alarmed:row.alarmed,engaged:row.alarmed,scoutSaid:row.scoutSaid,drumSaid:row.drumSaid,next:w.t+(row.joinWait||0),waveAt:w.t+(row.waveWait||0),contributors:row.contributors||[]});
       if(c.groups.some(g=>g.members.some(m=>m.elite && m.dead)))for(const g of field.groups)if(g.strongholdId===c.id)for(const m of g.members){m.frenzy=true;m.roomSpeed=1.45*(m.baseSpeed||1);}
     }
     if(compatible && field.layoutVersion===200 && d.invasionFront)restoreInvasionClock(w,d.invasionFront);
@@ -10448,8 +10451,7 @@
     hurtMon(m, damage, { facility: true, noFlash });
   }
   const targetable = m => !m.dead && m.fleeLeft == null && !(floodBoss(m) && m.hp <= 1);
-  function boltTarget(live, slot, i) {
-    const range = D.DEFENSE.ballista.range;
+  function boltTarget(live, slot, i, range = D.DEFENSE.ballista.range) {   // v2.34m 모서리 고지 사거리 반영
     const heavy = live.filter(m => targetable(m) && (m.elite || m.d.bodySize === 'l') && dist(slot, m) <= range);
     return heavy.length ? heavy.reduce((a,b) => dist(a,slot) < dist(b,slot) ? a : b) : defenseTarget(live,slot.x,slot.y,range,i);
   }
@@ -10460,8 +10462,8 @@
     const len = Math.hypot(dx, dy);
     return len ? { dx: dx / len, dy: dy / len } : g;
   }
-  function fireBolt(slot, best, live, damage, defense, limit = D.DEFENSE.ballista.limit) {
-    const T = D.DEFENSE.ballista, { dx, dy } = boltLine(slot, best);
+  function fireBolt(slot, best, live, damage, defense, limit = D.DEFENSE.ballista.limit, reach = D.DEFENSE.ballista.range) {
+    const T = { ...D.DEFENSE.ballista, range: reach }, { dx, dy } = boltLine(slot, best);
     const hits = [];
     for (const m of live) {
       if (!targetable(m)) continue;
@@ -10569,10 +10571,10 @@
           life: T.fly, impactLife: T.impactLife || 0.32, dmg, splash, limit, top });
         return;
       }
-      const best = df.t === 'ballista' ? boltTarget(live,slots[i],i) : defenseTarget(live, x, y, ts.range, i, df.t==='archer');
+      const best = df.t === 'ballista' ? boltTarget(live,slots[i],i,ts.range) : defenseTarget(live, x, y, ts.range, i, df.t==='archer');
       if (!best) return;
       defense.defCd[i] = every;
-      if (df.t === 'ballista') { fireBolt(slots[i], best, live, dmg, defense, ts.limit); return; }
+      if (df.t === 'ballista') { fireBolt(slots[i], best, live, dmg, defense, ts.limit, ts.range); return; }
       if (df.t === 'archer') {
         if (ts.fire) igniteOil(best, 0);
         defense.shots.push({ fx: x, fy: y, m: best, t: 0, kind: 'arrow', fire: ts.fire, top });
@@ -10873,6 +10875,7 @@
       for (const front of world.sieges) {
         if(!front.mons.some(o=>!o.dead && (o.outerIntruder || o.intruder))) continue;
         front.sanctumFallen=true;
+        if(front.invasion?.remaining){front.invasion.remaining=0;if(front.invasion.wave2)front.invasion.wave2.cancelled=true;}   // v2.34m 코덱스 1: 함락되면 보류한 2파 취소
         if(front.mons.some(o=>!o.dead && o.intruder)) {
           let last;
           do {last=front.depotLootedPts;raidDepot(front);} while(front.depotLootedPts>last);
@@ -11037,8 +11040,9 @@
   // 침공 첫 무리에 특수병 섞기(새 그림 없음: 앞줄 병종에 표식 + 능력)
   // v2.34k 안티 TOP4: 공성 기믹 경보는 방면·종류별 최소 간격(같은 종류가 한꺼번에 여러 번 뜨지 않게)
   const KIT_GAP = { ladder: 20, choke: 20, dig: 15, catapult: 15, tunnel: 8, flank: 20 };
-  const kitAlertAt = new Map();
+  const kitAlerts = new WeakMap();   // v2.34m 코덱스 5: 세계마다 따로(새 게임·불러오기 때 이어지지 않게)
   function kitSay(kind, side, text) {
+    let kitAlertAt = kitAlerts.get(S.world); if (!kitAlertAt) kitAlerts.set(S.world, kitAlertAt = new Map());
     const k = kind + ':' + side, at = kitAlertAt.get(k);
     if (at != null && S.t >= at && S.t - at < KIT_GAP[kind]) return false;
     kitAlertAt.set(k, S.t); say(text, 'gold'); return true;
@@ -11252,7 +11256,7 @@
     let k = !mu && (m.special === 'ram' || m.kind === 'ramcrew') ? U.ram.rangedTaken : 1;   // v2.34g 출처가 있으면 충차 감쇄는 상성표 한 곳에서(중복 곱 금지)
     if (m.sapDig) k *= U.sapper.digTaken;
     if (shieldStripped(m)) return k;   // 불붙은 기름: 깃발 보호막 해제
-    if (m.special === 'banner' || bannersOf(m.siege).some(o => o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
+    if (m.special === 'banner' || bannersOf(m.siege).some(o => !o.dead && o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
     return k;
   }
   // v2.34j 성능 5: 전선별 살아 있는 깃발병 목록(틱마다 한 번)
@@ -11263,7 +11267,7 @@
     if (!inUpd || !c || c.t !== updTick) { c = { t: inUpd ? updTick : -1, list: sg.mons.filter(o => o.special === 'banner' && !o.dead) }; bannerCache.set(sg, c); }
     return c.list;
   }
-  const bannerHaste = m => bannersOf(m.siege).some(o => dist(o, m) <= SU().banner.hasteR) ? 1 - SU().banner.haste : 1;
+  const bannerHaste = m => bannersOf(m.siege).some(o => !o.dead && dist(o, m) <= SU().banner.hasteR) ? 1 - SU().banner.haste : 1;
   function specialStep(m, sg, dt, world, fs) {   // true면 이번 틱은 특수 행동으로 끝
     const w = wallOf();
     if (m.fallUntil > S.t) { m.state = 'siegeWait'; return true; }
@@ -11348,14 +11352,16 @@
       }
     }
     // 개체는 분대 작전을 따른다(판단 없음)
-    if (q.plan === 'WEAK_FLANK' && m.flankSide !== q.target) {
-      const from = castle().gates[m.flankSide || sg.side], to = castle().gates[q.target], t = castle().town;
+    // v2.34m 코덱스 4: 우회를 마친 분대(작전이 바뀐 뒤)에 늦게 붙은 병사도 분대가 있는 문으로 간다
+    if (q.plan === 'WEAK_FLANK' ? m.flankSide !== q.target : q.flanks > 0 && q.side !== (m.flankSide || sg.side)) {
+      const dest = q.plan === 'WEAK_FLANK' ? q.target : q.side;
+      const from = castle().gates[m.flankSide || sg.side], to = castle().gates[dest], t = castle().town;
       const cx = (from.dx || to.dx) > 0 ? t.x1 + 6 : t.x0 - 6, cy = (from.dy || to.dy) > 0 ? t.y1 + 6 : t.y0 - 6;
-      m.flankSide = q.target; m.wallSeg = null; m.structure = null; m.structureCd = null; m.target = null;
+      m.flankSide = dest; m.wallSeg = null; m.structure = null; m.structureCd = null; m.target = null;
       // 분대마다 한 번만 길을 찾는다(성 밖 둘레, 성안 통과 금지). 못 찾으면 모서리 바깥 직선 길.
-      if (!q.path || q.pathTo !== q.target) {
+      if (!q.path || q.pathTo !== dest) {
         const end = [to.x + to.dx * 4, to.y + to.dy * 4], fp = findPath(m.x, m.y, ...end, true);
-        q.pathTo = q.target;
+        q.pathTo = dest;
         q.path = fp.length && Math.hypot(fp.at(-1)[0] - end[0], fp.at(-1)[1] - end[1]) < 2 && !fp.some(([x, y]) => inTown(x, y)) ? [...fp.filter((_, i) => i % 3 === 2), end]
           : [[from.x + from.dx * 6, from.y + from.dy * 6], [cx, cy], end];
       }
@@ -16374,7 +16380,7 @@
         const [x, y] = toScreen(g.x, g.y), hp = state.hp / gateMax(w, side);
         cx.lineWidth = 3;
         cx.strokeStyle = '#604638'; cx.beginPath(); cx.arc(x, y - 48, 9, 0, Math.PI * 2); cx.stroke();
-        cx.strokeStyle = hp < FRONT.alarm ? '#ff8049' : '#ffe08a';
+        cx.strokeStyle = hp < FRONT.alarm ? '#c77dff' : '#ffe08a';   // v2.34m 적 경보에 진한 주황 금지
         cx.beginPath(); cx.arc(x, y - 48, 9, -Math.PI / 2, -Math.PI / 2 + hp * Math.PI * 2); cx.stroke();
       }
       if (!(state.alarm > 0)) continue;
@@ -16382,7 +16388,7 @@
       const dx = x - VW / 2, dy = y - VH / 2;
       const edge = Math.abs(dx / VW) >= Math.abs(dy / VH);
       const span = (12 + Math.sin(state.alarm * 12) * 5) * state.alarm;
-      cx.fillStyle = `rgba(255,135,51,${0.20 * state.alarm / 2.4})`;
+      cx.fillStyle = `rgba(199,125,255,${0.20 * state.alarm / 2.4})`;
       if (edge) cx.fillRect(dx > 0 ? VW - span : 0, 0, span, VH);
       else cx.fillRect(0, dy > 0 ? VH - span : 0, VW, span);
     }
@@ -32205,11 +32211,11 @@
 
       if(event.kind==='postShot'){ring(event.x,event.y,'#ffd266',.7,.2);continue;}
       if(event.kind==='sanctumBell'){SFX.frontBell?.();ring(event.x,event.y,'#ffd266',7,.8);ring(event.x,event.y,'#73edce',9,1.2);continue;}
-      if (event.kind==='sanctumFall') say('🔥 붉은샘 성역 함락!','bad');
+      if (event.kind==='sanctumFall') say('🔥 붉은샘 성역 함락!','gold');
       if (event.kind==='townHit') {
         if(event.key==='well') {SFX.wellStun();floatText(event.x,event.y,'펌프 정지','#e6b85c');}
         else if(event.key==='depot') {SFX.depotRaid(); if(S.interior?.id==='depot'){shake=Math.max(shake,2);say('⚠ 물약 창고가 공격받고 있습니다!','gold');}}
-        if(event.destroyed) say(TOWN_STRUCTURES[event.key][0]+' 파괴 · 수리 필요',S.interior?'gold':'bad');
+        if(event.destroyed) say(TOWN_STRUCTURES[event.key][0]+' 파괴 · 수리 필요','gold');   // v2.34m 적 피해 알림은 금색
       }
       if (event.kind==='impact') SFX.bossSlam();
       if (event.kind==='roar') SFX.bossBoarRoar();
