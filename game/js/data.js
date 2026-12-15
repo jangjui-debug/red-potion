@@ -3117,7 +3117,7 @@ DATA.MAGE={
   mana:{base:110,level:14,combat:4.5,rest:10},
   resonance:{hurtDur:3.5,hurtAspd:1.25,hurtNextMult:1.35,drinkDur:4,drinkHealPct:.35,drinkDmg:1.20,drinkMove:1.25},
   summon:{
-    soloCap:4, partyCap:2, worldCap:6, partyConsolidate:.22, consolidateMax:1.65, minKeepSolo:2, minKeepParty:1,
+    soloCap:4, partyCap:3 /* v2.35c 2→3: 파티원일 때 몫 11~14% → 17~23%(법사 수준) */, worldCap:6, partyConsolidate:.22, consolidateMax:1.65, minKeepSolo:2, minKeepParty:1,
     life:28, giantLife:18, leash:8.5, returnDist:10.5, spawnRadius:1.15, orbitRadius:1.3, spacing:.55,
     bossPierce:5, bossAoeCap:.40, giantBossAoeCap:.30,
     deathBurst:{r:1.5,giantR:2.0,damage:.55,giantDamage:.90,cap:5,slow:.75,slowTime:1.2},

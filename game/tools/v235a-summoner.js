@@ -37,6 +37,7 @@ ok(mine.length===4 && mine.filter(b=>b.kind==='giant').length===1,'무덤 군단
 // 6 무기: 군단 묘비록 +1기
 p.gear.weapon.kind='legionCodex';
 ok(H.boneCap(p,w)===5,'군단 묘비록 상한 5');
+ok(D.MAGE.summon?.partyCap===3 || DATA.MAGE.partyCap===3 || /partyCap:3/.test(readFile(root+'/js/data.js')),'파티 상한 3(v2.35c)');
 p.gear.weapon.kind='oathGrimoire';
 // 7 실제로 싸운다: 30초 돌려 해골 피해가 들어가고 죽은 해골은 사라진다
 h.bones=[];for(let i=0;i<3;i++)H.boneSpawn(p,w,'mix',{});
