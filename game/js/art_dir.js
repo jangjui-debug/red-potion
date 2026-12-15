@@ -512,6 +512,10 @@ window.DIR8 = (() => {
     brineCrab: ['orcShield','#d8d2bc',.8,'#73edce'], saltHarpooner: ['skelarcher','#c9c2a8',.78,'#73edce'],
     brineHound: ['wilddog','#e2dccb',.8,'#5d7f86'], crystalCaller: ['wraithCaster','#e8e6dc',.78,'#73edce'],
     wreckBrute: ['ogre','#9a948a',.86,'#e8e2d0'], saltKingCrab: ['graveGiant','#ece6d4',.86,'#73edce'],
+    // v2.35f 별빛 거석원(그림 전 임시): 황동·청회색 거석 + 청록·보라·황금 성좌빛
+    bronzeSentinel: ['orcShield','#9c8a58',.82,'#73edce'], prismCaster: ['skelarcher','#7f86a8',.78,'#c77dff'],
+    ruinPanther: ['wilddog','#748294',.82,'#c8f0e8'], lodestoneOrb: ['bomber','#5c6684',.82,'#73edce'],
+    monolithGolem: ['ogre','#6e788c',.86,'#ffd166'], starColossus: ['graveGiant','#5d6780',.86,'#c77dff'],
   };
   for (const [id,[base]] of Object.entries(steppeColors)) UNITS[id] = UNITS[base];
   // v2.16 사막 종 전용 시트(코덱스 그림). 적힌 동작만 자기 시트를 쓰고, 나머지 동작은 물들인 바탕 종을 쓴다.

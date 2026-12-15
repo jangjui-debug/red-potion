@@ -2846,6 +2846,7 @@ body:has(#shop:not(.hidden)) #vpad, body:has(#shop:not(.hidden)) #vbtns, body:ha
 #world-card[data-region="lost"]::before { background-image: url(../art/room/rg_lost.png); }
 /* v2.35e 코덱스 검토 11: 소금벌 카드 그림 전용판(rg_saltflat.png)을 그리기 전까지 사막 그림을 하얗게 바래서 쓴다(그릴_그림_목록.md) */
 #world-card[data-region="saltflat"]::before { background-image: url(../art/room/rg_desert.png); filter: saturate(.2) brightness(1.3); }
+#world-card[data-region="monolith"]::before { background-image: url(../art/room/rg_plateau.png); filter: saturate(.45) hue-rotate(190deg); }   /* v2.35f 거석원 임시(rg_monolith.png 그리기 전) */
 
 #dungeon-card.boss { top: 20%; left: auto; right: 4%; transform: none; width: min(24vw, 200px); aspect-ratio: 1; }
 #dungeon-card.boss b { display: none; }
