@@ -3317,7 +3317,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      defensePostPick,JSON.stringify(G.S.p.guild?.posts||[]),(G.S.p.guild?.parties||[]).map(pt=>pt.mission?.target||'').join(),(G.S.p.guild?.roster||[]).map(a=>a.hp>0?1:0).join(''),G.aftermathOf?.(world)?.step,Math.ceil(Math.max(0,((G.aftermathOf?.(world)?.until)||0)-world.t)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
+      defensePostPick,JSON.stringify(G.S.p.guild?.posts||[]),(G.S.p.guild?.parties||[]).map(pt=>[pt.mission?.type,pt.mission?.target,pt.ids.join('.')].join(':')).join(),(G.S.p.guild?.roster||[]).map(a=>[a.id,a.hp>0?1:0,a.lv,a.respawn?1:0].join(':')).join(),['east','south','west','north'].map(s=>G.scoutGuards?.(s)).join(),   // v2.34s 편성·레벨·회복도(코덱스 14-10)G.aftermathOf?.(world)?.step,Math.ceil(Math.max(0,((G.aftermathOf?.(world)?.until)||0)-world.t)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
@@ -3504,17 +3504,19 @@ window.UI = (() => {
       if (defensePostPick!=null && seats.includes(defensePostPick)) {
         const cur=g.posts[defensePostPick];
         const rows=g.roster.filter(a=>G.guildClasses[a.cls].wall && a.id!==cur).map(a=>{
-          const why=G.guildPostReason(defensePostPick,a.id);
-          return `<button type="button" class="def-post-pick" data-def-act="postPut" data-id="${a.id}" ${why?'disabled':''}>${esc(a.name)} · ${G.guildClasses[a.cls].name} Lv${a.lv||1}${why?` <small>${esc(why)}</small>`:` <small>보수 ${G.guildPay([a])}G</small>`}</button>`;}).join('');
+          const why=G.guildPostReason(defensePostPick,a.id),at=g.posts.indexOf(a.id),from=at>=0?D.WALL_POSTS[at]?.side:null;
+          // v2.34s 다른 자리 근무자는 '옮기기'로 표시(보수 없음 — 코덱스 14-8)
+          const tag=why?esc(why):from!=null?`${from===side?'이 문':DEF_GATE_NAMES[from]} 근무 중 · 옮기기 0G`:`보수 ${G.guildPay([a])}G`;
+          return `<button type="button" class="def-post-pick" data-def-act="postPut" data-id="${a.id}" ${why?'disabled':''}>${esc(a.name)} · ${G.guildClasses[a.cls].name} Lv${a.lv||1} <small>${tag}</small></button>`;}).join('');
         pick=`<div class="def-post-list">${rows || '<p class="def-scout-sub">원거리 길드원이 없어요 — 길드에서 궁수·석궁·법사를 모집하세요</p>'}
           ${cur!=null?`<button type="button" class="def-post-pick" data-def-act="postPut" data-id="">↩ ${nameOf(cur)} 내리기</button>`:''}</div>`;
       }
       const party=g.parties.findIndex(pt=>pt.mission?.type==='gate' && pt.mission.target===side);
       const idle=g.parties.map((pt,i)=>({pt,i})).filter(({pt})=>!pt.mission && pt.ids.length);
       const gateLine=party>=0?`⚔ 파티 ${party+1} 문 수비 중 · ${g.parties[party].ids.length}명`:idle.length?'':'문 수비 파티 없음 · 길드에서 파티를 꾸리면 여기서 보낼 수 있어요';
-      const guards=(G.postMembers?.(side)||[]).length+(G.guildGateMembers?.(side)||[]).length;
+      const guards=G.scoutGuards?.(side) ?? 0, watch=G.scoutWatch?.(side);   // v2.34s 정찰 판정과 같은 셈(살아 있는 사람 + 기동대 — 코덱스 14-9)
       return `<section class="defense-card defense-post-card">
-        <div class="def-card-head"><span class="def-card-title">🛡 초소 · 길드원 배치</span><span class="def-slot-pill">수비 ${guards}명${guards<D.DEFENSE.scout3.guards?` · ${D.DEFENSE.scout3.guards}명이면 정찰 3단`:''}</span></div>
+        <div class="def-card-head"><span class="def-card-title">🛡 초소 · 길드원 배치</span><span class="def-slot-pill">수비 ${guards}명${guards<D.DEFENSE.scout3.guards?` · 망루+${D.DEFENSE.scout3.guards}명이면 정찰 3단`:!watch?' · 망루가 있어야 정찰 3단':''}</span></div>
         <div class="def-btn-grid-2">${seats.map(seatBtn).join('')}</div>
         ${pick}
         ${gateLine?`<p class="def-scout-sub">${gateLine}</p>`:''}
@@ -3739,7 +3741,7 @@ window.UI = (() => {
         const i=+btn.dataset.seat;defensePostPick=defensePostPick===i?null:i;
         renderDefenseSheet(p,true); return;
       }
-      if (act==='postPut' && defensePostPick!=null) {
+      if (act==='postPut' && defensePostPick!=null && D.WALL_POSTS[defensePostPick]?.side===defenseSide) {   // v2.34s 지금 보는 문의 자리만
         const id=btn.dataset.id===''?null:+btn.dataset.id, ok=G.guildPost(defensePostPick,id);
         defenseNote=ok?(id==null?'↩ 성벽 자리에서 내렸습니다.':'🏹 성벽 자리에 배치했습니다.'):(id!=null && G.guildPostReason(defensePostPick,id) || '배치할 수 없어요');
         if (ok) defensePostPick=null;

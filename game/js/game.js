@@ -2240,7 +2240,7 @@
       ...(p.settledCartBroken && {settledCartBroken:p.settledCartBroken}),
       ...(p.cartOverflow ? {cartOverflow:p.cartOverflow} : {}),
       ...(p.archerLoadout && {archerLoadout:p.archerLoadout}),
-      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
+      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, ...(p.wallDebt && Number.isFinite(p.debtMark) && {debtMark:p.debtMark}), dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
     const inst=instOf(p);
     if(inst){
       const c=inst.horde.cave, entry=inst.entryPos.get(p.id);
@@ -2498,7 +2498,7 @@
     if(d.knightLoadout) p.knightLoadout=d.knightLoadout;
     if (d.mats) p.mats = { weapon: d.mats.weapon | 0, armor: d.mats.armor | 0 };
     if (d.enhStats) p.enhStats = d.enhStats;
-    p.wallDebt = d.wallDebt | 0;
+    p.wallDebt = d.wallDebt | 0; if (p.wallDebt && Number.isFinite(d.debtMark)) p.debtMark = d.debtMark;   // v2.34s 기준 저장
     Object.assign(potionStock(p),{ red: d.depot?.red | 0, orange: d.depot?.orange | 0 });
     if (p.cls==='peddler' && d.haul) {
       p.haul=d.haul;
@@ -2636,6 +2636,7 @@
     }
     if(d.walls && d.defenseAt!=null){   // v2.34q 후유증 시각도 새 세계 시각 기준으로(끝난 건 버림 — 코덱스 13-1)
       const wall=S.world.walls[1],a=wall?.after;
+      d.afterLeft=a?Math.max(0,a.until-d.defenseAt):0;   // v2.34s 우물 오프라인 계산용(성벽 객체는 아래에서 바뀐다 — 코덱스 14-5)
       if(a)wall.after=a.until>d.defenseAt?{...a,until:a.until-d.defenseAt+S.world.t,at:a.at-d.defenseAt+S.world.t}:null;
     }
     if(d.lastStand){
@@ -3220,6 +3221,7 @@
       const n=Math.min(count,from.gold);
       if (!n) return '옮길 골드가 없다';
       from.gold-=n; to.gold+=n;
+      if (actor.wallDebt > 0 && actor.debtMark != null) actor.debtMark += taking ? n : -n;   // v2.34s 금고 출납은 수입이 아니다(코덱스 14-4)
       if (shared) logDepot(world,actor.name || actor.id,'donate','골드',n);
       return true;
     }
@@ -3989,7 +3991,7 @@
   function finishInvasion(w,sg,how){
     if(how==='clear' || how==='skip')return;
     if(how==='win' && w.lastStand?.active && w.lastStand.sides.includes(sg.side)){
-      (w.lastStand.cleared ||= []).push({side:sg.side,invaded:true,stats:defenseStats(sg)});
+      (w.lastStand.cleared ||= []).push({side:sg.side,invaded:true,stats:defenseStats(sg),invasion:sg.invasion});
     }else recordDefenseSummary(w,sg,how);
     settleCoalition(w,sg);
   }
@@ -4106,8 +4108,10 @@
   }
   // ── v2.34d 디펜스 D-1: 정찰 보고 · 북 울려 바로 부르기 ─────────────────────────────
   const SCOUT_RACE={east:'고블린',west:'오크',north:'해골',south:'야수'};
+  function scoutGuards(side){return guildGateMembers(side).filter(a=>a.hp>0).length+postMembers(side).length+mobileAt(side).length;}   // v2.34s 초소 카드와 같은 셈(코덱스 14-9)
+  function scoutWatch(side,w=S.world){return watchWarning(w,side)>0;}
   function scoutLevel(w,side){
-    const post=watchWarning(w,side)>0,guards=guildGateMembers(side).filter(a=>a.hp>0).length+postMembers(side).length+mobileAt(side).length;   // v2.34o 성벽 자리 길드원도 수비 인원
+    const post=watchWarning(w,side)>0,guards=scoutGuards(side);   // v2.34o 성벽 자리 길드원도 수비 인원
     return post && guards>=D.DEFENSE.scout3.guards?3:post && guards?2:post || guards?1:0;   // v2.34l 3단
   }
   function scoutCamp(w,side){
@@ -4242,7 +4246,7 @@
         wait:g.respawnAt==null?null:Math.max(0,g.respawnAt-w.t),state:g.state,
         members:g.members.map(m=>g.id?[m.hp,m.x,m.y,m.id,...(m.shieldBroken?[true]:[])]:[m.hp,m.x,m.y])})};
     if(h.layoutVersion===200)record.invasionFront=w.invasionFront && {...w.invasionFront,at:w.t};
-    if(h.layoutVersion===200)record.holds=h.camps.map(c=>({id:c.id,pop:c.pop,rebuildWait:Math.max(0,(c.rebuildUntil||0)-w.t),queued:c.queuedInvasion,wait:c.fallUntil==null?null:Math.max(0,c.fallUntil-w.t),
+    if(h.layoutVersion===200)record.holds=h.camps.map(c=>({id:c.id,pop:c.pop,rebuildWait:Math.max(0,(c.rebuildUntil||0)-w.t),queued:c.queuedInvasion,wait:c.fallUntil==null?null:Math.max(0,c.fallUntil-w.t),...(c.fallUntil!=null && Number.isFinite(c.fellAt) && {fellAgo:Math.max(0,w.t-c.fellAt)}),
       chest:c.chest,deployed:c.deployed,alarmed:c.alarmed,scoutSaid:c.scoutSaid||undefined,drumSaid:c.drumSaid||undefined,joinWait:Math.max(0,c.next-w.t),waveWait:Math.max(0,(c.waveAt||0)-w.t),contributors:c.contributors.slice()}));
     if(!h.layoutVersion && w.basinRecord)record.parkedBasin=fieldRecord(w,null);
     return record;
@@ -4276,6 +4280,7 @@
       c.pop=row.pop ?? (row.wait==null?D.STRONGHOLD_FRONT.tiers[c.tier].initial:0);
       c.rebuildUntil=w.t+(row.rebuildWait||0);c.queuedInvasion=row.queued || null;
       if(Number.isFinite(row.wait))c.clearAt=c.fallUntil=w.t+row.wait;
+      if(Number.isFinite(row.fellAgo))c.fellAt=w.t-row.fellAgo;   // v2.34s 토벌 시각도 저장(후유증 수습 판정 — 코덱스 14-6)
       Object.assign(c,{chest:row.chest,deployed:row.deployed,alarmed:row.alarmed,engaged:row.alarmed,scoutSaid:row.scoutSaid,drumSaid:row.drumSaid,next:w.t+(row.joinWait||0),waveAt:w.t+(row.waveWait||0),contributors:row.contributors||[]});
       if(c.groups.some(g=>g.members.some(m=>m.elite && m.dead)))for(const g of field.groups)if(g.strongholdId===c.id)for(const m of g.members){m.frenzy=true;m.roomSpeed=1.45*(m.baseSpeed||1);}
     }
@@ -9662,7 +9667,7 @@
     const pay = Math.min(actor.gold, cost);
     if (!debt && !pay) return false;
     actor.gold -= pay;
-    if (debt) actor.wallDebt = (actor.wallDebt || 0) + cost - pay;
+    if (debt) { actor.wallDebt = (actor.wallDebt || 0) + cost - pay; actor.debtMark = actor.gold; }
     g.hp = Math.min(target, g.hp + (debt ? cost : pay) * 12);
     return true;
   }
@@ -9674,7 +9679,7 @@
     if (mode === 'debt') {
       const target = Math.ceil(mx * W.debtTo); if (w.hp >= target) return false;
       const cost = Math.ceil((target - w.hp) / per), pay = Math.min(p.gold, cost);
-      p.gold -= pay; p.wallDebt = (p.wallDebt || 0) + (cost - pay); w.hp = target;
+      p.gold -= pay; p.wallDebt = (p.wallDebt || 0) + (cost - pay); p.debtMark = p.gold; w.hp = target;
       say(`🧱 외상으로 성벽을 ${Math.round(W.debtTo * 100)}%까지 고쳤다. (빚 ${p.wallDebt}골드 — 앞으로 버는 골드에서 갚음)`, 'gold');
     } else {
       const cost = Math.ceil(miss / per), pay = Math.min(p.gold, cost);
@@ -10880,9 +10885,10 @@
     }
   }
   function fallSanctum(world,aim){
+      const fall={};defenseEvent(world,fall);
       for (const front of world.sieges) {
         if(!front.mons.some(o=>!o.dead && (o.outerIntruder || o.intruder))) continue;
-        front.sanctumFallen=true;
+        front.sanctumFallen=true;front.eventId=fall.eventId;
         if(front.invasion?.remaining){front.invasion.remaining=0;if(front.invasion.wave2)front.invasion.wave2.cancelled=true;}   // v2.34m 코덱스 1: 함락되면 보류한 2파 취소
         if(front.mons.some(o=>!o.dead && o.intruder)) {
           let last;
@@ -10892,7 +10898,7 @@
       }
       if(world.lastStand?.active){
         Object.assign(world.lastStand,{active:false,outcome:'lose'});
-        for(const front of world.lastStand.cleared || [])recordDefenseSummary(world,front,'lose');
+        for(const front of world.lastStand.cleared || []){front.eventId=fall.eventId;recordDefenseSummary(world,front,'lose');}
       }
       world.events.push({kind:'sanctumFall',x:aim.x,y:aim.y});
   }
@@ -14534,14 +14540,16 @@
     }
     if (!wave.rewarded && (sg.guideWave!=null ? wave.captain || wave.killed>=Math.ceil(wave.total*.8) : wave.captain && !wave.innerBreached && !wave.heroDied)) {
       wave.rewarded = true;
-      if(defenseFront(sg,S.world))defenseStats(sg).chest=true;
+      const front=defenseFront(sg,S.world);
+      if(front)defenseStats(sg).chest=true;
       if (wave.act != null) {
         const gate = gateState(sg.side);
         gate.flags.push(wave.breached || !gate.hp ? 'torn' : 'whole');
         if (gate.flags.length > 5) gate.flags.shift();
       }
       const g = wave.outerBreached ? innerArch(sg.side) : castle().gates[sg.side];
-      addSiegeChest(g.x - g.dx * 2, g.y - g.dy * 2, true, wave.threat,sg.side);
+      const chest=addSiegeChest(g.x - g.dx * 2, g.y - g.dy * 2, true, wave.threat,sg.side);
+      if(front)defenseStats(sg).chestId=chest.id;
       say(`🧰 ${D.NESTS[wave.key].name} 범람 저지 · 성문 안에 보상 상자`, 'gold'); saveGame();
     }
     if (!wave.released && wave.sent === wave.total) {
@@ -14623,13 +14631,15 @@
     }
   }
   function addSiegeChest(x, y, large, threat = 0, side, random=Math.random) {
-    const tier = FRONT.threat[threat], [min, max] = tier.scrolls;
-    (wallOf().chests ||= []).push({ x, y, side, gold: large ? tier.gold : 35,
+    const tier = FRONT.threat[threat], [min, max] = tier.scrolls, wall = wallOf();
+    wall.chestSeq = (wall.chestSeq | 0) + 1;   // v2.34s 상자 번호: 보너스를 이번 전투 상자에 정확히(코덱스 14-7)
+    (wall.chests ||= []).push({ x, y, side, id: wall.chestSeq, gold: large ? tier.gold : 35,
       ...(side==='south' && threat>=1 && S.world.localActor.regions.swamp.bossFirst && {mireAmber:threat}),
       ...(side==='north' && threat>=1 && S.p.regions.taiga.bossFirst && {frostResin:threat}),
       ...(side==='west' && threat>=1 && S.p.regions.waste.bossFirst && {blackIron:threat}),
       ...(large && basinDefense(S.world) && {fortStone:Math.min(PLUS.fortStone.chestMax, PLUS.fortStone.chestBase + Math.max(0, threat | 0))}),
       scrolls: large ? min + Math.floor(random() * (max - min + 1)) : 0 });
+    return wall.chests.at(-1);
   }
   function claimSiegeChests(p) {
     if (curMapRegion !== 1 || S.hard || S.raid || S.boss) return;
@@ -17069,12 +17079,12 @@
     }
     cx.restore();
   }
-  function drawSiegeProps() {   // v2.34p 특수병 소품은 병사 그림 위에(필드에선 병사가 drawSiegeKit 뒤에 그려져 가려졌다)
-    if (!defenseField() || !S.sieges.length) return;
+  function drawSiegeProps(skip = null, only = null) {   // v2.34p 특수병 소품은 병사 그림 위에(필드에선 병사가 drawSiegeKit 뒤에 그려져 가려졌다)
+    if (!defenseField() || !S.sieges.length) return;   // v2.34s 타격 정지로 앞에 그려지는 병사의 소품은 그 병사 뒤에(코덱스 14-15)
     const C = D.SIEGE_UNITS.colors, U = D.SIEGE_UNITS;
     cx.save();
     for (const sg of S.sieges) for (const m of sg.mons) {
-      if (m.dead || !m.special && !m.sapDig) continue;
+      if (m.dead || !m.special && !m.sapDig || skip?.has(m) || only && !only.has(m)) continue;
       const [x, y] = toScreen(m.x, m.y);
       if (m.sapDig) { PX.draw(cx, 'siege/mound', x - 8, y + 9); continue; }   // 굴착 흙더미(파는 병사 앞)
       if (m.special === 'banner') {
@@ -17082,8 +17092,9 @@
         cx.fillStyle = C.banner; cx.fillRect(x + 6, y - 30, 2, 24);
         cx.fillStyle = C.flag; cx.beginPath(); cx.moveTo(x + 8, y - 30); cx.lineTo(x + 18, y - 26); cx.lineTo(x + 8, y - 22); cx.fill();
       } else if (m.special === 'ram') {
-        if (PX.draw(cx, 'siege/ram', x, y + 6, 1, (m.x - castle().gates[m.flankSide || sg.side].x) > 0 ? -1 : 1)) continue;
-        cx.fillStyle = C.ram; cx.fillRect(x - 12, y - 14, 24, 5); cx.fillStyle = '#5a4428'; cx.fillRect(x - 12, y - 14, 3, 5);
+        const rg = castle().gates[m.flankSide || sg.side], rf = (rg.x - rg.y) - (m.x - m.y) >= 0 ? 1 : -1;   // v2.34s 화면 좌우로 판정(남·북문 — 코덱스 14-14)
+        if (PX.draw(cx, 'siege/ram', x, y + 6, 1, rf)) continue;
+        cx.fillStyle = C.ram; cx.fillRect(x - 12, y - 14, 24, 5); cx.fillStyle = '#5a4428'; cx.fillRect(rf > 0 ? x + 9 : x - 12, y - 14, 3, 5);
       } else if (m.special === 'ladder') {
         if (PX.draw(cx, 'siege/ladder', x + 12, y + 2)) continue;
         cx.strokeStyle = C.ladder; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(x - 7, y - 4); cx.lineTo(x - 2, y - 26); cx.moveTo(x - 3, y - 2); cx.lineTo(x + 2, y - 24); cx.stroke();
@@ -17732,13 +17743,13 @@
     w.last=now;
     const stun=d.wellStunLeft || 0;
     w.stunUntil=S.t+stun;
+    const wall=S.world.walls?.[1];   // 후유증도 오프라인 동안 흐른 것으로(restoreGame이 이미 새 세계 시각으로 옮겨 둠)
+    if(wall?.after){wall.after.until-=elapsed;if(wall.after.until<=S.world.t)wall.after=null;}
     if (elapsed<5 || activeHome() && !S.homeland.done) return false;
     const secs=wellBlocked() || stun>0 ? 0 : Math.min(elapsed,(D.WELL.levels[w.lv].offlineHrs+(w.frostCoil?2:0))*3600);
     const dpt=depotOf(), {red,orange}=dpt;
-    const A=d.walls?.[1]?.after, rem=A && d.defenseAt!=null ? Math.max(0,A.until-d.defenseAt) : 0;
-    produceWell(secs, {secs:Math.min(secs,rem), k:rem?D.DEFENSE.aftermath[A.step].well:1});
-    const wall=S.world.walls?.[1];   // 후유증도 오프라인 동안 흐른 것으로(restoreGame이 이미 새 세계 시각으로 옮겨 둠)
-    if(wall?.after){wall.after.until-=elapsed;if(wall.after.until<=S.world.t)wall.after=null;}
+    const A=d.walls?.[1]?.after, rem=d.afterLeft || 0;
+    produceWell(secs, {secs:Math.min(secs,rem), k:rem && A?D.DEFENSE.aftermath[A.step].well:1});
     drainWell(secs, Math.max(red,D.DEPOT.publicFloor));
     w.lastOffline={red:dpt.red-red,orange:dpt.orange-orange,secs};
     return true;
@@ -31285,8 +31296,10 @@
     cx.setLineDash([]);
     for(const e of h.spellFx || []){
       if(e.until<=w.t) continue;
-      {const q=e.points?.[0] || e,[qx,qy]=toScreen(q.x,q.y),R=(e.r||3)*46+(e.points?e.points.length*60:0);   // v2.34q 화면 밖은 안 그림
-        if(qx+R<0 || qx-R>VW || qy+R<-40 || qy-R>VH+40) continue;}
+      {let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;   // v2.34q 화면 밖은 안 그림(v2.34s 연쇄는 모든 지점의 경계로 — 코덱스 14-13)
+        for(const q of e.points || [e]){const [qx,qy]=toScreen(q.x,q.y);x0=Math.min(x0,qx);x1=Math.max(x1,qx);y0=Math.min(y0,qy);y1=Math.max(y1,qy);}
+        const R=e.points?40:(e.r||3)*46;
+        if(x1+R<0 || x0-R>VW || y1+R<-40 || y0-R>VH+40) continue;}
       // v2.34n 주문 효과 강화: 굵은 빛 테두리 + 흰 심지 + 터지는 원 안쪽 채움, 끝으로 갈수록 옅어짐
       const life=(w.t-e.at)/(e.until-e.at),fade=1-life*life;
       if(e.points){
@@ -33930,11 +33943,13 @@
     }
 
     if (shade) cx.restore();
-    drawSiegeProps();   // v2.34p
+    const frontSet = focus && frontActors.length ? new Set(frontActors.map(it => it.e)) : null;
+    drawSiegeProps(frontSet);   // v2.34p
     if (focus) {
       for (const it of frontActors) if (it.e !== focus) drawActor(it);
       const target = frontActors.find(it => it.e === focus);
       if (target) drawActor(target);
+      if (frontSet) drawSiegeProps(null, frontSet);
       drawHeroLayer();
     }
     if (D.BURST.on && S.hero.heat >= D.BURST.need) drawHeroSteam(p);
@@ -34708,9 +34723,14 @@
     }
     if(world.t>=world.lastStand.endAt)winLastStand(world);
   }
+  function defenseEvent(world,holder){   // v2.34s 결사항전·성역 함락 같은 사건 번호(전선 여럿이어도 정산 한 번 — 코덱스 14-1·2)
+    if(holder.eventId==null){const wall=wallOf(1,world);wall.eventSeq=(wall.eventSeq|0)+1;holder.eventId='ev'+wall.eventSeq;}
+    return holder.eventId;
+  }
   function winLastStand(world){
     const stand=world.lastStand;
     if(!stand?.active)return;
+    const ev=defenseEvent(world,stand);
     Object.assign(stand,{active:false,outcome:'win',timed:world.t>=stand.endAt});
     const wall=wallOf(1,world),door=wellDoor();
     const fronts=world.sieges.filter(s=>stand.sides.includes(s.side) && defenseFront(s,world));
@@ -34734,8 +34754,8 @@
     }
     addSiegeChest(door.x,door.y,true,threat,stand.sides[0],()=>world.rng());
     world.events.push({...townBlockCenter('well'),kind:'sanctumBell'});
-    for(const front of stand.cleared || [])recordDefenseSummary(world,front,'lastStandWin');
-    for(const sg of fronts)endSiege('lastStandWin',sg,false);
+    for(const front of stand.cleared || []){front.eventId=ev;recordDefenseSummary(world,front,'lastStandWin');}
+    for(const sg of fronts){sg.eventId=ev;endSiege('lastStandWin',sg,false);}
   }
   function aftermathOf(world=S.world){   // v2.34n 진행 중인 후유증(없으면 null)
     const a=wallOf(1,world)?.after;
@@ -34765,14 +34785,22 @@
     const name=NEST_DIRECTIONS[sg.side]+'문', breached=!!(sg.invaded || sg.sanctumFallen || !gate.hp || wall.wallBreach===sg.side);
     let text,color;
     // v2.34l 철벽 연승(wall.streak, 성벽과 같이 저장)
-    const SK=D.DEFENSE.streak,pct=gate.hp/gateMax(wall,sg.side),inv=sg.invasion?.id;
-    // v2.34q 연합 침공·결사항전은 문이 여럿이어도 한 사건: 같은 침공이면 처음 값에서 가장 나쁜 결과 하나만(코덱스 13-4)
-    const again=inv!=null && wall.streakRun?.id===inv,was=again?wall.streakRun.was:wall.streak|0;
+    const SK=D.DEFENSE.streak,pct=gate.hp/gateMax(wall,sg.side),inv=sg.eventId ?? sg.invasion?.id;
+    // v2.34q 연합 침공·결사항전은 문이 여럿이어도 한 사건: 같은 사건이면 처음 값에서 가장 나쁜 결과 하나만(코덱스 13-4)
+    // v2.34s 사건 번호(결사항전·성역 함락)가 침공 ID보다 먼저, 진행 중인 사건 여럿을 기억(코덱스 14-1·3)
+    const runs=wall.streakRuns ||= [],run=inv!=null && runs.find(r=>r.id===inv),was=run?run.was:wall.streak|0;
     let next=how==='lastStandWin'?Math.floor(was/2):breached?(sg.sanctumFallen?0:Math.max(0,was-1)):
       pct>=SK.ironAt?Math.min(SK.max,was+1):pct<SK.holdAt?Math.max(0,was-1):was;
-    if(again)next=Math.min(next,wall.streak|0);
-    if(inv!=null && !again)wall.streakRun={id:inv,was};
-    wall.streak=next;
+    if(run)next=Math.min(next,run.next);
+    else if(inv!=null){runs.push({id:inv,was,next});if(runs.length>8)runs.shift();}
+    if(run)run.next=next;
+    wall.streak=run?Math.max(0,(wall.streak|0)-(run.applied-next)):next;
+    if(run)run.applied=next;else if(inv!=null)runs.at(-1).applied=next;
+    if(run)for(const ch of wall.chests || [])if(run.chests?.includes(ch.id) && ch.streak>next){   // v2.34s 먼저 끝난 문 상자도 사건 결과 연승으로(끝나는 순서와 상관없이 — 코덱스 14-3)
+      const k=(1+SK.chestPer*next)/(1+SK.chestPer*ch.streak);ch.gold=Math.round(ch.gold*k);
+      for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.max(1,Math.round(ch[x]*k));
+      ch.streak=next || undefined;
+    }
     const streakTxt=wall.streak>was?' · 🧱철벽 '+wall.streak+'연승':wall.streak<was?' · 연승 '+was+'→'+wall.streak:'';
     // v2.34n 패배 계단 후유증(더 무거운 단계만 덮어씀)
     const step=sg.sanctumFallen?3:how==='lastStandWin'?2:breached || pct<SK.holdAt?1:0;
@@ -34782,16 +34810,17 @@
       if(!cur || cur.step<=step){
         wall.after={step,side:sg.side,until:world.t+A.dur,at:world.t};
         afterTxt=' · 🩹'+A.name+' 후유증 '+A.dur+'초';
-        if(A.emergency && !(inv!=null && wall.feeId===inv)){   // v2.34q 응급 복구비는 침공 한 번에 한 번(코덱스 13-2)
-          if(inv!=null)wall.feeId=inv;
+        const fees=wall.feeIds ||= [];
+        if(A.emergency && !(inv!=null && fees.includes(inv))){   // v2.34q 응급 복구비는 사건 한 번에 한 번(v2.34s 성역 함락 사건 번호 — 코덱스 14-2)
+          if(inv!=null){fees.push(inv);if(fees.length>8)fees.shift();}
           const actor=world.localActor,pay=Math.min(A.emergency,Math.floor((actor.gold||0)*A.payShare),A.payCap);
-          actor.gold-=pay;actor.wallDebt=(actor.wallDebt||0)+A.emergency-pay;
+          actor.gold-=pay;actor.wallDebt=(actor.wallDebt||0)+A.emergency-pay;actor.debtMark=actor.gold;   // v2.34s 기준은 외상이 생긴 순간
           afterTxt+=' · 응급 복구 '+A.emergency+'G(바로 '+pay+'G·외상 '+(A.emergency-pay)+'G)';
         }
       }
     }
     if(how==='lastStandWin'){
-      stats.rewardSummary='응급복구+상자+120G+명성+2';
+      stats.rewardSummary=run?'같은 결사항전 보상(위 줄)':'응급복구+상자+120G+명성+2';   // v2.34s 보상은 한 번, 장부도 한 번만
       text='🔔 '+name+' 종탑 결사항전 승리! '+(world.lastStand.timed?'45초 사수':'침공군 전멸')+' · 처치 '+stats.killed+' · '+stats.rewardSummary;
       color='#73edce';
     }else if(breached){
@@ -34804,19 +34833,21 @@
       color='#f2b84b';   // v2.34k 적 관련 경보에 빨강·진한 주황 금지
     }else{
       if(!stats.chest){
-        const g=castle().gates[sg.side];addSiegeChest(g.x-g.dx*2,g.y-g.dy*2,true,gate.threat,sg.side,()=>world.rng());
+        const g=castle().gates[sg.side];stats.chestId=addSiegeChest(g.x-g.dx*2,g.y-g.dy*2,true,gate.threat,sg.side,()=>world.rng()).id;
       }
       for(const p of world.players)if(!p.dead && p.hp>0)p.renown=(p.renown||0)+1;
       stats.rewardSummary='상자+명성+1';
+      // v2.34s 보너스는 이번 전투 상자(번호)에. 이미 주웠으면 늘어날 골드만 바로 지급(코덱스 14-7)
+      const boost=(k,tag,val=true)=>{
+        const ch=(wall.chests || []).find(c=>c.id!=null && c.id===stats.chestId);
+        if(ch){if(ch[tag])return;ch[tag]=val;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
+        else if(stats.chestId!=null && !stats[tag+'Paid']){stats[tag+'Paid']=true;const actor=world.localActor;if(actor)actor.gold+=Math.round(FRONT.threat[gate.threat|0].gold*(k-1));}
+      };
       if(sg.invasion?.drum){   // v2.34d 북 울려 부른 침공: 상자 골드·종족 재료 +15%
-        const ch=(wall.chests || []).filter(c=>c.side===sg.side).at(-1),k=1+D.DEFENSE.scout.earlyBonus;   // v2.34q 그 문 상자(코덱스 13-7)
-        if(ch && !ch.drum){ch.drum=true;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
+        boost(1+D.DEFENSE.scout.earlyBonus,'drum');
         stats.rewardSummary+=' · 🥁+'+Math.round(D.DEFENSE.scout.earlyBonus*100)+'%';
       }
-      if(wall.streak>0){   // v2.34l 철벽 연승 상자 보너스
-        const ch=(wall.chests || []).filter(c=>c.side===sg.side).at(-1),k=1+SK.chestPer*wall.streak;
-        if(ch && !ch.streak){ch.streak=wall.streak;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
-      }
+      if(wall.streak>0){boost(1+SK.chestPer*wall.streak,'streak',wall.streak);if(run || inv!=null)(runs.find(r=>r.id===inv).chests ||= []).push(stats.chestId);}   // v2.34l 철벽 연승 상자 보너스(v2.34s 같은 사건 상자는 아래에서 최종 연승으로 맞춤)
       text='🛡 '+name+' 방어 승리! 처치 '+stats.killed+'(길 요격 '+stats.roadCut+' · 초소 '+stats.postKills+') · 성문 '+
         Math.round(gate.hp/gateMax(wall,sg.side)*100)+'% · '+stats.rewardSummary;
       color='#ffd266';
@@ -34919,7 +34950,7 @@
       const target = key === 'fix' ? gateMax(w, side) : Math.ceil(gateMax(w, side) * D.WALL.debtTo);
       if (key === 'credit') {
         const cost = Math.ceil((target - gate.hp) / 12), pay = Math.min(cost, actor.gold);
-        actor.gold -= pay; actor.wallDebt = (actor.wallDebt || 0) + cost - pay;
+        actor.gold -= pay; actor.wallDebt = (actor.wallDebt || 0) + cost - pay; actor.debtMark = actor.gold;
       }
       gate.hp = target; delete gate.repair;
     } else {
@@ -36911,7 +36942,7 @@
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = { viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
-    guildDismiss, guildPost, guildPostReason, postMembers, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
+    guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
     repairJobs, orderTownRepair, facilityOpen, townUnderAttack, startFieldEvent,
     get fieldView(){return fieldRatio*D.VIEW.phoneBase;},setViewDist, get viewDist() { return viewDist; }, get viewZoom() { return ZOOM; }, get textScale() { return textScale; },
     nearbyHomeResident,escapeGoal,escapeAllowed,escapeObject,escapeTarget,hordePoint:(x,y)=>toWorld(x/ZOOM,y/ZOOM),

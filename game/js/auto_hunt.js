@@ -202,6 +202,7 @@
     for (const m of list) {
       const nearGuard = m.guard && dist(m,p) <= window.DATA.HQ_GUARD.claimRadius;
       if (center && !nearGuard && (dist(m, center) > radius || s.aim === 'hq' && !L && !m.holdId)) continue;
+      if (L && radius > A.followFight && m.id !== L.autoHunt.goal?.id && dist(m, L) > A.followFight) continue;   // v2.34s 넓힌 범위는 파티장 목표에만(코덱스 14-11)
       let d = dist(m, p) / (m.guard ? A.aims.hq.guardBonus : m.elite && AIM.elite ? AIM.elite : 1);
       for (const o of rivals) if (dist(o, m) <= A.crowdR || (o.autoHunt.goal && (o.autoHunt.goal.id === m.id || dist(o.autoHunt.goal, m) <= A.crowdR))) d += A.crowdCost;   // 이미 가는 중인 무리도   // 희귀템·주문서: 정예 있는 무리를 더 멀리서도 고른다
       if (d < bd) { bd = d; best = m; }
@@ -422,7 +423,7 @@
     if (!s.goal || w.t - s.goalAt > 1.5 || !p.moveTo) {
       const g = pickGoal(p, w, api, s);
       if (!g) return;
-      if (g.rest && dist(g, p) < 3) { s.goal = null; return; }   // 거점·제자리 둘레가 비었으면 다시 날 때까지 기다린다
+      if (g.rest && dist(g, p) < 3) { s.goal = null; if (p.moveTo) p.moveTo = null; return; }   // v2.34s 이전 이동 명령도 거둔다(코덱스 14-12)   // 거점·제자리 둘레가 비었으면 다시 날 때까지 기다린다
       s.goal = g; s.goalAt = w.t;
       api.moveTo(p, g.x, g.y);
     }

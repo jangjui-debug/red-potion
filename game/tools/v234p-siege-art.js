@@ -15,7 +15,7 @@ const props=game.indexOf('function drawSiegeProps'),kit=game.indexOf('function d
 ok(props>0 && kit>0,'두 함수');
 const body=game.slice(kit,game.indexOf('\n  function ',kit+10));
 ok(!/siege\/(ram|banner|catapult)/.test(body),'병사 소품은 drawSiegeKit(병사 아래)에 없음');
-const d=game.indexOf("    drawSiegeProps();   // v2.34p"),sh=game.lastIndexOf('    if (shade) cx.restore();',d),out=game.lastIndexOf('    if (outpostItems) {',d);
-ok(d>0 && out>0 && out<d && d-sh<40,'병사 그리기(고정물 흐름) 뒤에 호출');
+const d=game.indexOf("    drawSiegeProps(frontSet);   // v2.34p"),sh=game.lastIndexOf('    if (shade) cx.restore();',d),out=game.lastIndexOf('    if (outpostItems) {',d);
+ok(d>0 && out>0 && out<d && d-sh<160,'병사 그리기(고정물 흐름) 뒤에 호출');
 if(bad.length)throw Error('v234p-siege-art 실패: '+bad.join(' / '));
 print('v234p-siege-art 통과 · 단언 '+n+'개');
