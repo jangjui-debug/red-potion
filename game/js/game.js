@@ -10842,8 +10842,85 @@
     } else hurtAlly(target,(m.guardAtk ?? m.d.atk)*.75,true,m);
   }
   function walledFrontIntact(side) { const w=wallOf(); return w.gates[side].hp && w.wallBreach!==side; }
+  // ── v2.34b 분대 작전 AI ────────────────────────────────────────────────
+  const ADJ = { east: ['north', 'south'], west: ['north', 'south'], north: ['east', 'west'], south: ['east', 'west'] };
+  function squadOf(m, sg) {
+    const P = D.SIEGE_PLANS; sg.squads ||= [];
+    if (m.squad && sg.squads.includes(m.squad)) return m.squad;
+    const cls = structureRole(m).facility ? 'ranged' : P.fast.includes(m.kind) ? 'fast' : 'heavy';
+    let q = sg.squads.find(s => s.cls === cls && s.n < P.size);
+    if (!q) { q = { id: sg.squads.length, cls, n: 0, plan: 'GATE_RUSH', target: sg.side, side: sg.side, next: 0, lock: 0, flanks: 0, breaker: false }; sg.squads.push(q); }
+    q.n++; if (D.WALL.seg.breakers[m.kind]) q.breaker = true;
+    m.squad = q; return q;
+  }
+  function squadScore(q, c, sg, world) {
+    const P = D.SIEGE_PLANS, K = P.score, w = wallOf(), defs = defsOf(w);
+    let v = (P.w[q.cls][c.plan] ?? -999) + (c.plan === q.plan && c.target === q.target ? P.keep : 0);
+    if (c.plan === 'WALL_BREAKER' && q.breaker) v += K.breaker;
+    const live = i => defs[i] && defs[i].hp !== 0 && !slotCollapsed(i);
+    if (c.plan === 'TURRET_SNIPE') {
+      const n = castle().slots.reduce((a, pos, i) => a + (pos.side === q.side && live(i) ? 1 : 0), 0);
+      return n ? v + K.slots * n : -999;
+    }
+    const side = c.plan === 'WALL_BREAKER' ? c.target.split('_')[0] : c.target, gate = w.gates[side], G0 = castle().gates[side];
+    const spot = c.plan === 'WALL_BREAKER' ? segPoint(c.target) : G0;
+    const ratio = c.plan === 'WALL_BREAKER' ? (w.segs?.[c.target] ?? 1) : gate.hp / gateMax(w, side);
+    const guards = (gate.allies || []).filter(a => a.hp > 0).length + guildGateMembers(side).filter(a => a.hp > 0 && dist(a, G0) <= 6).length + mobileAt(side).length;
+    const hero = world.players.some(p => !p.dead && dist(p, spot) <= (c.plan === 'WALL_BREAKER' ? 4 : 6));
+    const towers = c.plan === 'WALL_BREAKER'
+      ? Object.entries(SEG_SLOT).filter(([i, k]) => k === c.target && live(+i)).length
+      : castle().slots.reduce((a, pos, i) => a + (pos.side === side && !pos.tower && live(i) ? 1 : 0), 0);
+    const fort = c.plan !== 'WALL_BREAKER' && (gate.outwork?.hp > 0 || gate.mod) ? 1 : 0;
+    v += K.hurt * (1 - Math.max(0, Math.min(1, ratio))) - K.def * (c.plan === 'WALL_BREAKER' ? guards / 2 : guards) - K.hero * hero - K.tower * towers - K.fort * fort;
+    if (c.plan === 'WEAK_FLANK') v -= K.travel;
+    if (q.cls === 'heavy') {
+      const mates = sg.mons.filter(o => !o.dead && o.squad === q);
+      if (mates.length && mates.filter(o => dist(o, spot) <= 3).length >= mates.length / 2) v += K.contact;
+    }
+    return v;
+  }
+  function squadThink(m, sg, world) {
+    const P = D.SIEGE_PLANS, q = squadOf(m, sg), w = wallOf();
+    if (S.t >= q.next) {
+      q.next = S.t + P.every;
+      const mates = sg.mons.filter(o => !o.dead && o.squad === q);
+      const onIt = mates.filter(o => o.state === 'swall').length;
+      if (S.t >= q.lock && !(onIt >= mates.length * P.commit && onIt > 0)) {
+        const cands = [{ plan: 'GATE_RUSH', target: q.side }];
+        if (q.cls !== 'fast') cands.push({ plan: 'WALL_BREAKER', target: q.side + '_L' }, { plan: 'WALL_BREAKER', target: q.side + '_R' });
+        if (q.cls === 'ranged') cands.push({ plan: 'TURRET_SNIPE', target: q.side });
+        if (q.cls === 'fast' && q.flanks < P.maxFlanks && !(w.wallBreach === q.side) && w.gates[q.side].hp > 0)
+          for (const s of ADJ[q.side]) if (SIDES.includes(s) && w.gates[s].hp > 0) cands.push({ plan: 'WEAK_FLANK', target: s });
+        const scored = cands.map(c => [c, squadScore(q, c, sg, world)]).sort((a, b) => b[1] - a[1]);
+        const [best] = scored[0];
+        q.scores = scored.map(([c, v]) => c.plan + ':' + c.target + '=' + Math.round(v));
+        if (best.plan !== q.plan || best.target !== q.target) {
+          q.plan = best.plan; q.target = best.target; q.lock = S.t + P.lock;
+          if (best.plan === 'WEAK_FLANK') { q.flanks++; q.side = best.target; }
+        }
+      }
+    }
+    // 개체는 분대 작전을 따른다(판단 없음)
+    if (q.plan === 'WEAK_FLANK' && m.flankSide !== q.target) {
+      const from = castle().gates[m.flankSide || sg.side], to = castle().gates[q.target], t = castle().town;
+      const cx = (from.dx || to.dx) > 0 ? t.x1 + 6 : t.x0 - 6, cy = (from.dy || to.dy) > 0 ? t.y1 + 6 : t.y0 - 6;
+      m.flankSide = q.target; m.wallSeg = null; m.structure = null; m.structureCd = null; m.target = null;
+      // 분대마다 한 번만 길을 찾는다(성 밖 둘레, 성안 통과 금지). 못 찾으면 모서리 바깥 직선 길.
+      if (!q.path || q.pathTo !== q.target) {
+        const end = [to.x + to.dx * 4, to.y + to.dy * 4], fp = findPath(m.x, m.y, ...end, true);
+        q.pathTo = q.target;
+        q.path = fp.length && Math.hypot(fp.at(-1)[0] - end[0], fp.at(-1)[1] - end[1]) < 2 && !fp.some(([x, y]) => inTown(x, y)) ? [...fp.filter((_, i) => i % 3 === 2), end]
+          : [[from.x + from.dx * 6, from.y + from.dy * 6], [cx, cy], end];
+      }
+      m.siegePath = q.path.map(pt => [pt[0], pt[1]]);
+    }
+    if (q.plan === 'WALL_BREAKER' && !structureRole(m).facility && m.wallSeg !== q.target && !w.wallBreach) { m.wallSeg = q.target; m.wallSegBy = 'plan'; m.structure = null; }
+    if (q.plan !== 'WALL_BREAKER' && m.wallSegBy === 'plan') { m.wallSeg = null; m.wallSegBy = null; m.structure = null; }
+    return q;
+  }
   function siegeStep(m, dt, world = S.world) {
-    const sg = m.siege, role = structureRole(m), g = castle().gates[sg.side];
+    const sg = m.siege, role = structureRole(m);
+    let g = castle().gates[sg.side];
     if (m.target && !m.target.isWall) m.target = null;
     if(defenseFront(sg,world)){
       const factor=applyRoadPost(m,dt,world);
@@ -10859,13 +10936,16 @@
     }
     if (m.roamer && walledFrontIntact(sg.side)) { roamPack(m, dt, m.homeX, m.homeY); return; }
     if (m.gathering) { m.state = 'siegeWait'; return; }
+    const q = S.region === 1 && !floodBoss(m) && !m.outerIntruder && !m.intruder ? squadThink(m, sg, world) : null;
+    if (m.siegePath?.length) return;
+    const fs = m.flankSide || sg.side; g = castle().gates[fs];   // 우회한 분대는 새 문이 자기 전선
     const w = wallOf(), slots = castle().slots;
-    const wallBreach = w.wallBreach === sg.side;
-    if (m.outerIntruder || m.intruder || !w.gates[sg.side].hp || wallBreach) {
-      const entry = S.region === 1 && wallBreach && w.gates[sg.side].hp ? wallOpening(sg.side) : g;
+    const wallBreach = w.wallBreach === fs;
+    if (m.outerIntruder || m.intruder || !w.gates[fs].hp || wallBreach) {
+      const entry = S.region === 1 && wallBreach && w.gates[fs].hp ? wallOpening(fs) : g;
       invadeTown(m, dt, entry); return;
     }
-    const gate = w.gates[sg.side], spike = D.FORTIFY.gateMods.spike;
+    const gate = w.gates[fs], spike = D.FORTIFY.gateMods.spike;
     if (gate.mod === 'spike' && !role.facility && m.kind !== 'bomber' && S.t >= (m.spikeTickAt ?? 0)) {
       const dx = m.x - g.x, dy = m.y - g.y;
       const along = dx * g.dx + dy * g.dy, across = dy * g.dx - dx * g.dy;
@@ -10876,15 +10956,16 @@
       }
     }
     let aim = g, slot = -1;
-    if (role.facility) {
-      const town = castle().town;
+    if (role.facility && q?.plan === 'WALL_BREAKER') aim = segPoint(q.target);   // v2.34b 원거리 분대가 성벽 구간을 정했으면 그 구간만
+    else if (role.facility) {
+      const town = castle().town, snipe = q?.plan === 'TURRET_SNIPE';
       aim = { x: Math.max(town.x0, Math.min(town.x1 + 1, m.x)), y: Math.max(town.y0, Math.min(town.y1 + 1, m.y)) };
       const defs = defsOf(w);
       let bestPriority = Infinity, bestDistance = Infinity;
       slots.forEach((pos, i) => {
-        if (pos.side !== sg.side || !defs[i] || defs[i].hp === 0) return;
+        if (pos.side !== fs || !defs[i] || defs[i].hp === 0 || slotCollapsed(i)) return;
         const priority = FACILITY_PRIORITY[defs[i].t] ?? 1, distance = dist(m, pos);
-        if (distance > role.range || priority > bestPriority || (priority === bestPriority && distance >= bestDistance)) return;
+        if ((!snipe && distance > role.range) || priority > bestPriority || (priority === bestPriority && distance >= bestDistance)) return;
         slot = i; aim = pos; bestPriority = priority; bestDistance = distance;
       });
     }
@@ -10893,7 +10974,7 @@
     if (S.region === 1 && breakMul && !role.facility && !floodBoss(m) && !m.wallSeg &&
         sg.mons.filter(o => o !== m && !o.dead && o.structure === 'gate').length >= D.WALL.seg.crowd) {
       const segs = syncSegs(w), defs = defsOf(w), armed = k => Object.entries(SEG_SLOT).some(([i, kk]) => kk === k && defs[i] && defs[i].hp !== 0);
-      m.wallSeg = [sg.side + '_L', sg.side + '_R'].sort((a, b) => (segs[a] - segs[b]) || (armed(a) - armed(b)))[0];
+      m.wallSeg = [fs + '_L', fs + '_R'].sort((a, b) => (segs[a] - segs[b]) || (armed(a) - armed(b)))[0];
       m.structure = null; m.structureCd = null;
     }
     if (m.wallSeg && !role.facility) aim = segPoint(m.wallSeg);
@@ -10971,7 +11052,7 @@
     if (role.facility && ['rockGob','orcSpear','skelarcher'].includes(m.kind)) {
       m.postVolley = ((m.postVolley || 0)+1) % 3;
       if (!m.postVolley) {
-        const shooter = postMembers(sg.side).filter(a => dist(m,a) <= role.range).sort((a,b) => dist(m,a)-dist(m,b))[0];
+        const shooter = postMembers(fs).filter(a => dist(m,a) <= role.range).sort((a,b) => dist(m,a)-dist(m,b))[0];
         if (shooter) {
           faceTo(m,shooter); hurtAlly(shooter,(m.guardAtk ?? m.d.atk)*.75,true,m);
           return;
@@ -10981,32 +11062,32 @@
     if (captainCharge) m.captainStrike = true;
     const floodStrike = hordeGrunt ? FRONT.floodGruntStrike : FRONT.floodStrike;
     const onSeg = !role.facility && !!m.wallSeg && !battering;
-    let dmg = captainCharge ? FRONT.floodCaptainStrike[sg.side] : battering ? floodStrike[sg.side] : bomb ? 18 * (onSeg ? breakMul : 1) : slot >= 0 ? role.facility : (m.kind === 'ramcrew' ? 2 : 1) * Math.max(1,
-      Math.floor(D.WALL.siegeAtk * (m.tierAtk || 1) * (role.facility || onSeg ? role.wall * (onSeg ? breakMul : 1) : m.kind === 'ramcrew' ? 1 : role.gate)) - (role.facility || onSeg ? D.WALL.def[w.lv - 1] : gateDefOf(w, sg.side)));
+    let dmg = captainCharge ? FRONT.floodCaptainStrike[sg.side] : battering ? floodStrike[sg.side] : bomb ? 18 * (onSeg ? breakMul || 1 : 1) : slot >= 0 ? role.facility : (m.kind === 'ramcrew' ? 2 : 1) * Math.max(1,
+      Math.floor(D.WALL.siegeAtk * (m.tierAtk || 1) * (role.facility || onSeg ? role.wall * (onSeg ? breakMul || 1 : 1) : m.kind === 'ramcrew' ? 1 : role.gate)) - (role.facility || onSeg ? D.WALL.def[w.lv - 1] : gateDefOf(w, sg.side)));
     if (m.floodRole && battering) dmg = Math.round(dmg * FRONT.formation[sg.side].gateStrike);
     if (hordeGrunt) {
       const heroAtGate = !heroAbsent;
-      const defenders = heroAtGate ? [] : guildGateMembers(sg.side).filter(a =>
+      const defenders = heroAtGate ? [] : guildGateMembers(fs).filter(a =>
         a.hp > 0 && !inTown(a.x,a.y) && dist(a,g) <= 6);
       // A full three-person line holds the whole approach. A smaller detail covers
       // only its local reach and cannot cover another attacker when already pinned.
       let coverage = heroAtGate || defenders.length >= 3 ? 1 : defenders.filter(a =>
         dist(a,m) <= guildClasses[a.cls].range &&
         sg.mons.filter(foe => !foe.dead && foe.target === a).length < guildClasses[a.cls].block).length / 3;
-      if (!role.facility && coverage<1) coverage=Math.min(1,coverage+Math.min(CMD.gateCoverageCap,mobileAt(sg.side).length*CMD.gateCoveragePerUnit));
+      if (!role.facility && coverage<1) coverage=Math.min(1,coverage+Math.min(CMD.gateCoverageCap,mobileAt(fs).length*CMD.gateCoveragePerUnit));
       if (coverage) {
         const guarded = m.floodRole ? FRONT.formation[sg.side].guardStrike : FRONT.floodGuardStrike[sg.side];
         dmg = Math.max(1,Math.round(dmg * (1-coverage*(1-guarded))));
       }
     }
     const line = m.flood && heroAbsent && (bomb || !role.facility)
-      ? guildGateMembers(sg.side).filter(a => a.hp > 0 && !inTown(a.x,a.y) && dist(a,g)<=6) : [];
+      ? guildGateMembers(fs).filter(a => a.hp > 0 && !inTown(a.x,a.y) && dist(a,g)<=6) : [];
     if (m.floodRole && !role.facility && line.length) {
       if (lastStand) dmg *= sg.side === 'north' ? .72 : .50;
       dmg = Math.max(1, Math.round(dmg * (1 - Math.min(1, line.length / 3) * (1 - FRONT.formation[sg.side].guardStrike))));
     }
     if (m.flood && !role.facility) dmg = Math.round(dmg * floodThreat(m).gate);
-    if (!role.facility && !onSeg) dmg = fortifiedHit(w.gates[sg.side], m, dmg, captainCharge);
+    if (!role.facility && !onSeg) dmg = fortifiedHit(w.gates[fs], m, dmg, captainCharge);
     floatText(aim.x, aim.y, `-${dmg}`, '#ffb070', false, { baseY: 40 });
     burst(aim.x, aim.y, 4, [P.stoneHi, P.dirtHi], 8, 0.5, 30);
     if (bomb) {
@@ -11017,13 +11098,13 @@
       burst(m.x, m.y, 19, [P.oraHi, P.goldLt, P.white], 20, 1.2, 62);
       SFX.classHit('berserker', 1, true);
       if (!frontAway() && dist(p, m) <= 1.65) hurtPlayer(D.dmg(m.d.atk, 1, 1, p.def), m);
-      for (const ally of [...gateAllies(sg.side, gate), ...mobileAt(sg.side), ...guildGateMembers(sg.side)])
+      for (const ally of [...gateAllies(fs, gate), ...mobileAt(fs), ...guildGateMembers(fs)])
         if (ally.hp > 0 && dist(m, ally) <= 1.65) hurtAlly(ally, (m.guardAtk ?? m.d.atk) * (line.length ? .55 : 1),false,m);
       m.noReward = true;
       killMon(m);
     }
     if (slot < 0 && (role.facility || onSeg) && S.region === 1) {   // v2.34a 성벽은 구간 단위로 깎인다
-      const segs = syncSegs(w), key = onSeg ? m.wallSeg : segOf(sg.side, aim.x, aim.y), was = segs[key], sm = segMax(w);
+      const segs = syncSegs(w), key = onSeg ? m.wallSeg : segOf(fs, aim.x, aim.y), was = segs[key], sm = segMax(w);
       const floorF = !m.flood && (frontAway() || S.frontGrace > 0) ? Math.min(was, FRONT.lastStand) : 0;
       segs[key] = Math.max(floorF, was - dmg / sm);
       w.hp = wallMax(w) * D.WALL.seg.keys.reduce((a, k) => a + segs[k], 0) / D.WALL.seg.keys.length; w.segAgg = w.hp;
@@ -11034,17 +11115,17 @@
       if (segs[key] <= 0 && !w.wallBreach) {
         w.breachSeg = key;
         for (const o of sg.mons) if (o.wallSeg) { o.wallSeg = null; o.structure = null; }
-        breach(sg.side, w, true);
+        breach(fs, w, true);
       }
       return;
     }
     const target = slot >= 0 ? defsOf(w)[slot] : role.facility ? w : gate;
-    const max = slot >= 0 ? facilityHp(target) : role.facility ? wallMax(w) : gateMax(w, sg.side);
+    const max = slot >= 0 ? facilityHp(target) : role.facility ? wallMax(w) : gateMax(w, fs);
     const previous = target.hp ?? max;
     const floor = !m.flood && slot < 0 && (frontAway() || S.frontGrace > 0) ? Math.min(previous, Math.ceil(max * FRONT.lastStand)) : 0;
     target.hp = Math.max(floor, previous - dmg);
     if (target.hp === previous) return;
-    if(slot<0 && defenseFront(sg,S.world))markDefenseDamage(sg,target===gate?sg.side:'wall');
+    if(slot<0 && defenseFront(sg,S.world))markDefenseDamage(sg,target===gate?fs:'wall');
     if (target!==w) recordGateHit(gate,previous-target.hp);
     gate.buildLock = FRONT.buildLock;
     if (slot >= 0) {
@@ -11056,7 +11137,7 @@
       gate.hitGap = FRONT.alertTime;
       if (previous / max >= FRONT.alarm && target.hp / max < FRONT.alarm) frontAlarm(gate);
     }
-    if (target.hp <= 0) breach(sg.side, w, !!role.facility);
+    if (target.hp <= 0) breach(fs, w, !!role.facility);
   }
   const guardSpecCache = [];
   // v2.08b 문별 문지기 강화(+1~+7): 체력·공격·저지·복귀 시간. side가 없거나 강화 0이면 v2.08a 기본값 그대로.

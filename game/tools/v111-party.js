@@ -4,7 +4,7 @@ const root=arguments[0] || '.';
 function checkHashes() {
   // v1.46 무동행 일반 전투만 구역별 2시드로 고정한다.
   // v1.56 동문 표본은 성 안팎 이동과 사선 변경을 포함한다.
-  const expected={'field/nest1':834460352,'steppe/nest3':3596838041,'plateau/nest1':1428514034 /* v2.16 512칸 */,'gate/east':1972561812 /* v2.34a 오우거·폭탄병이 성벽 구간을 부숨(이전 v2.16 1902622950) */};
+  const expected={'field/nest1':834460352,'steppe/nest3':3596838041,'plateau/nest1':1428514034 /* v2.16 512칸 */,'gate/east':569074837 /* v2.34b 분대 작전(성벽 파쇄·포대 저격·우회). 작전을 끄면 v2.34a 1972561812, 성벽 구간까지 끄면 v2.16 1902622950 */};
   const baseline=measureZone('^(field/nest1|steppe/nest3|plateau/nest1|gate/east)$',2,15,0,undefined,true);
   if (baseline.length!==4) throw Error('불변 표본 수');
   const failures=[];
