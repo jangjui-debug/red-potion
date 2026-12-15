@@ -393,7 +393,7 @@ window.CaveRooms=(()=>{
     saltflat_mine:{name:'침수된 소금 광갱',kind:'delve',land:'saltflat',origin:'saltflat',reliefKey:null,level:41,maxDepth:4,tier:5,budget:[125,135,105],
       art:'mine',tile:'fort',material:'saltBloom',extra:.3,gradeShift:.12,riskGoal:2,melee:'brineHound',shooter:'saltHarpooner',elite:'wreckBrute',
       kinds:{fast:'brineHound',armor:'brineCrab',shield:'brineCrab',chant:'crystalCaller',giant:'wreckBrute'},guard:{melee:9,fast:5,shot:4,armor:3},
-      bossName:'염수갱 감독관 백각거인',bossDef:{from:'mine',name:'염수갱 감독관 백각거인',kind:'wreckBrute'},bossHp:2.1,bossAdds:[12,12],
+      bossName:'염수갱 감독관 백각거인',bossDef:{from:'mine',name:'염수갱 감독관 백각거인',kind:'wreckBrute'},bossHp:2.3,bossAdds:[12,12],
       floors:[{melee:66,fast:16,shot:18,armor:6,elite:2},{melee:62,fast:18,shot:25,armor:10,elite:3},{melee:34,fast:10,shot:14,armor:8,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],stripExtras:['fast','armor'],roamRoles:['melee','shot','fast','armor','chant'],
       drop:{normal:{gold:4.8,scroll:.08},elite:{gold:58,scroll:.55,material:.7,ash:1},room:{gold:0},chest:{gold:95,scroll:.7,ash:2},boss:{gold:620,scroll:9,material:4,ash:8}}},
@@ -428,7 +428,7 @@ window.CaveRooms=(()=>{
     skyridge_bastion:{name:'구름마루 풍차 요새',kind:'wide',land:'skyridge',origin:'skyridge',reliefKey:null,level:52,maxDepth:2,tier:5,wideBudget:[296,324],   // v2.35g 구름마루 광역(안티 설계 1-6)
       art:'mine',tile:'fort',material:'skyPlume',extra:.42,gradeShift:.16,riskGoal:2,melee:'cragIbex',shooter:'stormJavelineer',elite:'tempestRoc',
       kinds:{fast:'galeRider',armor:'bastionWard',shield:'bastionWard',chant:'bastionWard',giant:'tempestRoc'},guard:{melee:7,fast:4,armor:4,shot:5},
-      bossName:'폭풍기관장 철날개',bossDef:{from:'mine',name:'폭풍기관장 철날개',kind:'tempestRoc'},bossHp:2.55,bossAdds:[15,15],
+      bossName:'폭풍기관장 철날개',bossDef:{from:'mine',name:'폭풍기관장 철날개',kind:'tempestRoc'},bossHp:2.75,bossAdds:[15,15],
       floors:[{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:34,fast:10,shot:14,armor:8,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['fast','shot','armor','melee','chant','giant'],
       drop:{normal:{gold:6.2,scroll:.09},elite:{gold:76,scroll:.65,material:.8,ash:1},room:{gold:0},chest:{gold:125,scroll:.8,ash:2},boss:{gold:840,scroll:11,material:5,ash:10}}},

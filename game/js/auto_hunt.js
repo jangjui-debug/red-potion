@@ -155,7 +155,7 @@
     if (s.aim === 'mats') { s.side ||= matSide(p); const mine = list.filter(m => m.side === s.side); if (mine.length) list = mine; }
     if (AIM.bossLv) {   // 정예·보스: 넉넉하면 땅 보스 관문으로(가까이 가면 보스전이 열린다)
       const b = api.boss?.();
-      if (b && !api.bossOpen?.() && p.lv >= b.level + AIM.bossLv && !(s.bossCool > w.t) && (p.inv?.red || 0) >= (s.bossTrip ? 20 : 40)) {   // 한 번 나서면 가는 길 싸움으로 피가 줄어도 계속 간다
+      if (b && !api.bossOpen?.() && p.lv >= Math.min(DATA.MAX_LV, b.level + AIM.bossLv) && !(s.bossCool > w.t) && (p.inv?.red || 0) >= (s.bossTrip ? 20 : 40)) {   // 한 번 나서면 가는 길 싸움으로 피가 줄어도 계속 간다
         s.bossTrip = true;
         return { x: b.gate[0], y: b.gate[1], id: null, boss: true };
       }

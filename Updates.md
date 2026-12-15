@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35i | 2026-12-16 | Late lands give more XP and gold per kill, late bosses tougher, auto-hunt can now challenge the level-54 boss | `game/v2.30_변경내역.md` |
 | v2.35h | 2026-12-16 | Field raid part 2: guardian blessings, remnant cores in phase 3, harder numbers | `game/v2.30_변경내역.md` |
 | v2.35g | 2026-12-16 | New land 3: Cloudridge Wind Terraces (Lv49–54), opened by the Star Colossus through a new east path from the Ash Plateau — five monsters, updraft vents, the Cloudridge Storm Lord field boss (lightning lines, back-and-forth gale charges, storm rings), Sky Plume Stone material, and the 2-floor Cloudridge Windmill Fort (tier 5). The lands now run to level 54. | No new art: recolored monsters, frosty grass and limestone floors. |
 | v2.35f | 2026-12-16 | New land 2: Starlit Monolith Field (Lv43–48), opened by the Salt King Crab — five monsters, star pillars that topple onto enemies, the Star Colossus field boss (cross and eight-way light beams, gravity rings), Starlit Meteor Iron material, and the 10-floor Buried Observatory Hall (tier 5). | No new art: recolored monsters, moss and blue-grey flagstone floors. |

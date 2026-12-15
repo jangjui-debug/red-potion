@@ -1535,7 +1535,7 @@ window.DATA = (() => {
       wide: { ops: 2, name: '광역 소탕', hint: '대초원·고원 넓은 대군락 순환 토벌(게이지 100%면 보스문) · 잿가루·땅 재료·주문서', cave: true, wide: true, sell: true, elite: 2.5 },   // v2.27c D2
       mats: { ops: 1, name: '재료 모으기', hint: '분지 들판 · 가장 모자란 방향 재료 무리만(정예 먼저) · 점액·송곳니도', basin: true, elite: 2.5 },
       hq: { ops: 1, name: '본거지·보스 재료', hint: '바깥 땅 본거지 세 곳을 제압해 정예 호위대 사냥(보스 재료·주문서)', forceRoute: 'hq', elite: 2.5, guardBonus: 4 },
-      boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
+      boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상(만렙이면 바로)이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
       defend: { name: '성 방어', hint: '분지 · 쳐들어오는 무리부터 · 꽉 찬 거점 정리', basin: true },
       raid: { ops: 2, name: '레이드', hint: '8~12명이 한 방 · 용광로·칼데라·제단 2층 보스 · ★레이드 장비 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
     },
@@ -2191,6 +2191,8 @@ window.DATA = (() => {
   }
   for (const [id, W] of Object.entries(WIDE_LANDS)) buildWideLand(id, W);
   const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat', 'monolith', 'skyridge'], scale: 3, minCount: 6, spread: 1.6 };
+  // 후반 땅 마리당 경험치·처치 골드(첫 값, 코덱스 밸런스 측정 6장): 공통 4.45·3.4로는 Lv38→54 자동 사냥이 약 200시간
+  const LATE_FIELD_REWARD = { saltflat: { xp: 6.7, killGold: 4.0 }, monolith: { xp: 8.9, killGold: 4.6 }, skyridge: { xp: 11.1, killGold: 5.4 } };
   for (const id of OUTER_HORDE.regions) {
     const r = WORLD_REGIONS[id], nests = r?.meadow?.nests;
     if (!nests) continue;
@@ -2205,9 +2207,9 @@ window.DATA = (() => {
         ...(n.level && { level: n.level }), ...(tier && { tier: n.tier, rewardMul: tier.reward, respawnWait: tier.respawn }),
       }));
     });
-    const wide = WORLD_REGIONS.basin.wideHorde;
+    const wide = WORLD_REGIONS.basin.wideHorde, late = LATE_FIELD_REWARD[id];   // v2.35i 코덱스 측정: 후반 땅 마리당 보상을 땅별로(loop는 복사해서 다른 땅에 안 번지게)
     r.outerHorde = { outer: true, region: id, level: r.levels.entry, groups, ...(r.meadow.wakeRadius && { wakeRadius: r.meadow.wakeRadius }),
-      xp: wide.xp, gold: wide.gold, loot: wide.loot, tune: { ...wide.tune, eliteHp: 1.35 }, loop: wide.loop };
+      xp: late?.xp ?? wide.xp, gold: wide.gold, loot: wide.loot, tune: { ...wide.tune, eliteHp: 1.35 }, loop: late ? { ...wide.loop, killGold: late.killGold } : wide.loop };
   }
 
   const legacyWorld = Object.fromEntries(Object.values(WORLD_REGIONS).filter(r => r.legacy).map(r => [r.legacy.id, r]));
@@ -2468,7 +2470,7 @@ window.DATA = (() => {
   // v2.35f 별빛 거석원 들판 보스(Lv48): 십자·엇십자·팔방 광선 + 중력 고리, 군기 황동 천구의 핵. 처음 값
   const MONOLITH_BOSS = {
     name:'천문대장 성좌거신', kind:'starColossus', level:48, gate:WIDE_LANDS.monolith.chief.gate, arena:WIDE_LANDS.monolith.chief.arena, allowParry:true,
-    hp:27500, atk:113, def:16, armor:{reserve:370,perSecond:138,pass:.2}, scale:2.45, first:2.2, interval:3.85,
+    hp:29500, atk:113, def:16, armor:{reserve:370,perSecond:138,pass:.2}, scale:2.45, first:2.2, interval:3.85,
     basicPower:113, basicDelay:.85, basicWarn:.6, reach:1.95, cap:.12, addScale:.9,
     telegraphPalette: { line: '#c77dff', fill: '#c77dff44', ring: '#73edce' },
     phases:[
@@ -2493,7 +2495,7 @@ window.DATA = (() => {
   // v2.35g 구름마루 들판 보스(Lv54): 벼락선·질풍 왕복 돌진·폭풍 고리, 군기 폭풍 풍차 기둥. 처음 값
   const SKYRIDGE_BOSS = {
     name:'구름마루 폭풍군주', kind:'skyridgeLord', level:54, gate:WIDE_LANDS.skyridge.chief.gate, arena:WIDE_LANDS.skyridge.chief.arena, allowParry:true,
-    hp:32000, atk:130, def:18, armor:{reserve:430,perSecond:160,pass:.2}, scale:2.5, first:2.1, interval:3.75,
+    hp:36000, atk:130, def:18, armor:{reserve:430,perSecond:160,pass:.2}, scale:2.5, first:2.1, interval:3.75,
     basicPower:130, basicDelay:.82, basicWarn:.58, reach:2.0, cap:.12, addScale:.9,
     telegraphPalette: { line: '#8be9fd', fill: '#8be9fd44', ring: '#ffd166' },
     phases:[
