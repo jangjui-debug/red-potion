@@ -355,7 +355,9 @@
   }
   function wallOpening(side) {
     const gate = CENTRAL_DEFENSE.gates[side];
-    const offset = 4;
+    // v2.34a 무너진 구간 쪽으로 구멍(L이면 -4, R이면 +4 · 옛 저장 구멍은 R)
+    const bs = S?.world?.walls?.[1]?.breachSeg;
+    const offset = bs === side + '_L' ? -D.WALL.seg.open : D.WALL.seg.open;
     return { ...gate, x: gate.x + (gate.dy ? offset : 0), y: gate.y + (gate.dx ? offset : 0) };
   }
   function wallOpeningTiles(side, i, j) {
@@ -9431,10 +9433,58 @@
       if (world?.fieldHorde?.layoutVersion===200 && !world.fieldHorde.disabled && !world.hard) ensureDefaultTowers(w,world);
     }
     if (w.hp <= 0 && !w.wallBreach) w.hp = Math.ceil(wallMax(w) * D.WALL.debtTo);
+    if (r===1) syncSegs(w);
     if ('broken' in w) delete w.broken;
     return w;
   }
   const wallMax = (w) => D.WALL.hp[w.lv - 1];
+  // ── v2.34a 성벽 8구간. w.segs[key] = 남은 비율(0~1). w.hp는 평균 비율 × 최대로 맞춰 두고(옛 코드 호환),
+  // 수리·증축처럼 다른 곳에서 w.hp를 바꾸면 다음 sync에서 차이만큼 구간에 나눈다(올라가면 많이 깎인 구간부터).
+  const segMax = w => Math.round(wallMax(w) * D.WALL.seg.ratio);
+  const SEG_SLOT = { 4:'east_L', 5:'east_R', 6:'south_L', 7:'south_R', 8:'west_L', 9:'west_R', 10:'north_L', 11:'north_R', 12:'east_L', 13:'south_L', 14:'west_L', 15:'north_L' };
+  function segOf(side, x, y) {
+    const g = CENTRAL_DEFENSE.gates[side], along = g.dx ? y - g.y : x - g.x;
+    return side + (along < 0 ? '_L' : '_R');
+  }
+  function segPoint(key) {
+    const [side, lr] = key.split('_'), g = CENTRAL_DEFENSE.gates[side], o = (lr === 'L' ? -1 : 1) * D.WALL.seg.open;
+    return { x: g.x + (g.dy ? o : 0), y: g.y + (g.dx ? o : 0), dx: g.dx, dy: g.dy };
+  }
+  function syncSegs(w) {
+    const max = wallMax(w), keys = D.WALL.seg.keys, n = keys.length;
+    if (!w.segs || typeof w.segs !== 'object') {
+      const r = Math.max(0, Math.min(1, (w.hp ?? max) / max));
+      w.segs = Object.fromEntries(keys.map(k => [k, r]));
+      if (w.wallBreach) w.segs[w.breachSeg ||= w.wallBreach + '_R'] = 0;   // 옛 저장: 구멍은 문 R쪽에 나 있었다
+      w.segAgg = max * keys.reduce((a, k) => a + w.segs[k], 0) / n;   // 다음 sync에서 w.hp와의 차이를 나머지 구간에 나눈다
+      return w.segs;
+    }
+    for (const k of keys) w.segs[k] = Math.max(0, Math.min(1, Number(w.segs[k]) || 0));
+    const agg = w.segAgg ?? w.hp;
+    let changed = false;
+    if (Math.abs(w.hp - agg) > .5) {   // 다른 곳에서 바꾼 w.hp가 기준: 구간만 맞추고 w.hp는 건드리지 않는다
+      let d = (w.hp - agg) / max * n;
+      if (d > 0) {
+        const open = keys.filter(k => !(w.wallBreach && k === w.breachSeg));   // 구멍 난 구간은 수리 완료 전까지 0
+        for (let pass = 0; pass < 3 && d > 1e-6; pass++) {
+          const miss = open.reduce((a, k) => a + (1 - w.segs[k]), 0);
+          if (miss <= 1e-6) break;
+          const take = Math.min(d, miss);
+          for (const k of open) w.segs[k] = Math.min(1, w.segs[k] + take * (1 - w.segs[k]) / miss);
+          d -= take;
+        }
+      } else {
+        const per = -d / n;
+        for (const k of keys) w.segs[k] = Math.max(k === w.breachSeg ? 0 : D.WALL.seg.minFrac, w.segs[k] - per);
+      }
+    }
+    if (!w.wallBreach) { delete w.breachSeg; for (const k of keys) if (w.segs[k] <= 0) { w.segs[k] = D.WALL.seg.minFrac; changed = true; } }   // 구멍을 고치면 0이던 구간은 조금 세워 둔다
+    if (changed) w.hp = max * keys.reduce((a, k) => a + w.segs[k], 0) / n;   // 바뀐 게 없으면 w.hp는 그대로(옛 값·검사 해시 보존)
+    w.segAgg = w.hp;
+    return w.segs;
+  }
+  // 무너진 구간 위 포대는 멈춘다(부서지지 않음). 구간을 고치면 바로 다시 쏜다.
+  const slotCollapsed = i => { const w = S.region === 1 && wallOf(1), k = SEG_SLOT[i]; return !!(w && k && w.wallBreach && w.breachSeg === k); };
   // v2.22 길드 본부 마을 시설: 본부가 산 단계를 이 모험가 세상에 적용(이미 더 높으면 그대로).
   function applyGuild(g, p=S?.world?.localActor) {
     if (!g || !p) return false;
@@ -10349,7 +10399,7 @@
     defsOf().forEach((df, i) => {
       if (!df || !slots[i]) return;
       const { x, y, side, top } = slots[i];
-      if (df.hp === 0 || df.t === 'herb') return;
+      if (df.hp === 0 || df.t === 'herb' || slotCollapsed(i)) return;
       const T = D.DEFENSE[df.t];
       if (!T) return;
       const legacy = df.t === 'archer' || df.t === 'catapult' || df.t === 'magic';
@@ -10838,6 +10888,15 @@
         slot = i; aim = pos; bestPriority = priority; bestDistance = distance;
       });
     }
+    // v2.34a 성벽 부수기: 문 앞이 붐비면 오우거·폭탄병이 문 옆 성벽 구간(약한 쪽, 같으면 포대 없는 쪽)으로 돌아간다.
+    const breakMul = D.WALL.seg.breakers[m.kind];
+    if (S.region === 1 && breakMul && !role.facility && !floodBoss(m) && !m.wallSeg &&
+        sg.mons.filter(o => o !== m && !o.dead && o.structure === 'gate').length >= D.WALL.seg.crowd) {
+      const segs = syncSegs(w), defs = defsOf(w), armed = k => Object.entries(SEG_SLOT).some(([i, kk]) => kk === k && defs[i] && defs[i].hp !== 0);
+      m.wallSeg = [sg.side + '_L', sg.side + '_R'].sort((a, b) => (segs[a] - segs[b]) || (armed(a) - armed(b)))[0];
+      m.structure = null; m.structureCd = null;
+    }
+    if (m.wallSeg && !role.facility) aim = segPoint(m.wallSeg);
     // A wounded boss keeps battering even after the guards can no longer hurt it.
     const heroAbsent = frontAway() || !world.players.some(p => !p.dead && !inTown(p.x,p.y) && dist(p,g) <= 6);
     const bossPush = floodBoss(m) && heroAbsent && sg.outbreak?.released &&
@@ -10846,7 +10905,7 @@
     const battering = (floodBattering(m) || lastStand || bossPush) && !role.facility;
     const reach = battering ? (m.elite ? FRONT.floodCaptainReach[sg.side] : 2.45) : role.range;
     if (m.flood && (sg.side !== 'east' || S.sieges.some(other => other !== sg && other.outbreak)) &&
-        !role.facility && !bossPush && dist(m, aim) <= 2.6 &&
+        !role.facility && !m.wallSeg && !bossPush && dist(m, aim) <= 2.6 &&
         sg.mons.filter(o => o !== m && !o.dead && o.structure === 'gate').length >= 4) {
       m.state = 'siegeWait'; m.structure = null; return;
     }
@@ -10863,7 +10922,7 @@
       stepToward(m, x, y, m.d.spd, dt);
       return;
     }
-    const structure = role.facility ? 'outer' : 'gate';
+    const structure = role.facility ? 'outer' : m.wallSeg ? 'seg:' + m.wallSeg : 'gate';
     const hitters = sg.mons.filter(o => o !== m && !o.dead && o.structure === structure);
     if (bossPush && hitters.length >= 4) {
       const soldier = hitters.find(o => !floodBoss(o));
@@ -10921,8 +10980,9 @@
     }
     if (captainCharge) m.captainStrike = true;
     const floodStrike = hordeGrunt ? FRONT.floodGruntStrike : FRONT.floodStrike;
-    let dmg = captainCharge ? FRONT.floodCaptainStrike[sg.side] : battering ? floodStrike[sg.side] : bomb ? 18 : slot >= 0 ? role.facility : (m.kind === 'ramcrew' ? 2 : 1) * Math.max(1,
-      Math.floor(D.WALL.siegeAtk * (m.tierAtk || 1) * (role.facility ? role.wall : m.kind === 'ramcrew' ? 1 : role.gate)) - (role.facility ? D.WALL.def[w.lv - 1] : gateDefOf(w, sg.side)));
+    const onSeg = !role.facility && !!m.wallSeg && !battering;
+    let dmg = captainCharge ? FRONT.floodCaptainStrike[sg.side] : battering ? floodStrike[sg.side] : bomb ? 18 * (onSeg ? breakMul : 1) : slot >= 0 ? role.facility : (m.kind === 'ramcrew' ? 2 : 1) * Math.max(1,
+      Math.floor(D.WALL.siegeAtk * (m.tierAtk || 1) * (role.facility || onSeg ? role.wall * (onSeg ? breakMul : 1) : m.kind === 'ramcrew' ? 1 : role.gate)) - (role.facility || onSeg ? D.WALL.def[w.lv - 1] : gateDefOf(w, sg.side)));
     if (m.floodRole && battering) dmg = Math.round(dmg * FRONT.formation[sg.side].gateStrike);
     if (hordeGrunt) {
       const heroAtGate = !heroAbsent;
@@ -10946,7 +11006,7 @@
       dmg = Math.max(1, Math.round(dmg * (1 - Math.min(1, line.length / 3) * (1 - FRONT.formation[sg.side].guardStrike))));
     }
     if (m.flood && !role.facility) dmg = Math.round(dmg * floodThreat(m).gate);
-    if (!role.facility) dmg = fortifiedHit(w.gates[sg.side], m, dmg, captainCharge);
+    if (!role.facility && !onSeg) dmg = fortifiedHit(w.gates[sg.side], m, dmg, captainCharge);
     floatText(aim.x, aim.y, `-${dmg}`, '#ffb070', false, { baseY: 40 });
     burst(aim.x, aim.y, 4, [P.stoneHi, P.dirtHi], 8, 0.5, 30);
     if (bomb) {
@@ -10961,6 +11021,22 @@
         if (ally.hp > 0 && dist(m, ally) <= 1.65) hurtAlly(ally, (m.guardAtk ?? m.d.atk) * (line.length ? .55 : 1),false,m);
       m.noReward = true;
       killMon(m);
+    }
+    if (slot < 0 && (role.facility || onSeg) && S.region === 1) {   // v2.34a 성벽은 구간 단위로 깎인다
+      const segs = syncSegs(w), key = onSeg ? m.wallSeg : segOf(sg.side, aim.x, aim.y), was = segs[key], sm = segMax(w);
+      const floorF = !m.flood && (frontAway() || S.frontGrace > 0) ? Math.min(was, FRONT.lastStand) : 0;
+      segs[key] = Math.max(floorF, was - dmg / sm);
+      w.hp = wallMax(w) * D.WALL.seg.keys.reduce((a, k) => a + segs[k], 0) / D.WALL.seg.keys.length; w.segAgg = w.hp;
+      if (segs[key] === was) return;
+      if (defenseFront(sg, S.world)) markDefenseDamage(sg, 'wall');
+      gate.buildLock = FRONT.buildLock;
+      w.segHit = { key, at: S.t };
+      if (segs[key] <= 0 && !w.wallBreach) {
+        w.breachSeg = key;
+        for (const o of sg.mons) if (o.wallSeg) { o.wallSeg = null; o.structure = null; }
+        breach(sg.side, w, true);
+      }
+      return;
     }
     const target = slot >= 0 ? defsOf(w)[slot] : role.facility ? w : gate;
     const max = slot >= 0 ? facilityHp(target) : role.facility ? wallMax(w) : gateMax(w, sg.side);
@@ -36098,7 +36174,7 @@
     frameOnce: frame,   // 화면 캡처 도구용: 한 프레임 전체(그리기 + 화면 조작부 갱신)
     guildAllowed: caveFlows, nestReady, guildClasses, GUILD_TRAITS, GUILD_CAPS, updateWell, upgradeWell, canUpgradeWell, nearWellSupply, bagSpace, fillBagFromShop, depotOf, depotPts, depotPut, depotTake, depotStep, facilityRepair, wallLocked, gateMax, gateDefOf, defenseTrial, pilotSide, fortifyLocked, fortifyActions, fortifyAction, fortifyHint, hasWallMaterials, openGateCamera, gateRepair, slotLocked, sideLocked, canRepairGate,
     switchClass, playerRange, feelToggle, feelDummy, feelApply, FEEL_DEFAULT,
-    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
+    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
     buy, sellLoot, tidyUp, tidyTarget, weight, inTown, enterTown, exitTown, interact:()=>localInput('interact'), townSpots, wellDoor, townReturn, attackNearest, heavy, SFX,
     start() { resize(); requestAnimationFrame((t) => { last = t; frame(t); }); },
   };

@@ -181,6 +181,9 @@ function testViewport(view, root, source, url, width, height) {
     }
     check(/조용/.test(dlg.querySelector('#defense-mood').textContent) || !portrait, '평시 한 줄');
     // 동문에 적 무리(가짜 공성 기록) → 동문 옆 마름모·수, 머리 줄
+    // v2.34a 성벽 구간: 동문 북쪽 벽 무너짐 · 남쪽 벽 30% → 도면 막대·서랍 머리
+    const wl = GAME.wallOf(); GAME.syncSegs(wl); wl.segs.east_R = .3; wl.segs.east_L = 0; wl.wallBreach = 'east'; wl.breachSeg = 'east_L';
+    wl.hp = GAME.wallMax(wl) * Object.values(wl.segs).reduce((a, b) => a + b, 0) / 8; wl.segAgg = wl.hp;
     GAME.S.sieges.push({ side: 'east', mons: Array.from({ length: 23 }, () => ({ dead: false })), fake: true });
     UI.closeDefenseSheet(true); UI.openDefenseSheet('east');
     if (portrait) {
@@ -191,12 +194,15 @@ function testViewport(view, root, source, url, width, height) {
       check(!dlg.querySelector('.defense-anvil').getClientRects().length && dlg.querySelector('.defense-quick-box').getClientRects().length, '정비 서랍엔 뿔나팔·시점');
     }
     check(/적 23/.test(dlg.querySelector('.def-drawer-head').textContent), '서랍 머리에 적 수');
+    check(/북쪽 벽 무너짐/.test(dlg.querySelector('.def-drawer-head').textContent) && /남쪽 벽 30%/.test(dlg.querySelector('.def-drawer-head').textContent), '서랍 머리 성벽 구간 ' + dlg.querySelector('.def-drawer-head').textContent);
+    if (innerHeight > innerWidth) check(dlg.querySelectorAll('.dm-seg').length === 8 && dlg.querySelector('.seg-east_L.down') && dlg.querySelector('.seg-east_R.low'), '도면 성벽 막대 8개 · 무너짐/낮음');
     const m1 = inspectDefense('1_적접근');
     return { metrics: m1 };
   });
   capture('1_지휘소_적접근');
   const step2 = page(() => {
     GAME.S.sieges = GAME.S.sieges.filter(x => !x.fake);
+    { const wl = GAME.wallOf(); delete wl.wallBreach; wl.hp = GAME.wallMax(wl); GAME.syncSegs(wl); }
     const dlg = document.getElementById('defense-sheet');
     UI.closeDefenseSheet(true); UI.openDefenseSheet('south');
     check(dlg.querySelector('.def-drawer-head b').textContent === '남문', '남문 서랍');

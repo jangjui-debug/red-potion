@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.34a | 2026-12-15 | Siege AI part 1: the castle wall is now eight sections beside the gates. Ranged attackers wear down the section they face, ogres and bombers go round to break the weaker wall when the gate is crowded, a fallen section opens a breach on that side, and towers on it stop until it is repaired. The command post map and drawer show each section. | `game/v2.30_변경내역.md` |
 | v2.33e | 2026-12-15 | The castle defense window is now a command post: a castle plan on top with the four gates as pieces (ring = gate health, purple markers and a count where enemies are closing in), and a drawer below for the chosen gate split into forge, towers and upkeep. Antigravity's hard-mode defense design is in `docs/design/`. | `game/v2.30_변경내역.md` |
 | v2.33d | 2026-12-15 | The guild roster is now a ledger page: one line per adventurer with portrait, status dot and health bar, and a single action (watch or send); tap a line to open the rest of its buttons. | `game/v2.30_변경내역.md` |
 | v2.33c | 2026-12-15 | The guild HQ's single management page is split into rooms on the bottom bar — status board, roster, hiring, storage (rack and workshop, with a count of adventurers who have better gear waiting) and facilities — and its buttons lost their emoji. | `game/v2.30_변경내역.md` |

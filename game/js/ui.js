@@ -3305,7 +3305,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      defensePick,defenseRoom,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
+      defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
     lastDefenseSig=sig;
@@ -3324,7 +3324,9 @@ window.UI = (() => {
     };
     const tabsEl=$('defense-gate-tabs');
     if (tabsEl) {
-      tabsEl.innerHTML=`<div class="def-map" aria-hidden="true"><i class="dm-road dm-n"></i><i class="dm-road dm-s"></i><i class="dm-road dm-e"></i><i class="dm-road dm-w"></i><i class="dm-wall"></i><i class="dm-keep"></i></div>`+
+      // v2.34a 성벽 8구간: 도면 성벽 위 짧은 막대(초록 → 금색 35% 미만 → 무너지면 빈 틈)
+      const segBars=Object.entries(w.segs || {}).map(([k,f])=>`<i class="dm-seg seg-${k} ${w.breachSeg===k?'down':f<.35?'low':'ok'}"></i>`).join('');
+      tabsEl.innerHTML=`<div class="def-map" aria-hidden="true"><i class="dm-road dm-n"></i><i class="dm-road dm-s"></i><i class="dm-road dm-e"></i><i class="dm-road dm-w"></i><i class="dm-wall"></i>${segBars}<i class="dm-keep"></i></div>`+
         ['east','south','west','north'].map(s=>{
         const nm=DEF_GATE_NAMES[s], th=D.FRONT.heavyGuard.gates[s], gi=gateInfo(s);
         const sub=gi.pct<=0?'붕괴':gi.pct+'%';
@@ -3479,10 +3481,12 @@ window.UI = (() => {
     if (bodyEl) {
       const prevScroll=[...bodyEl.querySelectorAll('.defense-overview-col, .defense-towers-col')].map(el=>el.scrollTop).concat(bodyEl.scrollTop);
       const gi0=gateInfo(side);
+      const sideNames=side==='east'||side==='west'?['북쪽','남쪽']:['서쪽','동쪽'];
+      const segTxt=w.segs?['L','R'].map((lr,k)=>{ const key=side+'_'+lr; return `${sideNames[k]} 벽 ${w.breachSeg===key?'무너짐':Math.round(w.segs[key]*100)+'%'}`; }).join(' · '):'';
       const roomBtn=(k,n)=>`<button type="button" data-def-act="room" data-room="${k}" aria-pressed="${defenseRoom===k}">${n}</button>`;
       bodyEl.className='defense-sheet-body room-'+defenseRoom;
       bodyEl.innerHTML=`
-        <div class="def-drawer-head"><b>${gName}</b><span>${theme.armorName} · 문 ${gi0.pct<=0?'붕괴':gi0.pct+'%'} · 문지기 ${aliveCnt}/${hg.count}${gi0.foes?` · 적 ${gi0.foes}`:''}</span></div>
+        <div class="def-drawer-head"><b>${gName}</b><span>${theme.armorName} · 문 ${gi0.pct<=0?'붕괴':gi0.pct+'%'} · 문지기 ${aliveCnt}/${hg.count}${gi0.foes?` · 적 ${gi0.foes}`:''}${segTxt?`<br><small class="def-seg-line">${segTxt}</small>`:''}</span></div>
         <nav class="def-rooms" aria-label="서랍">${roomBtn('forge','단련')}${roomBtn('towers','포대')}${roomBtn('gate','정비')}</nav>
         <div class="defense-overview-col">
           <div class="defense-note-strip" role="status">${defenseNote || `${gName}: 중장 문지기 2명(${theme.armorName}) + 기본 석궁·마법 타워 수비 중 · 타워 교체 시 자리 강화 유지`}</div>

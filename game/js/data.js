@@ -1230,6 +1230,11 @@ window.DATA = (() => {
 
   // v0.25a 성벽 관리소 (아이디어노트 06·07 코덱스 의견). 지역마다 성벽 1개. 레벨 1~5
   const WALL = {
+    // v2.34a 공성 AI 1회차(설계_공성몬스터AI_안티그라비티 2장): 성벽을 문 양옆 8구간으로. 구간 최대 = 성벽 최대 × ratio.
+    // L = 문에서 좌표가 작은 쪽(동·서벽은 북쪽, 남·북벽은 서쪽), R = 큰 쪽. 무너진 구간 위 포대는 멈췄다가 수리되면 다시 쏜다.
+    seg: { ratio: .35, keys: ['east_L','east_R','south_L','south_R','west_L','west_R','north_L','north_R'], open: 4,
+      breakers: { ogre: 1, bomber: 3 },          // 문 앞이 붐비면 성벽 구간으로 돌아가 부수는 병종 · 구간 피해 배율
+      crowd: 2, minFrac: .02 },
     hp:     [720, 920, 1160, 1440, 1760],
     def:    [2, 3, 4, 5, 6],
     repair: [10, 12, 14, 16, 18],
@@ -1273,8 +1278,8 @@ window.DATA = (() => {
     },
     telegraph: {
       parryRing: '#e8c252', parryOverlap: '#ff922e',
-      captainWarn: '#ffd266', bombWarn: '#ff9b38', bombBlast: '#ffb347',
-      arrowDanger: '#ff8826', arrowSoon: '#f2b84b', arrowCalm: '#ffe08a',
+      captainWarn: '#ffd266', bombWarn: '#4ed4c6', bombBlast: '#8cebd4',   // v2.34a 적 예고는 빨강·주황 금지
+      arrowDanger: '#c77dff', arrowSoon: '#f2b84b', arrowCalm: '#ffe08a',
     },
     outworks: {
       wedge: {

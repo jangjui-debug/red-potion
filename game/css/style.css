@@ -7027,3 +7027,11 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
   #defense-sheet .defense-sheet-body[class*="room-"] .defense-overview-col > section { display: block; }
   #defense-sheet .defense-sheet-body[class*="room-"] .defense-overview-col { display: flex; }
 }
+/* v2.34a 성벽 8구간 막대(도면) */
+#defense-sheet .dm-seg { background: #4f7a46; border: 1px solid #1e1812; z-index: 1; }
+#defense-sheet .dm-seg.low { background: #e9c46a; } #defense-sheet .dm-seg.down { background: #cdbf9c; border-style: dashed; }
+#defense-sheet .seg-east_L, #defense-sheet .seg-east_R { left: calc(50% + 53px); width: 7px; height: 26px; } #defense-sheet .seg-west_L, #defense-sheet .seg-west_R { left: calc(50% - 60px); width: 7px; height: 26px; }
+#defense-sheet .seg-east_L, #defense-sheet .seg-west_L { top: 40px; } #defense-sheet .seg-east_R, #defense-sheet .seg-west_R { top: 130px; }
+#defense-sheet .seg-north_L, #defense-sheet .seg-north_R { top: 38px; width: 26px; height: 7px; } #defense-sheet .seg-south_L, #defense-sheet .seg-south_R { top: 151px; width: 26px; height: 7px; }
+#defense-sheet .seg-north_L, #defense-sheet .seg-south_L { left: calc(50% - 58px); } #defense-sheet .seg-north_R, #defense-sheet .seg-south_R { left: calc(50% + 32px); }
+#defense-sheet .def-seg-line { font-size: 10.5px; color: #c7b98f; }
