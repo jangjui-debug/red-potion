@@ -9534,8 +9534,12 @@
     const [side, lr] = key.split('_'), g = CENTRAL_DEFENSE.gates[side], o = (lr === 'L' ? -1 : 1) * D.WALL.seg.open;
     return { x: g.x + (g.dy ? o : 0), y: g.y + (g.dx ? o : 0), dx: g.dx, dy: g.dy };
   }
+  // v2.34j 코덱스 성능 2: 체력·구멍·최대치·구간 객체가 그대로면 다시 맞추지 않는다(성벽 조회마다 돌아 틱당 수천 번이던 것)
+  const segSeen = new WeakMap();
   function syncSegs(w) {
     const max = wallMax(w), keys = D.WALL.seg.keys, n = keys.length;
+    const seen = segSeen.get(w);
+    if (seen && w.segs && seen.segs === w.segs && seen.hp === w.hp && seen.agg === w.segAgg && seen.breach === w.wallBreach && seen.seg === w.breachSeg && seen.max === max && w.segMaxAt == null) return w.segs;
     if (!w.segs || typeof w.segs !== 'object') {
       const r = Math.max(0, Math.min(1, (w.hp ?? max) / max));
       w.segs = Object.fromEntries(keys.map(k => [k, r]));
@@ -9567,6 +9571,7 @@
     if (!w.wallBreach) { delete w.breachSeg; for (const k of keys) if (w.segs[k] <= 0) { w.segs[k] = D.WALL.seg.minFrac; changed = true; } }   // 구멍을 고치면 0이던 구간은 조금 세워 둔다
     if (changed) w.hp = max * keys.reduce((a, k) => a + w.segs[k], 0) / n;   // 바뀐 게 없으면 w.hp는 그대로(옛 값·검사 해시 보존)
     w.segAgg = w.hp;
+    segSeen.set(w, { segs: w.segs, hp: w.hp, agg: w.segAgg, breach: w.wallBreach, seg: w.breachSeg, max });
     return w.segs;
   }
   // 무너진 구간 위 포대는 멈춘다(부서지지 않음). 구간을 고치면 바로 다시 쏜다.
@@ -11023,7 +11028,7 @@
   // 침공 첫 무리에 특수병 섞기(새 그림 없음: 앞줄 병종에 표식 + 능력)
   function armSpecial(m, kind) {
     const U = SU();
-    m.special = kind;
+    m.special = kind; if (m.siege) bannerCache.delete(m.siege);
     // v2.34h 코덱스 1: m.d는 몬스터 원본 정의를 같이 쓰므로 개체별 복사본에만 쓴다(원본 체력이 불어나던 문제)
     if (kind === 'banner') { m.max = m.hp = Math.round(m.max * U.banner.hp); m.d = { ...m.d, hp: m.max }; }
     if (kind === 'ram') { m.max = m.hp = Math.round(m.max * U.ram.hp); m.d = { ...m.d, hp: m.max }; }
@@ -11230,10 +11235,18 @@
     let k = !mu && (m.special === 'ram' || m.kind === 'ramcrew') ? U.ram.rangedTaken : 1;   // v2.34g 출처가 있으면 충차 감쇄는 상성표 한 곳에서(중복 곱 금지)
     if (m.sapDig) k *= U.sapper.digTaken;
     if (shieldStripped(m)) return k;   // 불붙은 기름: 깃발 보호막 해제
-    if (m.special === 'banner' || m.siege.mons.some(o => o.special === 'banner' && !o.dead && o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
+    if (m.special === 'banner' || bannersOf(m.siege).some(o => o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
     return k;
   }
-  const bannerHaste = m => m.siege?.mons.some(o => o.special === 'banner' && !o.dead && dist(o, m) <= SU().banner.hasteR) ? 1 - SU().banner.haste : 1;
+  // v2.34j 성능 5: 전선별 살아 있는 깃발병 목록(틱마다 한 번)
+  const bannerCache = new WeakMap();
+  function bannersOf(sg) {
+    if (!sg) return [];
+    let c = bannerCache.get(sg);
+    if (!inUpd || !c || c.t !== updTick) { c = { t: inUpd ? updTick : -1, list: sg.mons.filter(o => o.special === 'banner' && !o.dead) }; bannerCache.set(sg, c); }
+    return c.list;
+  }
+  const bannerHaste = m => bannersOf(m.siege).some(o => dist(o, m) <= SU().banner.hasteR) ? 1 - SU().banner.haste : 1;
   function specialStep(m, sg, dt, world, fs) {   // true면 이번 틱은 특수 행동으로 끝
     const w = wallOf();
     if (m.fallUntil > S.t) { m.state = 'siegeWait'; return true; }
@@ -11258,8 +11271,8 @@
     if (m.squad && sg.squads.includes(m.squad)) return m.squad;
     const cls = structureRole(m).facility ? 'ranged' : P.fast.includes(m.kind) ? 'fast' : 'heavy';
     const side = m.flankSide || sg.side;
-    let q = sg.squads.find(s => s.cls === cls && s.n < P.size && s.side === side);
-    if (!q) { q = { id: sg.squads.length, cls, n: 0, plan: m.flankSide ? 'WEAK_FLANK' : 'GATE_RUSH', target: side, side, next: 0, lock: 0, flanks: m.flankSide ? 1 : 0, breaker: false }; sg.squads.push(q); }
+    let q = sg.squads.find(s => s.cls === cls && s.n < P.size && (s.home ?? s.side) === side);   // v2.34j 코덱스 성능 1: 편성 방면(home)으로 묶는다 — 우회로 side가 바뀐 분대에도 뒤따르는 같은 방면 병사가 합류
+    if (!q) { q = { id: sg.squads.length, cls, n: 0, plan: m.flankSide ? 'WEAK_FLANK' : 'GATE_RUSH', target: side, side, home: side, next: 0, lock: 0, flanks: m.flankSide ? 1 : 0, breaker: false }; sg.squads.push(q); }
     q.n++; if (D.WALL.seg.breakers[m.kind]) q.breaker = true;
     m.squad = q; return q;
   }
@@ -13523,7 +13536,15 @@
   // v2.34h 코덱스 5: 실제 전선(우회·미끼면 도착한 문)
   const frontSide = m => m.flankSide || m.siege.side;
   // 한 문의 적 목록 = 그 문 전선 + 다른 전선에서 이 문으로 우회해 온 적
-  const sideFoes = side => S.sieges.flatMap(sg => sg.side === side ? sg.mons.filter(m => !m.flankSide || m.flankSide === side) : sg.mons.filter(m => m.flankSide === side));
+  // v2.34j 성능 4: 문별 적 목록은 틱마다 한 번에 나눠 둔다(문마다 전 전선을 다시 훑지 않게)
+  let foesTick = -1, foesBy = null;
+  function sideFoes(side) {
+    if (!inUpd || foesTick !== updTick || !foesBy) {   // 갱신 틱 안에서만 재사용(검사·화면에서 부르면 늘 새로)
+      foesTick = inUpd ? updTick : -1; foesBy = { east: [], south: [], west: [], north: [] };
+      for (const sg of S.sieges) for (const m of sg.mons) { const k = m.flankSide || sg.side; if (foesBy[k]) foesBy[k].push(m); }
+    }
+    return foesBy[side] || [];
+  }
   function guardTarget(m) {
     const side = frontSide(m), gate = gateState(side);
     const focused = obsessed(m) || structureRole(m).facility;

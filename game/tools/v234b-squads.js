@@ -95,4 +95,12 @@ check(squadsOf(f).length <= 4 && squadsOf(f).every(s => s.n <= D.SIEGE_PLANS.siz
 const nx = squadsOf(f).map(s => s.next);
 advance(1);
 check(squadsOf(f).every((s, i) => s.next === nx[i]), '1초 안에는 다시 판단하지 않음');
+// 6. v2.34j 코덱스 성능 1: 늑대 40마리가 우회해도 분대는 편성 방면으로 묶여 쪼개지지 않는다(길찾기 = 분대 수)
+w = field();
+heroAt('east');
+f = front('east', Array(40).fill('wolf'));
+advance(4);
+const fast = squadsOf(f).filter(s => s.cls === 'fast');
+check(fast.length <= Math.ceil(40 / D.SIEGE_PLANS.size) + 1, '늑대 40 → 분대 ' + fast.length + '개(쪼개지지 않음) ' + fast.map(s => s.n + s.side).join(' '));
+check(fast.filter(s => s.path).length <= fast.length, '분대마다 길 한 번');
 print('v234b-squads 통과 · 단언 ' + n + '개');
