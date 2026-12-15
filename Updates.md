@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.33c | 2026-12-15 | The guild HQ's single management page is split into rooms on the bottom bar — status board, roster, hiring, storage (rack and workshop, with a count of adventurers who have better gear waiting) and facilities — and its buttons lost their emoji. | `game/v2.30_변경내역.md` |
 | v2.33b | 2026-12-15 | The six long-broken phone checks pass again (Codex), and the blacksmith no longer overflows sideways by 8px on landscape phones. | `game/v2.30_변경내역.md` |
 | v2.33a | 2026-12-15 | The guild HQ now opens on a status board: one side-scrolling summary strip per running party showing its real land, monsters and boss with HP, each member's health bar, hits, potions, level-ups and loot beams, with the most urgent party called out on top; the old HQ page moved to a 관리 room. Also fixes six raid bugs from Codex's review (seals spent, entering with fewer than 8, stuck call-ups, raids outside workers, late joiners vs boss HP, multi-hit dodging). | `game/v2.30_변경내역.md` |
 | v2.32a | 2026-12-15 | The town shop's nine tabs became places: each opens with its room picture on top and a route strip of pixel icons at the bottom; the potion shop, alchemy and potion storage share one 물약방 with three tools; the blacksmith got lifted tool tabs and one large hammer button. | `game/v2.30_변경내역.md` |

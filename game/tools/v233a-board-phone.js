@@ -1,5 +1,5 @@
 // game/에서 osascript -l JavaScript tools/v233a-board-phone.js [캡처.png]
-// v2.33a 현황판(U3): 본부를 열면 현황판 — 파티마다 요약 화면 한 줄, 위험 알림, 대원 체력 막대, 방 줄(현황판·관리). 390×844
+// v2.33a 현황판(U3): 본부를 열면 현황판 — 파티마다 요약 화면 한 줄, 위험 알림, 대원 체력 막대, 방 줄(현황판·명부·모집·창고·시설). 390×844
 ObjC.import('Cocoa');ObjC.import('WebKit');
 function spin(s){$.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(s));}
 function run(args){
@@ -54,8 +54,11 @@ function run(args){
     const info=id=>{const a=GuildHQ.state().advs.find(x=>x.id===id);return a&&{cls:a.cls,land:(a.task&&a.task.land)||'basin',mode:'hunt',live:a.sum.live,kills:a.sum.kills,hp:a.sum.hp,maxhp:100,party:[]}};
     const t0=performance.now();for(let i=0;i<30;i++)HQLive.tick(info);const ms=(performance.now()-t0)/30;
     ok(ms<12,'틱 '+ms.toFixed(2)+'ms');
-    document.querySelector('[data-act=room][data-room=manage]').click();
-    ok(/마을 시설/.test(document.getElementById('hq').textContent) && !document.querySelector('.hqb-row'),'관리 방');
+    const room=(k,re,m)=>{document.querySelector('[data-act=room][data-room='+k+']').click();ok(re.test(document.getElementById('hq').textContent) && !document.querySelector('.hqb-row') && document.querySelector('[data-act=room][data-room='+k+']').getAttribute('aria-pressed')==='true',m);};
+    ok(document.querySelectorAll('#hq .hq-rooms button').length===5,'방 줄 5칸');
+    room('roster',/모험가 명부/,'명부 방');ok(/로웬/.test(document.getElementById('hq').textContent),'명부에 로웬');ok(!document.querySelector('#hq [data-act=hire]') && !document.querySelector('#hq [data-act=fac]'),'명부엔 고용·시설 없음');
+    room('hire',/고용 게시판/,'모집 방');room('stock',/장비대|공방/,'창고 방');room('fac',/마을 시설/,'시설 방');
+    ok(!/[\\u{1F300}-\\u{1FAFF}]/u.test([...document.querySelectorAll('#hq .hq-rooms button')].map(b=>b.textContent).join('')),'방 줄 이모지 없음');
     document.querySelector('[data-act=room][data-room=board]').click();
     ok(document.querySelectorAll('.hqb-row').length===4,'다시 현황판');
     ok(!qaErrors.length,'오류 '+qaErrors.join());
