@@ -2847,6 +2847,7 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 //   제작 결과는 길드 창고로(보는 모험가는 마을 창고에서 꺼내 씀). 장비는 무기/방어구 중 고르고, 무기는 고른 직업 것
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
+  temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
   mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액'},
   raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}},
   salvage:{tier:[0,2,4,7,10], raid:2, perLevel:1, raidMat:1},
@@ -3295,7 +3296,7 @@ window.KnightGear=(()=>{
   function temperCost(it) {
     return it?.grade && Array.isArray(it.options) && it.options.length ? (DATA.GEAR_TEMPER.costAsh[it.grade] ?? null) : null;
   }
-  function temperCandidates(it,optIndex=0) {
+  function temperCandidates(it,optIndex=0,opts=null) {   // v2.31c opts.highHalf: 본부 정밀 재련 — 범위 위쪽 절반만
     if(!it?.grade || !Array.isArray(it.options) || !it.options[optIndex]) return [];
     const slot=slotOf(it.kind),g=DATA.GEAR_GRADE[it.grade];
     if(!g) return [];
@@ -3304,14 +3305,15 @@ window.KnightGear=(()=>{
     const list=[];
     for(const [key,def] of Object.entries(DATA.GEAR_OPTIONS)) {
       if(!def[2].includes(slot) || otherKeys.has(key)) continue;
-      const [low,high]=def[3][g.rank-1];
-      if(key===cur.key && low>=high) continue;
+      const [low0,high]=def[3][g.rank-1],low=opts?.highHalf?Math.ceil((low0+high)/2):low0;
+      if(key===cur.key && low>=high && !opts?.highHalf) continue;
+      if(key===cur.key && opts?.highHalf){let any=false;for(let v=low;v<=high;v++) if(tierValue(it,v)!==cur.value) any=true;if(!any) continue;}
       list.push({key,label:def[0],short:def[1],low,high,showLow:tierValue(it,low),showHigh:tierValue(it,high),sameKey:key===cur.key,excludeVal:key===cur.key?cur.value:null});
     }
     return list;
   }
-  function rollTemper(it,optIndex,w) {
-    const cands=temperCandidates(it,optIndex);
+  function rollTemper(it,optIndex,w,opts=null) {
+    const cands=temperCandidates(it,optIndex,opts);
     if(!cands.length) return null;
     const pick=cands[Math.floor(w.rng()*cands.length)];
     if(pick.sameKey) {

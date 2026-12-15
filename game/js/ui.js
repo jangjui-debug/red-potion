@@ -5581,9 +5581,9 @@ window.UI = (() => {
         const optIndex=kit.dataset.opt!=null?(Number(kit.dataset.opt)|0):temperOptIdx;
         const result=G.dispatch({type:'knightGear',op:'temperRoll',id:targetId,optIndex});
         if(result==='ok') {
-          G.SFX?.temperRoll?.();
           const pt=p.pendingTemper;
           setForgeBanner('leap', `🎲 새 옵션 뽑힘! [${formatGearOption(p, pt.newOpt)}] · 쓰기 또는 유지를 고르세요`);
+          temperShow(p, pt);   // v2.31d 망치·슬롯 연출
         } else {
           G.SFX?.uiTap?.('err');
           setForgeBanner('info', String(result));
@@ -6613,3 +6613,17 @@ window.UI = (() => {
 
   return ui;
 })();
+
+// v2.31d 대장간 담금질 연출(TemperFX) — 후보 범위로 슬롯을 돌리고 결과 등급(최상급/상승/아쉬움)을 보여 준다
+function temperShow(p, pt) {
+  try {
+    if (!window.TemperFX || !pt) return;
+    const D = window.DATA, KG = window.KnightGear, G = window.GAME;
+    const it = (p.gear && Object.values(p.gear).find(x => x?.id === pt.itemId)) || (p.gearBag || []).find(x => x.id === pt.itemId);
+    if (!it) return;
+    const cands = KG.temperCandidates(it, pt.optIndex).map(c => ({ label: c.label, low: c.showLow, high: c.showHigh }));
+    const def = D.GEAR_OPTIONS[pt.newOpt.key], g = D.GEAR_GRADE[it.grade], hi = def && g ? KG.TIER(it) && (it.tier > 1 || it.raid === 1 ? Math.max(1, Math.round(def[3][g.rank - 1][1] * KG.TIER(it).optMul)) : def[3][g.rank - 1][1]) : Infinity;
+    const s0 = Math.round((D.GEAR_SCORE[pt.oldOpt.key] || 0) * pt.oldOpt.value), s1 = Math.round((D.GEAR_SCORE[pt.newOpt.key] || 0) * pt.newOpt.value);
+    window.TemperFX.play({ name: '+' + (it.lv | 0) + ' ' + KG.name(it) + ' · ' + (pt.optIndex + 1) + '칸', cands, result: { label: def?.[0] || pt.newOpt.key, value: pt.newOpt.value }, kind: window.TemperFX.kindOf(s0, s1, pt.newOpt.value, hi), subText: '점수 ' + (s1 - s0 > 0 ? '+' : '') + (s1 - s0) + ' · 적용/유지는 아래에서' });
+  } catch (e) { console.warn(e); }
+}

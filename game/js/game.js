@@ -8400,6 +8400,10 @@
       },
       gearDrop: hz=>tone(hz,hz*1.2,.12,'sine',.1),
       temperRoll: ()=>{noise(.08,.09,900,0,'bandpass');tone(440,720,.09,'triangle',.09,0);tone(660,990,.11,'sine',.08,.055);},
+      // v2.31d 재련 연출: 망치(점점 세게) · 슬롯 똑딱 · 결과(최상급 = 큰 팡파르)
+      temperHit: i=>{noise(.07+i*.02,.12+i*.05,2600-i*300,0,'bandpass');tone(1180-i*60,980-i*60,.16+i*.04,'square',.045+i*.015,0);tone(2350,2100,.09,'sine',.05,.01);tone(110,70,.12,'triangle',.12+i*.04,0);},
+      temperTick: ()=>tone(1500,1500,.018,'square',.018),
+      temperReveal: k=>k==='top'?([523,659,784,1047,1319].forEach((f,i)=>tone(f,f*1.01,.22,'triangle',.09,i*.06)),noise(.4,.08,5000,.05,'highpass')):k==='up'?[587,740,880].forEach((f,i)=>tone(f,f*1.02,.13,'triangle',.08,i*.05)):tone(392,330,.14,'sine',.07),
       temperDone: apply=>apply?[523,659,880].forEach((f,i)=>tone(f,f*1.04,.11,'triangle',.085,i*.04)):tone(520,440,.09,'sine',.07),
       twoBasic: color=>{const [a,b,time]=D.TWO_BUTTON.basic.tones[color];tone(a,b,time,'triangle',.08);},
       twoLap: level=>{const f=D.TWO_BUTTON.tones[level-1];tone(f,f,.12,'triangle',.08);},

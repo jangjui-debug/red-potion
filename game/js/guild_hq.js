@@ -813,6 +813,7 @@
     const S = st.stash ||= [], i = S.findIndex(e => e.k === 'gear' && e.uid === uid);
     if (i < 0) return '창고에 없는 장비';
     if (pendingEq.has(uid)) return '장착 중인 장비';
+    if (st.hqTemper?.uid === uid) return '재련 선택 대기 중인 장비';
     const e = S[i];
     if (needsConfirm(e) && !force && salvageArm !== uid) { salvageArm = uid; return '한 번 더 누르면 분해'; }
     salvageArm = null;
@@ -851,7 +852,7 @@
       '<button type="button" data-act="wcls">' + (icon[cls] || '') + ' ' + (D().CLASSES?.[cls]?.name || cls) + '용</button></div>' +
       '<div class="hq-pick">' + WS().recipes.map(rc => { const open = recipeOpen(rc), can = open && Object.entries(rc.cost).every(([k, n]) => (r[k] | 0) >= n);
         return '<button type="button" style="flex-direction:column;gap:2px' + (rc.gear?.raid ? ';border-color:#ffd166' : '') + '" data-act="wcraft" data-k="' + rc.id + '"' + (can ? '' : ' disabled') + '>' + rc.name + '<small>' + (open ? costText(rc.cost) : '🔒 ' + lockText(rc)) + '</small></button>'; }).join('') + '</div>' +
-      '<div class="hq-pick"><button type="button" data-act="eqall" style="border-color:#9be37a">⚡ 길드 자동 배분</button><button type="button" data-act="wbulk" style="border-color:' + (bulkArm ? '#ffd166' : '#73edce') + '">🧹 분해(' + (st.bulkTier || 2) + 'T↓)' + (bulkArm ? '<small>한 번 더</small>' : '') + '</button><button type="button" data-act="wbulkt">기준 ' + (st.bulkTier || 2) + 'T↓</button></div>' +
+      '<div class="hq-pick"><button type="button" data-act="eqall" style="border-color:#9be37a">⚡ 길드 자동 배분</button><button type="button" data-act="wbulk" style="border-color:' + (bulkArm ? '#ffd166' : '#73edce') + '">🧹 분해(' + (st.bulkTier || 2) + 'T↓)' + (bulkArm ? '<small>한 번 더</small>' : '') + '</button><button type="button" data-act="wbulkt">기준 ' + (st.bulkTier || 2) + 'T↓</button><button type="button" data-act="wtemper"' + (st.hqTemper ? ' style="border-color:#ffd166"' : '') + '>⚒ 옵션 재련' + (st.hqTemper ? '<small>선택 대기</small>' : '') + '</button></div>' +
       (gear.length ? '<p class="hq-help">길드 창고 장비 ' + gear.length + '점 · 분해하면 잿가루(★는 재료도)</p><div class="hq-pick">' + gear.slice(-12).reverse().map(e => { const v = salvageValue(e), arm = salvageArm === e.uid;
         return '<button type="button" style="flex-direction:column;gap:2px;border-color:' + (arm ? '#ffd166' : '#73edce') + '" data-act="wsalv" data-u="' + e.uid + '">' + (e.item ? window.KnightGear.name(e.item) : gearLabel(e)) + '<small>' + (arm ? '정말 분해?' : '분해 → 잿 ' + v.ash + (v.mat ? ' · ' + WS().mats[v.mat] + ' 1' : '')) + '</small></button>'; }).join('') + '</div>' : '');
   }
@@ -871,7 +872,7 @@
   }
   const gsc = it => it?.kind ? KG().score(it) : 0;
   function fitsAdv(a, e) {
-    if (e.k !== 'gear' || !e.item?.kind || pendingEq.has(e.uid)) return false;
+    if (e.k !== 'gear' || !e.item?.kind || pendingEq.has(e.uid) || st.hqTemper?.uid === e.uid) return false;
     const p = { cls: a.cls }, k = e.item.kind;
     return KG().kindsFor(p).includes(k) && (KG().slotOf(k) !== 'weapon' || KG().weaponKinds(p).includes(k));
   }
@@ -948,7 +949,7 @@
     for (const a of list) { const r = await equipTo(a.id, autoPick(a, gearOf(a), st.stash || []), true); if (r.n) { n += r.n; who++; } }
     return n ? '⚡ ' + who + '명 · 장비 ' + n + '개 갈아입힘' : '더 강한 창고 장비가 없어요';
   }
-  const bulkList = () => (st.stash || []).filter(e => e.k === 'gear' && e.item && !pendingEq.has(e.uid) && !e.item.locked && !e.item.star && (e.item.tier | 0 || 1) <= (st.bulkTier || 2) && e.item.raid !== 1 && (e.item.lv | 0) < 5);
+  const bulkList = () => (st.stash || []).filter(e => e.k === 'gear' && e.item && !pendingEq.has(e.uid) && st.hqTemper?.uid !== e.uid && !e.item.locked && !e.item.star && (e.item.tier | 0 || 1) <= (st.bulkTier || 2) && e.item.raid !== 1 && (e.item.lv | 0) < 5);
   function salvageBulk(force = false) {   // 저티어 일괄 분해(★·+5 이상·잠금은 늘 뺀다) — 두 번 눌러야
     vaultSync();
     const L = bulkList(); if (!L.length) { bulkArm = false; return '분해할 저티어 장비가 없어요'; }
@@ -974,6 +975,90 @@
       '<div class="hq-act"><button type="button" data-act="eqauto"' + (ups ? ' style="border-color:#9be37a"' : ' disabled') + '>⚡ 더 강한 것 자동 장착' + (ups ? ' (' + ups + '부위 ↑)' : '') + '</button></div>' +
       '<h3>길드 창고 — 이 모험가가 낄 수 있는 장비 <small>' + cand.length + '점 · 누르면 바로 장착</small></h3>' +
       '<div class="hq-pick">' + cand.slice(0, 24).map(({ e, d }) => '<button type="button" data-act="eqone" data-u="' + e.uid + '"' + (lock ? ' disabled' : '') + ' style="flex-direction:column;gap:2px;border-color:' + (e.item.raid === 1 ? '#ffd166' : d > 0 ? '#9be37a' : '#5c6670') + '">' + KG().name(e.item) + ' ' + tag(e.item) + '<small style="color:' + (d > 0 ? '#9be37a' : '#9aa4b2') + '">' + (d > 0 ? '+' + d + '점 ⬆' : d + '점') + '</small></button>').join('') + '</div>' +
+      '<div class="hq-act"><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
+  }
+  // ---- v2.31c D5c 본부 옵션 재련(안티 D5c 지시서, 주인 '추천대로' 12-15) — 담금질(KnightGear.rollTemper) 재사용 ----
+  //   길드 창고 장비만 · 일반 = 잿가루(개인 담금질 값) 전체 범위 · 정밀 = 잿가루 더 + 레이드 재료 1(자동 지정), 위쪽 절반 · 전/후 고르기(st.hqTemper 1건)
+  let temperPick = null, temperOpen = false;   // {uid, opt} 시트에서 고른 장비·줄
+  const OPT_NAME = k => D().GEAR_OPTIONS[k]?.[0] || k;
+  function temperMat(it) {
+    if (it.raid === 1) return Object.keys(WS().raidDeliver[it.raidKey] || {}).find(k => k !== 'ash') || 'blackIron';
+    return (it.tier | 0) >= 4 ? 'whiteSulfur' : 'blackIron';
+  }
+  function temperPrice(it, mode) {
+    if (mode === 'precision') return { ash: WS().temper.precisionAsh[it.grade] ?? null, mat: temperMat(it), n: WS().temper.precisionMat };
+    return { ash: KG().temperCost(it), mat: null, n: 0 };
+  }
+  function stashGearByUid(uid) { return (st.stash || []).find(e => e.k === 'gear' && e.uid === uid); }
+  function hqTemperRoll(uid, optIndex, mode = 'normal', rng = Math.random) {
+    if (st.hqTemper) { if (stashGearByUid(st.hqTemper.uid)) return '먼저 뽑은 옵션을 선택하세요'; st.hqTemper = null; }
+    vaultSync();
+    const e = stashGearByUid(uid), it = e?.item;
+    if (!it) return '창고에 없는 장비';
+    if (pendingEq.has(uid)) return '장착 중인 장비';
+    if (!it.grade || !it.options?.[optIndex]) return '재련할 옵션이 없어요';
+    const c = temperPrice(it, mode), r = hqRes();
+    if (c.ash == null) return '재련할 수 없는 장비';
+    if (r.ash < c.ash || c.mat && (r[c.mat] | 0) < c.n) return '자재 부족 · 잿가루 ' + c.ash + (c.mat ? ' · ' + WS().mats[c.mat] + ' ' + c.n : '');
+    const newOpt = KG().rollTemper(it, optIndex, { rng }, mode === 'precision' ? { highHalf: true } : null);
+    if (!newOpt) return '바꿀 옵션 후보가 없어요';
+    r.ash -= c.ash; if (c.mat) r[c.mat] -= c.n;
+    const old = it.options[optIndex];
+    st.hqTemper = { uid, optIndex, mode, oldOpt: { key: old.key, value: old.value }, newOpt, cost: { ash: c.ash, mat: c.mat, n: c.n } };
+    save();
+    return '⚒ ' + OPT_NAME(newOpt.key) + ' +' + newOpt.value + ' — 적용할지 고르세요';
+  }
+  function hqTemperApply() {
+    const t = st.hqTemper; if (!t) return '고를 옵션이 없어요';
+    vaultSync();
+    const e = stashGearByUid(t.uid); st.hqTemper = null;
+    if (!e?.item?.options?.[t.optIndex]) { save(); return '장비가 창고에 없어요'; }
+    e.item.options[t.optIndex] = { key: t.newOpt.key, value: t.newOpt.value };
+    vaultSync(); save();
+    return '✅ ' + OPT_NAME(t.newOpt.key) + ' +' + t.newOpt.value + ' 적용';
+  }
+  function temperFx(T) {   // v2.31d 망치·슬롯 연출(TemperFX)
+    const e = stashGearByUid(T.uid), it = e?.item; if (!it || !window.TemperFX) return;
+    try {
+      const g = D().GEAR_GRADE[it.grade], def = D().GEAR_OPTIONS[T.newOpt.key], tv = v => it.tier > 1 || it.raid === 1 ? Math.max(1, Math.round(v * KG().TIER(it).optMul)) : v;
+      const cands = KG().temperCandidates(it, T.optIndex, T.mode === 'precision' ? { highHalf: true } : null).map(c => ({ label: c.label, low: tv(c.low), high: tv(c.high) }));
+      const after = JSON.parse(JSON.stringify(it)); after.options[T.optIndex] = T.newOpt;
+      const d = gsc(after) - gsc(it), hi = def && g ? tv(def[3][g.rank - 1][1]) : Infinity;
+      window.TemperFX.play({ name: (T.mode === 'precision' ? '정밀 · ' : '') + KG().name(it) + ' · ' + (T.optIndex + 1) + '칸', cands, result: { label: OPT_NAME(T.newOpt.key), value: T.newOpt.value }, kind: window.TemperFX.kindOf(0, d, T.newOpt.value, hi), subText: '점수 ' + (d > 0 ? '+' : '') + d + ' · 적용/유지는 아래에서' });
+    } catch (x) { console.warn(x); }
+  }
+  function hqTemperKeep() { const t = st.hqTemper; st.hqTemper = null; save(); return t ? '기존 옵션 유지' : '고를 옵션이 없어요'; }
+  function renderTemper() {
+    if (st.hqTemper && !stashGearByUid(st.hqTemper.uid)) st.hqTemper = null;
+    const T = st.hqTemper, r = hqRes();
+    if (T) temperPick = { uid: T.uid, opt: T.optIndex };
+    const list = (st.stash || []).filter(e => e.k === 'gear' && e.item?.grade && e.item.options?.length && !pendingEq.has(e.uid))
+      .sort((x, y) => (y.item.raid === 1) - (x.item.raid === 1) || (y.item.tier | 0) - (x.item.tier | 0) || gsc(y.item) - gsc(x.item)).slice(0, 24);
+    if (temperPick && !list.some(e => e.uid === temperPick.uid)) temperPick = null;
+    const sel = temperPick && stashGearByUid(temperPick.uid), it = sel?.item;
+    const tag = x => (x.tier > 1 ? x.tier + 'T ' : '') + (x.lv ? '+' + x.lv : '');
+    let body = '';
+    if (it) {
+      const cands = KG().temperCandidates(it, temperPick.opt);
+      const range = o => { const def = D().GEAR_OPTIONS[o.key], g = D().GEAR_GRADE[it.grade]; if (!def || !g) return ''; const [lo, hi] = def[3][g.rank - 1], t = v => it.tier > 1 || it.raid === 1 ? Math.max(1, Math.round(v * KG().TIER(it).optMul)) : v; return '범위 ' + t(lo) + '~' + t(hi); };
+      body += '<p class="hq-help"><b>' + KG().name(it) + '</b> ' + tag(it) + ' · ' + gsc(it) + '점 <small>(강화 그대로)</small></p>' +
+        '<div class="hq-pick">' + it.options.map((o, i) => '<button type="button" data-act="tline" data-i="' + i + '"' + (T ? ' disabled' : '') + ' aria-pressed="' + (i === temperPick.opt) + '" style="flex-direction:column;gap:2px' + (i === temperPick.opt ? ';border-color:#73edce' : '') + '">' + OPT_NAME(o.key) + ' +' + o.value + '<small>' + range(o) + '</small></button>').join('') + '</div>';
+      if (T) {
+        const after = JSON.parse(JSON.stringify(it)); after.options[T.optIndex] = T.newOpt;
+        const d = gsc(after) - gsc(it);
+        body += '<p class="hq-help">기존 ' + OPT_NAME(T.oldOpt.key) + ' +' + T.oldOpt.value + ' → 새 옵션 <b style="color:' + (d > 0 ? '#9be37a' : '#9aa4b2') + '">' + OPT_NAME(T.newOpt.key) + ' +' + T.newOpt.value + '</b> · 점수 ' + (d > 0 ? '+' + d + ' ⬆' : d) + '</p>' +
+          '<div class="hq-act"><button type="button" data-act="tapply" style="border-color:#9be37a">✅ 새 옵션 적용</button><button type="button" class="ghost" data-act="tkeep">기존 유지</button></div>';
+      } else if (cands.length) {
+        const pn = temperPrice(it, 'normal'), pp = temperPrice(it, 'precision');
+        const can = c => c.ash != null && r.ash >= c.ash && (!c.mat || (r[c.mat] | 0) >= c.n);
+        body += '<div class="hq-pick"><button type="button" data-act="troll" data-k="normal"' + (can(pn) ? '' : ' disabled') + ' style="flex-direction:column;gap:2px;border-color:#73edce">일반 재련<small>잿 ' + pn.ash + ' · 전체 범위</small></button>' +
+          '<button type="button" data-act="troll" data-k="precision"' + (can(pp) ? '' : ' disabled') + ' style="flex-direction:column;gap:2px;border-color:#ffd166">정밀 재련<small>잿 ' + pp.ash + ' · ' + WS().mats[pp.mat] + ' ' + pp.n + ' · 위쪽 절반</small></button></div>';
+      } else body += '<p class="hq-help">이 줄은 바꿀 후보가 없어요</p>';
+    }
+    return setBox('<div class="sheet rpg-sheet hq-box"><header><h2>⚒ 장비 옵션 재련</h2></header>' +
+      '<p class="hq-help" style="color:#73edce">자재함 · 잿가루 ' + r.ash + ' · ' + Object.entries(WS().mats).map(([k, n]) => n + ' ' + r[k]).join(' · ') + '</p>' +
+      '<p class="hq-help">길드 창고 장비만 · 낀 장비는 ⚔ 장비에서 벗긴 뒤 · 옵션 한 줄을 다시 굴리고 전/후 중 고름</p>' + body +
+      '<h3>창고 장비 <small>' + list.length + '점</small></h3><div class="hq-pick">' + list.map(e => '<button type="button" data-act="tpick" data-u="' + e.uid + '"' + (T && T.uid !== e.uid ? ' disabled' : '') + ' style="flex-direction:column;gap:2px;border-color:' + (temperPick?.uid === e.uid || e.item.raid === 1 ? '#ffd166' : (e.item.tier | 0) >= 4 ? '#c77dff' : '#5c6670') + '">' + KG().name(e.item) + ' ' + tag(e.item) + '<small>' + e.item.options.map(o => (D().GEAR_OPTIONS[o.key]?.[1] || o.key) + o.value).join(' · ') + '</small></button>').join('') + '</div>' +
       '<div class="hq-act"><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
   }
   function applyPolicy(k) {
@@ -1066,7 +1151,7 @@
   function render() {
     if (!st || box.classList.contains('hidden')) return;
     // 1초마다 다시 그려도 내려 둔 자리를 지킨다(전에는 매번 맨 위로 튀었다)
-    const view = sending ? 'send' : partyPick ? 'party' : equipPick ? 'equip' : 'main', keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
+    const view = sending ? 'send' : partyPick ? 'party' : equipPick ? 'equip' : temperOpen ? 'temper' : 'main', keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
     lastView = view;
     renderView(); drawMaps();
     const sh = box.querySelector('.hq-box'); if (sh && keep) sh.scrollTop = keep;
@@ -1078,6 +1163,7 @@
     if (sending) return renderSend();
     if (partyPick) return renderParty();
     if (equipPick) return renderEquip();
+    if (temperOpen) return renderTemper();
     if (setBox('<div class="sheet rpg-sheet hq-box"><header><h2>🏰 길드 본부</h2><span class="hq-gold">금고 ' + st.gold + '골드</span>' +
       '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
       (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>' +
@@ -1172,6 +1258,16 @@
       if (b.dataset.act === 'back') { partyPick = null; return render(); }
       return;
     }
+    if (temperOpen) {   // v2.31c 재련 시트
+      const a2 = b.dataset.act;
+      if (a2 === 'back') { temperOpen = false; return render(); }
+      if (a2 === 'tpick') { temperPick = { uid: +b.dataset.u, opt: 0 }; return render(); }
+      if (a2 === 'tline' && temperPick) { temperPick.opt = +b.dataset.i; return render(); }
+      if (a2 === 'troll' && temperPick) { const t = hqTemperRoll(temperPick.uid, temperPick.opt, b.dataset.k); render(); toast(t); if (st.hqTemper) temperFx(st.hqTemper); return; }
+      if (a2 === 'tapply') { const t = hqTemperApply(); render(); toast(t); return; }
+      if (a2 === 'tkeep') { const t = hqTemperKeep(); render(); toast(t); return; }
+      return;
+    }
     if (equipPick) {   // v2.31b 장비 시트
       const id = equipPick;
       if (b.dataset.act === 'back') { equipPick = null; return render(); }
@@ -1213,6 +1309,7 @@
     if (act === 'party') { partyPick = id; return render(); }
     if (act === 'wcraft') { const t = craft(b.dataset.k, st.workCat || 'weapon'); render(); toast(t); return; }   // v2.31a 공방
     if (act === 'wsalv') { const t = salvage(+b.dataset.u); render(); toast(t); return; }
+    if (act === 'wtemper') { temperOpen = true; return render(); }   // v2.31c
     if (act === 'equip') { equipPick = id; return render(); }   // v2.31b
     if (act === 'eqall') { autoEquipAll().then(t => { render(); toast(t); }); return; }
     if (act === 'wbulk') { const t = salvageBulk(); render(); toast(t); return; }
@@ -1262,7 +1359,7 @@
   function openStrip() { deskSize('small'); document.body.classList.add('strip-on'); box.classList.add('hidden'); strip.classList.remove('hidden'); renderStrip(); }
   strip.addEventListener('click', open);   // 옆으로 미는 건 click이 안 생겨서 그냥 누르면 본부로
   setInterval(() => { if (!strip.classList.contains('hidden')) renderStrip(); }, 1000);
-  function close() { if (!st.viewing) return; box.classList.add('hidden'); sending = null; equipPick = null; }
+  function close() { if (!st.viewing) return; box.classList.add('hidden'); sending = null; equipPick = null; temperOpen = false; }
   btn.addEventListener('click', open);
   // 작은 실시간 화면(js/hq_live.js)에 넘길 모험가 상태
   function liveInfo(id) {
@@ -1306,5 +1403,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid }, equip: { equipTo, autoEquip, autoEquipAll, autoPick, salvageBulk, gearOf, upCount, open: id => { equipPick = id; render(); } },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid }, temper: { roll: hqTemperRoll, apply: hqTemperApply, keep: hqTemperKeep, price: temperPrice, open: () => { temperOpen = true; render(); } }, equip: { equipTo, autoEquip, autoEquipAll, autoPick, salvageBulk, gearOf, upCount, open: id => { equipPick = id; render(); } },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();
