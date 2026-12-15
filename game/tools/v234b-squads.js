@@ -83,6 +83,10 @@ const before = q.target; G.S.p.x = GA(to).x + GA(to).dx; G.S.p.y = GA(to).y + GA
 advance(12);
 check(q.target === before || q.plan !== 'WEAK_FLANK', '두 번째 우회 없음');
 
+// 4b. v2.34f 코덱스 8: 저장·불러오기 뒤에도 우회한 전선 유지
+G.saveGame(); G.loadGame();
+const f2 = G.S.sieges.find(x => x.side === 'east');
+check(f2 && f2.mons.filter(m => m.flankSide === to).length >= 3, '저장 후 우회 전선 유지 ' + (f2 && f2.mons.map(m => m.flankSide).join()));
 // 5. 성능: 분대 판단은 3초마다(분대 수만큼만)
 w = field();
 f = front('east', Array.from({ length: 24 }, (_, i) => i % 3 ? 'orc' : 'goblin'));

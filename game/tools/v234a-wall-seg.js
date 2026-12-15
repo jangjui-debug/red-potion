@@ -5,7 +5,7 @@ const original = load;
 globalThis.load = path => {
   if (!path.endsWith('/js/game.js')) return original(path);
   const entry = '  window.GAME = {';
-  (0, eval)(readFile(path).replace(entry, `  window.fixture = { castle, updateSiege, updateDefenses, wallOpening };\n` + entry));
+  (0, eval)(readFile(path).replace(entry, `  window.fixture = { castle, updateSiege, updateDefenses, wallOpening, segHurt };\n` + entry));
 };
 load(root + '/tools/headless-engine.js');
 globalThis.load = original;
@@ -100,4 +100,23 @@ G.saveGame();
 G.loadGame();
 const w2 = G.wallOf();
 check(near(w2.segs.south_R, .4, 1e-6), '저장 후 south_R 0.4 유지');
+// 10. v2.34f 코덱스 4: 구멍이 있으면 즉시 수리 대신 정식 수리(구멍 메우기), 증축 막힘
+w = field();
+w.segs.east_L = 0; w.breachSeg = 'east_L'; w.wallBreach = 'east'; w.hp = G.wallMax(w) * K.reduce((a, k) => a + w.segs[k], 0) / 8; w.segAgg = w.hp;
+G.S.p.gold = 99999; G.wallRepair('all');
+check(w.hp < G.wallMax(w) - 1 || G.repairJobs().find(j => j.key === 'wall').state.repair > 0, '구멍 있으면 즉시 수리로 꽉 채우지 않음');
+check(G.repairJobs().find(j => j.key === 'wall').cost > 0 || G.repairJobs().find(j => j.key === 'wall').state.repair > 0, '구멍 메우기 수리가 남아 있음');
+check(G.wallUpgrade() === false, '구멍 있으면 증축 불가');
+// 11. 코덱스 6: 구멍이 이미 있으면 다른 구간은 최저치에서 멈춤(구멍은 하나)
+G.syncSegs(w); w.segs.west_R = .05; w.segAgg = w.hp = G.wallMax(w) * K.reduce((a, k) => a + w.segs[k], 0) / 8;
+F.segHurt(w, 'west_R', 9999, null);
+check(w.segs.west_R >= D.WALL.seg.minFrac - 1e-9 && w.breachSeg === 'east_L', '둘째 구간은 최저치 ' + w.segs.west_R);
+check(G.slotCollapsed(4) === true, '구멍 구간 포대 정지');
+// 12. 코덱스 5: 증축 뒤 구간 평균과 실제 체력 일치
+w = field(); delete w.wallBreach; delete w.breachSeg;
+for (const k of K) w.segs[k] = .5; w.hp = G.wallMax(w) * .5; w.segAgg = w.hp; G.syncSegs(w);
+G.S.p.gold = 99999; for (const k in G.S.p.res || {}) G.S.p.res[k] = 999; for (const k in G.S.p.inv || {}) if (typeof G.S.p.inv[k] === 'number') G.S.p.inv[k] = 999;
+const up = G.wallUpgrade();
+const ws = G.syncSegs(w), mean = K.reduce((a, k) => a + ws[k], 0) / 8;
+check(!up || Math.abs(G.wallMax(w) * mean - w.hp) < 2, '증축 뒤 구간 평균 = 실제 체력 ' + (G.wallMax(w) * mean).toFixed(0) + ' / ' + Math.round(w.hp));
 print('v234a-wall-seg 통과 · 단언 ' + n + '개');

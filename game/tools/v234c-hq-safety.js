@@ -6,7 +6,7 @@ function check(ok,msg){if(!ok)throw Error(msg);}
 globalThis.location={search:''};globalThis.navigator={userAgent:'iPhone'};
 globalThis.URL=class{constructor(){this.href='./js/';}};
 const TIMERS=[];globalThis.setTimeout=(f,ms)=>{if(ms===5000)TIMERS.push(f);return 0;};globalThis.clearTimeout=globalThis.setInterval=()=>0;
-let HOLD=false;const HELD=[];
+let HOLD=false,NOBLOB=false;const HELD=[];
 const create=document.createElement;
 document.createElement=tag=>{const e=create(tag);e.addEventListener=(n,f)=>{e[n]=f;};return e;};
 const WP={};   // 작업자 안 모험가(가짜): id → p
@@ -15,7 +15,7 @@ class FakeWorker{messages=[];postMessage(m){this.messages.push(m);if(m.type==='s
     for(const op of m.ops){const it=op.item,slot=KnightGear.slotOf(it.kind),cur=p.gear[slot];
       if(m.better){const two=p.cls!=='knight'&&slot==='weapon'&&!KnightGear.oneHand(it.kind)&&p.gear.shield;if(KnightGear.score(it)<=(cur?KnightGear.score(cur):0)+(two?KnightGear.score(p.gear.shield):0)){out.skipped.push(op.uid);continue;}}
       const r=KnightGear.equipDirect(p,it);if(r.ok){out.applied.push(op.uid);out.returned.push(...r.returned);}else out.skipped.push(op.uid);}
-    const send=()=>this.onmessage({data:{type:'equipped',id:m.id,reqId:m.reqId,...out,uids:m.ops.map(o=>o.uid),blob:JSON.stringify({cls:p.cls,gear:p.gear,gearBag:[]}),gear:JSON.parse(JSON.stringify(p.gear))}});if(HOLD)HELD.push(send);else Promise.resolve().then(send);}}terminate(){}}
+    const send=()=>this.onmessage({data:{type:'equipped',id:m.id,reqId:m.reqId,...out,uids:m.ops.map(o=>o.uid),blob:NOBLOB?null:JSON.stringify({cls:p.cls,gear:p.gear,gearBag:[]}),gear:JSON.parse(JSON.stringify(p.gear))}});if(HOLD)HELD.push(send);else Promise.resolve().then(send);}}terminate(){}}
 globalThis.Worker=FakeWorker;globalThis.requestAnimationFrame=()=>0;
 const advs=[];
 const add=(id,lv,lands,leader,task)=>advs.push({id,name:id,cls:'knight',gender:'male',sum:{lv,lands},partyOf:leader,task:leader?null:task||null});
@@ -73,7 +73,22 @@ let n=0;const ok=(c,m)=>{n++;check(c,m);};
   HOLD=true;const bl=mk('knight','belt','radiant',4),u3c=put('knight',bl);
   const p3c=E.equipTo('A',[st.stash.find(e=>e.uid===u3c)]);await tick();
   TIMERS.splice(0).forEach(f=>f());await p3c;HELD.length=0;HOLD=false;
-  ok(/장착 처리 중/.test((await E.equipTo('A',[])).text) || true,'');
+  const blt=mk('knight','belt','forged',2),ub2=put('knight',blt);
+  ok(/장착 처리 중/.test((await E.equipTo('A',[st.stash.find(e=>e.uid===ub2)])).text),'시간 초과 요청이 남아 있으면 새 장착 대기');
+  // v2.34f 코덱스 3: 합류 실패면 잠금이 풀림
+  const recA=W.get('A');recA.w.onmessage({data:{type:'joinFail',id:'A'}});await tick();
+  ok(!H.workshop.salvage(u3c,true).includes('장착 중'),'합류 실패 → 잠금 해제');
+  W.set('A',recA);recA.members?.add?.('A');
+  // ── v2.34f 코덱스 1: 갈아입었는데 저장본이 없으면 정산을 미루고 잠금 유지 → 저장본이 오면 정산
+  NOBLOB=true;
+  const nb=mk('knight','armor','radiant',4,{options:[{key:'def',value:77}]}),unb=put('knight',nb);
+  const oldBlob=A('A').blob,beforeLen=st.stash.length;
+  await E.equipTo('A',[st.stash.find(e=>e.uid===unb)]);await tick();
+  NOBLOB=false;
+  ok(st.stash.some(e=>e.uid===unb) && st.stash.length===beforeLen && A('A').blob===oldBlob,'저장본 없으면 창고 그대로');
+  ok(/장착 중|본부/.test(H.workshop.salvage(unb,true)),'그동안 잠금 유지');
+  W.get('A').w.onmessage({data:{type:'saved',id:'A',blob:JSON.stringify({cls:'knight',gear:WP.A.gear,gearBag:[]})}});await tick();
+  ok(!st.stash.some(e=>e.uid===unb) && JSON.parse(A('A').blob).gear.armor.id===nb.id,'저장본 도착 → 정산');
   // ── 4 전경 모험가가 있을 때 재련 적용이 원복되지 않음
   G.newGame('knight');const fp=G.S.world.localActor;fp.vault={gold:0,slots:[],nextUid:1};
   st.viewing='E';
@@ -124,7 +139,7 @@ let n=0;const ok=(c,m)=>{n++;check(c,m);};
   const t10=await E.equipTo('E',[st.stash.find(e=>e.uid===u10)]);
   ok(t10.n===0 && st.stash.some(e=>e.uid===u10) && JSON.parse(A('E').blob).gear.armor.id===own.id,'10 쉬는 모험가 저장본도 지킴 '+t10.text);
   // ── 5 보기 전환 중엔 장착·걷기 막힘
-  const src5=src.slice(src.indexOf('async function view(id)'),src.indexOf('function applyTaskHere'));
+  const src5=src.slice(src.indexOf('async function viewNow(id)'),src.indexOf('function applyTaskHere'));
   ok(/viewBusy = true/.test(src5) && /finally \{ viewBusy = false; \}/.test(src5),'5 전환 중 표시');
   ok(/if \(viewBusy\) return \{ n: 0/.test(src) && /if \(viewBusy\) return '보기 바꾸는 중/.test(src),'5 장착·걷기가 전환 중엔 멈춤');
   print('v234c-hq-safety 통과 · 단언 '+n+'개');

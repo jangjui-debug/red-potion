@@ -176,8 +176,9 @@ self.onmessage = e => {
     else applyTask(mid, false);
     postMessage({ type: 'status', id: mid, status: status(mid) });
   } else if (m.type === 'save') {
+    const st = status(mid);   // v2.34f 코덱스 12: 금고를 본부로 비운 뒤에 저장본을 만든다(복구 때 금고가 다시 들어오지 않게)
     let blob = null; try { blob = blobOf(mid); } catch (x) { err = String(x); }
-    postMessage({ type: 'saved', id: mid, blob, status: status(mid), final: false });
+    postMessage({ type: 'saved', id: mid, blob, status: st, final: false });
   } else if (m.type === 'stop') {
     const st = status(mid);
     let blob = null; try { blob = leave(mid); } catch (x) { err = String(x); }
@@ -187,7 +188,7 @@ self.onmessage = e => {
     const n = asMember(mid, () => { const p = G?.S?.world?.localActor; const k = p ? Math.min(Math.floor(p.gold), m.n) : 0; if (p) p.gold -= k; return k; }) || 0;
     postMessage({ type: 'collected', id: mid, n, status: status(mid) });
   } else if (m.type === 'equip') {   // v2.31b 본부 장비 배분: 작업자 안에서 갈아입힌다(사냥·던전은 그대로). better면 지금 낀 것보다 강할 때만
-    const out = { applied: [], returned: [], skipped: [] }; let blob = null, gear = null;
+    const out = { applied: [], returned: [], skipped: [] }; let blob = null, gear = null, eqStatus = null;
     try {
       asMember(mid, () => {
         const p = G.S.world.localActor, KG = self.KnightGear;
@@ -203,9 +204,9 @@ self.onmessage = e => {
         }
         gear = JSON.parse(JSON.stringify(p.gear));
       });
-      if (out.applied.length) blob = blobOf(mid);
+      if (out.applied.length) { eqStatus = status(mid); blob = blobOf(mid); }   // v2.34f 금고를 먼저 비우고 저장
     } catch (x) { err = String(x); }
-    postMessage({ type: 'equipped', id: mid, reqId: m.reqId, ...out, uids: (m.ops || []).map(o => o.uid), blob, gear });
+    postMessage({ type: 'equipped', id: mid, reqId: m.reqId, ...out, uids: (m.ops || []).map(o => o.uid), blob, gear, ...(eqStatus ? { status: eqStatus } : {}) });
   } else if (m.type === 'devCrash') { if (m.hang) { for (;;) {} } G.update = () => { throw Error('시험용 멈춤'); };   // 사고 대비 시험용
   } else if (m.type === 'rack') { try { G.setRack?.(m.rack); } catch (x) { err = String(x); }
   } else if (m.type === 'party') { try { asMember(mid, () => G.setGuildParty?.(m.party)); } catch (x) { err = String(x); }

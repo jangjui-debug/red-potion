@@ -382,7 +382,7 @@
     const a = adv(id), rec = workers.get(id);
     if (!rec || rec !== from) return;
     if (m.type === 'joinFail') {
-      rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id);
+      rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id); dropEquipWaits(id, rec);   // v2.34f 코덱스 3
       if (a) {
         a.pendingXp = (a.pendingXp || 0) + (m.grantXp || 0);
         a.sum.note = '대기(작업자 합류 실패)';
@@ -408,7 +408,7 @@
     if (m.rack?.length) rackEvents(m.rack);
     if (m.pxp) partyXp(m.pxp);
     if (m.type === 'equipped') equipReply(a, m);   // v2.31b
-    if (m.type === 'saved' && m.blob) { a.blob = m.blob; save(); }
+    if (m.type === 'saved' && m.blob) { a.blob = m.blob; finishUnsaved(a); save(); }
     if (m.type === 'collected') { st.gold += m.n; save(); toast(a.name + '에게서 회비 ' + m.n + '골드'); }
     if ((m.type === 'saved' || m.type === 'collected') && rec?.waits.length) rec.waits.shift()(m);
     // 여러 명의 상태가 한꺼번에 도착해도 화면은 한 번만 그린다.
@@ -538,7 +538,10 @@
     Object.assign(a.sum, { lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, phase: p.autoHunt?.on ? p.autoHunt.phase : 'manual', region: g.S.region,
       lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), seal: p.res?.dungeonSeal | 0 });
   }
-  async function view(id) {
+  // v2.34f 코덱스 2: 보기 전환은 한 번에 하나씩(연달아 눌러도 차례대로)
+  let viewQueue = Promise.resolve();
+  function view(id) { const run = viewQueue.then(() => viewNow(id)); viewQueue = run.catch(() => {}); return run; }
+  async function viewNow(id) {
     const a = adv(id);
     if (!a) return;
     if (inRaid(a)) return toast('🛡 레이드 중엔 보기로 못 옮겨요 — 끝나면 원래 일로 돌아와요');   // v2.30a 보기 화면은 혼자 쓰는 던전
@@ -944,9 +947,22 @@
       setTimeout(() => { const q = eqWaits.get(reqId); if (q && q.res) { const f = q.res; q.res = null; f(null); } }, 5000);
     });
   }
+  // v2.34f 코덱스 1: 작업자가 갈아입었는데 저장본이 안 왔으면 정산을 미루고 잠금을 유지 → 다음 저장본이 오면 그때 정산
+  function finishUnsaved(a) {
+    for (const [k, q] of eqWaits) if (q.id === a.id && q.unsaved) {
+      eqWaits.delete(k); for (const u of q.uids) pendingEq.delete(u);
+      const m = q.unsaved; settleEquip(a, m.applied.filter(u => q.uids.includes(u)), m.returned || []);
+    }
+  }
   function equipReply(a, m) {
     const q = eqWaits.get(m.reqId);
-    if (!q) return;   // 모르는(이미 정산했거나 버린) 요청은 무시
+    if (!q || q.unsaved) return;   // 모르는(이미 정산했거나 버린) 요청은 무시
+    if (m.applied?.length && !m.blob) {
+      q.unsaved = m; if (m.gear) a.sum.gear = m.gear;
+      try { q.rec?.w.postMessage({ type: 'save', id: a.id }); } catch {}
+      if (q.res) { const f = q.res; q.res = null; f(m); }
+      return;
+    }
     eqWaits.delete(m.reqId);
     for (const u of q.uids) pendingEq.delete(u);
     if (m.blob) a.blob = m.blob;   // 저장본을 먼저 맞춘 뒤 창고를 정산하고 한 번에 저장

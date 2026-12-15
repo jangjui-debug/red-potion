@@ -4,7 +4,7 @@ const root=arguments[0] || '.';
 function checkHashes() {
   // v1.46 무동행 일반 전투만 구역별 2시드로 고정한다.
   // v1.56 동문 표본은 성 안팎 이동과 사선 변경을 포함한다.
-  const expected={'field/nest1':834460352,'steppe/nest3':3596838041,'plateau/nest1':1428514034 /* v2.16 512칸 */,'gate/east':1573083787 /* v2.34e 원거리 분대가 길드 수비 2명+ 문 앞에 독안개(SCORCH_CHOKE). 독안개를 끄면(choke.guards 99) v2.34b 569074837, 작전을 끄면 v2.34a 1972561812, 성벽 구간까지 끄면 v2.16 1902622950 */};
+  const expected={'field/nest1':834460352,'steppe/nest3':3596838041,'plateau/nest1':1428514034 /* v2.16 512칸 */,'gate/east':520784489 /* v2.34f 분대를 전선(우회한 문)별로 묶음 — 이 줄을 되돌리면 v2.34e 1573083787. v2.34e 원거리 분대가 길드 수비 2명+ 문 앞에 독안개(SCORCH_CHOKE). 독안개를 끄면(choke.guards 99) v2.34b 569074837, 작전을 끄면 v2.34a 1972561812, 성벽 구간까지 끄면 v2.16 1902622950 */};
   const baseline=measureZone('^(field/nest1|steppe/nest3|plateau/nest1|gate/east)$',2,15,0,undefined,true);
   if (baseline.length!==4) throw Error('불변 표본 수');
   const failures=[];

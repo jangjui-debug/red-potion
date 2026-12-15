@@ -69,7 +69,17 @@ ok(G.repairAll()!==true,'성 밖에선 불가');
 const t=Q.castle().town;p.x=(t.x0+t.x1)/2;p.y=(t.y0+t.y1)/2;
 const g0=p.gold,r=G.repairAll();
 ok(r===true && wall.gates.east.repair>0 && wall.gates.west.repair>0 && p.gold<g0,'성안 일괄 수리 '+r);
-ok(G.repairAll()!==true || true,'');
+ok(G.repairAll()!==true,'다 맡긴 뒤엔 맡길 수리 없음');
+// v2.34f 코덱스 9·10: 공성 중엔 금지 · 무너진 외문+내문은 한 번만 낸다
+const inner=wall.innerGates.north,gN=wall.gates.north;
+for(const j of G.repairJobs())if(j.state.repair)j.state.repair=0;
+for(const j of G.repairJobs())if(j.key!=='north' && j.key!=='inner-north')j.state.hp=j.max;
+gN.hp=0;gN.repair=0;inner.hp=0;inner.repair=0;
+const fake={side:'south',mons:[{dead:false}],floods:[]};w.sieges.push(fake);
+ok(G.repairAll()!==true,'성 밖 공성 중 일괄 수리 금지');
+w.sieges.splice(w.sieges.indexOf(fake),1);
+const jobN=G.repairJobs().find(j=>j.key==='north'),g1=p.gold;
+ok(G.repairAll()===true && p.gold===g1-jobN.cost && inner.repair>0,'외문+내문 한 번만 '+(g1-p.gold)+' vs '+jobN.cost);
 // 9 색 규칙: 정찰 카드·CSS에 빨강·진한 주황 없음
 const ui=readFile(root+'/js/ui.js'),card=ui.slice(ui.indexOf('const renderScoutCard'),ui.indexOf("const bodyEl=$('defense-sheet-body');"));
 const css=readFile(root+'/css/style.css'),cssD=css.slice(css.indexOf('/* v2.34d'));
