@@ -918,6 +918,11 @@ window.DATA = (() => {
       cornerRange: 1.5,     // 모서리 망루 자리(top 80) 포대 사거리 +1.5칸
       strong: 1.3, weak: .85,   // 지휘소 판독 기준
     },
+    // v2.34l 디펜스 D-3 1부(설계_디펜스D3_공성AI5 1-1·1-3절): 정찰 3단 = 2단 + 그 문 수비 2명 이상 → 65%부터 정확한 마릿수·특수병 종류·2파 확률.
+    //   철벽 연승: 문 70%↑·구멍·침입 없이 이기면 +1(최대 5), 30~69% 유지, 30% 미만·구멍 -1, 결사항전 승리 절반, 내성 함락 0. 상자 골드·재료 +4%/단.
+    //   벌은 연승 감소뿐(물약·장비·포대 손실 없음). 경제 페널티·회복 경로는 D-3 2부.
+    scout3: { guards: 2 },
+    streak: { max: 5, ironAt: .70, holdAt: .30, chestPer: .04 },
     scout: { stage1At: .65, stage2At: .85, earlyCallAt: .70, earlyBonus: .15, callDelay: 2, bigAt: 70, midAt: 40 },
     types: ['archer', 'catapult', 'oil', 'ballista', 'herb', 'saw'],
     allTypes: ['archer', 'ballista', 'saw', 'magic', 'catapult', 'oil', 'herb'],

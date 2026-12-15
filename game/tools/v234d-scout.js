@@ -55,7 +55,7 @@ ok(m.d.gold===Math.round(plain.d.gold*(1+R.earlyBonus)),'처치 골드 +15% '+m.
 plain.dead=true;sg.mons.splice(sg.mons.indexOf(plain),1);
 ok(camp.pop<capOf(camp)*.5,'거점 인구가 빠짐(넘침과 같음) '+(camp.pop/capOf(camp)).toFixed(2));
 // 7 이기면 상자 골드 +15%
-const wall=G.wallOf(1,w);wall.chests=[];Q.defenseStats(sg).chest=false;
+const wall=G.wallOf(1,w);wall.chests=[];wall.streak=0;wall.gates.south.hp=Math.round(G.gateMax(wall,'south')*.5);Q.defenseStats(sg).chest=false;   // v2.34l 연승 보너스가 안 붙는 조건(문 50%)
 Q.recordDefenseSummary(w,sg,'win');
 const ch=wall.chests.at(-1),tier=D.FRONT.threat[wall.gates.south.threat];
 ok(ch && ch.drum && ch.gold===Math.round(tier.gold*(1+R.earlyBonus)),'상자 골드 +15% '+(ch&&ch.gold));

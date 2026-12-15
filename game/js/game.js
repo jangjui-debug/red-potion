@@ -4104,7 +4104,7 @@
   const SCOUT_RACE={east:'고블린',west:'오크',north:'해골',south:'야수'};
   function scoutLevel(w,side){
     const post=watchWarning(w,side)>0,guards=guildGateMembers(side).filter(a=>a.hp>0).length+mobileAt(side).length;
-    return post && guards?2:post || guards?1:0;
+    return post && guards>=D.DEFENSE.scout3.guards?3:post && guards?2:post || guards?1:0;   // v2.34l 3단
   }
   function scoutCamp(w,side){
     const tiers=frontRules.tiers,ratio=c=>c.pop/tiers[c.tier].cap;
@@ -4125,12 +4125,17 @@
       const verdict=gate.hp>=.6*gateMax(wall,side) && towers>=2?'방어 충분':'돌파 위험';
       // v2.34k 안티 TOP3: 폰 한 줄(약 30자) — "서문 집결 88% · 오크 48기(19초) ★2 · 돌파위험"
       let text=NEST_DIRECTIONS[side]+'문 '+(stage>=2?'집결':stage?'술렁임':'조용함')+' '+Math.round(ratio*100)+'%';
-      if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+(stage>=2 && level>=1?(level>=2?count+'기':'약'+Math.round(count/10)*10+'기'):size);
+      if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+(stage>=2 && level>=1 || level>=3?(level>=2?count+'기':'약'+Math.round(count/10)*10+'기'):size);
       if(stage>=1 && level>=1)text+='('+Math.ceil(eta)+'초)';
-      if(stage>=2 && level>=1)text+=' ★'+siegeThreat(count);   // v2.34i 위협
+      if(stage>=2 && level>=1 || level>=3)text+=' ★'+siegeThreat(count);   // v2.34i 위협 · v2.34l 3단은 65%부터
       if(stage>=2 && level>=2)text+=' · '+verdict.replace(' ','');
       const gap=stage>=1 && level>=1?gapRead(side,kind,count,w):stage>=2?gapRead(side,kind,0,w):null;   // v2.34k 안티 TOP7: 망루 없어도 85%면 주력 병종만 판독
-      out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,gap,canCall:ratio>=R.earlyCallAt});
+      let intel=null;   // v2.34l 정찰 3단: 특수병 종류별 마릿수 · 2파 확률
+      if(stage>=1 && level>=3){
+        const cell=mixCell(side,count),KO={ram:'충차',banner:'깃발',ladder:'사다리',sapper:'땅굴',catapult:'투석기'};
+        intel=cell?Object.entries(cell.specials).filter(([,v])=>v).map(([k,v])=>KO[k]+v).join('·')+' · 2파 '+Math.round(cell.wave2.chance*100)+'%':'특수병 없음';
+      }
+      out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,gap,intel,canCall:ratio>=R.earlyCallAt});
     }
     return out.sort((a,b)=>b.ratio-a.ratio);
   }
@@ -34669,6 +34674,11 @@
     const stats=defenseStats(sg),wall=wallOf(1,world),gate=wall.gates[sg.side];
     const name=NEST_DIRECTIONS[sg.side]+'문', breached=!!(sg.invaded || sg.sanctumFallen || !gate.hp || wall.wallBreach===sg.side);
     let text,color;
+    // v2.34l 철벽 연승(wall.streak, 성벽과 같이 저장)
+    const SK=D.DEFENSE.streak,pct=gate.hp/gateMax(wall,sg.side),was=wall.streak|0;
+    wall.streak=how==='lastStandWin'?Math.floor(was/2):breached?(sg.sanctumFallen?0:Math.max(0,was-1)):
+      pct>=SK.ironAt?Math.min(SK.max,was+1):pct<SK.holdAt?Math.max(0,was-1):was;
+    const streakTxt=wall.streak>was?' · 🧱철벽 '+wall.streak+'연승':wall.streak<was?' · 연승 '+was+'→'+wall.streak:'';
     if(how==='lastStandWin'){
       stats.rewardSummary='응급복구+상자+120G+명성+2';
       text='🔔 '+name+' 종탑 결사항전 승리! '+(world.lastStand.timed?'45초 사수':'침공군 전멸')+' · 처치 '+stats.killed+' · '+stats.rewardSummary;
@@ -34692,10 +34702,15 @@
         if(ch && !ch.drum){ch.drum=true;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
         stats.rewardSummary+=' · 🥁+'+Math.round(D.DEFENSE.scout.earlyBonus*100)+'%';
       }
+      if(wall.streak>0){   // v2.34l 철벽 연승 상자 보너스
+        const ch=(wall.chests || []).at(-1),k=1+SK.chestPer*wall.streak;
+        if(ch && !ch.streak){ch.streak=wall.streak;ch.gold=Math.round(ch.gold*k);for(const x of ['mireAmber','frostResin','blackIron','fortStone'])if(ch[x])ch[x]=Math.ceil(ch[x]*k);}
+      }
       text='🛡 '+name+' 방어 승리! 처치 '+stats.killed+'(길 요격 '+stats.roadCut+' · 초소 '+stats.postKills+') · 성문 '+
         Math.round(gate.hp/gateMax(wall,sg.side)*100)+'% · '+stats.rewardSummary;
       color='#ffd266';
     }
+    text+=streakTxt;
     const f=invasionState(world),id=sg.invasion?.id,prior=f.result;
     const result={id,sides:[sg.side],cut:stats.roadCut,breached,until:world.t+4.5,text,color};
     if(sg.invasion?.kind==='coalition' && prior?.id===id && prior.until>world.t){

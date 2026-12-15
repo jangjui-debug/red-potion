@@ -3501,8 +3501,9 @@ window.UI = (() => {
       const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · ${Math.round(R.earlyCallAt*100)}%부터 보상 +${Math.round(R.earlyBonus*100)}% (지금 ${Math.round(r.ratio*100)}%)`;
       // v2.34k 안티 TOP6: 정찰 줄 → 구멍 판독 → 북 → 밀린 수리 → 다른 문 → 장부(최근 1줄, 제목 눌러 5줄)
       return `<section class="defense-card defense-scout-card">
-        <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?' · 망루·수비 시 +1단':''}</span></div>
+        <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?' · 망루·수비 시 +1단':lv<3?` · 수비 ${D.DEFENSE.scout3.guards}명이면 3단`:''}${w.streak?` · 🧱${w.streak}연승`:''}</span></div>
         <p class="def-scout-line stage-${r?.stage||0}">${r?esc(r.text):`${DEF_GATE_NAMES[side]}: 침공이 이미 예고됐거나 싸우는 중 — 맨 위 경보 띠를 보세요`}</p>
+        ${r?.intel?`<p class="def-scout-intel">🔎 ${esc(r.intel)}</p>`:''}
         ${r?.gap?`<p class="def-scout-gap${r.gap.hole?' hole':''}"${r.gap.hole?' data-def-act="room" data-room="towers"':''}>${esc(r.gap.text)}${r.gap.hole?' ▸':''}</p>`:''}
         <button type="button" class="def-full-btn def-drum-btn" data-def-act="drum" data-side="${side}" ${r?.canCall?'':'disabled'}>${drumTxt}</button>
         <button type="button" class="def-full-btn" data-def-act="repairAll" ${cost?'':'disabled'}>🔧 밀린 수리 전부 맡기기${cost?` · ${due.length}곳 ${cost}G`:' · 없음'}</button>

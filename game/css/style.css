@@ -7061,3 +7061,6 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 .def-ledger summary::-webkit-details-marker { display: none; }
 .def-ledger:not([open]) > span { display: none; }
 .def-scout-gap.hole { cursor: pointer; text-decoration: underline dotted; }
+
+/* v2.34l 정찰 3단 특수병 줄 */
+.def-scout-intel { margin: 2px 0; font-size: 12px; color: #b9a8ff; }
