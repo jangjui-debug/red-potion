@@ -3099,6 +3099,7 @@
     const box=shared?world.depotShared:actor.vault, cfg=D.PUBLIC_DEPOT_BOX;
     const index=taking?box.slots.findIndex(e=>e.k==='gear' && e.uid===action.uid):-1;
     const entry=box.slots[index], slot=taking?entry?.slot:action.slot;
+    if(taking && entry?.hqLock) return '본부에서 쓰는 중인 장비';   // v2.34c 코덱스 검토 6(장착 대기·재련 선택 대기)
     if (slot!=='weapon' && slot!=='armor' && !(KnightGear.supported(actor) && ['shield','belt'].includes(slot))) return '장비를 선택하세요';
     if(slot==='shield' && taking && !KnightGear.oneHand(actor.gear.weapon?.kind)) return actor.cls==='wizard'?'마법봉 전용':actor.cls==='crossbow'?'손석궁 전용':'한손검 전용';
     const stow=KnightGear.supported(actor) && slot==='weapon' && !KnightGear.oneHand(entry?.item?.kind) && actor.gear.shield;
@@ -3186,6 +3187,7 @@
     if (!inTown(actor.x,actor.y) && !S.interior) return '마을에서만 걸 수 있다';
     const i=actor.vault.slots.findIndex(e=>e.k==='gear' && e.uid===uid);
     if (i<0) return '금고에 없다';
+    if (actor.vault.slots[i].hqLock) return '본부에서 쓰는 중인 장비';
     const [e]=actor.vault.slots.splice(i,1); delete e.uid;
     rackEvents.push({took:null,back:e,by:actor.name || ''});
     saveGame(); UI.dirty=true; return true;

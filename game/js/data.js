@@ -3153,6 +3153,7 @@ window.KnightGear=(()=>{
     const sp=tier>1 || dc?.sealRun?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
     const it=sp?generate(p,w,grade,C.recipes[sp][1],tier,raid):tier>1?generate(p,w,grade,undefined,tier,raid):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     if(sp) it.special=sp;
+    if(raid) it.raidKey=dc.dungeon;   // v2.34c 코덱스 검토 8: 레이드 ★의 출처(분해·정밀 재련 재료)
     const text=ground?name(it):escrow?name(it)+' → 보따리':receive(p,it);   // v2.29g 던전 장비는 이미 보따리에 담김(나갈 때 가방으로) — 바닥 빛은 연출
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
     if(escrow) HordeCave.share(w.horde.cave,p).gear.push(it);
@@ -3247,6 +3248,8 @@ window.KnightGear=(()=>{
     if(!kindsFor(p).includes(it.kind)) return {ok:false,reason:'직업에 안 맞는 장비'};
     if(slot==='weapon' && !weaponKinds(p).includes(it.kind)) return {ok:false,reason:'직업 전용 무기'};
     if(slot==='shield' && !oneHand(p.gear.weapon?.kind)) return {ok:false,reason:p.cls==='wizard'?'마법봉 전용':p.cls==='crossbow'?'손석궁 전용':'한손검 전용'};
+    const pt=p.pendingTemper?.itemId, drops=[p.gear[slot],p.cls!=='knight' && slot==='weapon' && !oneHand(it.kind)?p.gear.shield:null];
+    if(pt && drops.some(g=>g?.id===pt)) return {ok:false,reason:'담금질 선택 대기 중인 장비'};   // v2.34c 코덱스 검토 10
     const returned=[];
     if(p.cls!=='knight' && slot==='weapon' && !oneHand(it.kind) && p.gear.shield){returned.push(p.gear.shield);p.gear.shield=null;}
     if(p.gear[slot]) returned.push(p.gear[slot]);

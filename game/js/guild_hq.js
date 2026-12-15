@@ -431,6 +431,7 @@
     const done = Promise.resolve().then(async () => {
       await Promise.all(membersOf(id).filter(m => workers.has(m.id)).map(m => stopWorker(m.id, true)));
       await ask(id, {type: 'stop'});
+      dropEquipWaits(id, rec);   // v2.34c 'stop' 답이 왔으면 그 앞의 'equip' 답도 이미 왔다(작업자는 순서대로 답함)
       if (workers.get(id) !== rec) return;
       rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id);
       if (!rec.members.size) rec.w.terminate();
@@ -453,7 +454,7 @@
     for (const r of rec.waits.splice(0)) r(null);
     const ids = [...rec.members], now = Date.now();
     for (const id of ids) {
-      workers.delete(id);
+      workers.delete(id); dropEquipWaits(id, rec);
       const a = adv(id); if (!a) continue;
       a.restarts = (a.restarts || []).filter(t => now - t < 600000); a.restarts.push(now);
       if (a.restarts.length > 3) { a.engineHalt = now + 600000; a.sum.note = '⚠ 엔진이 자꾸 멈춰 10분 쉬는 중'; }
@@ -479,8 +480,27 @@
     }
   }
   function counts(slots) { const o = {}; for (const e of slots) if (e.k === 'item') o[e.id] = (o[e.id] || 0) + e.n; return o; }
+  // v2.34c 코덱스 검토 5: 보기 전환 중(옛 모험가가 아직 전경)엔 전경 창고·저장을 건드리지 않는다
+  let viewBusy = false;
+  const fgActor = () => !viewBusy && st?.viewing ? G()?.S?.world?.localActor : null;
+  // v2.34c 코덱스 검토 6: 본부가 쓰는 중인 장비(작업자 장착 대기·재련 선택 대기)는 마을 금고에서 못 꺼내게 표시
+  const hqLocked = uid => pendingEq.has(uid) || st.hqTemper?.uid === uid;
+  function markLocks() {
+    const p = fgActor();
+    for (const e of p?.vault?.slots || []) if (e.k === 'gear') { if (hqLocked(e.uid)) e.hqLock = true; else delete e.hqLock; }
+  }
+  // v2.34c 코덱스 검토 4: 본부에서 창고를 고친 뒤에는 전경 창고로 '밀어 넣기'만(다시 당겨 오면 옛 사본이 덮어씀)
+  function vaultPush() {
+    const p = fgActor();
+    if (!p?.vault || vaultSeen == null) return;
+    p.vault.gold = st.gold;
+    p.vault.slots = JSON.parse(JSON.stringify(st.stash || []));
+    p.vault.nextUid = (st.stashUid || 1) + 1;
+    vaultSeen = { gold: st.gold, items: counts(st.stash || []), gear: new Set((st.stash || []).filter(e => e.k === 'gear').map(e => e.uid)) };
+    markLocks();
+  }
   function vaultSync() {
-    const p = st?.viewing && G()?.S?.world?.localActor;
+    const p = fgActor();
     if (!p?.vault) { vaultSeen = null; return; }
     const v = Math.floor(p.vault.gold || 0), cur = p.vault.slots || [];
     st.stash ||= [];
@@ -501,13 +521,12 @@
         else { const i = st.stash.findIndex(x => x.k === 'gear' && x.uid === uid); if (i >= 0) st.stash[i] = JSON.parse(JSON.stringify(e)); }   // 대장간 강화 따위로 바뀐 것
       }
     }
-    p.vault.gold = st.gold;
-    p.vault.slots = JSON.parse(JSON.stringify(st.stash));
-    p.vault.nextUid = (st.stashUid || 1) + 1;
-    vaultSeen = { gold: st.gold, items: counts(st.stash), gear: new Set(st.stash.filter(e => e.k === 'gear').map(e => e.uid)) };
+    for (const e of st.stash) if (e.hqLock) delete e.hqLock;
+    vaultSeen = vaultSeen || {};
+    vaultPush();
   }
   function syncViewed() {
-    const a = st?.viewing && adv(st.viewing), g = G(), p = g?.S?.world?.localActor;
+    const a = st?.viewing && adv(st.viewing), g = G(), p = fgActor();
     if (!a || !p) return;
     vaultSync();
     const vg = p.vault ? p.vault.gold : 0, vs = p.vault?.slots;
@@ -531,7 +550,9 @@
     }
     vaultSeen = null;
     st.viewing = id;   // 먼저 정해 둬야 빈자리 채우기가 이 모험가를 다시 띄우지 않는다
-    if (workers.has(id)) { toast(a.name + ' 불러오는 중…'); await stopWorker(id); }
+    viewBusy = true;
+    try { if (workers.has(id)) { toast(a.name + ' 불러오는 중…'); await stopWorker(id); } }
+    finally { viewBusy = false; }
     save();
     const g = G();
     if (a.blob) { localStorage.setItem(SAVE_KEY, a.blob); UI.start(null, true); }
@@ -742,7 +763,8 @@
   const WS = () => D().HQ_WORKSHOP;
   const hqRes = () => { const r = st.hqRes ||= {}; for (const k of ['ash', ...Object.keys(WS().mats)]) r[k] = Math.max(0, r[k] | 0); return r; };
   const resCap = k => k === 'ash' ? WS().cap.ash : WS().cap.mat;
-  function addRes(k, n) { const r = hqRes(); r[k] = Math.min(resCap(k), (r[k] | 0) + Math.max(0, n | 0)); }
+  const resRoom = k => Math.max(0, resCap(k) - (hqRes()[k] | 0));
+  function addRes(k, n) { const r = hqRes(), got = Math.min(resRoom(k), Math.max(0, n | 0)); r[k] = (r[k] | 0) + got; return got; }   // v2.34c 검토 7: 실제로 들어간 양
   function deliverRaid(key) {   // 레이드 성공 본부 몫(개인 보상과 따로)
     (st.raidClears ||= {})[key] = (st.raidClears[key] | 0) + 1;
     for (const [k, n] of Object.entries(WS().raidDeliver[key] || {})) addRes(k, n);
@@ -799,12 +821,17 @@
       got = itemName(id2) + ' ' + rc.give.scroll + '장';
     }
     for (const [k, n] of Object.entries(rc.cost)) r[k] -= n;
-    vaultSync(); save();
+    vaultPush(); save();
     return '🔨 ' + got + ' → 길드 창고';
+  }
+  function raidKeyOf(it) {   // v2.34c 검토 8: 직접 드롭 ★는 raidKey가 없던 시절 것도 출처(origin)로 되찾는다
+    if (it.raidKey) return it.raidKey;
+    const cfg = window.CaveRooms?.config || {};
+    return Object.keys(WS().raidDeliver).find(k => k === it.origin || cfg[k]?.origin && cfg[k].origin === it.origin) || null;
   }
   function salvageValue(e) {
     const it = e.item || {}, X = WS().salvage, t = Math.max(1, Math.min(4, it.tier | 0 || 1));
-    return { ash: X.tier[t] + (it.raid === 1 ? X.raid : 0) + X.perLevel * (it.lv | 0), mat: it.raid === 1 ? (WS().raidDeliver[it.raidKey] ? Object.keys(WS().raidDeliver[it.raidKey]).find(k => k !== 'ash') : 'blackIron') : null };
+    return { ash: X.tier[t] + (it.raid === 1 ? X.raid : 0) + X.perLevel * (it.lv | 0), mat: it.raid === 1 ? (WS().raidDeliver[raidKeyOf(it)] ? Object.keys(WS().raidDeliver[raidKeyOf(it)]).find(k => k !== 'ash') : 'blackIron') : null };
   }
   const needsConfirm = e => e.item?.raid === 1 || (e.item?.lv | 0) >= 5;
   let salvageArm = null;
@@ -816,31 +843,35 @@
     if (st.hqTemper?.uid === uid) return '재련 선택 대기 중인 장비';
     const e = S[i];
     if (needsConfirm(e) && !force && salvageArm !== uid) { salvageArm = uid; return '한 번 더 누르면 분해'; }
-    salvageArm = null;
     const v = salvageValue(e);
+    if (resRoom('ash') < v.ash || v.mat && resRoom(v.mat) < WS().salvage.raidMat) { salvageArm = null; return '자재함이 가득 참 — 먼저 공방에서 쓰세요'; }
+    salvageArm = null;
     S.splice(i, 1); addRes('ash', v.ash); if (v.mat) addRes(v.mat, WS().salvage.raidMat);
-    vaultSync(); save();
+    vaultPush(); save();
     return '잿가루 +' + v.ash + (v.mat ? ' · ' + WS().mats[v.mat] + ' +' + WS().salvage.raidMat : '');
   }
   function collectRes() {   // 쉬는 모험가(작업자 없음)와 보는 모험가의 잿가루·레이드 재료, 길드 창고의 레이드 재료를 자재함으로
+    if (viewBusy) return '보기 바꾸는 중 — 잠시 뒤 다시';
     const keys = Object.keys(WS().mats), got = { ash: 0 };
+    const take = (k, have) => { const n = Math.min(Math.max(0, have | 0), resRoom(k) - (got[k] | 0)); if (n > 0) got[k] = (got[k] | 0) + n; return Math.max(0, n); };   // v2.34c 검토 7: 자재함에 들어갈 만큼만 뺀다
     vaultSync();
-    st.stash = (st.stash || []).filter(e => { if (e.k === 'item' && keys.includes(e.id)) { got[e.id] = (got[e.id] | 0) + e.n; return false; } return true; });
-    const p = st.viewing && G()?.S?.world?.localActor;
-    if (p) { got.ash += p.gearAsh | 0; p.gearAsh = 0; for (const k of keys) { got[k] = (got[k] | 0) + (p.res?.[k] | 0); if (p.res) p.res[k] = 0; } }
+    st.stash = (st.stash || []).filter(e => { if (e.k === 'item' && keys.includes(e.id)) { e.n -= take(e.id, e.n); return e.n > 0; } return true; });
+    const p = fgActor();
+    if (p) { p.gearAsh = (p.gearAsh | 0) - take('ash', p.gearAsh); for (const k of keys) if (p.res) p.res[k] = (p.res[k] | 0) - take(k, p.res[k]); }
     for (const a of st.advs) {
       if (a.id === st.viewing || workers.has(a.id) || !a.blob) continue;
       try {
         const d = JSON.parse(a.blob); let changed = false;
-        if (d.gearAsh > 0) { got.ash += d.gearAsh | 0; d.gearAsh = 0; changed = true; }
-        for (const k of keys) if (d.res?.[k] > 0) { got[k] = (got[k] | 0) + (d.res[k] | 0); d.res[k] = 0; changed = true; }
+        if (d.gearAsh > 0) { const n = take('ash', d.gearAsh); if (n) { d.gearAsh -= n; changed = true; } }
+        for (const k of keys) if (d.res?.[k] > 0) { const n = take(k, d.res[k]); if (n) { d.res[k] -= n; changed = true; } }
         if (changed) a.blob = JSON.stringify(d);
       } catch (e) { console.warn(e); }
     }
     for (const [k, n] of Object.entries(got)) addRes(k, n);
-    vaultSync(); if (p) syncViewed(); save();
+    vaultPush(); if (p) syncViewed(); save();
     const txt = Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => (k === 'ash' ? '잿가루' : WS().mats[k]) + ' +' + n).join(' · ');
-    return txt ? '📥 ' + txt : '모을 자재가 없어요(일하는 모험가 것은 쉬거나 보기로 바꿨을 때)';
+    const full = ['ash', ...keys].some(k => !resRoom(k));
+    return txt ? '📥 ' + txt + (full ? ' · 자재함 가득(나머지는 그대로)' : '') : full ? '자재함이 가득 참' : '모을 자재가 없어요(일하는 모험가 것은 쉬거나 보기로 바꿨을 때)';
   }
   function renderWorkshop() {
     const r = hqRes(), cls = workCls(), cat = st.workCat || 'weapon', gear = (st.stash || []).filter(e => e.k === 'gear');
@@ -863,7 +894,7 @@
   const pendingEq = new Set(), eqWaits = new Map(), gearCache = new Map();
   let eqSeq = 0, equipPick = null, bulkArm = false;
   function gearOf(a) {   // 지금 낀 장비(읽기만)
-    if (st.viewing === a.id) return G()?.S?.world?.localActor?.gear || null;
+    if (st.viewing === a.id) return fgActor()?.gear || null;
     if (workers.has(a.id)) return a.sum?.gear || null;
     if (!a.blob) return null;
     const c = gearCache.get(a.id); if (c?.blob === a.blob) return c.gear;
@@ -899,27 +930,44 @@
     const S = st.stash ||= [];
     for (const u of applied) { const i = S.findIndex(e => e.k === 'gear' && e.uid === u); if (i >= 0) S.splice(i, 1); }
     for (const it of returned) if (it?.kind) S.push({ k: 'gear', slot: KG().slotOf(it.kind), cls: a.cls, lv: it.lv | 0, item: it, uid: st.stashUid = (st.stashUid || 1) + 1 });
-    vaultSync(); save();
+    vaultPush(); save();
   }
+  // v2.34c 코덱스 검토 1·3: 요청마다 한 번만 정산. 5초가 지나도 잠금은 풀지 않는다(늦은 답이 오거나, 작업자가 멈춰 답이 끝내 안 올 때만 푼다)
   function askEquip(id, ops, better) {
     const rec = workers.get(id); if (!rec) return Promise.resolve(null);
-    const reqId = 'eq' + (++eqSeq);
-    for (const e of ops) pendingEq.add(e.uid);
+    const reqId = 'eq' + (++eqSeq), uids = ops.map(e => e.uid);
+    for (const u of uids) pendingEq.add(u);
+    markLocks();
     return new Promise(res => {
-      eqWaits.set(reqId, res);
+      eqWaits.set(reqId, { id, uids, res, rec });
       rec.w.postMessage({ type: 'equip', id, reqId, better: !!better, ops: ops.map(e => ({ uid: e.uid, item: e.item })) });
-      setTimeout(() => { if (eqWaits.delete(reqId)) { for (const e of ops) pendingEq.delete(e.uid); res(null); } }, 5000);
+      setTimeout(() => { const q = eqWaits.get(reqId); if (q && q.res) { const f = q.res; q.res = null; f(null); } }, 5000);
     });
   }
-  function equipReply(a, m) {   // 작업자 답(늦게 와도 창고는 맞춘다)
-    for (const u of m.uids || []) pendingEq.delete(u);
-    if (m.applied?.length) settleEquip(a, m.applied, m.returned || []);
-    if (m.blob) a.blob = m.blob;
+  function equipReply(a, m) {
+    const q = eqWaits.get(m.reqId);
+    if (!q) return;   // 모르는(이미 정산했거나 버린) 요청은 무시
+    eqWaits.delete(m.reqId);
+    for (const u of q.uids) pendingEq.delete(u);
+    if (m.blob) a.blob = m.blob;   // 저장본을 먼저 맞춘 뒤 창고를 정산하고 한 번에 저장
     if (m.gear) a.sum.gear = m.gear;
-    const f = eqWaits.get(m.reqId); eqWaits.delete(m.reqId); f?.(m);
+    if (m.applied?.length) settleEquip(a, m.applied.filter(u => q.uids.includes(u)), m.returned || []);
+    else { markLocks(); save(); }
+    if (q.res) { const f = q.res; q.res = null; f(m); }
+  }
+  function dropEquipWaits(id, rec) {   // 작업자가 끝났는데 답이 없던 요청: 작업자는 그 저장본 이전으로 돌아가므로 창고 장비는 그대로 두고 잠금만 푼다
+    for (const [k, q] of eqWaits) if (q.id === id && (!rec || q.rec === rec)) {
+      eqWaits.delete(k); for (const u of q.uids) pendingEq.delete(u);
+      if (q.res) { const f = q.res; q.res = null; f(null); }
+    }
+    markLocks();
   }
   async function equipTo(id, ops, better = false) {
     const a = adv(id);
+    if (viewBusy) return { n: 0, text: '보기 바꾸는 중 — 잠시 뒤 다시' };
+    if ([...eqWaits.values()].some(q => q.id === id)) return { n: 0, text: '장착 처리 중 — 잠시 뒤 다시' };
+    vaultSync();
+    ops = (ops || []).filter(e => !hqLocked(e.uid) && stashGearByUid(e.uid));   // v2.34c 검토 2: 연타·대기 장비는 다시 확인
     if (!a || !ops.length) return { n: 0, text: '바꿀 장비가 없어요' };
     if (inRaid(a)) return { n: 0, text: '🛡 레이드 중엔 장비 교체 불가 — 끝나면 갈아입힐 수 있어요' };
     const gear = gearOf(a);
@@ -929,15 +977,16 @@
     if (sim.returned.length - sim.applied.length > guild().vaultSlots - (st.stash || []).length) return { n: 0, text: '길드 창고에 빈 칸이 필요해요' };
     let n;
     if (st.viewing === id) {
-      const r = equipLocal(G().S.world.localActor, ops); settleEquip(a, r.applied, r.returned); syncViewed(); save(); n = r.applied.length;
+      const r = equipLocal(fgActor(), ops); settleEquip(a, r.applied, r.returned); syncViewed(); save(); n = r.applied.length;
     } else if (workers.has(id)) {
       const m = await askEquip(id, ops, better);
       if (!m) return { n: 0, text: '작업자 응답 없음 — 잠시 뒤 다시' };
       n = m.applied?.length || 0;
     } else {
-      const d = JSON.parse(a.blob), p = { id, cls: d.cls || a.cls, gear: d.gear, gearBag: d.gearBag || [] };
+      const d = JSON.parse(a.blob), p = { id, cls: d.cls || a.cls, gear: d.gear, gearBag: d.gearBag || [], pendingTemper: d.pendingTemper || null };
       const r = equipLocal(p, ops);
       if (r.applied.length) { if (p.fieldWeapon != null) d.fieldWeapon = p.fieldWeapon; a.blob = JSON.stringify(d); settleEquip(a, r.applied, r.returned); }
+      else if (r.skipped.length) return { n: 0, text: r.skipped[0] };
       n = r.applied.length;
     }
     return { n, text: n ? '⚔ ' + a.name + ' 장비 ' + n + '개 교체 · 벗은 것은 길드 창고로' : '이미 더 강한 장비를 끼고 있어요' };
@@ -956,8 +1005,9 @@
     const sum = L.reduce((n, e) => n + salvageValue(e).ash, 0);
     if (!force && !bulkArm) { bulkArm = true; return L.length + '점 → 잿가루 +' + sum + ' · 한 번 더 누르면 분해'; }
     bulkArm = false;
+    if (resRoom('ash') < sum) return '자재함 잿가루 칸 부족(' + resRoom('ash') + ' 남음) — 먼저 공방에서 쓰세요';
     st.stash = st.stash.filter(e => !L.includes(e)); addRes('ash', sum);
-    vaultSync(); save();
+    vaultPush(); save();
     return '🧹 ' + L.length + '점 일괄 분해 → 잿가루 +' + sum;
   }
   const upCount = a => { const g = gearOf(a); return g && !inRaid(a) ? autoPick(a, g, st.stash || []).length : 0; };
@@ -982,7 +1032,7 @@
   let temperPick = null, temperOpen = false;   // {uid, opt} 시트에서 고른 장비·줄
   const OPT_NAME = k => D().GEAR_OPTIONS[k]?.[0] || k;
   function temperMat(it) {
-    if (it.raid === 1) return Object.keys(WS().raidDeliver[it.raidKey] || {}).find(k => k !== 'ash') || 'blackIron';
+    if (it.raid === 1) return Object.keys(WS().raidDeliver[raidKeyOf(it)] || {}).find(k => k !== 'ash') || 'blackIron';
     return (it.tier | 0) >= 4 ? 'whiteSulfur' : 'blackIron';
   }
   function temperPrice(it, mode) {
@@ -1005,7 +1055,7 @@
     r.ash -= c.ash; if (c.mat) r[c.mat] -= c.n;
     const old = it.options[optIndex];
     st.hqTemper = { uid, optIndex, mode, oldOpt: { key: old.key, value: old.value }, newOpt, cost: { ash: c.ash, mat: c.mat, n: c.n } };
-    save();
+    markLocks(); save();
     return '⚒ ' + OPT_NAME(newOpt.key) + ' +' + newOpt.value + ' — 적용할지 고르세요';
   }
   function hqTemperApply() {
@@ -1014,7 +1064,7 @@
     const e = stashGearByUid(t.uid); st.hqTemper = null;
     if (!e?.item?.options?.[t.optIndex]) { save(); return '장비가 창고에 없어요'; }
     e.item.options[t.optIndex] = { key: t.newOpt.key, value: t.newOpt.value };
-    vaultSync(); save();
+    vaultPush(); save();
     return '✅ ' + OPT_NAME(t.newOpt.key) + ' +' + t.newOpt.value + ' 적용';
   }
   function temperFx(T) {   // v2.31d 망치·슬롯 연출(TemperFX)
@@ -1027,13 +1077,13 @@
       window.TemperFX.play({ name: (T.mode === 'precision' ? '정밀 · ' : '') + KG().name(it) + ' · ' + (T.optIndex + 1) + '칸', cands, result: { label: OPT_NAME(T.newOpt.key), value: T.newOpt.value }, kind: window.TemperFX.kindOf(0, d, T.newOpt.value, hi), subText: '점수 ' + (d > 0 ? '+' : '') + d + ' · 적용/유지는 아래에서' });
     } catch (x) { console.warn(x); }
   }
-  function hqTemperKeep() { const t = st.hqTemper; st.hqTemper = null; save(); return t ? '기존 옵션 유지' : '고를 옵션이 없어요'; }
+  function hqTemperKeep() { const t = st.hqTemper; st.hqTemper = null; markLocks(); save(); return t ? '기존 옵션 유지' : '고를 옵션이 없어요'; }
   function renderTemper() {
     if (st.hqTemper && !stashGearByUid(st.hqTemper.uid)) st.hqTemper = null;
     const T = st.hqTemper, r = hqRes();
     if (T) temperPick = { uid: T.uid, opt: T.optIndex };
     const list = (st.stash || []).filter(e => e.k === 'gear' && e.item?.grade && e.item.options?.length && !pendingEq.has(e.uid))
-      .sort((x, y) => (y.item.raid === 1) - (x.item.raid === 1) || (y.item.tier | 0) - (x.item.tier | 0) || gsc(y.item) - gsc(x.item)).slice(0, 24);
+      .sort((x, y) => (T && (y.uid === T.uid) - (x.uid === T.uid)) || (y.item.raid === 1) - (x.item.raid === 1) || (y.item.tier | 0) - (x.item.tier | 0) || gsc(y.item) - gsc(x.item)).slice(0, 24);   // v2.34c 검토 9: 선택 대기 장비는 늘 맨 앞
     if (temperPick && !list.some(e => e.uid === temperPick.uid)) temperPick = null;
     const sel = temperPick && stashGearByUid(temperPick.uid), it = sel?.item;
     const tag = x => (x.tier > 1 ? x.tier + 'T ' : '') + (x.lv ? '+' + x.lv : '');
