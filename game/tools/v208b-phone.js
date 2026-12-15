@@ -104,6 +104,9 @@ function testViewport(view, root, source, url, width, height) {
       btn.click();
       UI.update();
     };
+    // v2.33e 지휘소 서랍(단련·포대·정비): 세로 화면에서는 해당 서랍을 먼저 연다
+    window.defRoom = k => { const b = document.querySelector('#defense-sheet [data-def-act="room"][data-room="' + k + '"]');
+      if (b && getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0) touchBtn(b, '서랍 ' + k); };
     window.inspectDefense = tag => {
       const dlg = document.getElementById('defense-sheet');
       check(dlg && dlg.open, '성 방어 창 닫힘 ' + tag);
@@ -265,7 +268,8 @@ function run() {
   const root = $.NSFileManager.defaultManager.currentDirectoryPath.js;
   assert($.NSFileManager.defaultManager.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(root + '/검사화면', true, $({}), null), '검사화면 폴더');
   const url = $.NSURL.fileURLWithPath(root + '/index.html');
-  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js;
+  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js
+    .replace('<script src="js/guild_hq.js"></script>', '');   // 본부를 거치지 않고 캐릭터를 직접 시작하므로 본부 자동 실행만 제외
   assert(source && source.length > 1000, 'index.html 읽기 실패');
   const view = $.WebView.alloc.initWithFrameFrameNameGroupName($.NSMakeRect(0, 0, 390, 844), '', 'v208bPhone');
   view.preferences.privateBrowsingEnabled = true;

@@ -111,6 +111,9 @@ function testViewport(view, root, source, url, width, height) {
       btn.click();
       UI.update();
     };
+    // v2.33e 지휘소 서랍(단련·포대·정비): 세로 화면에서는 해당 서랍을 먼저 연다(가로 화면은 서랍 줄이 없고 다 보임)
+    window.defRoom = k => { const b = document.querySelector('#defense-sheet [data-def-act="room"][data-room="' + k + '"]');
+      if (b && getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0) touchBtn(b, '서랍 ' + k); };
     window.inspectDefenseSheet = tag => {
       const dlg = document.getElementById('defense-sheet');
       check(dlg && dlg.open, '성 방어 창 닫혀 있음 ' + tag);
@@ -257,6 +260,7 @@ function testViewport(view, root, source, url, width, height) {
     GAME.slotPlusOf(wall)[6] = 4;
     GAME.slotPlusOf(wall)[7] = 2;
     UI.openDefenseSheet('south');
+    defRoom('towers');
 
     touchBtn(document.querySelector('#defense-sheet [data-def-act="build"][data-slot="6"][data-kind="ballista"]'), '남문 첫째 포대 쇠뇌 교체');
     check(GAME.defsOf(wall)[6]?.t === 'ballista' && GAME.slotPlusOf(wall)[6] === 4, '쇠뇌 교체 및 자리 +4 유지');
@@ -271,6 +275,7 @@ function testViewport(view, root, source, url, width, height) {
     wall.lv = 3;
     wall.hp = GAME.wallMax(wall);
     UI.openDefenseSheet('south');
+    defRoom('towers');
     const auxToggle = document.querySelector('#defense-sheet [data-def-act="toggleAux"]');
     check(!!auxToggle, '성벽 3단계에서 보조 포대 펼치기 단추 등장');
     touchBtn(auxToggle, '▾ 보조 포대 펼치기');

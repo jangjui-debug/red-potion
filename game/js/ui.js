@@ -3074,6 +3074,7 @@ window.UI = (() => {
   // v2.08a 성 방어 관리 창 (4문 풀아머 문지기 · 석궁/마법 두 갈래 기본 타워 · 성벽 3단~ 보조 포대 8칸)
   // v2.08b 강화 모루(문 일괄 기본 · 한 자리씩 선택) · 등급(나무/돌/강철) 표시
   let defenseSide='east', defenseAuxOpen=false, defenseFortOpen=false, defenseNote='', lastDefenseSig='';
+  let defenseRoom='forge';   // v2.33e 지휘소 서랍: forge 단련 · towers 포대 · gate 정비
   let defensePick='gate', defenseFxPlayed=0, defenseFxBurst=false, defenseKeepScroll=false;
   const DEF_GATE_NAMES={east:'동문',south:'남문',west:'서문',north:'북문'};
   const DEF_SHORT={archer:'석궁',magic:'마법',ballista:'쇠뇌',saw:'톱날',catapult:'투석',oil:'가마',herb:'약초'};
@@ -3304,7 +3305,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      defensePick,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
+      defensePick,defenseRoom,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
     lastDefenseSig=sig;
@@ -3315,21 +3316,28 @@ window.UI = (() => {
     if ($('defense-gold-badge')) $('defense-gold-badge').textContent=`${p.gold} G`;
     if ($('defense-wall-badge')) $('defense-wall-badge').textContent=`성벽 ${w.lv}/5단`;
 
+    // v2.33e 지휘소: 위는 성 도면(지도 탁자) — 문 4개가 말처럼 놓이고, 적 무리가 붙은 문 옆에 보라 마름모와 수
+    const gateInfo=s=>{
+      const sg=G.S.sieges?.find(x=>x.side===s), foes=sg?sg.mons.filter(m=>!m.dead).length:0;
+      const gMax=G.gateMax(w,s), hp=w.gates[s]?.hp || 0;
+      return {foes,pct:hp<=0?0:Math.round(hp/gMax*100),thr:w.gates[s]?.threat || 0};
+    };
     const tabsEl=$('defense-gate-tabs');
     if (tabsEl) {
-      tabsEl.innerHTML=['east','south','west','north'].map(s=>{
-        const nm=DEF_GATE_NAMES[s];
-        const th=D.FRONT.heavyGuard.gates[s];
-        const thr=w.gates[s]?.threat || 0;
-        const sg=G.S.sieges?.find(x=>x.side===s);
-        const foes=sg?sg.mons.filter(m=>!m.dead).length:0;
-        const gMax=G.gateMax(w,s);
-        const sub=foes>0?`적 ${foes}기`:w.gates[s].hp<=0?'문 붕괴':`문 ${Math.round(w.gates[s].hp/gMax*100)}%`;
-        return `<button type="button" role="tab" data-def-gate="${s}" aria-selected="${s===side}">
-          <span class="def-gate-top"><i class="def-metal-dot" style="background:${th.ring}"></i>${nm}${thr?` <em style="font-style:normal;color:#ffe066">★${thr}</em>`:''}</span>
-          <span class="def-gate-sub">${th.label} · ${sub}</span>
-        </button>`;
+      tabsEl.innerHTML=`<div class="def-map" aria-hidden="true"><i class="dm-road dm-n"></i><i class="dm-road dm-s"></i><i class="dm-road dm-e"></i><i class="dm-road dm-w"></i><i class="dm-wall"></i><i class="dm-keep"></i></div>`+
+        ['east','south','west','north'].map(s=>{
+        const nm=DEF_GATE_NAMES[s], th=D.FRONT.heavyGuard.gates[s], gi=gateInfo(s);
+        const sub=gi.pct<=0?'붕괴':gi.pct+'%';
+        return `<button type="button" role="tab" class="def-piece at-${s}${gi.foes?' hot':''}${gi.pct<=0?' broken':''}" data-def-gate="${s}" aria-selected="${s===side}" style="--ring:${th.ring};--hp:${gi.pct}%">
+          <span class="def-gate-top">${nm.replace('문','')}${gi.thr?`<em>★${gi.thr}</em>`:''}</span>
+          <span class="def-gate-sub">${sub}</span>
+        </button>${gi.foes?`<span class="def-foe at-${s}" aria-hidden="true"><i></i><i></i><i></i><b>적 ${gi.foes}</b></span>`:''}`;
       }).join('');
+    }
+    const moodEl=$('defense-mood');
+    if (moodEl) {
+      const hot=['east','south','west','north'].map(s=>[s,gateInfo(s)]).filter(([,g])=>g.foes).sort((a,b)=>b[1].foes-a[1].foes);
+      moodEl.textContent=hot.length?hot.map(([s,g])=>`${DEF_GATE_NAMES[s]}에 적 ${g.foes}`).join(' · ')+' 접근':'네 문 모두 조용함';
     }
 
     const hg=D.FRONT.heavyGuard;
@@ -3470,7 +3478,12 @@ window.UI = (() => {
     const bodyEl=$('defense-sheet-body');
     if (bodyEl) {
       const prevScroll=[...bodyEl.querySelectorAll('.defense-overview-col, .defense-towers-col')].map(el=>el.scrollTop).concat(bodyEl.scrollTop);
+      const gi0=gateInfo(side);
+      const roomBtn=(k,n)=>`<button type="button" data-def-act="room" data-room="${k}" aria-pressed="${defenseRoom===k}">${n}</button>`;
+      bodyEl.className='defense-sheet-body room-'+defenseRoom;
       bodyEl.innerHTML=`
+        <div class="def-drawer-head"><b>${gName}</b><span>${theme.armorName} · 문 ${gi0.pct<=0?'붕괴':gi0.pct+'%'} · 문지기 ${aliveCnt}/${hg.count}${gi0.foes?` · 적 ${gi0.foes}`:''}</span></div>
+        <nav class="def-rooms" aria-label="서랍">${roomBtn('forge','단련')}${roomBtn('towers','포대')}${roomBtn('gate','정비')}</nav>
         <div class="defense-overview-col">
           <div class="defense-note-strip" role="status">${defenseNote || `${gName}: 중장 문지기 2명(${theme.armorName}) + 기본 석궁·마법 타워 수비 중 · 타워 교체 시 자리 강화 유지`}</div>
           ${basin?renderDefenseAnvil(G,D,p,world,w,side):''}
@@ -3531,6 +3544,7 @@ window.UI = (() => {
     if (['east','south','west','north'].includes(side)) defenseSide=side;
     else if (!wasOpen) defenseSide=pickDefaultDefenseSide(G,w);
     if (!wasOpen) defenseNote='';
+    if (!wasOpen) defenseRoom=G.S.sieges?.some(x=>x.side===defenseSide && x.mons?.some(m=>!m.dead))?'gate':'forge';
     if (typeof pick==='string' && /^(gate|guard|bolt|magic|slot:\d+)$/.test(pick)) defensePick=pick;
     else if (!wasOpen) defensePick='gate';
     if (String(defensePick).startsWith('slot:') && w.lv>=DATA.DEFENSE.auxUnlockWallLv) defenseAuxOpen=true;
@@ -3583,7 +3597,15 @@ window.UI = (() => {
       if (!btn || btn.disabled) return;
       const act=btn.dataset.defAct;
       if (act==='close') { ui.closeDefenseSheet(); return; }
+      if (act==='room') {
+        if (['forge','towers','gate'].includes(btn.dataset.room)) defenseRoom=btn.dataset.room;
+        G.SFX?.uiTap?.('tab');
+        renderDefenseSheet(p,true);
+        $('defense-sheet-body')?.scrollTo?.(0,0);
+        return;
+      }
       if (act==='pick') {
+        defenseRoom='forge';
         const pk=btn.dataset.pick;
         if (/^(gate|guard|bolt|magic|slot:\d+)$/.test(pk || '')) defensePick=pk;
         G.SFX?.uiTap?.('tab');

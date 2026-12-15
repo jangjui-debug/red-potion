@@ -6970,3 +6970,60 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 #hq .hq-ltools button { flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 0 2px; white-space: nowrap; font-size: 12px; color: #2b2016; background: #e6dcc4; border: 2px solid #2b2016; border-radius: 0; box-shadow: 0 2px 0 #2b2016; }
 #hq .hq-ltools button.up { background: #cfe3b8; }
 #hq .hq-ltools small { flex: 1 1 100%; font-size: 10px; color: #6b5a40; }
+
+/* ===== v2.33e 지휘소(U4): 위 성 도면(지도 탁자) + 아래 서랍(단련·포대·정비) ===== */
+#defense-sheet .defense-mood { flex: 1 1 100%; order: 3; font: 600 11px/1.2 var(--font); color: #c7b98f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#defense-sheet .defense-title-wrap { flex-wrap: wrap; row-gap: 2px; }
+#defense-sheet #defense-sheet-title { font-size: 17px; color: #ffe2a0; letter-spacing: 1px; }
+#defense-sheet .defense-gate-tabs { display: block; position: relative; height: 196px; margin: 0 -2px; background: #cdbf9c;
+  border: 3px solid #0b0f14; box-shadow: inset 0 0 0 2px #e3d6b4, 3px 4px 0 #0b0f14; overflow: hidden; }
+#defense-sheet .def-map, #defense-sheet .def-map i { position: absolute; display: block; }
+#defense-sheet .def-map { inset: 0; background: repeating-linear-gradient(0deg, transparent 0 15px, rgba(90,74,48,.10) 15px 16px), repeating-linear-gradient(90deg, transparent 0 15px, rgba(90,74,48,.10) 15px 16px); }
+#defense-sheet .dm-road { background: #a8966e; }
+#defense-sheet .dm-n, #defense-sheet .dm-s { left: calc(50% - 7px); width: 14px; } #defense-sheet .dm-n { top: 0; height: 40px; } #defense-sheet .dm-s { bottom: 0; height: 40px; }
+#defense-sheet .dm-e, #defense-sheet .dm-w { top: 91px; height: 14px; } #defense-sheet .dm-e { left: calc(50% + 60px); right: 0; } #defense-sheet .dm-w { right: calc(50% + 60px); left: 0; }
+#defense-sheet .dm-wall { left: calc(50% - 60px); top: 38px; width: 120px; height: 120px; box-sizing: border-box; border: 7px solid #4a3e2c;
+  background: repeating-linear-gradient(45deg, #bfae86 0 5px, #b4a37b 5px 10px); }
+#defense-sheet .dm-keep { left: calc(50% - 18px); top: 80px; width: 36px; height: 36px; background: #3a3026; border: 2px solid #1e1812; }
+#defense-sheet .defense-gate-tabs button.def-piece { position: absolute; width: 54px; height: 54px; min-height: 54px; padding: 0; border-radius: 50%;
+  border: 3px solid #1e1812; background: radial-gradient(circle, #efe6d0 0 56%, transparent 57%), conic-gradient(#4f7a46 var(--hp), #5a4a38 0);
+  color: #2b2016; box-shadow: 0 3px 0 #1e1812; gap: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#defense-sheet .defense-gate-tabs button.def-piece[aria-selected="true"] { outline: 4px solid #e9c46a; outline-offset: 1px; background: radial-gradient(circle, #fff6dc 0 56%, transparent 57%), conic-gradient(#4f7a46 var(--hp), #5a4a38 0); color: #1e1812; box-shadow: 0 3px 0 #1e1812; }
+#defense-sheet .def-piece.hot { border-color: #6f4f9e; }
+#defense-sheet .def-piece.broken { background: radial-gradient(circle, #9d927c 0 56%, transparent 57%), #3a3026; }
+#defense-sheet .def-piece .def-gate-top { font: 800 14px/1 var(--font); color: inherit; gap: 1px; }
+#defense-sheet .def-piece .def-gate-top em { font-style: normal; font-size: 9px; color: #8a5a00; }
+#defense-sheet .def-piece .def-gate-sub { font: 700 10px/1.1 var(--font); color: #4a3e2c; }
+#defense-sheet .at-north.def-piece { left: calc(50% - 27px); top: 11px; } #defense-sheet .at-south.def-piece { left: calc(50% - 27px); top: 131px; }
+#defense-sheet .at-east.def-piece { left: calc(50% + 33px); top: 71px; } #defense-sheet .at-west.def-piece { left: calc(50% - 87px); top: 71px; }
+#defense-sheet .def-foe { position: absolute; display: flex; align-items: center; gap: 3px; pointer-events: none; }
+#defense-sheet .def-foe i { width: 9px; height: 9px; background: #6f4f9e; border: 1px solid #241a33; transform: rotate(45deg); animation: def-foe-bob 1.2s steps(2) infinite; }
+#defense-sheet .def-foe i:nth-child(2) { animation-delay: .4s; } #defense-sheet .def-foe i:nth-child(3) { animation-delay: .8s; }
+#defense-sheet .def-foe b { margin-left: 3px; font: 800 11px/1 var(--font); color: #4b3570; }
+#defense-sheet .def-foe.at-east { left: calc(50% + 94px); top: 76px; } #defense-sheet .def-foe.at-west { right: calc(50% + 94px); top: 76px; flex-direction: row-reverse; }
+#defense-sheet .def-foe.at-north { left: calc(50% + 34px); top: 12px; } #defense-sheet .def-foe.at-south { left: calc(50% + 34px); top: 166px; }
+@keyframes def-foe-bob { 50% { translate: 0 -2px; } }
+#defense-sheet .def-drawer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 2px 6px; }
+#defense-sheet .def-drawer-head b { font: 800 18px/1.1 var(--font); color: #ffe2a0; }
+#defense-sheet .def-drawer-head span { font: 600 11px/1.2 var(--font); color: #b8c9da; text-align: right; }
+#defense-sheet .def-rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-bottom: 8px; border: 2px solid #0b0f14; }
+#defense-sheet .def-rooms button { border-radius: 0; border: 0; border-right: 2px solid #0b0f14; background: #1b2836; color: #9fb2c6; font-size: 13px; }
+#defense-sheet .def-rooms button:last-child { border-right: 0; }
+#defense-sheet .def-rooms button[aria-pressed="true"] { background: #e9c46a; color: #1e1812; }
+#defense-sheet .room-forge .defense-towers-col, #defense-sheet .room-forge .defense-quick-box,
+#defense-sheet .room-towers .defense-overview-col,
+#defense-sheet .room-gate .defense-towers-col, #defense-sheet .room-gate .defense-anvil, #defense-sheet .room-gate .defense-guard-card { display: none; }
+@media (min-width: 700px) and (max-height: 500px) {
+  #defense-sheet .defense-gate-tabs { height: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; background: none; border: 0; box-shadow: none; margin: 0; }
+  #defense-sheet .def-map, #defense-sheet .def-foe { display: none; }
+  #defense-sheet .defense-gate-tabs button.def-piece[aria-selected="true"] { outline: 0; border-color: #e9c46a; box-shadow: inset 0 0 0 2px #e9c46a; }
+  #defense-sheet .defense-gate-tabs button.def-piece, #defense-sheet .defense-gate-tabs button.def-piece[aria-selected="true"] { position: static; width: auto; height: 44px; min-height: 44px; border-radius: 6px; flex-direction: row; gap: 6px;
+    background: linear-gradient(90deg, #4f7a46 var(--hp), #5a4a38 0) bottom / 100% 5px no-repeat, #efe6d0; }
+  #defense-sheet .defense-mood { display: none; }
+  #defense-sheet .defense-sheet-body { grid-template-rows: auto minmax(0, 1fr); }
+  #defense-sheet .def-drawer-head { grid-column: 1 / -1; padding: 0; }
+  #defense-sheet .def-rooms { display: none; }
+  #defense-sheet .defense-sheet-body[class*="room-"] .defense-towers-col, #defense-sheet .defense-sheet-body[class*="room-"] .defense-overview-col,
+  #defense-sheet .defense-sheet-body[class*="room-"] .defense-overview-col > section { display: block; }
+  #defense-sheet .defense-sheet-body[class*="room-"] .defense-overview-col { display: flex; }
+}
