@@ -693,6 +693,7 @@
     st.raid = null;
     const R = D().RAID_RULES, cd = outcome === 'clear' ? R.clearCd : outcome === 'fallen' ? R.wipeCd : 0;
     if (cd) (st.raidCd ||= {})[r.key] = Date.now() + cd * 1000;
+    if (outcome === 'clear') deliverRaid(r.key);   // v2.31a 본부 공방 몫
     st.raidLog = [{ key: r.key, outcome, size: r.size, at: Date.now() }, ...(st.raidLog || [])].slice(0, 3);
     save();
     for (const x of r.parties) if (adv(x)?.task?.aim === 'raid') await setTask(x, r.prev[x] || null);
@@ -735,6 +736,121 @@
       '<p class="hq-help" style="color:' + (why ? '#ffd166' : '#9be37a') + '">편성 ' + n + '/' + R.maxPlayers + '명 (최소 ' + R.minPlayers + ') · 평균 Lv' + lv + (why ? ' · ' + why : ' · 출발 가능') + '</p>' +
       '<p class="hq-help">한 번 돌고(성공·전멸) 원래 하던 일로 돌아와요. 성공 뒤 ' + R.clearCd / 60 + '분 · 전멸 뒤 ' + R.wipeCd / 60 + '분 쉬어요.' +
       (st.raidLog?.length ? '<br>최근: ' + st.raidLog.map(x => (raidCfg(x.key)?.name || x.key) + ' ' + (OUT_NAME[x.outcome] || x.outcome) + ' ' + x.size + '명').join(' · ') : '') + '</p>';
+  }
+  // ---- v2.31a D5a 본부 공방(안티 D5 제안서) — 잿가루·레이드 재료 → 물약·주문서·장비, 길드 창고 장비 분해 ----
+  const WS = () => D().HQ_WORKSHOP;
+  const hqRes = () => { const r = st.hqRes ||= {}; for (const k of ['ash', ...Object.keys(WS().mats)]) r[k] = Math.max(0, r[k] | 0); return r; };
+  const resCap = k => k === 'ash' ? WS().cap.ash : WS().cap.mat;
+  function addRes(k, n) { const r = hqRes(); r[k] = Math.min(resCap(k), (r[k] | 0) + Math.max(0, n | 0)); }
+  function deliverRaid(key) {   // 레이드 성공 본부 몫(개인 보상과 따로)
+    (st.raidClears ||= {})[key] = (st.raidClears[key] | 0) + 1;
+    for (const [k, n] of Object.entries(WS().raidDeliver[key] || {})) addRes(k, n);
+  }
+  function recipeOpen(rc) {
+    const u = rc.unlock; if (!u) return true;
+    if ((st.raidClears?.[u.raid] | 0) > 0) return true;
+    return !!u.land && st.advs.some(a => (a.sum?.lands || []).includes(u.land));
+  }
+  const lockText = rc => (window.CaveRooms?.config?.[rc.unlock.raid]?.name || '레이드') + ' 1회 성공' + (rc.unlock.land ? ' 또는 ' + landName(rc.unlock.land) + ' 야영지' : '') + ' 필요';
+  const costText = c => Object.entries(c).map(([k, n]) => (k === 'ash' ? '잿가루' : WS().mats[k]) + ' ' + n).join(' · ');
+  const stashFull = () => (st.stash ||= []).length >= guild().vaultSlots;
+  function stashItem(id, n) {   // 길드 창고에 물건 넣기(같은 것끼리 쌓임 · 새 칸이 없으면 실패)
+    const S = st.stash ||= [], h = S.find(x => x.k === 'item' && x.id === id);
+    if (h) { h.n += n; return true; }
+    if (stashFull()) return false;
+    S.push({ k: 'item', id, n }); return true;
+  }
+  const workCls = () => st.workCls || adv(st.viewing)?.cls || 'knight';
+  function rollGrade(table) {
+    const odds = D().DUNGEON_DROP_GRADE_TABLE?.[table] || [0, 1, 0], grades = Object.keys(D().GEAR_GRADE);
+    let x = Math.random(); for (let i = 0; i < odds.length; i++) { x -= odds[i]; if (x < 0) return grades[i]; }
+    return grades[odds.length - 1];
+  }
+  function makeGear(spec, cat, cls) {   // 무기 = 그 직업 무기 · 방어구 = 방패·갑옷·허리띠(기사는 방패 포함)
+    const KG = window.KnightGear, p = { id: 'hq', cls, gearSerial: st.craftSerial = (st.craftSerial | 0) + 1 }, w = { rng: Math.random };
+    const C = D().KNIGHT_GEAR, kinds = KG.kindsFor(p).filter(k => (KG.slotOf(k) === 'weapon') === (cat === 'weapon'));
+    const grade = rollGrade(spec.table), pool = (D().DUNGEON_SPECIAL.pools[spec.raid || spec.pool] || []).filter(k => C.recipes[k] && kinds.includes(C.recipes[k][1]));
+    const sp = pool.length && Math.random() < (spec.special || 0) ? pool[Math.floor(Math.random() * pool.length)] : null;
+    const it = KG.generate(p, w, grade, sp ? C.recipes[sp][1] : kinds[Math.floor(Math.random() * kinds.length)], spec.tier, !!spec.raid);
+    if (sp) it.special = sp;
+    it.origin = 'hq';
+    if (spec.raid) it.raidKey = spec.raid;
+    return it;
+  }
+  function craft(id, cat = 'weapon') {
+    const rc = WS().recipes.find(r => r.id === id), r = hqRes();
+    if (!rc) return '없는 제작';
+    if (!recipeOpen(rc)) return lockText(rc);
+    if (Object.entries(rc.cost).some(([k, n]) => (r[k] | 0) < n)) return '자재 부족 · ' + costText(rc.cost);
+    vaultSync();
+    let got;
+    if (rc.gear) {
+      if (stashFull()) return '길드 창고가 가득 참 — 먼저 분해하세요';
+      const cls = workCls(), it = makeGear(rc.gear, cat, cls);
+      st.stash.push({ k: 'gear', slot: window.KnightGear.slotOf(it.kind), cls, lv: 0, item: it, uid: st.stashUid = (st.stashUid || 1) + 1 });
+      got = window.KnightGear.name(it);
+    } else if (rc.give.item) {
+      if (!stashItem(rc.give.item, rc.give.n)) return '길드 창고가 가득 참';
+      got = '붉은 물약 ' + rc.give.n + '병';
+    } else {
+      const id2 = cat === 'armor' ? 'matArmor' : 'matWeapon';
+      if (!stashItem(id2, rc.give.scroll)) return '길드 창고가 가득 참';
+      got = itemName(id2) + ' ' + rc.give.scroll + '장';
+    }
+    for (const [k, n] of Object.entries(rc.cost)) r[k] -= n;
+    vaultSync(); save();
+    return '🔨 ' + got + ' → 길드 창고';
+  }
+  function salvageValue(e) {
+    const it = e.item || {}, X = WS().salvage, t = Math.max(1, Math.min(4, it.tier | 0 || 1));
+    return { ash: X.tier[t] + (it.raid === 1 ? X.raid : 0) + X.perLevel * (it.lv | 0), mat: it.raid === 1 ? (WS().raidDeliver[it.raidKey] ? Object.keys(WS().raidDeliver[it.raidKey]).find(k => k !== 'ash') : 'blackIron') : null };
+  }
+  const needsConfirm = e => e.item?.raid === 1 || (e.item?.lv | 0) >= 5;
+  let salvageArm = null;
+  function salvage(uid, force = false) {
+    vaultSync();
+    const S = st.stash ||= [], i = S.findIndex(e => e.k === 'gear' && e.uid === uid);
+    if (i < 0) return '창고에 없는 장비';
+    const e = S[i];
+    if (needsConfirm(e) && !force && salvageArm !== uid) { salvageArm = uid; return '한 번 더 누르면 분해'; }
+    salvageArm = null;
+    const v = salvageValue(e);
+    S.splice(i, 1); addRes('ash', v.ash); if (v.mat) addRes(v.mat, WS().salvage.raidMat);
+    vaultSync(); save();
+    return '잿가루 +' + v.ash + (v.mat ? ' · ' + WS().mats[v.mat] + ' +' + WS().salvage.raidMat : '');
+  }
+  function collectRes() {   // 쉬는 모험가(작업자 없음)와 보는 모험가의 잿가루·레이드 재료, 길드 창고의 레이드 재료를 자재함으로
+    const keys = Object.keys(WS().mats), got = { ash: 0 };
+    vaultSync();
+    st.stash = (st.stash || []).filter(e => { if (e.k === 'item' && keys.includes(e.id)) { got[e.id] = (got[e.id] | 0) + e.n; return false; } return true; });
+    const p = st.viewing && G()?.S?.world?.localActor;
+    if (p) { got.ash += p.gearAsh | 0; p.gearAsh = 0; for (const k of keys) { got[k] = (got[k] | 0) + (p.res?.[k] | 0); if (p.res) p.res[k] = 0; } }
+    for (const a of st.advs) {
+      if (a.id === st.viewing || workers.has(a.id) || !a.blob) continue;
+      try {
+        const d = JSON.parse(a.blob); let changed = false;
+        if (d.gearAsh > 0) { got.ash += d.gearAsh | 0; d.gearAsh = 0; changed = true; }
+        for (const k of keys) if (d.res?.[k] > 0) { got[k] = (got[k] | 0) + (d.res[k] | 0); d.res[k] = 0; changed = true; }
+        if (changed) a.blob = JSON.stringify(d);
+      } catch (e) { console.warn(e); }
+    }
+    for (const [k, n] of Object.entries(got)) addRes(k, n);
+    vaultSync(); if (p) syncViewed(); save();
+    const txt = Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => (k === 'ash' ? '잿가루' : WS().mats[k]) + ' +' + n).join(' · ');
+    return txt ? '📥 ' + txt : '모을 자재가 없어요(일하는 모험가 것은 쉬거나 보기로 바꿨을 때)';
+  }
+  function renderWorkshop() {
+    const r = hqRes(), cls = workCls(), cat = st.workCat || 'weapon', gear = (st.stash || []).filter(e => e.k === 'gear');
+    const CLS = ['knight', 'archer', 'crossbow', 'wizard'].filter(c => D().CLASSES?.[c]);
+    return '<h3>🔨 공방 <small>잿가루·레이드 재료로 빚기 · 결과는 길드 창고</small></h3>' +
+      '<p class="hq-help" style="color:#73edce">자재함 · 잿가루 ' + r.ash + ' · ' + Object.entries(WS().mats).map(([k, n]) => n + ' ' + r[k]).join(' · ') + '</p>' +
+      '<div class="hq-pick"><button type="button" data-act="wcollect">📥 자재 걷기</button>' +
+      '<button type="button" data-act="wcat" aria-pressed="' + (cat === 'weapon') + '" data-k="weapon">무기</button><button type="button" data-act="wcat" aria-pressed="' + (cat === 'armor') + '" data-k="armor">방어구</button>' +
+      '<button type="button" data-act="wcls">' + (icon[cls] || '') + ' ' + (D().CLASSES?.[cls]?.name || cls) + '용</button></div>' +
+      '<div class="hq-pick">' + WS().recipes.map(rc => { const open = recipeOpen(rc), can = open && Object.entries(rc.cost).every(([k, n]) => (r[k] | 0) >= n);
+        return '<button type="button" style="flex-direction:column;gap:2px' + (rc.gear?.raid ? ';border-color:#ffd166' : '') + '" data-act="wcraft" data-k="' + rc.id + '"' + (can ? '' : ' disabled') + '>' + rc.name + '<small>' + (open ? costText(rc.cost) : '🔒 ' + lockText(rc)) + '</small></button>'; }).join('') + '</div>' +
+      (gear.length ? '<p class="hq-help">길드 창고 장비 ' + gear.length + '점 · 분해하면 잿가루(★는 재료도)</p><div class="hq-pick">' + gear.slice(-12).reverse().map(e => { const v = salvageValue(e), arm = salvageArm === e.uid;
+        return '<button type="button" style="flex-direction:column;gap:2px;border-color:' + (arm ? '#ffd166' : '#73edce') + '" data-act="wsalv" data-u="' + e.uid + '">' + (e.item ? window.KnightGear.name(e.item) : gearLabel(e)) + '<small>' + (arm ? '정말 분해?' : '분해 → 잿 ' + v.ash + (v.mat ? ' · ' + WS().mats[v.mat] + ' 1' : '')) + '</small></button>'; }).join('') + '</div>' : '');
   }
   function applyPolicy(k) {
     const P = POLICY[k]; if (!P) return;
@@ -850,7 +966,7 @@
       '<h3>마을 시설 <small>모든 모험가에게</small></h3><div class="hq-fac">' + Object.entries(FAC).map(([k, F]) => { const lv = guild()[k], c = F.cost[lv - F.from];
         return '<button type="button" data-act="fac" data-k="' + k + '"' + (c == null ? ' disabled' : '') + '><b>' + F.icon + ' ' + F.name + ' ' + (lv - F.from) + '/' + F.cost.length + '</b><small>' + (typeof F.desc === 'function' ? F.desc(Math.max(1, lv)) : F.desc) + '</small><small>' + (c == null ? '최고 단계' : c + '골드') + '</small></button>'; }).join('') + '</div>' +
       renderPolicy() +
-      renderRack() +
+      renderRack() + renderWorkshop() +
       '<h3>고용 게시판 <small>' + hireCost() + '골드 · 정원 ' + st.advs.length + '/' + hallCap(guild().hall) + '</small></h3><div class="hq-board">' + st.board.map((r, i) => '<button type="button" data-act="hire" data-i="' + i + '"><b>' + icon[r.cls] + ' ' + r.name + '</b><small>' + clsName(r.cls) + ' · Lv1</small></button>').join('') +
       '<button type="button" class="ghost" data-act="reroll">새로 뽑기<small>100골드</small></button></div>' +
       '<h3>🧪 시험 <small>작업자 ' + realWorkers().size + '개 · 모험가 ' + workers.size + '명</small></h3><p class="hq-help">동시 작업자(땅) 수</p><div class="hq-pick">' + WORKER_STEPS.map(n => '<button type="button" data-act="maxw" data-n="' + n + '" aria-pressed="' + (n === maxWorkers()) + '">' + n + '개</button>').join('') + '</div>' +
@@ -963,6 +1079,11 @@
     if (act === 'thire') return testHire();
     if (act === 'tsend') return testSendAll();
     if (act === 'party') { partyPick = id; return render(); }
+    if (act === 'wcraft') { const t = craft(b.dataset.k, st.workCat || 'weapon'); render(); toast(t); return; }   // v2.31a 공방
+    if (act === 'wsalv') { const t = salvage(+b.dataset.u); render(); toast(t); return; }
+    if (act === 'wcollect') { const t = collectRes(); render(); toast(t); return; }
+    if (act === 'wcat') { st.workCat = b.dataset.k; save(); return render(); }
+    if (act === 'wcls') { const L = ['knight', 'archer', 'crossbow', 'wizard'].filter(c => D().CLASSES?.[c]); st.workCls = L[(L.indexOf(workCls()) + 1) % L.length]; save(); return render(); }
     if (act === 'rhang' || act === 'rtake') {
       const g = G(), r = act === 'rhang' ? g.rackHang(+b.dataset.u) : g.rackTake(b.dataset.r);
       if (r !== true) toast(r); rackEvents(g.rackEvents()); return render();
@@ -1049,5 +1170,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();

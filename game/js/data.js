@@ -2842,6 +2842,25 @@ DATA.DUNGEON_SPECIAL = {
 // 인장은 안 씀. 성공 10분·전멸 5분 쿨다운. 끝나면 원래 하던 일로. 레이드 장비는 ★(그 티어보다 조금 위). 처음 값
 DATA.RAID_RULES = {minPlayers:8, maxPlayers:12, gatherSec:90, giveUpSec:1200, clearCd:600, wipeCd:300, hpPerExtra:.12, enrageSec:300, enrageMul:2, bossHpMul:30};   // v2.30b 10명이 보스를 4~7초에 녹여서(시험) 보스 체력 ×30 — 권장 레벨 10명 기준 2~3분 목표
 DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ashBonus:2};
+// v2.31a D5a 본부 공방(안티 D5 제안서 4장, 주인 '추천대로' 12-15): 잿가루·레이드 재료를 본부 자재함(st.hqRes)에 모아 물약·주문서·장비로 빚는다. 처음 값
+//   납품: 레이드 성공 때 본부 몫(모험가 개인 보상은 그대로) · 분해: 길드 창고 장비 → 잿가루(★는 재료 1 더)
+//   제작 결과는 길드 창고로(보는 모험가는 마을 창고에서 꺼내 씀). 장비는 무기/방어구 중 고르고, 무기는 고른 직업 것
+DATA.HQ_WORKSHOP = {
+  cap:{ash:9999, mat:999},
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액'},
+  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}},
+  salvage:{tier:[0,2,4,7,10], raid:2, perLevel:1, raidMat:1},
+  recipes:[
+    {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
+    {id:'scrolls', name:'주문서 5장', cost:{ash:12}, give:{scroll:5}},
+    {id:'tier2', name:'2티어 장비', cost:{ash:18}, gear:{tier:2, table:'caveBoss'}},
+    {id:'tier3', name:'3티어 장비', cost:{ash:30, blackIron:4}, gear:{tier:3, table:'caveBoss', special:.2, pool:'canyon_gorge'}, unlock:{raid:'waste_smelter', land:'waste'}},
+    {id:'tier4', name:'4티어 장비', cost:{ash:45, whiteSulfur:4}, gear:{tier:4, table:'caveBoss', special:.25, pool:'ice_citadel'}, unlock:{raid:'volcano_caldera', land:'volcano'}},
+    {id:'raid_smelter', name:'용광로 ★ 장비', cost:{ash:40, blackIron:8}, gear:{tier:3, raid:'waste_smelter', table:'raidBoss', special:.4}, unlock:{raid:'waste_smelter'}},
+    {id:'raid_caldera', name:'칼데라 ★ 장비', cost:{ash:55, whiteSulfur:8}, gear:{tier:4, raid:'volcano_caldera', table:'raidBossHi', special:.5}, unlock:{raid:'volcano_caldera'}},
+    {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}}
+  ]
+};
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
 //   용광로: 슬래그 고리(무작위 3곳 장판 폭발) · 호위 방패(맞을수록 깨지는 피해 반감 방패 → 풀리면 충격 고리)
 //   칼데라: 균열 십자(보스 중심 4방향 직선) · 분출 기둥(3곳 터진 뒤 불씨 웅덩이)
