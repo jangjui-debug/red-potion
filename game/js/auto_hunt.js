@@ -535,7 +535,7 @@
     const H = window.DATA.HELP_RAID, call = H && (api.helpCalls?.() || []).find(c => c.leaderId === p.id);
     // v2.30a D4a 레이드 대장: 소집된 파티가 입구에 다 모일 때까지(최대 gatherSec) 기다렸다 같이 들어간다
     if (s.raid && !s.raid.lead) {
-      const R = window.DATA.RAID_RULES;
+      const R = window.DATA.raidRules(s.cave?.dungeon);   // v2.35b 레이드마다 인원 규칙
       s.raid.gatherUntil ||= w.t + R.gatherSec;
       const here = 1 + (w.players || []).filter(a => a !== p && !a.dead && !a.caveId && raidHead(a, api) === p.id && dist(a, at) <= H.near * 2).length;
       s.raid.here = here;
@@ -599,12 +599,14 @@
     return false;
   }
   function dodge(p, w, open) {
-    const a = w.horde?.cave?.fight?.action;
-    const more = a?.type === 'flurry' && a.index < (a.part?.beats?.length || 0);   // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험
-    if (!a || !(a.remaining > 0 || more) || !inDanger(a, p.x, p.y)) return false;
+    const c = w.horde?.cave;
+    // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험. v2.35b 필드 레이드는 수호자 넷의 예고도 본다
+    const list = [c?.fight?.action, ...(window.FieldRaid?.actions(c) || [])].filter(a => a && (a.remaining > 0 || a.type === 'flurry' && a.index < (a.part?.beats?.length || 0)));
+    const danger = (x, y) => list.some(a => inDanger(a, x, y));
+    if (!list.length || !danger(p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
-      if ((!open || open(x, y)) && !inDanger(a, x, y)) { p.destination = { x, y }; return true; }
+      if ((!open || open(x, y)) && !danger(x, y)) { p.destination = { x, y }; return true; }
     }
     return false;
   }
@@ -686,6 +688,15 @@
       }
       while (s.path?.length > 1 && dist(s.path[0], p) < .35) s.path.shift();
       if (s.path?.length) { const n = s.path[Math.min(1, s.path.length - 1)]; p.destination = { x: n.x, y: n.y }; }
+      return;
+    }
+    if (cv.altar) {   // v2.35b 필드 레이드: 내 방위 수호자 → 남은 방위 지원 → 가운데 태초왕 → 끝나면 야영지
+      const g = cv.altar(p);
+      if (!g) return;
+      if (dist(g, p) <= 1.2) { p.destination = null; return; }
+      if (!s.path || !s.path.length || w.t - (s.pathAt || 0) > 1) { const r = bfs(api, p, [g]); s.path = r ? r.path.slice(1) : null; s.pathAt = w.t; }
+      while (s.path?.length && dist(s.path[0], p) < .35) s.path.shift();
+      p.destination = s.path?.length ? { x: s.path[Math.min(1, s.path.length - 1)].x, y: s.path[Math.min(1, s.path.length - 1)].y } : { x: g.x, y: g.y };
       return;
     }
     if (cv.wide) {   // v2.27c 광역: 가까운 기물·상자 → 게이지 다 차면 (가까운 보물상자 뒤) 열린 문 → 아니면 남은 군락·기물·상자 중 걸어서 가장 가까운 곳

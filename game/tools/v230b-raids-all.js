@@ -1,7 +1,8 @@
 // v2.30b D4b 레이드 3종: game/에서 jsc tools/v230b-raids-all.js -- . [레이드키] [분] [레벨]
 //   설정·입구·기믹 표를 본 뒤, 고른 레이드(기본 화산 칼데라)를 3파티 10명이 한 방으로 깨는지. 보스 기믹이 실제로 나오는지.
 var keepFieldFeel=true;const root='.',dt=1/30,K=arguments[1]||'volcano_caldera',MIN=+(arguments[2]||10),LV=+(arguments[3]||({waste_smelter:28,volcano_caldera:36,jungle_altar:44}[arguments[1]||'volcano_caldera']));load('./tools/party-engine.js');
-const CR=CaveRooms.config,RAIDS=Object.keys(CR).filter(k=>CR[k].kind==='raid'),LAND=CR[K].land,MAT=CR[K].material;
+const CR=CaveRooms.config,RAIDS=Object.keys(CR).filter(k=>CR[k].kind==='raid' && !CR[k].field),   // v2.35b 필드 레이드는 v235b에서
+  LAND=CR[K].land,MAT=CR[K].material;
 check(RAIDS.sort().join()==='jungle_altar,volcano_caldera,waste_smelter','레이드 3종 '+RAIDS);
 for(const k of RAIDS){
   const c=CR[k];

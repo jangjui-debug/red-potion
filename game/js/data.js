@@ -1941,6 +1941,7 @@ window.DATA = (() => {
     more: [[800,900],[1220,900]], camp: [12.5, 10.5], campName: '덩굴 야영지',   // v2.20
     dungeonSite: { name: '고대 밀림 지하 사원', dungeon: 'jungle_temple', label: '광역 2층', color: '#9be37a', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     raidSite: { name: '밀림 제단', dungeon: 'jungle_altar', label: '레이드 8~12인', color: '#9be37a', prop: 'props/grave_arch', at: [36.5,24.5], approach: [34.5,24.5] },   // v2.30b D4b 레이드 입구(본부 소집 전용)
+    altarSite: { name: '네 수호자의 제단', dungeon: 'four_altar', label: '필드 레이드 8~16인', color: '#73edce', prop: 'props/grave_arch', at: [38.5,30.5], approach: [36.5,30.5] },   // v2.35b 필드 레이드 1차 입구(본부 소집 전용, 새 땅 생기기 전 임시로 밀림)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 36, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '만년 빙원 보스 처치 후 황금 대사막 동쪽 끝 해안 항로로 진입' });
   region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
@@ -2936,11 +2937,13 @@ DATA.DUNGEON_SPECIAL = {
     jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer'],
     waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer'],   // v2.30a D4a 레이드
     volcano_caldera:['pierce','ring','stakeBow','sinewBook','boil','thick','roomy'],   // v2.30b D4b 레이드
-    jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil']
+    jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
+    four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil']
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
 // 인장은 안 씀. 성공 10분·전멸 5분 쿨다운. 끝나면 원래 하던 일로. 레이드 장비는 ★(그 티어보다 조금 위). 처음 값
+DATA.raidRules = key => ({...DATA.RAID_RULES, ...(window.CaveRooms?.config?.[key]?.raidRules || {})});   // v2.35b 레이드마다 덮어쓰는 규칙(필드 레이드 16명 등)
 DATA.RAID_RULES = {minPlayers:8, maxPlayers:12, gatherSec:90, giveUpSec:1200, clearCd:600, wipeCd:300, hpPerExtra:.12, enrageSec:300, enrageMul:2, bossHpMul:30};   // v2.30b 10명이 보스를 4~7초에 녹여서(시험) 보스 체력 ×30 — 권장 레벨 10명 기준 2~3분 목표
 DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ashBonus:2};
 // v2.31a D5a 본부 공방(안티 D5 제안서 4장, 주인 '추천대로' 12-15): 잿가루·레이드 재료를 본부 자재함(st.hqRes)에 모아 물약·주문서·장비로 빚는다. 처음 값
@@ -2950,7 +2953,7 @@ DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
   mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액'},
-  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}},
+  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, venomSap:6}},   // v2.35b 필드 레이드(설계의 사방 봉인핵은 새 땅과 함께)
   salvage:{tier:[0,2,4,7,10], raid:2, perLevel:1, raidMat:1},
   recipes:[
     {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
@@ -2986,7 +2989,45 @@ DATA.HQ_WORKSHOP = {
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],
     jungle_altar:[{patterns:[spore,thorns]},{patterns:[roots,spore,sweep]},{patterns:[spore,roots,thorns,sweep]}],
   };
+  // v2.35b 필드 레이드 「네 수호자의 제단」(안티 설계서 2-3·2-5절). 위력은 설계(Lv48 기준)의 ×.75 — 새 땅 전 임시 권장 Lv40. 처음 값
+  const gale=P('청풍 왕복 유린',.8,{type:'return',warn:1.1,turnWarn:.35,length:11,width:1.1,speed:16,power:106});
+  const whirl=P('소용돌이 칼바람',.8,{type:'ring',inner:2,radius:7.5,warn:1.3,power:100});
+  const bastion=P('황금 철옹성',.6,{type:'shield',warn:10,hits:22,pass:.35,down:3.5,release:{type:'ring',inner:1.2,radius:6.5,warn:.9,power:117,cap:.12}});
+  const anvil=P('모루 3연속 대지진',.7,{type:'flurry',radius:3.4,warn:.95,beats:[0,.42,.84],power:140});
+  const star8=P('성좌 팔방 광선',.8,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.5,power:111});
+  const meteor=P('운석 성단 폭격',.8,{type:'impact',count:3,radius:1.9,warn:1.4,power:102,linger:4,tickPower:5});
+  const bloom=P('신록 포자 장판',.8,{type:'impact',count:3,radius:1.8,warn:1.2,power:96,linger:4,tickPower:5});
+  const thorn3=P('가시 세 줄기',.8,{type:'lines',angles:[-25,0,25],aimed:true,width:.6,warn:.95,power:104});
+  const titanCharge=P('질풍 돌파 후 팔방 성좌선',.8,{type:'charge',warn:1.1,length:10,width:1.1,speed:16,power:111},{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.4,power:114});
+  const titanRing=P('성운 도넛 파동',.7,{type:'ring',inner:2.6,radius:10,warn:1.8,power:110},{type:'sweep',radius:3.4,warn:.85,power:104,parryable:true});
+  const titanShield=P('태초 철옹성',.6,{type:'shield',warn:12,hits:32,pass:.5,down:4,release:{type:'ring',inner:1.4,radius:11,warn:1,power:131,cap:.12}});
+  const titanSpores=P('포자 성단',.8,{type:'impact',count:4,radius:2,warn:1.3,power:98,linger:5,tickPower:5});
+  const titanStomp=P('개벽 4연속 짓밟기',.7,{type:'flurry',radius:3.8,warn:.95,beats:[0,.4,.8,1.2],power:158});
+  const titanAll=P('사방 개벽 3연격',.7,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.8,warn:1.3,power:117},{type:'return',warn:1,turnWarn:.35,length:12,width:1.1,speed:16,power:115},{type:'ring',inner:2.5,radius:11,warn:1.5,power:123});
+  Object.assign(DATA.RAID_BOSS_PHASES,{
+    altar_east:[{patterns:[gale,whirl]},{patterns:[whirl,gale]},{patterns:[gale,whirl,gale]}],
+    altar_west:[{patterns:[anvil,bastion]},{patterns:[bastion,anvil]},{patterns:[anvil,bastion,anvil]}],
+    altar_north:[{patterns:[star8,meteor]},{patterns:[meteor,star8]},{patterns:[star8,meteor,star8]}],
+    altar_south:[{patterns:[bloom,thorn3]},{patterns:[thorn3,bloom]},{patterns:[bloom,thorn3,bloom]}],
+    four_altar:[{patterns:[titanCharge,titanRing]},{patterns:[titanShield,titanSpores,titanStomp]},{patterns:[titanAll,titanSpores,titanStomp]}],
+  });
 })();
+// v2.35b 필드 레이드 「네 수호자의 제단」 1차(안티 설계서 2-2~2-7절). 설계의 112칸 섬을 88칸으로 줄였다(16명 길찾기 부담). 처음 값
+DATA.FIELD_RAID = {
+  arena:{size:88,outer:38,ring:26,seal:11,camp:[-22,22],cap:150},
+  sides:{
+    east:{name:'질풍각 비류',kind:'jungleStalker',color:'#73edce',at:[1,0],escort:{fast:6,melee:10},scale:1.45},
+    west:{name:'철벽성 현무갑',kind:'barkShield',color:'#ffd166',at:[-1,0],escort:{armor:10,melee:6},scale:1.5},
+    north:{name:'성좌안 천경',kind:'blowgunner',color:'#c77dff',at:[0,-1],escort:{shot:10,armor:6},scale:1.45},
+    south:{name:'만생근 수풀어미',kind:'thornBrute',color:'#9be37a',at:[0,1],escort:{slime:12,giant:6},scale:1.35,brood:{every:12,n:4}},
+  },
+  order:['east','west','north','south'],
+  guardHp:30, halfAdds:12, leash:13, aggro:16,
+  ward:.10,             // 살아 있는 다른 수호자 하나당 받는 피해 -10%(넷 다 살면 -30%)
+  reviveSec:210, reviveHp:.5, reviveAdds:10,
+  downGold:250, downRed:12,
+  boss:{name:'사방의 거신 태초왕',kind:'thornBrute',scale:1.9,adds:24},
+};
 // v2.29d D3b 토벌 인장(안티 지시서 3장, 주인 '추천대로' 12-15): 모험가마다 p.res.dungeonSeal(상한 30).
 // 던전 판을 새로 열 때 들어가는 모험가가 1장 자동으로 쓴다(자동 사냥은 2티어 이상 던전에서만). 0장이면 그냥 무료 판.
 // 인장 판: 골드·주문서 ×1.5, 보스 장비는 위험 문 보스 표(riskBoss), 특화 확률 +15%p, 분지 1티어도 특화(35%).

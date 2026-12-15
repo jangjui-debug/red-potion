@@ -16,7 +16,7 @@ for(const [key,pool] of Object.entries(X.pools)){
   if(CR[key].tier>=3) pool.forEach(k=>high.add(k));
 }
 check(all.every(k=>high.has(k)),'3~4티어 합집합 17종 '+all.filter(k=>!high.has(k)));
-check(Object.keys(X.pools).length===15,'던전 12곳 + 레이드 3곳(v2.30b)');
+check(Object.keys(X.pools).length===16,'던전 12곳 + 레이드 3곳(v2.30b) + 필드 레이드(v2.35b)');
 
 localStorage.data.clear();Math.random=rng(31);
 G.newGame('knight','male',{seed:31,race:'human',twoPrologue:true,skipPrologue:true});

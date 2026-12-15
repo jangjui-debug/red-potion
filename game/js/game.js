@@ -5300,7 +5300,7 @@
     const seed=options.seed ?? Math.floor(w.rng()*4294967296);
     const inst={
       id:'ci:'+w.nextInstId++, dungeon:options.dungeon || 'cave', land:currentWorld().id, createdAt:w.t,
-      leaderId:p.id, ownerId:p.id, memberIds:new Set([p.id]), partyIds:new Set([p.id]), maxPlayers:12,
+      leaderId:p.id, ownerId:p.id, memberIds:new Set([p.id]), partyIds:new Set([p.id]), maxPlayers:CaveRooms.config[options.dungeon||'cave']?.kind==='raid'?D.raidRules(options.dungeon).maxPlayers:12,   // v2.35b 필드 레이드 16명
       entryPos:new Map([[p.id,{x:p.x,y:p.y}]]),
       horde:null, mons:[], skels:[], fx:[], projs:[], drops:[],
       // 이 방의 전투와 연출은 다른 방이나 들판의 난수를 쓰지 않는다.
@@ -5571,7 +5571,12 @@
       if(actor.twoFight && !HordeTrial.twoActive(actor,w))delete actor.twoFight;
       if(actor.hp>0){
         tickCaveInput(actor,w);
-        if(w.activeInstance && actor!==p)AutoHunt.caveFollowerTick(actor,p,w,c);
+        if(w.activeInstance && actor!==p){
+          // v2.35b 필드 레이드: 파티장마다 자기 방위로(사냥 판단을 직접), 대원은 방장 대신 자기 파티장을 따른다
+          const field=FieldRaid.isAltar(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
+          if(field && actor.autoHunt?.on && actor.autoHunt.follow==null)AutoHunt.caveTick(actor,w,autoHuntApi);
+          else AutoHunt.caveFollowerTick(actor,head?.caveId===actor.caveId && head.hp>0?head:p,w,c);
+        }
       }
     }
     const biteOf=w.activeInstance && S.players.get(w.activeInstance.ownerId) || p;   // v2.26h 안티 검토 11: 리더가 바뀌어도 몹 물기는 방 주인 기준
@@ -35474,7 +35479,8 @@
         wide:CaveGround.isWide(m.shape),gauge:c.killGoal?Math.min(1,(c.killGauge||0)/c.killGoal):0,
         liveGroups:CaveGround.isWide(m.shape)?(c.groups||[]).filter(g=>g.left>0 || (instOf(p)?.mons || S.world.monsters).some(o=>!o.dead && o.groupTag===g.id)).map(g=>({x:g.x,y:g.y,id:g.id})):[],
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
-        wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y}))};   // v2.22g 굴 둥지(부숴야 층이 끝남)
+        wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
+        altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,
     leaveOldCave: ()=>exitCave(false),

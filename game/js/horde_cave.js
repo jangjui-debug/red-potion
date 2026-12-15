@@ -103,6 +103,7 @@ window.HordeCave=(()=>{
       if(!m.boss && !c.bossCleanup)GAME.caveRelief(w,c.dungeon,m);
       c.kills++;actor.kills++;
       GAME.brewKills(actor,w,1);
+      if(m.guardian)FieldRaid.down(w,c,m,actor);   // v2.35b 필드 레이드 수호자
       if(m.boss){   // v2.26h 안티 검토 9: 보스 보상은 막타 한 명이 아니라 방에서 살아 싸운 모두에게. 5명 이상이면 장비 확률을 줄인다
         const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),n=team.length||1,gs=n>=5?Math.max(.45,4/n):1;
         for(const a of team.length?team:[actor])reward(w,a,'boss',m,gs);
@@ -236,7 +237,7 @@ window.HordeCave=(()=>{
       chief();
       const m=chief(),b=CaveRooms.bossOf(c);
       if(c.dungeon==='den'||CaveRooms.config[c.dungeon]?.bossDef?.kind)m.kind=b.kind;
-      const RR=DATA.RAID_RULES,raidN=CaveRooms.config[c.dungeon]?.kind==='raid'?w.players.filter(a=>a.caveInput && a.hp>0).length:0;   // v2.30a 레이드: 8명 넘는 1명마다 보스 체력 +12%
+      const RR=DATA.raidRules(c.dungeon),raidN=CaveRooms.config[c.dungeon]?.kind==='raid'?w.players.filter(a=>a.caveInput && a.hp>0).length:0;   // v2.30a 레이드: 8명 넘는 1명마다 보스 체력 +12%
       const base=m.max*(c.plan?CaveRooms.config[c.dungeon].bossHp:C.bossHp)*(raidN?(RR.bossHpMul||1):1);
       m.boss=true;m.hp=m.max=Math.round(base*(raidN?1+Math.max(0,raidN-RR.minPlayers)*RR.hpPerExtra:1));
       if(raidN){c.raidBase=base;c.raidN=raidN;}   // v2.32b 코덱스 검토 5: 늦게 합류하면 bossTick이 체력 비율을 지킨 채 늘린다
@@ -294,7 +295,7 @@ window.HordeCave=(()=>{
     if(c.fight){
       const m=h.byId.get(c.bossId);
       if(c.raidBase && m && m.hp>0){   // v2.32b 레이드 보스전 중 늦게 들어온 대원만큼 최대 체력(비율 유지)
-        const RR=DATA.RAID_RULES,n=Math.min(RR.maxPlayers,alive.length);
+        const RR=DATA.raidRules(c.dungeon),n=Math.min(RR.maxPlayers,alive.length);
         if(n>c.raidN){const r=m.hp/m.max;c.raidN=n;m.max=Math.round(c.raidBase*(1+Math.max(0,n-RR.minPlayers)*RR.hpPerExtra));m.hp=Math.max(1,Math.round(m.max*r));}
       }
       while(c.waves<C.thresholds.length && m.hp<=m.max*C.thresholds[c.waves]){
@@ -438,6 +439,11 @@ window.CaveRooms=(()=>{
       props:['coffin_0','candle_stand','broken_statue'],roamRoles:['fast','shot','armor','melee','slime','giant'],
       drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1250,scroll:12,material:5,ash:12}}}
   };
+  // v2.35b 필드 레이드 1차: 밀림 제단을 바탕으로 한 원형 제단 섬 한 판(FieldRaid가 수호자 넷·중앙 보스를 돌린다). 밀림 제단 성공 뒤 열림
+  themes.four_altar={...themes.jungle_altar,name:'네 수호자의 제단',level:40,maxDepth:1,after:'jungle_altar',legacySite:'altarSite',field:true,
+    raidRules:{maxPlayers:16,clearCd:900},bossName:'사방의 거신 태초왕',bossHp:4.5,bossAdds:[0,0],
+    bossDef:{from:'cave',name:'사방의 거신 태초왕',kind:'thornBrute',phases:DATA.RAID_BOSS_PHASES.four_altar},
+    drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1800,scroll:16,material:6,ash:18}}};
   const devices=DATA.HORDE_ROOM_DEVICES={
     powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
     cart:{warn:1,travel:1.4,reach:.85,hurt:18},
@@ -445,7 +451,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],four_altar:['altar','altar','altar']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -975,7 +981,7 @@ window.CaveRooms=(()=>{
 
 // Free-roaming floors share the strip's combat, devices, loot and boss routines.
 window.CaveGround=(()=>{
-  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64};
+  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap};
   const WIDE=DATA.WIDE_CAVE={wakeRadius:14,sleepRadius:24,sleepIdleSec:5,sleepEvery:1,spawnStep:12,compactEvery:5,corpseKeepSec:1.5,goalRatio:.75,
     score:{normal:1,elite:5,node:18,chestBonus:6},node:{hits:4,splash:.55,radius:3.5,gold:30,ash:[2,3],material:.5},chest:{hits:3,red:10,ash:2,scroll:.6,guards:6}};
   const point=(x,y)=>({x:x+.5,y:y+.5});
@@ -1125,7 +1131,25 @@ window.CaveGround=(()=>{
     m.wideGroups=[{...m.center,big:true},...roomsLeft,...mids,...halfway].slice(0,12+Math.floor(rand()*2));
   }
   const hashI=(i,c)=>((i*2654435761+c.seed)>>>0)%997;
+  // v2.35b 필드 레이드: 둥근 섬 하나. 남서 야영지, 동서남북 성소(반지름 ring), 가운데 봉인 결계(seal 안은 잠김)
+  function altar(m,c){
+    const A=DATA.FIELD_RAID.arena,o=A.size/2;
+    for(let y=0;y<A.size;y++)for(let x=0;x<A.size;x++)if(Math.hypot(x+.5-o,y+.5-o)<=A.outer)m.tiles[y][x]='tfloor';
+    // 성소 사이 바위 무더기(방위끼리 몹이 덜 엉키게) — 순환길(반지름 ring)과 다리 자리는 비운다
+    for(const deg of [45,135,225,315])for(const r of [15,19,33]){
+      const t=deg*Math.PI/180,cx=Math.floor(o+Math.cos(t)*r),cy=Math.floor(o+Math.sin(t)*r);
+      if(Math.abs(r-A.ring)>4)rect(m,cx-1,cy-1,3,3,'wall');
+    }
+    m.center=point(o,o);m.entry=point(o+A.camp[0],o+A.camp[1]);m.exit=point(o+A.camp[0]+1,o+A.camp[1]+1);
+    m.shrines=Object.fromEntries(Object.entries(DATA.FIELD_RAID.sides).map(([k,v])=>[k,point(o+v.at[0]*A.ring,o+v.at[1]*A.ring)]));
+  }
   function layout(c,shape){
+    if(shape==='altar'){
+      const N=DATA.FIELD_RAID.arena.size,m={width:N,height:N,shape,cap:caps.altar,freeRoam:true,maze:true,bossGate:null,tiles:Array.from({length:N},()=>Array(N).fill('wall'))};
+      altar(m,c);
+      m.sections=[{id:'ALT',kind:'boss',room:0,top:0,bottom:N,center:m.entry.x,holes:[0]}];
+      m.stairs=[m.exit.x,m.exit.y];m.entry=[m.entry.x,m.entry.y];return m;
+    }
     const boss=c.floor===3;
     const [width,height]=shape==='warren'?[76,boss?84:76]:shape==='expanse'?[80,boss?84:80]:shape==='maze'?(boss?[46,50]:c.floor===2?[48,48]:[42,42]):
       shape==='plaza'?[36,boss?52:38]:boss?[44,52]:[44,44];
@@ -1179,7 +1203,8 @@ window.CaveGround=(()=>{
       const S=WIDE.score;
       c.killGauge=0;c.killGoal=Math.max(40,Math.round((normals*S.normal+elites*S.elite+m.deviceSpots.length*S.node)*WIDE.goalRatio));
       c.sleepCheckAt=w.t+WIDE.sleepEvery;c.compactAt=w.t+WIDE.compactEvery;
-    }else if(m.shape==='nest'){
+    }else if(m.shape==='altar')FieldRaid.reset(w,c);
+    else if(m.shape==='nest'){
       const cfg=CaveRooms.config[c.dungeon],boar=DATA.MONSTERS[CaveRooms.config.den.kinds.armor];
       const grade=HordeTrial.grade(boar,DATA.HORDE_CAVE.level,false,0);
       const health=Math.round(grade.hp*DATA.WORLD_REGIONS.basin.wideHorde.tune.hp*cfg.health[c.floor-1]);
@@ -1269,6 +1294,7 @@ window.CaveGround=(()=>{
   }
   function tick(w,p,dt,api,alive){
     const h=w.horde,c=h.cave,m=c.map,s=HordeCave.section(c);
+    if(m.shape==='altar')return FieldRaid.tick(w,p,dt,api,alive);   // v2.35b
     CaveRooms.deviceTick(w,p,s,alive);
     if(s.kind==='boss'){
       if(c.fight)HordeCave.bossTick(w,alive,dt);
@@ -1407,4 +1433,139 @@ window.CaveGround=(()=>{
     return w.monsters.some(m=>!m.dead && m.groupTag===id) || c.objects.some(o=>o.kind==='bone' && o.hp && o.groupTag===id);
   }
   return {nextStep,layout,reset,tick,breakObject,addGauge,isWide};
+})();
+
+// v2.35b 필드 레이드 「네 수호자의 제단」 1차(안티 설계서 2-2~2-6절). 레이드 방(CaveRooms 판) 위에 얹는다:
+//   들어가면 동서남북 성소에 수호자와 호위가 서고, 가운데는 잠겨 있다. 수호자는 성소를 멀리 못 떠난다(방위끼리 안 엉킴).
+//   살아 있는 다른 수호자 하나당 받는 피해 -10%. 쓰러진 수호자는 210초 안에 넷 다 못 잡으면 체력 50%·호위 10과 되살아난다(한 파티로 돌면 못 엶).
+//   넷 다 쓰러지면 결계가 풀리고 가운데에 태초왕(3단계)이 나온다. 잡으면 방이 끝나고 야영지로 나간다.
+window.FieldRaid=(()=>{
+  const F=()=>DATA.FIELD_RAID,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const isAltar=c=>c?.map?.shape==='altar';
+  function reset(w,c){
+    const A=F().arena,o=A.size/2,m=c.map;
+    c.lockedTiles.clear();
+    for(let y=0;y<A.size;y++)for(let x=0;x<A.size;x++)if(Math.hypot(x+.5-o,y+.5-o)<=A.seal)c.lockedTiles.add(y*m.width+x);
+    c.altar={sides:Object.fromEntries(F().order.map(k=>[k,{key:k,id:null,fight:null,down:false,downAt:0,kills:0,revives:0,half:false,broodAt:0}])),
+      opened:false,revives:0,sectors:{},bossAt:0,waves:0};
+  }
+  function spawnKey(w,c,p,role,at){   // 수호자·태초왕은 몹 상한에 막히면 안 된다
+    const cap=c.map.cap;c.map.cap=Infinity;
+    try{return CaveRooms.spawn(w,p,1,[role],{x:at.x,y:at.y});}finally{c.map.cap=cap;}
+  }
+  function escort(w,c,p,k,n){
+    const S=F().sides[k],at=c.map.shrines[k],roles=Object.entries(S.escort).flatMap(([r,q])=>Array(q).fill(r));
+    const list=n==null?roles:Array.from({length:n},(_,i)=>roles[i%roles.length]);
+    list.forEach((role,i)=>{
+      const t=i/list.length*Math.PI*2,r=3+i%3,mob=CaveRooms.spawn(w,p,1,[role],{x:at.x+Math.cos(t)*r,y:at.y+Math.sin(t)*r});
+      if(mob)mob.altarSide=k;
+    });
+  }
+  function fightOf(h,get){return {get m(){return h.byId.get(get());},age:0,next:2.5,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};}
+  function raise(w,c,p,k,ratio=1,adds=null){
+    const S=F().sides[k],at=c.map.shrines[k],sd=c.altar.sides[k],h=w.horde;
+    const m=spawnKey(w,c,p,'elite',at);
+    if(!m)return null;
+    Object.assign(m,{kind:S.kind,guardian:k,home:{x:at.x,y:at.y}});
+    m.max=Math.round(m.max*F().guardHp);m.hp=Math.max(1,Math.round(m.max*ratio));
+    m.dungeonBoss={...CaveRooms.bossOf(c),name:S.name,kind:S.kind,phases:DATA.RAID_BOSS_PHASES['altar_'+k].map(({patterns})=>({patterns}))};
+    Object.assign(sd,{id:m.id,down:false,half:ratio<=.5});
+    sd.fight=fightOf(h,()=>sd.id);BOSS_PARTS.init(sd.fight);m.bossFight=sd.fight;
+    escort(w,c,p,k,adds);
+    return m;
+  }
+  function partsApi(w,c,f){
+    const h=w.horde,C=DATA.HORDE_CAVE,RR=DATA.raidRules(c.dungeon);
+    return {walk:h.open,face:(m,a)=>{m.face=m.x-m.y<a.x-a.y?1:-1;},
+      chase:(m,a,dt)=>{const dx=a.x-m.x,dy=a.y-m.y,d=Math.hypot(dx,dy)||1,x=m.x+dx/d*dt*2,y=m.y+dy/d*dt*2;if(h.open(x,y)){m.x=x;m.y=y;HordeTrial.index(h,m);}},
+      hurt:(amount,m,periodic,part,actor)=>HordeTrial.hurt(actor,w,m,amount*C.bossDamage*(part?.type==='basic'?CaveRooms.config[c.dungeon].bossBasic:1)*(f.age>RR.enrageSec?RR.enrageMul:1)),
+      staggered:m=>m.breakUntil>w.t,roar:()=>{},impact:shapes=>{for(const shape of shapes)h.rings.push({...shape,radius:shape.r,end:w.t+.25});}};
+  }
+  const team=w=>w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
+  function down(w,c,m,actor){
+    const A=c.altar,sd=A?.sides[m.guardian];
+    if(!sd || sd.down)return;
+    Object.assign(sd,{down:true,downAt:w.t,fight:null});sd.kills++;
+    for(const a of team(w)){HordeCave.share(c,a).gold+=F().downGold;a.inv.red=(a.inv.red||0)+F().downRed;}   // 수호자마다 골드 + 현지 물약 보급
+    c.flashes?.push({x:m.x,y:m.y,r:4,color:F().sides[m.guardian].color,at:w.t});
+    if(F().order.every(k=>A.sides[k].down))openCenter(w,c,actor);
+  }
+  function openCenter(w,c,p){
+    const A=c.altar,h=w.horde,cfg=CaveRooms.config[c.dungeon],RR=DATA.raidRules(c.dungeon),n=team(w).length;
+    A.opened=true;A.bossAt=w.t;c.lockedTiles.clear();c.walkFields?.clear();
+    const m=spawnKey(w,c,p,'elite',c.map.center),b=CaveRooms.bossOf(c);
+    if(!m)return;
+    const base=m.max*cfg.bossHp*(RR.bossHpMul||1);
+    m.boss=true;m.kind=F().boss.kind;m.hp=m.max=Math.round(base*(1+Math.max(0,n-RR.minPlayers)*RR.hpPerExtra));
+    c.raidBase=base;c.raidN=n;
+    m.dungeonBoss={...b,name:F().boss.name,phases:b.phases.map(({patterns})=>({patterns}))};
+    c.bossId=m.id;c.fight=fightOf(h,()=>c.bossId);BOSS_PARTS.init(c.fight);
+  }
+  function bridgeAdds(w,c,p,n){   // 2·3단계 시작: 네 다리에서 호위가 가운데로
+    const o=c.map.center,r=F().arena.seal+2;
+    for(const k of F().order){
+      const v=F().sides[k].at,roles=Object.entries(F().sides[k].escort).flatMap(([role,q])=>Array(q).fill(role));
+      for(let i=0;i<Math.round(n/4);i++)CaveRooms.spawn(w,p,1,[roles[i%roles.length]],{x:o.x+v[0]*r+(i%3-1),y:o.y+v[1]*r+((i>>1)%3-1)});
+    }
+  }
+  function tick(w,p,dt,api,alive){
+    const h=w.horde,c=h.cave,A=c.altar;
+    if(!A)return;
+    if(c.phase==='clear')return (w.activeInstance?dist(p,c.map.exit)<=1.6:alive.some(a=>dist(a,c.map.exit)<=1.6))?'exit':undefined;
+    if(c.phase==='entry'){c.phase='fight';c.start=w.t;for(const k of F().order)raise(w,c,p,k);}
+    for(const k of F().order){
+      const sd=A.sides[k];
+      if(sd.down){
+        if(!A.opened && w.t>=sd.downAt+F().reviveSec){sd.revives++;A.revives++;raise(w,c,alive[0],k,F().reviveHp,F().reviveAdds);}   // 수호자 공명 부활
+        continue;
+      }
+      const m=h.byId.get(sd.id);
+      if(!m || m.dead)continue;
+      m.ward=1-F().ward*F().order.filter(o=>o!==k && !A.sides[o].down).length;
+      const d=dist(m,m.home);
+      if(d>F().leash){m.x=m.home.x+(m.x-m.home.x)/d*F().leash;m.y=m.home.y+(m.y-m.home.y)/d*F().leash;HordeTrial.index(h,m);}
+      const near=alive.filter(a=>dist(a,m)<=F().aggro);
+      if(!near.length)continue;
+      if(!sd.half && m.hp<=m.max*.5){sd.half=true;escort(w,c,near[0],k,F().halfAdds);}
+      const B=F().sides[k].brood;
+      if(B && w.t>=sd.broodAt){if(sd.broodAt)escort(w,c,near[0],k,B.n);sd.broodAt=w.t+B.every;}   // 남: 수풀어미가 졸개를 계속 낳는다
+      BOSS_PARTS.update(sd.fight,near,dt,partsApi(w,c,sd.fight));
+    }
+    if(c.fight){
+      const b=h.byId.get(c.bossId);
+      while(b && A.waves<2 && b.hp<=b.max*(A.waves?.35:.70)){A.waves++;bridgeAdds(w,c,alive[0],F().boss.adds);}
+      HordeCave.bossTick(w,alive,dt);
+    }
+  }
+  // 자동 사냥: 파티장마다 방위 하나(먼저 온 순서로 동·서·북·남). 자기 수호자가 쓰러지면 남은 곳 중 덜 붙은·체력 많은 곳으로, 열리면 가운데로
+  function goal(c,p,h){
+    const A=c?.altar;
+    if(!A)return null;
+    if(c.phase==='clear')return c.map.exit;
+    if(A.opened){const b=h.byId.get(c.bossId);return b && !b.dead?{x:b.x,y:b.y}:c.map.center;}
+    const count=k=>Object.values(A.sectors).filter(x=>x===k).length;
+    let k=A.sectors[p.id];
+    if(!k)k=A.sectors[p.id]=F().order.find(x=>!count(x)) || F().order.slice().sort((a,b)=>count(a)-count(b))[0];
+    if(A.sides[k].down){
+      const live=F().order.filter(x=>!A.sides[x].down);
+      if(!live.length)return c.map.center;
+      const hp=x=>{const m=h.byId.get(A.sides[x].id);return m?m.hp/m.max:0;};
+      k=A.sectors[p.id]=live.sort((a,b)=>count(a)-count(b) || hp(b)-hp(a))[0];
+    }
+    const m=h.byId.get(A.sides[k].id);
+    return m && !m.dead?{x:m.x,y:m.y}:c.map.shrines[k];
+  }
+  const actions=c=>isAltar(c)?Object.values(c.altar?.sides||{}).map(sd=>sd.fight?.action).filter(Boolean):[];
+  function summary(c,h,now){   // 본부 현황: 방위별 ✔/체력%, 부활까지 남은 초, 태초왕 체력%
+    const A=c?.altar;
+    if(!A)return null;
+    const sides={};let revive=null;
+    for(const k of F().order){
+      const sd=A.sides[k],m=h.byId.get(sd.id);
+      sides[k]=sd.down?'✔':m && m.max?Math.max(0,Math.round(m.hp/m.max*100)):null;
+      if(sd.down && !A.opened){const left=Math.ceil(sd.downAt+F().reviveSec-now);revive=revive==null?left:Math.min(revive,left);}
+    }
+    return {sides,revive,opened:A.opened,revives:A.revives};
+  }
+  return {reset,tick,down,goal,actions,summary,isAltar};
 })();

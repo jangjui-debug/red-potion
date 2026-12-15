@@ -1429,6 +1429,8 @@ window.HordeTrial = (() => {
       if(hold && hold.state!=='cooldown' && w.players.includes(owner)) hold.contributors.add(owner.id);
     }
     if(m.boss && h.cave?.fight?.action?.type==='shield' && h.cave.bossId===m.id) amount=BOSS_PARTS.shieldHit(h.cave.fight,amount);   // v2.30b 레이드 보스 방패: 반감, 맞을수록 깨짐
+    else if(m.bossFight?.action?.type==='shield') amount=BOSS_PARTS.shieldHit(m.bossFight,amount);   // v2.35b 필드 레이드 수호자 방패
+    if(m.ward) amount*=m.ward;   // v2.35b 사방 결속(살아 있는 다른 수호자 하나당 -10%)
     m.hp-=amount;m.hitT=.12;
     if(!skill && m.elite && m.hp>0 && m.breakUntil<=w.t) api.poise(m,finish?12:6);
     if(!skill) emit(h,{type:'number',x:m.x,y:m.y,value:amount,lethal:m.hp<=0,crit:isCrit});
