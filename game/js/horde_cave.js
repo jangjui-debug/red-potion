@@ -423,6 +423,13 @@ window.CaveRooms=(()=>{
       floors:[{melee:54,fast:20,shot:20,armor:5,elite:2},{melee:46,fast:22,shot:26,armor:8,elite:3},{melee:26,fast:14,shot:13,armor:6,elite:1}],
       props:['coffin_0','candle_stand','broken_statue'],stripExtras:['shield','fast'],roamRoles:['melee','shot','shield','fast','melee','shot'],
       drop:{normal:{gold:3.2,scroll:.07},elite:{gold:44,scroll:.45,material:.7,ash:1},room:{gold:0},chest:{gold:70,scroll:.55,ash:2},boss:{gold:520,scroll:7,material:4,ash:5}}},
+    skyridge_bastion:{name:'구름마루 풍차 요새',kind:'wide',land:'skyridge',origin:'skyridge',reliefKey:null,level:52,maxDepth:2,tier:5,wideBudget:[296,324],   // v2.35g 구름마루 광역(안티 설계 1-6)
+      art:'mine',tile:'fort',material:'skyPlume',extra:.42,gradeShift:.16,riskGoal:2,melee:'cragIbex',shooter:'stormJavelineer',elite:'tempestRoc',
+      kinds:{fast:'galeRider',armor:'bastionWard',shield:'bastionWard',chant:'bastionWard',giant:'tempestRoc'},guard:{melee:7,fast:4,armor:4,shot:5},
+      bossName:'폭풍기관장 철날개',bossDef:{from:'mine',name:'폭풍기관장 철날개',kind:'tempestRoc'},bossHp:2.55,bossAdds:[15,15],
+      floors:[{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:34,fast:10,shot:14,armor:8,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],roamRoles:['fast','shot','armor','melee','chant','giant'],
+      drop:{normal:{gold:6.2,scroll:.09},elite:{gold:76,scroll:.65,material:.8,ash:1},room:{gold:0},chest:{gold:125,scroll:.8,ash:2},boss:{gold:840,scroll:11,material:5,ash:10}}},
     jungle_temple:{name:'고대 밀림 지하 사원',kind:'wide',land:'jungle',origin:'jungle',reliefKey:null,level:35,maxDepth:2,tier:4,wideBudget:[284,316],
       art:'crypt',tile:'crypt',floor:'jungle',material:'venomSap',extra:.40,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
       kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:6,armor:4,shot:5},
@@ -466,7 +473,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -477,7 +484,8 @@ window.CaveRooms=(()=>{
   config.mine.roamRoles=['melee','shot','shield','bomb','chant','siege'];
   config.crypt.roamRoles=['melee','shot','runner','bomb','chant','giant'];
   config.den.roamRoles=['fast','chant','bomb','shot'];
-  DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry',taiga:'taiga_frostroot',jungle:'jungle_temple'};   // v2.27c 땅별 광역 던전 (v2.29a 설림·밀림)
+  DATA.WIDE_DUNGEON_BY_LAND={steppe:'steppe_camp',plateau:'plateau_quarry',taiga:'taiga_frostroot',jungle:'jungle_temple',skyridge:'skyridge_bastion'};   // v2.35g
+    // v2.27c 땅별 광역 던전 (v2.29a 설림·밀림)
   DATA.DEEP_DUNGEON_BY_LAND={basin:'crypt',desert:'desert_pyramid',swamp:'swamp_sunken',ice:'ice_citadel',monolith:'monolith_vault'};   // v2.35f 천문 회랑
     // v2.29a 땅별 심층 던전
   DATA.DELVE_DUNGEON_BY_LAND={canyon:'canyon_gorge',saltflat:'saltflat_mine'};   // v2.35d 소금 광갱   // v2.29a 분지 밖 돌파 던전(분지는 굴·광산·묘지·소굴 그대로)

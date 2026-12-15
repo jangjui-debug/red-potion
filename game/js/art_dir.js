@@ -516,6 +516,10 @@ window.DIR8 = (() => {
     bronzeSentinel: ['orcShield','#9c8a58',.82,'#73edce'], prismCaster: ['skelarcher','#7f86a8',.78,'#c77dff'],
     ruinPanther: ['wilddog','#748294',.82,'#c8f0e8'], lodestoneOrb: ['bomber','#5c6684',.82,'#73edce'],
     monolithGolem: ['ogre','#6e788c',.86,'#ffd166'], starColossus: ['graveGiant','#5d6780',.86,'#c77dff'],
+    // v2.35g 구름마루 바람단구(그림 전 임시): 고산 은회·창공 청철 + 하늘·연두·황금 바람빛
+    cragIbex: ['boar','#b8c4d0',.82,'#eaf6ff'], galeRider: ['orcrider','#5f87a8',.80,'#8be9fd'],
+    stormJavelineer: ['orcSpear','#70899e',.80,'#ffd166'], bastionWard: ['ramcrew','#687a8c',.86,'#8be9fd'],
+    tempestRoc: ['bigbear','#5e7e78',.84,'#9be37a'], skyridgeLord: ['graveGiant','#53738f',.86,'#ffd166'],
   };
   for (const [id,[base]] of Object.entries(steppeColors)) UNITS[id] = UNITS[base];
   // v2.16 사막 종 전용 시트(코덱스 그림). 적힌 동작만 자기 시트를 쓰고, 나머지 동작은 물들인 바탕 종을 쓴다.

@@ -312,6 +312,21 @@ window.DATA = (() => {
     starColossus: { ...MONSTERS.graveGiant, name: '천문대장 성좌거신', material: 'stone', deathSplit: null, tombSlam: null, hp: 1500, atk: 113, def: 18, xp: 196, gold: 28, aggro: 6.5, loot: 'fang' },   // 보스 전용
   };
   Object.assign(WASTE_MONSTERS, MONOLITH_MONSTERS);
+  // v2.35g 구름마루 바람단구(Lv49~54, 안티 설계서 1-1). 소금벌의 ×1.32 안팎, 기존 종 물들임. 처음 값
+  const SKYRIDGE_MONSTERS = {
+    cragIbex: { ...MONSTERS.boar, name: '절벽 뿔산양', material: 'flesh', bodySize: 'm', poiseMax: 0, hp: 425, atk: 126, def: 11, spd: 3.5, xp: 90, gold: 15, aggro: 8, loot: 'fang',
+      charge: { after: 1.5, cd: 6, tell: .75, dist: 5.5, mult: 1.4, speed: 13.5 } },
+    galeRider: { ...MONSTERS.orcrider, name: '칼바람 매기수', material: 'armor', hp: 485, atk: 128, def: 13, spd: 3.8, xp: 102, gold: 16, aggro: 8.5, loot: 'fang',
+      charge: { passThrough: true, tell: .75, dist: 8.5, past: 2, speed: 14, mult: 1.35, cd: 8.5 } },
+    stormJavelineer: { ...MONSTERS.orcSpear, name: '벼락깃 투창병', material: 'flesh', hp: 385, atk: 132, def: 11, spd: 2.3, range: 5.4, xp: 94, gold: 16, aggro: 8.5, loot: 'fang', shotColor: '#ffd166' },
+    bastionWard: { ...MONSTERS.ramcrew, name: '풍차 방패지기', material: 'armor', bodySize: 'l', poiseMax: 58, shield: true, frontReduce: .30, shieldBreak: MONSTERS.orcShield.shieldBreak,
+      hp: 685, atk: 120, def: 21, spd: 1.8, range: 1.5, wind: .78, xp: 130, gold: 20, aggro: 6.5, loot: 'fang',
+      chant: { ...MONSTERS.gobDrummer.chant, every: 4.5, color: '#8be9fd' } },
+    tempestRoc: { ...MONSTERS.bigbear, name: '폭풍바위 거조', material: 'flesh', bodySize: 'l', poiseMax: 52, charge: null, hp: 845, atk: 128, def: 19, spd: 1.9, xp: 145, gold: 22, aggro: 7, loot: 'fang',
+      tombSlam: { ...MONSTERS.graveGiant.tombSlam, tell: .9, radius: 2.3, mult: 1.8, color: '#9be37a' } },
+    skyridgeLord: { ...MONSTERS.graveGiant, name: '구름마루 폭풍군주', material: 'armor', deathSplit: null, tombSlam: null, hp: 1720, atk: 130, def: 21, spd: 1.5, xp: 225, gold: 32, aggro: 6.5, loot: 'fang' },   // 보스 전용
+  };
+  Object.assign(WASTE_MONSTERS, SKYRIDGE_MONSTERS);
   const TAIGA_MONSTERS = {
     snowWolf: {
       ...MONSTERS.wolf, name: '눈늑대', material: 'flesh', bodySize: 'm', poiseMax: 0,
@@ -1824,7 +1839,8 @@ window.DATA = (() => {
       holdMix: [{ sandBandit: 4, duneJackal: 3 }, { sandBandit: 5, desertScorpion: 3, duneJackal: 2 }, { sandBandit: 5, mummy: 4, desertScorpion: 3 }],
       east: { at: [508.5, 120.5], arrival: [505.5, 120.5] } },   // v2.20 해안 항로 나루(동쪽 마을에서 동쪽 끝으로)
     // 옛 56칸을 그대로 두는 땅(old 56): 보스·입구·수레·길목 좌표가 그대로다.
-    plateau: { old: 56, prefix: '돌산', base: 'grass', rim: 'rockEdge', road: 'dirt', hold: 'cobble', water: 'water' },
+    plateau: { old: 56, prefix: '돌산', base: 'grass', rim: 'rockEdge', road: 'dirt', hold: 'cobble', water: 'water',
+      east: { at: [508.5, 120.5], arrival: [505.5, 120.5] } },   // v2.35g 구름계단 산길(구름마루로)
     waste: { old: 56, prefix: '대부족', base: 'orcland', rim: 'rockEdge', road: 'dirt', hold: 'fort_floor', water: null,
       south: { at: [200.5, 508.5], arrival: [200.5, 505.5] } },   // v2.16 협곡 길목
     canyon: { old: 0, prefix: '단층', base: 'sand', fallingPillars: true, rim: 'rockEdge', road: 'dirt2', hold: 'cobble', water: 'water', shore: 'rocky2',
@@ -1890,6 +1906,16 @@ window.DATA = (() => {
         [{ monolithGolem: 2, bronzeSentinel: 2, prismCaster: 3 }, { lodestoneOrb: 2, ruinPanther: 4, bronzeSentinel: 2 }, { monolithGolem: 2, prismCaster: 3, lodestoneOrb: 2 }, { bronzeSentinel: 3, lodestoneOrb: 2, prismCaster: 3 }],
       ],
       holdMix: [{ bronzeSentinel: 1, ruinPanther: 3, prismCaster: 2 }, { bronzeSentinel: 2, monolithGolem: 1, prismCaster: 2, lodestoneOrb: 2 }, { bronzeSentinel: 3, monolithGolem: 2, prismCaster: 3, lodestoneOrb: 2, ruinPanther: 2 }] },
+    // v2.35g 구름마루 바람단구: 석회 자갈길·구름서리 풀결 + 상승기류 바람구멍(화산 열기 분출구 기물 재사용)
+    skyridge: { old: 0, prefix: '단구', base: 'grass', rim: 'rockEdge', road: 'dirt2', hold: 'cobble', water: 'water', shore: 'rocky2', pondScale: .65, heatVents: true,
+      lead: [[1, 10], [13, 10], [30, 18]], levels: [49, 51, 53],
+      chief: { gate: [470.5, 330.5], arena: [465.5, 329.5] },
+      plans: [
+        [{ cragIbex: 3, stormJavelineer: 2 }, { cragIbex: 4 }, { stormJavelineer: 3, galeRider: 1 }, { cragIbex: 3, galeRider: 2 }],
+        [{ galeRider: 2, stormJavelineer: 2, cragIbex: 2 }, { bastionWard: 1, cragIbex: 3, stormJavelineer: 2 }, { tempestRoc: 1, galeRider: 2, cragIbex: 2 }, { bastionWard: 1, galeRider: 2, stormJavelineer: 3 }],
+        [{ tempestRoc: 2, bastionWard: 1, stormJavelineer: 3 }, { bastionWard: 2, galeRider: 3, stormJavelineer: 2 }, { tempestRoc: 2, galeRider: 3, cragIbex: 3 }, { bastionWard: 2, tempestRoc: 1, stormJavelineer: 3, galeRider: 2 }],
+      ],
+      holdMix: [{ cragIbex: 3, galeRider: 2, stormJavelineer: 2 }, { bastionWard: 2, tempestRoc: 1, galeRider: 2, stormJavelineer: 2 }, { bastionWard: 2, tempestRoc: 2, galeRider: 3, stormJavelineer: 3, cragIbex: 3 }] },
   };
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
     more: [[1260,520]], camp: [13.5,10.5],
@@ -2003,6 +2029,11 @@ window.DATA = (() => {
     dungeonSite: { name: '파묻힌 천문 회랑', dungeon: 'monolith_vault', label: '심층 10층', color: '#c77dff', prop: 'props/grave_arch', at: [22.5,14.5], approach: [20.5,14.5] },
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 45, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '백염 소금벌 보스(백염 거대 집게왕) 처치 후 소금벌 남쪽 고대 해안 석교로 진입' });
+  region('skyridge', '구름마루 바람단구', '상승기류가 치솟는 석회암 계단 절벽과 옛 풍차 요새의 고산 초원', [1240,245], [156,184,198], 'mesa', 49, 54, {
+    camp: [12.5, 10.5], campName: '구름돛 야영지',   // v2.35g 새 땅 3
+    dungeonSite: { name: '구름마루 풍차 요새', dungeon: 'skyridge_bastion', label: '광역 2층', color: '#8be9fd', prop: 'props/dwarf_gate_arch', at: [22.5,14.5], approach: [20.5,14.5] },
+    meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 51, campRadius: 3.2, fire: [12, 11.8], nests: [] },
+    condition: '별빛 거석원 보스(천문대장 성좌거신) 처치 후 잿빛 고원 동쪽 구름계단 산길로 진입' });
   region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
     { condition: '대초원 해안 항로 개방(안)' });
   region('dragon', '용의 둥지 섬', '마지막 땅', [175,560], [118,78,96], 'volcano', 60, 60,
@@ -2033,6 +2064,7 @@ window.DATA = (() => {
   connect('desert', 'jungle', '사막 해안 항로', WIDE_LANDS.desert.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.20
   connect('jungle', 'saltflat', '밀림 갯벌 물길', WIDE_LANDS.jungle.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35d
   connect('saltflat', 'monolith', '고대 해안 석교', WIDE_LANDS.saltflat.south, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35f
+  connect('plateau', 'skyridge', '구름계단 산길', WIDE_LANDS.plateau.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35g
   connect('steppe', 'coral', '대초원 해안 항로');
   connect('coral', 'dragon', '군도 바깥 항로');
   // v2.13 바깥 땅 물량 난전(두 단추): 각 땅의 둥지 표에서 무리를 만든다. 숫자는 전부 임시값(밸런스는 나중).
@@ -2158,7 +2190,7 @@ window.DATA = (() => {
     R.wide = W;
   }
   for (const [id, W] of Object.entries(WIDE_LANDS)) buildWideLand(id, W);
-  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat', 'monolith'], scale: 3, minCount: 6, spread: 1.6 };
+  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat', 'monolith', 'skyridge'], scale: 3, minCount: 6, spread: 1.6 };
   for (const id of OUTER_HORDE.regions) {
     const r = WORLD_REGIONS[id], nests = r?.meadow?.nests;
     if (!nests) continue;
@@ -2458,6 +2490,31 @@ window.DATA = (() => {
     reward:{gold:720,xp:5200,scrolls:3,starIron:5,repeatStar:2}, repeat:.5
   };
   WORLD_REGIONS.monolith.boss = { name: MONOLITH_BOSS.name, def: MONOLITH_BOSS };
+  // v2.35g 구름마루 들판 보스(Lv54): 벼락선·질풍 왕복 돌진·폭풍 고리, 군기 폭풍 풍차 기둥. 처음 값
+  const SKYRIDGE_BOSS = {
+    name:'구름마루 폭풍군주', kind:'skyridgeLord', level:54, gate:WIDE_LANDS.skyridge.chief.gate, arena:WIDE_LANDS.skyridge.chief.arena, allowParry:true,
+    hp:32000, atk:130, def:18, armor:{reserve:430,perSecond:160,pass:.2}, scale:2.5, first:2.1, interval:3.75,
+    basicPower:130, basicDelay:.82, basicWarn:.58, reach:2.0, cap:.12, addScale:.9,
+    telegraphPalette: { line: '#8be9fd', fill: '#8be9fd44', ring: '#ffd166' },
+    phases:[
+      {patterns:[
+        wastePattern('창공 내려베기','sweep',{warn:.8,radius:3.7,power:146,parryable:true}),
+        wastePattern('벼락 세 갈래','lines',{angles:[-28,0,28],aimed:true,width:.65,warn:.85,power:142}),
+        wastePattern('상승기류 도넛','ring',{warn:1.0,inner:2.3,radius:5.5,power:140})]},
+      {summon:0, prop:{kind:'flag',name:'폭풍 풍차 기둥',hp:360,life:18,atkBonus:13}, supplyCart:{offset:[3,2.4],hp:300,red:26,orange:3}, patterns:[
+        wastePattern('왕복 질풍 돌진','return',{warn:.7,turnWarn:.35,length:7.0,speed:15,width:1.1,power:148}),
+        wastePattern('여섯 갈래 벼락선','lines',{angles:[0,60,120,180,240,300],width:.6,warn:.9,power:144}),
+        wastePattern('칼바람 회전 4연타','flurry',{warn:.65,radius:3.2,beats:[0,.26,.52,.78],power:198})]},
+      {patterns:[
+        wastePattern('창공 왕복 유린','return',{warn:.6,turnWarn:.3,length:7.5,speed:15.5,width:1.15,power:152}),
+        wastePattern('팔방 벼락선','lines',{angles:[0,45,90,135,180,225,270,315],width:.65,warn:.8,power:148}),
+        wastePattern('바깥 폭풍 고리','ring',{warn:.55,inner:2.8,radius:6.0,power:146}),
+        wastePattern('폭풍군주의 대연타','flurry',{warn:.8,radius:3.6,beats:[0,.32,.64,.96,1.28],power:224}),
+        wastePattern('심판의 창공 베기','sweep',{warn:.75,radius:3.9,power:154,parryable:true})]}],
+    adds:[['bastionWard','galeRider','galeRider','stormJavelineer','stormJavelineer']], clearAddsOnPhase3:true,
+    reward:{gold:860,xp:6400,scrolls:4,skyPlume:5,repeatPlume:2}, repeat:.5
+  };
+  WORLD_REGIONS.skyridge.boss = { name: SKYRIDGE_BOSS.name, def: SKYRIDGE_BOSS };
   // v2.16 석회 낙석 기둥: 세 번 치면 무너져 둘레 몬스터에게만 큰 피해와 경직. 주인공은 다치지 않는다.
   // v2.17 새 땅 재료(보스 첫 처치 5, 다시 잡으면 2)와 대장간 각인(장비 칸마다 하나, 다른 각인을 새기면 갈아끼움).
   const LAND_MATS = {
@@ -2468,6 +2525,7 @@ window.DATA = (() => {
     venomSap: { name: '독포자 수액', repeat: 'repeatSap' },   // v2.20 깊은 밀림
     saltBloom: { name: '결정 소금꽃', repeat: 'repeatSalt' },   // v2.35d 백염 소금벌
     starIron: { name: '별빛 운석철', repeat: 'repeatStar' },   // v2.35f 별빛 거석원
+    skyPlume: { name: '창공 깃털석', repeat: 'repeatPlume' },   // v2.35g 구름마루
   };
   const ENGRAVINGS = {
     sandwind: { name: '모래바람 각인', res: 'stormGlass',
@@ -2531,6 +2589,7 @@ window.DATA = (() => {
       jungle:  { key: 'venomSap',    name: '독포자 수액' },
       saltflat:{ key: 'saltBloom',   name: '결정 소금꽃' },
       monolith:{ key: 'starIron',    name: '별빛 운석철' },
+      skyridge:{ key: 'skyPlume',    name: '창공 깃털석' },
     },
     // 땅별 호위대 몹 종류 (모두 data.js에 이미 등록된 들판 종만 사용 — 보스 전용 종 제외)
     roster: {
@@ -2546,6 +2605,7 @@ window.DATA = (() => {
       jungle:  { leader: 'thornBrute',       subs: ['barkShield', 'jungleStalker'],      troops: [['jungleStalker', 5], ['vineSlime', 4], ['blowgunner', 3]] },
       saltflat:{ leader: 'wreckBrute',       subs: ['brineCrab', 'crystalCaller'],       troops: [['brineHound', 5], ['saltHarpooner', 4], ['brineCrab', 3]] },
       monolith:{ leader: 'monolithGolem',    subs: ['bronzeSentinel', 'lodestoneOrb'],   troops: [['ruinPanther', 5], ['prismCaster', 4], ['bronzeSentinel', 3]] },
+      skyridge:{ leader: 'tempestRoc',       subs: ['bastionWard', 'galeRider'],         troops: [['cragIbex', 5], ['stormJavelineer', 4], ['galeRider', 3]] },
     },
   };
   const WHITE_POLISH = { name:'백열 연마 주문서', chance:.3, dur:180, buff:{atk:3, move:10} };
@@ -2843,7 +2903,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -2953,7 +3013,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).
@@ -3057,7 +3117,8 @@ DATA.DUNGEON_SPECIAL = {
     jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
     four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
     saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
-    monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick']   // v2.35f 천문 회랑
+    monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick'],   // v2.35f 천문 회랑
+    skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy']   // v2.35g 풍차 요새
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
