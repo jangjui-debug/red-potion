@@ -4007,6 +4007,12 @@ DATA.TWO_BUTTON={
   autoGap:.5,crowd:4,beat:.6,foot:.5,drag:12,deadZone:16,preview:{lv:5,red:300,blue:200,orange:10}
 };
 
+// 비콤보 증원도 백골 돌격령·뼈화살 제사의 병종별 명령을 쓴다.
+DATA.TWO_BUTTON.jobs.mage.reinforce={
+  summon:{count:1,kind:'mix'},
+  order:{mode:'squad',charge:DATA.TWO_BUTTON.combo.mage.finishers[2].order,volley:DATA.TWO_BUTTON.combo.mage.finishers[3].order}
+};
+
 // v2.05c: 4대 기본 능력치(힘·민첩·체질·정신) + 자유 포인트(+2/Lv) + 치명타. MAX_LV는 30 유지(표·공식은 Lv50 대비).
 DATA.STATS = {
   schema: 2,
@@ -4192,10 +4198,13 @@ DATA.SKILL_MASTERY = (() => {
     const raw = DATA.CROSSBOW.weapons[kind]?.name || DATA.WIZARD.weapons[kind]?.name || DATA.KNIGHT_GEAR.names[kind] || kind;
     return String(raw).replace(/^기본 /, '');
   }
-  function shieldGuardPct(cls, kind) {
-    if (!KnightGear.oneHand(kind)) return 0;
+  function shieldTaken(cls, kind) {
+    if (!KnightGear.oneHand(kind)) return 1;
     const T = DATA.TWO_BUTTON;
-    const taken = cls === 'knight' ? T.jobs.knight.shieldTaken : cls === 'crossbow' ? DATA.CROSSBOW.shield : DATA.WIZARD.shield.wand;
+    return T.jobs[cls]?.shieldTaken ?? (cls === 'crossbow' ? DATA.CROSSBOW.shield : DATA.WIZARD.shield.wand);
+  }
+  function shieldGuardPct(cls, kind) {
+    const taken = shieldTaken(cls, kind);
     return Math.round((1 - taken) * 100);
   }
 
@@ -4336,7 +4345,7 @@ DATA.SKILL_MASTERY = (() => {
       };
       blue = {
         name: '군단 증원',
-        desc: `마무리로 해골을 더 불러내고 분대에 돌격·일제 사격 명령을 내립니다.`,
+        desc: `해골을 한 기 불러내고 근접병은 돌격, 궁수는 일제 사격을 합니다.`,
         damageMult: 0,
         damagePctText: '해골 증원·명령',
         shortDmg: '증원',
@@ -4488,7 +4497,7 @@ DATA.SKILL_MASTERY = (() => {
         if (tier === 1) {
           const hp = Math.round((sk.skelHeal || 0) * 100), sp = Math.round(((sk.skelSpeed || 1) - 1) * 100);
           desc = `마나를 채우고 ${fmtNum(dur)}초 동안 받는 피해를 줄이며, 해골을 즉시 치료하고 빠르게 움직이게 합니다.`;
-          powerText = `받는 피해 −${cut}% · 해골 치료 ${hp}% · 해골 이속 +${sp}% · 회복 +${heal}`;
+          powerText = `받는 피해 −${cut}% · 해골 치료 ${hp}% · 해골 이속·공속 +${sp}% · 회복 +${heal}`;
           rangeText = `자신·내 해골 (${fmtNum(dur)}초 지속)`;
           targetsText = '자신 + 내 해골 전부';
           boardLine = `피해−${cut}%·해골치료${hp}% · 자신+해골(${fmtNum(dur)}초) · ${cells}칸`;
@@ -4501,9 +4510,9 @@ DATA.SKILL_MASTERY = (() => {
           boardLine = `피해−${cut}%·해골공+${pw}% · ${fmtNum(sk.r)}칸 · ${cells}칸`;
         } else {
           const pw = Math.round(((sk.power || 1) - 1) * 100), sp = Math.round(((sk.skelSpeed || 1) - 1) * 100);
-          desc = `주변 적을 기절시키고 ${fmtNum(dur)}초 동안 화력·사거리가 오르며, 해골이 쓰러지지 않고 빨라집니다.`;
-          powerText = `화력 ×${fmtNum(sk.power)}(+${pw}%) · 받는 피해 −${cut}% · 해골 불사·이속 +${sp}% · 회복 +${heal}`;
-          rangeText = `기절 반경 ${fmtNum(sk.r)}칸(${fmtNum(sk.stun)}초) · 사거리 ×${fmtNum(sk.reach)}`;
+          desc = `주변 적을 기절시키고 ${fmtNum(dur)}초 동안 화력과 기본 공격·콤보 마무리 사거리가 오르며, 해골이 쓰러지지 않고 빨라집니다.`;
+          powerText = `화력 ×${fmtNum(sk.power)}(+${pw}%) · 받는 피해 −${cut}% · 해골 불사·이속·공속 +${sp}% · 회복 +${heal}`;
+          rangeText = `기절 반경 ${fmtNum(sk.r)}칸(${fmtNum(sk.stun)}초) · 기본 공격·콤보 마무리 사거리 ×${fmtNum(sk.reach)}`;
           targetsText = `기절 최대 ${cap}마리 · 내 해골 불사`;
           boardLine = `화력×${fmtNum(sk.power)}·해골불사 · ${fmtNum(sk.r)}칸 · ${cells}칸`;
         }
@@ -4621,7 +4630,7 @@ DATA.SKILL_MASTERY = (() => {
   return {
     schema: 1, keys, maxRank, pctPerRank, healStep, resetGoldPerLv,
     totalSpForLv, emptyRanks, sanitizeRanks, sumSpent, keyOf, parseKey, scaleSkill,
-    weaponName, shieldGuardPct, weaponBasicSpec, wheelSkillSpec, feverSpec, raceSpec,
+    weaponName, shieldTaken, shieldGuardPct, weaponBasicSpec, wheelSkillSpec, feverSpec, raceSpec,
   };
 })();
 

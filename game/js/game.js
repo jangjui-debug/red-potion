@@ -3794,7 +3794,10 @@
     if(!actor || !world || actor.dead || world.horde || inPrologue(actor) || S.cave || S.tower || S.pass || S.boss || S.raid) return false;
     return !!(mainTownActor(actor,world) || actor.interior && curMapRegion==='interior' || activeHome() && inTown(actor.x,actor.y));
   }
-  const fieldApi={...hordeApi,speed:effAspd,
+  const fieldApi={...hordeApi,speed:effAspd,ring,
+    // 무리 전투를 끈 경우에도 보스 호위의 예고와 피격은 일반 들판 전투로 처리한다.
+    bossAddHit(a,m,mult){hurtPlayer(D.dmg(m.d.atk,mult,1,a.def),m,false,null,a);},
+    selfDestruct(m){m.hp=0;killMon(m,null,false,false);},
     propSwing(p,w) {   // v2.17 두 단추 한 번에 가장 가까운 낙석 기둥 하나를 한 번 친다.
       if (p!==S.world.localActor) return;
       const reach=Math.max(2.4,(p.c.range || 0)+.6);
@@ -7183,7 +7186,9 @@
       const d={...D.MONSTERS.orc,name:spec.name,hp:spec.hits,spd:0,atk:0,def:0,xp:0,gold:0,poiseMax:0,material:ice?'ice':bloom?'flesh':'stone'};
       const m=spawnMon('orc',x,y,null,d);
       Object.assign(m,{supplyCart:{red:0,orange:0,boss:false},canyonPillar:true,iceCrystal:ice,bloom,noReward:true});
-      const until=S.cartReturns?.['pillar:'+x+','+y];
+      const key='pillar:'+curMapRegion+':'+x+','+y;
+      // 지역이 없던 낙석 기둥 기록은 원래 협곡에만 적용한다.
+      const until=S.cartReturns?.[key] ?? (curMapRegion==='canyon' && S.cartReturns?.['pillar:'+x+','+y]);
       if (until>S.t) Object.assign(m,{dead:true,state:'dead',returnAt:until});
     }
   }
@@ -7215,7 +7220,7 @@
   function collapseCanyonPillar(m) {
     const spec=pillarSpec(m);
     m.returnAt=S.t+spec.respawn;
-    (S.cartReturns ||= {})['pillar:'+m.homeX+','+m.homeY]=m.returnAt;
+    (S.cartReturns ||= {})['pillar:'+curMapRegion+':'+m.homeX+','+m.homeY]=m.returnAt;
     if (m.iceCrystal) { shatterIceCrystal(m,spec); return; }
     if (m.bloom) { burstBloom(m,spec); return; }
     const who=m.breaker || S.world.localActor;m.breaker=null;
@@ -7440,7 +7445,8 @@
       for (const [key,mat] of Object.entries(D.LAND_MATS)) if (b.reward[key]) {   // v2.17 폭풍유리·단층 황옥
         const n=first?b.reward[key]:b.reward[mat.repeat];
         p.res[key]=(p.res[key] || 0)+n;
-        say(mat.name+' +'+n+' · 대장간에서 각인에 쓴다','gold');
+        const engravable=Object.values(D.ENGRAVINGS).some(e=>e.res===key);
+        say(mat.name+' +'+n+(engravable?' · 대장간에서 각인에 쓴다':''),'gold');
       }
       if (b.reward.scrolls && !b.reward.mireAmber && !b.reward.frostResin && !b.reward.blackIron)
         for (let i=0;i<Math.floor(b.reward.scrolls*k);i++) dropScroll(1,f.m,p);   // v2.16 사막 보스
@@ -15637,7 +15643,8 @@
         if (kind==='snowWolf') { const [dx,dy]=[[5,0],[-5,0],[0,5],[0,-5]][f.adds.length%4]; m.x=m.homeX=f.m.homeX+dx; m.y=m.homeY=f.m.homeY+dy; }
         if (f.m.dungeonBoss.addScale != null) m.d={...m.d,atk:Math.round(m.d.atk*f.m.dungeonBoss.addScale)};
         if (kind==='marshSpawn') m.expiresAt=S.world.t+m.d.summonLife;
-        if (kind==='marshSpawn' || kind==='ironOrc' || kind==='snowWolf') {
+        if (f.m.dungeonBoss===D.MONOLITH_BOSS) m.monolithAdd=true;
+        if (m.monolithAdd || kind==='marshSpawn' || kind==='ironOrc' || kind==='snowWolf') {
           Object.assign(m,{steppeNest:true,ashCalf:true,raid:true,noReward:true,target:S.p});
           f.adds.push(m); return m;
         }
@@ -21901,6 +21908,7 @@
       return;
     }
     if (m.hitStunT > 0) { m.hitStunT -= dt; if (m.state !== 'charging' && m.state !== 'chargeWind') return; }   // v0.28c 맞으면 잠깐 멈칫
+    if (m.monolithAdd && !p.dead && HordeTrial.monsterAction(m,p,S.world,S.world.fieldHorde,dist(m,p),fieldApi)) return;
     m.bob += dt * (m.state === 'chase' ? 9 : 4);
     // 몬스터끼리 겹치지 않게 살짝 밀어내기
     const separation = m.hordeId == null ? .7 : .52;
@@ -22082,7 +22090,7 @@
             if (m.kind==='stoneSpirit' && !S.cave) ashShock(m,t.x,t.y,1.5);
             if (m.kind==='ashSlinger' || m.d.base==='ashSlinger') classShot('slingStone',t,hit,m);
             else if (m.kind === 'raiderSpear') classShot('javelin',t,hit,m);
-            else if (m.kind === 'skelarcher' || m.d.base === 'skelarcher') classShot('boneArrow', t, hit, m);
+            else if (m.kind === 'skelarcher' || m.d.base === 'skelarcher' || m.monolithAdd && d.shotColor) classShot('boneArrow', t, hit, m);
             else if (S.cave?.layout.maze && m.dungeonSlot != null && (m.kind === 'rockGob' || m.kind === 'orcSpear')) {
               classShot(m.kind === 'rockGob' ? 'slingStone' : 'javelin', t, hit, m);
             } else {

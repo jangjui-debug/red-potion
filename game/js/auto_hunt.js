@@ -675,9 +675,11 @@
     if (near && !stalled) { p.destination = null; s.path = null; return; }
     if (stalled) {   // 붙어 있는데 아무도 안 죽으면(모서리 너머·벽 틈) 그 몹 칸까지 길을 찾아 붙는다
       const m = foes.reduce((a, b) => dist(a, p) < dist(b, p) ? a : b);
-      if (dist(m, p) < .8) { p.destination = { x: m.x + (p.x < m.x ? -.5 : .5), y: m.y }; return; }
+      // 모서리 너머라면 벽 쪽으로 비비지 말고 열린 이웃 칸을 거친다.
+      const close = dist(m, p) < .8, hidden = close && !HordeTrial.visible(w.horde, p, m);
+      if (close && !hidden) { p.destination = { x: m.x + (p.x < m.x ? -.5 : .5), y: m.y }; return; }
       const r = bfs(api, p, [{ x: m.x, y: m.y }]);
-      const n = r?.path[Math.min(2, r.path.length - 1)];
+      const n = r?.path[Math.min(hidden ? 1 : 2, r.path.length - 1)];
       p.destination = n ? { x: n.x, y: n.y } : { x: m.x, y: m.y };
       return;
     }

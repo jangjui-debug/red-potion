@@ -2317,7 +2317,7 @@ window.UI = (() => {
       ?(skill.count?`줄벼락 ${skill.count}연타로 기절`:'주변에 역류탄 폭발'):spc.desc;
     const power=spc.powerText.split(' · ').filter(part=>!/(화약|마나)/.test(part)).join(' · ');
     return {...spc,cells,desc,powerText:power,boardLine:power,
-      targetsText:red && skill.full?'자신':spc.targetsText.replace(' (빨강 무소모)',''),
+      targetsText:red && cls==='wizard' && skill.full?'자신':spc.targetsText.replace(' (빨강 무소모)',''),
       costText:`${red?'빨강':'파랑'} 휠 ${cells}칸 소모`};
   }
 
@@ -2441,10 +2441,10 @@ window.UI = (() => {
       dBadge=isPreview?'다른 무기 미리보기':'착용 무기 기본기';
       dDesc=actWep.blue.desc;
       dHow=`발동: 파랑 물약 단추 짧게 탭 (${T.gap}초 간격 · 탭마다 파랑 눈금 +${T.gain}칸)`;
-      dPower=`${actWep.blue.damagePctText} (내 공격 ${fmtStatNum(p.atk)} 기준 1마리당 약 ${est} 피해)`;
+      dPower=!actWep.blue.damageMult?actWep.blue.damagePctText:`${actWep.blue.damagePctText} (내 공격 ${fmtStatNum(p.atk)} 기준 1마리당 약 ${est} 피해)`;
       dRange=actWep.blue.rangeText;
       dTargets=actWep.blue.targetsText;
-      dCost=actWep.blue.manaCost>0
+      dCost=p.cls!=='crossbow' && p.cls!=='archer'
         ?`마나 ${actWep.blue.manaCost} 소모 (부족분 ${actWep.blue.drinkGap}+ 시 파랑 1병 자동 음용 +${blueGainActual})`
         :`자원 소모 0 (화약 빈칸 ${actWep.blue.drinkGap}+ 시 파랑 1병 자동 음용 +${blueGainActual})`;
       dNextHtml='위의 무기 단추 3개를 눌러 무기별 탭 사거리·반경·소모 차이를 비교해 보세요.';

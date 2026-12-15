@@ -331,8 +331,9 @@ window.BOSS_PARTS = (() => {
     if (!players.length) return;
     const m = f.m, b = m.dungeonBoss;
     const distance=actor=>Math.hypot(actor.x-m.x,actor.y-m.y);
-    let p=!b.swamp && players.includes(m.target) ? m.target :
-      players.reduce((best,actor)=>distance(actor)<distance(best) ? actor : best);
+    const taunted=api.tauntTarget?.(m,players);
+    let p=taunted || (!b.swamp && players.includes(m.target) ? m.target :
+      players.reduce((best,actor)=>distance(actor)<distance(best) ? actor : best));
     f.age += dt; f.basic -= dt; f.recovery -= dt;
     if (f.prop && (f.prop.dead || f.age >= f.propUntil)) {
       const prop = f.prop, spec = prop.bossProp;

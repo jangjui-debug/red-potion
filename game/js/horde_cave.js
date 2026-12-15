@@ -1513,7 +1513,8 @@ window.FieldRaid=(()=>{
         const cap=(part?.cap??F().cap)+(R?.north?S.north.reclaim.capAdd:0);
         HordeTrial.hurt(actor,w,m,amount*C.bossDamage*F().bossDamageMul*mul,cap);
       },
-      staggered:m=>m.breakUntil>w.t,roar:()=>{},impact:shapes=>{for(const shape of shapes)h.rings.push({...shape,radius:shape.r,end:w.t+.25});}};
+      tauntTarget:(m,players)=>m.guardian && m.tauntUntil>w.t && players.find(a=>a.id===m.tauntBy),
+      staggered:m=>m.breakUntil>w.t || m.guardian && m.staggerUntil>w.t,roar:()=>{},impact:shapes=>{for(const shape of shapes)h.rings.push({...shape,radius:shape.r,end:w.t+.25});}};
   }
   const team=w=>w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
   function down(w,c,m,actor){

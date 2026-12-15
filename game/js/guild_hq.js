@@ -20,7 +20,7 @@
     lab:    { name: '물약 공방', icon: '🧪', desc: '빨간 물약 한 병 회복량 ↑', from: 0, cost: [800, 2000, 4000] },
     spring: { name: '물약 샘', icon: '⛲', desc: lv => '마을 들를 때마다 빨간 물약 ' + lv * 15 + '병 공짜', from: 0, cost: [700, 1500, 3000, 5000, 8000] },
     bag:    { name: '짐 창고', icon: '🎒', desc: '더 많이 들고 물약 더 싸게', from: 0, cost: [600, 1500, 3000] },
-    hall:   { name: '길드 숙소', icon: '🛏', desc: lv => '모험가 정원 ' + hallCap(lv) + '명 → ' + hallCap(lv + 1) + '명', from: 0, cost: [1000, 2500, 5000, 9000, 15000, 24000, 36000] },   // v2.35e 코덱스 검토 12: 6·7단계(정원 16·18) — 보기 1명 남기고도 16인 필드 레이드
+    hall:   { name: '길드 숙소', icon: '🛏', desc: lv => '모험가 정원 ' + hallCap(lv) + '명' + (FAC.hall.cost[lv] == null ? '' : ' → ' + hallCap(lv + 1) + '명'), from: 0, cost: [1000, 2500, 5000, 9000, 15000, 24000, 36000] },   // v2.35e 코덱스 검토 12: 6·7단계(정원 16·18) — 보기 1명 남기고도 16인 필드 레이드
     store:  { name: '길드 창고', icon: '📦', desc: lv => '공용 창고 ' + storeSlots(lv) + '칸 → ' + storeSlots(lv + 1) + '칸', from: 0, cost: [1500, 4000, 8000] },
     ops:    { name: '작전실', icon: '🗺', desc: lv => { const A = D().AUTO_HUNT.aims, nx = Object.values(A).filter(v => (v.ops | 0) === lv + 1).map(v => v.name); return nx.length ? '다음 단계에 ' + nx.join('·') + ' 목적 열림' : '모든 목적 열림'; }, from: 0, cost: [1200, 3000, 6000] },
     wall:   { name: '방벽·망루', icon: '🏯', desc: '마을 성벽 단계(4단계부터 망루가 쏨)', from: 1, cost: [1000, 2500, 5000, 9000] },
@@ -131,11 +131,12 @@
     const changed = new Set();
     for (const [id, x] of Object.entries(map || {})) {
       const a = adv(id); if (!a || !(x > 0)) continue;
-      a.pendingXp = (a.pendingXp || 0) + x;
       const s = a.sum ||= { lv: 1 }, need = D().XP_NEXT, max = D().MAX_LV;
+      if (s.lv >= max) { s.xp = 0; continue; }
+      a.pendingXp = (a.pendingXp || 0) + x;
       s.xp = (s.xp || 0) + x;
       while (s.lv < max && s.xp >= need[s.lv - 1]) { s.xp -= need[s.lv - 1]; s.lv++; changed.add(a.partyOf); toast('⬆ ' + a.name + ' Lv' + s.lv); }
-      if (s.lv >= max) { s.xp = 0; a.pendingXp = 0; }   // v2.35e 코덱스 검토 14: 최고 레벨은 실제 캐릭터처럼 경험치 0
+      if (s.lv >= max) { a.pendingXp -= s.xp; s.xp = 0; }   // 만렙 초과분만 빼고 실제 저장에 넘길 몫은 남긴다.
     }
     for (const l of changed) pushParty(l);
   }

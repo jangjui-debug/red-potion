@@ -241,6 +241,7 @@ window.HordeTrial = (() => {
     const dx=Math.cos(angle),dy=Math.sin(angle);
     p.aimX=dx;p.aimY=dy;p.face=dx-dy>=0?1:-1;
     p.attackT=p.attackDur=cfg.life;p.lastSwing=w.t;
+    const reinforce=!red && boneActor(p);   // 비콤보 파랑은 직접 피해 없이 병종별 명령만 내린다.
     const center=!red && mage && kind!=='stormWand' && aim?aim:p;
     const sc=K.specialCombat;
     const gale=kind==='scatter'?power(p,w,'galeScatter'):0;
@@ -257,7 +258,7 @@ window.HordeTrial = (() => {
     const cap=step && longbow?weapon.cap:red?(mage?lv:(lv===3?(weapon.finalCap||Math.min(3,weapon.cap+1)):weapon.cap)+stake):cfg.blueCap;
     const fanCount=cfg.fan[i]+(!red && bow?gale:0);
     const coneArc=(weapon.arc||0)+(!red && bow && gale?sc.galeScatter.arcBonus[galeTier]:0);
-    let foes=targets(h,center,radius,Infinity,true);
+    let foes=reinforce?[]:targets(h,center,radius,Infinity,true);
     if(red || bow || kind==='spear')foes=foes.filter(m=>{
       const x=m.x-p.x,y=m.y-p.y,along=x*dx+y*dy;
       if(red && !step?.cone && (!knight || weapon.line || distance(m,p)>weapon.reach))return along>=0 && Math.abs(x*dy-y*dx)<=(weapon.width||cfg.lineWidth);
@@ -417,7 +418,8 @@ window.HordeTrial = (() => {
       for(const o of targets(h,foes[0],step.splash.r*scale,cfg.blueCap,true,[foes[0]])){const sh=spellHit(p,w,o,mult*step.splash.damage,api);total+=sh.dealt;if(sh.crit)crit=true;}
       twoFx(w,h,foes[0],'pulse_ring',1,cfg.life+.08,0,Math.max(.8,step.splash.r*.6));
     }
-    if(red && step && boneActor(p))boneStep(p,w,h,step,foes,api);   // v2.35b 해골 지휘·증원
+    if(reinforce)boneSkill(p,w,h,T.jobs.mage.reinforce,false,api,aim);
+    else if(red && boneActor(p))boneStep(p,w,h,step || CB.mage.steps[0],foes,api);
     if(foes.length && boost.leech && red)p.hp=Math.min(p.maxhp,p.hp+boost.leech);
     const numAnchor=foes[0]||chained[0]?.[1]||center;
     if(total)emit(h,{type:'number',x:numAnchor.x,y:numAnchor.y,value:Math.round(total),crit});
@@ -647,7 +649,7 @@ window.HordeTrial = (() => {
       s.buffLevel=lv;s.buffUntil=w.t+(skill.duration??T.duration[lv-1]);
       p.hp=Math.min(p.maxhp,p.hp+(skill.heal??T.heal[lv-1]));
       if(bowActor(p))s.powder=Math.min(powderMaxOf(p),s.powder+skill.resource);
-      if(spellActor(p))p.mp=skill.full?p.maxmp:Math.min(p.maxmp,p.mp+skill.resource);
+      if(spellActor(p) || boneActor(p))p.mp=skill.full?p.maxmp:Math.min(p.maxmp,p.mp+skill.resource);
       if(skill.taunt){   // 광역 도발: 반경 안 몹이 이 사람을 노림(무리째 쫓아옴)
         p.tauntingUntil=w.t+skill.tauntTime;
         for(const m of targets(h,p,skill.taunt,Infinity)){
@@ -665,7 +667,7 @@ window.HordeTrial = (() => {
       }
     }else{
       const radius=skill.r*twoArea(s,w);
-      if((T.jobs[p.cls].wheelJob||p.cls)==='crossbow' && skill.offset)center={x:p.x+dx*skill.offset,y:p.y+dy*skill.offset};
+      if(((T.jobs[p.cls].wheelJob||p.cls)==='crossbow' || boneActor(p)) && skill.offset)center={x:p.x+dx*skill.offset,y:p.y+dy*skill.offset};
       if((T.jobs[p.cls].wheelJob||p.cls)==='crossbow' && lv===3){const at=cluster(h,p,T.seek)||p;center={x:at.x,y:at.y};}
       let found=targets(h,center,skill.width?Math.hypot(radius,skill.width/2):radius,Infinity,true);
       if(skill.arc)found=found.filter(m=>(m.x-p.x)*dx+(m.y-p.y)*dy>=distance(m,p)*Math.cos(skill.arc*Math.PI/360));
@@ -862,6 +864,9 @@ window.HordeTrial = (() => {
         return;
       }
       let goal=targets(h,p,T.seek,1,true)[0];
+      // 보스전에는 들판 동선이 멈춘다. 돌진으로 탐색 반경을 벗어난 파티장의 보스를 다시 따라간다.
+      const fight=!w.horde && p.autoHunt?.on && p.autoHunt.inBoss && w.fight;
+      if(!goal && fight && p.autoHunt.follow===fight.owner && !fight.m.dead && visible(h,p,fight.m))goal=fight.m;
       // A diagonal corner may hide even a nearby archer target. Step to a clear
       // firing position without shooting through the obstructing tile.
       if(!goal && bowActor(p) && !p.moving && !p[route]){
@@ -934,11 +939,12 @@ window.HordeTrial = (() => {
     const mine=bonesOf(h,p),cap=boneCap(p,w);
     if(kind==='mix')kind=boneMix(p,p.boneSeq|0);
     if(mine.length<cap && h.bones.length>=MS.worldCap){   // v2.35e 코덱스 검토 4: 방이 꽉 차도 법사마다 몫(6÷법사 수, 최소 1)은 보장
-      const owners=[...new Set(h.bones.map(b=>b.ownerId)),p.id],share=Math.max(1,Math.floor(MS.worldCap/owners.length));
+      const owners=[...new Set([...h.bones.map(b=>b.ownerId),p.id])],share=Math.max(1,Math.floor(MS.worldCap/owners.length));
       if(mine.length<share){
         const count=id=>h.bones.filter(b=>b.ownerId===id).length;
         const rich=owners.filter(id=>id!==p.id).sort((a,b)=>count(b)-count(a))[0];
         const vic=rich!=null && count(rich)>share && h.bones.filter(b=>b.ownerId===rich && b.kind!=='giant').sort((a,b)=>a.hp/a.maxhp-b.hp/b.maxhp)[0];
+        // 몫 재배분은 사망이 아니므로 불사 중에도 일반 해골만 교체한다.
         if(vic)h.bones.splice(h.bones.indexOf(vic),1);
       }
     }
@@ -1073,13 +1079,15 @@ window.HordeTrial = (() => {
     const at=aim || targets(h,p,T.seek,1,true)[0];
     if(!at)return;
     for(const b of mine()){
-      if(o.mode==='charge' || o.mode==='slam'){
-        const d=distance(b,at)||1,leap=Math.min(o.leap||2.6,Math.max(0,d-1));
+      const order=o.mode==='squad'?(b.kind==='archer'?o.volley:o.charge):o;
+      if(order.mode==='charge' || order.mode==='slam'){
+        const d=distance(b,at)||1,leap=Math.min(order.leap||2.6,Math.max(0,d-1));
         if(leap>0)move(b,(at.x-b.x)/d*leap,(at.y-b.y)/d*leap,h.open||open);
       }
-      if(o.mode==='frenzy')continue;
-      const foes=o.mode==='slam'?targets(h,b,1.6,3):targets(h,b,o.mode==='volley'?MS.kinds.archer.range:2.2,1,true);
-      for(const m of foes)boneStrike(p,w,h,b,m,MS.kinds[b.kind].atkMul*o.mult,api);
+      if(order.mode==='frenzy')continue;
+      const foes=order.mode==='slam'?targets(h,b,1.6,3):targets(h,b,order.mode==='volley'?MS.kinds.archer.range:2.2,1,true);
+      for(const m of foes)boneStrike(p,w,h,b,m,MS.kinds[b.kind].atkMul*order.mult,api);
+      if(o.mode==='squad' && order.mode==='volley' && foes.length)b.shotAt={x:foes[0].x,y:foes[0].y,t:w.t};
       b.attackT=b.attackDur=.3;
     }
   }
@@ -1154,7 +1162,7 @@ window.HordeTrial = (() => {
   }
   const cell=(x,y)=>Math.floor(x)*128+Math.floor(y);
   function index(h,m) {
-    if(m.siege?.invasion)return;
+    if(m.siege?.invasion || m.monolithAdd)return;
     const key=m.dead || m.asleep ? -1:cell(m.x,m.y);
     if (key===m.cell) return;
     if (m.cell!=null && m.cell!==-1) {
@@ -1358,7 +1366,9 @@ window.HordeTrial = (() => {
       if(w.t<m.specialReady || d>(volatile?.triggerRange??tombSlam?.radius??shieldBash?.range??Infinity))return false;
       const wind=rule.fuseSec||rule.castSec||rule.tell;
       m.castEnds=m.specialActUntil=w.t+wind;m.specialAct=volatile?'atkA':'atkB';
-      specialRing(h,w,m,rule.selfRadius||rule.radius||rule.range,rule.color,wind);
+      const radius=rule.selfRadius||rule.radius||rule.range;
+      if(h)specialRing(h,w,m,radius,rule.color,wind);
+      else api.ring(m.x,m.y,rule.color,radius,wind);
     }
     if(volatile && w.t>=m.castEnds-.6)m.specialAct='atkB';
     if(w.t+1e-9<m.castEnds)return true;
@@ -1373,14 +1383,17 @@ window.HordeTrial = (() => {
           summon(w,h,m,hornCall.mix.flatMap(([kind,n])=>Array(n).fill(kind)),hornCall.spawnDist);
       }
     }else{
-      for(const a of h.party?.length?[...w.players,...h.party.filter(o=>!(o.restUntil>w.t))]:w.players){
-        if(a.dead || a.hp<=0 || h.cave && !a.caveInput || distance(a,m)>(rule.selfRadius||rule.radius||rule.range) || (!a.ally && h.available && !h.available(a,w)))continue;
-        hurt(a,w,m,h.bite*(rule.selfMult||rule.mult||1));
-        if(shieldBash){const len=distance(a,m)||1;move(a,(a.x-m.x)/len*rule.push,(a.y-m.y)/len*rule.push,a.hordeOpen||m.hordeOpen||h.open||open);}
+      for(const a of h?.party?.length?[...w.players,...h.party.filter(o=>!(o.restUntil>w.t))]:w.players){
+        if(a.dead || a.hp<=0 || h?.cave && !a.caveInput || distance(a,m)>(rule.selfRadius||rule.radius||rule.range) || (!a.ally && h?.available && !h.available(a,w)))continue;
+        const mult=rule.selfMult||rule.mult||1;
+        if(h)hurt(a,w,m,h.bite*mult);
+        else api.bossAddHit(a,m,mult);
+        if(shieldBash){const len=distance(a,m)||1;move(a,(a.x-m.x)/len*rule.push,(a.y-m.y)/len*rule.push,a.hordeOpen||m.hordeOpen||(h?h.open:api.allyOpen)||open);}
       }
       if(volatile && !m.dead){
         m.selfBlast=true;
-        hit(p,w,m,m.hp+1,false,api,{selfBlast:true},true);
+        if(m.monolithAdd)api.selfDestruct(m);
+        else hit(p,w,m,m.hp+1,false,api,{selfBlast:true},true);
       }
     }
     return true;
@@ -1554,6 +1567,7 @@ window.HordeTrial = (() => {
       if(!two && value>0) addHeat(p,B.heat.hurt);
       return value;
     }
+    if(boneActor(p) && p.gear?.shield && twoActive(p,w))value*=DATA.SKILL_MASTERY.shieldTaken(p.cls,p.gear.weapon?.kind);
     if(!p.ally && weaponOf(p,w)===2) {
       value*=twoActive(p,w)?T.jobs.knight.shieldTaken:C.shield.taken;p.shieldHits=Math.min(C.shield.counterHits,(p.shieldHits || 0)+1);
     }
@@ -1580,7 +1594,7 @@ window.HordeTrial = (() => {
   function hurt(p,w,m,value,cap) {
     if(p && !p.ally && p.escortRed==null) p.lastCombatAt=w.t;
     twoCombat(p,w);
-    if(m.packId!=null || m.siege?.invasion) {m.attackAt=w.t;w.fieldHorde.hurt(p,w,m,value);return;}
+    if(m.packId!=null || m.siege?.invasion || m.monolithAdd) {m.attackAt=w.t;w.fieldHorde.hurt(p,w,m,value);return;}
     if(twoActive(p,w) && w.horde?.twoApi)twoCounter(p,w,m,w.horde.twoApi);
     if(m.role==='wraith' && p.caveInput)p.caveInput.slowUntil=w.t+CaveRooms.config.crypt.wraithDuration;
     if(m.boss && w.horde?.cave?.dungeon==='crypt')value*=1+DATA.HORDE_ROOM_DEVICES.stone.bonus*w.horde.cave.objects.filter(o=>o.kind==='stone' && o.hp).length;
@@ -3072,8 +3086,6 @@ window.HordeTrial = (() => {
     } else if(h.party.length) h.party.length=0;
     if(h.rings.length) h.rings=h.rings.filter(r=>r.end>w.t);
     while(h.skillKills.length && h.skillKills[0]<=w.t-10) h.skillKills.shift();
-    const partyAllies=[...(h.party.length?h.party.filter(a=>!(a.restUntil>w.t) && !api.safe(a)):[]),...(h.bones||[]).filter(b=>!(b.restUntil>w.t) && !api.safe(b))];
-    const allies=[...players.flatMap(a=>api.escorts(a).filter(e=>e.hp>0 && (!h.shots || h.guardShotsOnly || !api.safe(e)))),...partyAllies];
     const canRebuild=g=>(!h.loop || !observers.some(p=>!p.dead && distance(p,g.camp||g)<=h.loop.protectRadius)) &&
       g.members.every(m=>api.outside(m.homeX,m.homeY,w));
     let siegeList=null;
@@ -3159,6 +3171,8 @@ window.HordeTrial = (() => {
       }
     }
     bonesTick(w,dt,api);   // v2.35b 해골 군단
+    const partyAllies=[...(h.party.length?h.party.filter(a=>!(a.restUntil>w.t) && !api.safe(a)):[]),...(h.bones||[]).filter(b=>!(b.restUntil>w.t) && !api.safe(b))];
+    const allies=[...players.flatMap(a=>api.escorts(a).filter(e=>e.hp>0 && (!h.shots || h.guardShotsOnly || !api.safe(e)))),...partyAllies];
     advanceMobs(w,h,h.members,[...players,...allies],dt,api);
     while(h.kills.length && h.kills[0]<=w.t-5) h.kills.shift();
   }
@@ -3173,8 +3187,8 @@ window.HordeTrial = (() => {
     party(p,w,dt,api);
     while(h.skillKills.length && h.skillKills[0]<=w.t-10) h.skillKills.shift();
     h.rings=h.rings.filter(r=>r.end>w.t);
+    bonesTick(w,dt,api);
     const players=[...w.players.filter(o=>!o.dead && (!h.cave || o.hp>0 && o.caveInput)),...h.party.filter(a=>!(a.restUntil>w.t)),...(h.bones||[]).filter(b=>!(b.restUntil>w.t))];
-    bonesTick(w,dt,api);   // v2.35b
     advanceMobs(w,h,w.monsters,players,dt,api);
     let keep=0;
     for(const m of w.monsters) {
