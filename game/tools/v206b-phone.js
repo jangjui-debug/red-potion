@@ -95,7 +95,7 @@ function testViewport(view, root, source, url, width, height) {
     };
     window.touchBtn = (btn, label) => {
       check(!!btn && !btn.hidden && !btn.closest('[hidden]') && !btn.disabled, '단추 없음/비활성 ' + label);
-      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      btn.scrollIntoView({ block: btn.closest('#shop') ? 'center' : 'nearest', inline: 'nearest' });
       const r = btn.getBoundingClientRect();
       check(r.width >= 44 - 0.2 && r.height >= 44 - 0.2, '단추 44px 미만 ' + label + ' ' + [r.width, r.height]);
       check(r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
@@ -137,6 +137,9 @@ function testViewport(view, root, source, url, width, height) {
       });
       check(btns.length >= 8, '대장간 단추 부족 ' + tag + ' count=' + btns.length);
       let minW = Infinity, minH = Infinity;
+      // 하단에 붙는 길 줄은 끝까지 내리면 본문 뒤의 원래 위치에서 겹침을 잴 수 있다.
+      const savedTop = sheet.scrollTop;
+      sheet.scrollTop = sheet.scrollHeight;
       const offset = sheet.scrollTop;
       const boxes = [];
       for (const b of btns) {
@@ -151,6 +154,7 @@ function testViewport(view, root, source, url, width, height) {
         assertNotRedColor(st.borderTopColor, tag + ':btn-border:' + b.textContent.trim());
         assertNotRedColor(st.backgroundColor, tag + ':btn-bg:' + b.textContent.trim());
       }
+      sheet.scrollTop = savedTop;
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
           const [n1, a, e1] = boxes[i], [n2, b, e2] = boxes[j];
@@ -331,7 +335,7 @@ function testViewport(view, root, source, url, width, height) {
       '담금질 미리보기 정보 표시: ' + anvilText);
     const rollBtn = document.querySelector('#pane-forge [data-kit="temperRoll"]');
     check(rollBtn && !rollBtn.disabled, '잠긴 장비도 담금질 뽑기 단추 활성');
-    rollBtn.scrollIntoView({ block: 'nearest' });
+    rollBtn.scrollIntoView({ block: 'center' });
 
     return {
       temperPreviewMetrics: inspectForgeLayout('법사_담금질_미리보기'),
@@ -344,8 +348,22 @@ function testViewport(view, root, source, url, width, height) {
   const step5 = page(({ staffId }) => {
     const w = GAME.S.world, p = w.localActor;
 
+    // v2.31d 연출을 한 번 눌러 결과를 보고, 다시 눌러 선택 화면으로 돌아온다.
+    window.revealTemper = () => {
+      const fx = document.querySelector('.tfx');
+      const tap = () => {
+        const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+        check(fx && fx.contains(hit), '담금질 연출 터치 가능');
+        hit.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+      };
+      tap();
+      check(fx.querySelector('.tfx-tag.on')?.textContent, '담금질 결과 등급 표시');
+      tap();
+      check(!document.querySelector('.tfx'), '담금질 연출 닫힘');
+    };
     // 1차 뽑기 (잿가루 12 -> 7)
     touchBtn(document.querySelector('#pane-forge [data-kit="temperRoll"]'), '2번 옵션 뽑기 실행');
+    revealTemper();
     check(p.gearAsh === 7 && !!p.pendingTemper, '뽑기 즉시 잿가루 5개 차감(12→7) 및 선택 대기');
     const applyBtn1 = document.querySelector('#pane-forge [data-kit="temperApply"]');
     const keepBtn1 = document.querySelector('#pane-forge [data-kit="temperKeep"]');
@@ -369,6 +387,7 @@ function testViewport(view, root, source, url, width, height) {
 
     // (b) 2차 뽑기 (잿가루 7 -> 2) 후 [✨ 새 옵션 쓰기] 터치 -> 새 옵션 반영 + 장비 무파괴/잠금/+5 유지!
     touchBtn(document.querySelector('#pane-forge [data-kit="temperRoll"]'), '2차 옵션 뽑기 실행');
+    revealTemper();
     check(p.gearAsh === 2 && !!p.pendingTemper, '2차 뽑기 잿가루 차감(7→2)');
     const rolled = { ...p.pendingTemper.newOpt };
     touchBtn(document.querySelector('#pane-forge [data-kit="temperApply"]'), '[✨ 새 옵션 쓰기]');
@@ -402,7 +421,9 @@ function run() {
   assert(dirOk, '검사화면 폴더 준비 실패');
 
   const url = $.NSURL.fileURLWithPath(root + '/index.html');
-  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js;
+  // 본부를 거치지 않고 캐릭터를 직접 시작하므로 본부 자동 실행만 제외한다.
+  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js
+    .replace('<script src="js/guild_hq.js"></script>', '');
   const view = $.WebView.alloc.initWithFrameFrameNameGroupName($.NSMakeRect(0, 0, 390, 844), '', 'v206bPhone');
   view.preferences.privateBrowsingEnabled = true;
 

@@ -5449,7 +5449,6 @@ body:has(#hero-sheet[open], #party-sheet[open], #defense-sheet[open], #world-map
 @media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
   #shop:has(#pane-forge.active) .shop-sheet {
     max-width: min(780px, 96vw);
-    padding: 8px 10px;
   }
   #pane-forge .forge-enh-layout {
     grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);

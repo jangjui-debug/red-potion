@@ -391,7 +391,9 @@ function run() {
   assert(dirOk, '검사화면 폴더 준비 실패');
 
   const url = $.NSURL.fileURLWithPath(root + '/index.html');
-  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js;
+  // 본부를 거치지 않고 캐릭터를 직접 시작하므로 본부 자동 실행만 제외한다.
+  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js
+    .replace('<script src="js/guild_hq.js"></script>', '');
   assert(source && source.length > 1000, 'index.html 읽기 실패');
   const view = $.WebView.alloc.initWithFrameFrameNameGroupName($.NSMakeRect(0, 0, 390, 844), '', 'v208aPhone');
   view.preferences.privateBrowsingEnabled = true;

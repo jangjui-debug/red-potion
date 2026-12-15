@@ -95,7 +95,7 @@ function testViewport(view, root, source, url, width, height) {
     };
     window.touchBtn = (btn, label) => {
       check(!!btn && !btn.hidden && !btn.closest('[hidden]') && !btn.disabled, '단추 없음/비활성 ' + label);
-      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      btn.scrollIntoView({ block: btn.closest('#shop') ? 'center' : 'nearest', inline: 'nearest' });
       const r = btn.getBoundingClientRect();
       check(r.width >= 44 - 0.2 && r.height >= 44 - 0.2, '단추 44px 미만 ' + label + ' ' + [r.width, r.height]);
       check(r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5,
@@ -137,6 +137,9 @@ function testViewport(view, root, source, url, width, height) {
       });
       check(btns.length >= 10, '대장간 단추 부족 ' + tag + ' count=' + btns.length);
       let minW = Infinity, minH = Infinity;
+      // 하단에 붙는 길 줄은 끝까지 내리면 본문 뒤의 원래 위치에서 겹침을 잴 수 있다.
+      const savedTop = sheet.scrollTop;
+      sheet.scrollTop = sheet.scrollHeight;
       const offset = sheet.scrollTop;
       const boxes = [];
       for (const b of btns) {
@@ -153,6 +156,7 @@ function testViewport(view, root, source, url, width, height) {
           assertNotRedColor(st.backgroundColor, tag + ':btn-bg:' + b.textContent.trim());
         }
       }
+      sheet.scrollTop = savedTop;
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
           const [n1, a, e1] = boxes[i], [n2, b, e2] = boxes[j];
@@ -412,7 +416,9 @@ function run() {
   assert(dirOk, '검사화면 폴더 준비 실패');
 
   const url = $.NSURL.fileURLWithPath(root + '/index.html');
-  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js;
+  // 본부를 거치지 않고 캐릭터를 직접 시작하므로 본부 자동 실행만 제외한다.
+  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js
+    .replace('<script src="js/guild_hq.js"></script>', '');
   const view = $.WebView.alloc.initWithFrameFrameNameGroupName($.NSMakeRect(0, 0, 390, 844), '', 'v206aPhone');
   view.preferences.privateBrowsingEnabled = true;
 

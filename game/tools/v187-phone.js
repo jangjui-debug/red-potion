@@ -7,8 +7,12 @@ function spin(seconds) {
 }
 function run() {
   const root = $.NSFileManager.defaultManager.currentDirectoryPath.js;
+  if (!$.NSFileManager.defaultManager.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(
+    root + '/검사화면', true, $({}), null)) throw Error('검사화면 폴더 준비 실패');
   const url = $.NSURL.fileURLWithPath(root + '/index.html');
-  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js;
+  // 본부를 거치지 않고 캐릭터를 직접 시작하므로 본부 자동 실행만 제외한다.
+  const source = $.NSString.stringWithContentsOfURLEncodingError(url, $.NSUTF8StringEncoding, null).js
+    .replace('<script src="js/guild_hq.js"></script>', '');
   const view = $.WebView.alloc.initWithFrameFrameNameGroupName($.NSMakeRect(0,0,390,844), '', 'brew187');
   view.preferences.privateBrowsingEnabled = true;
   const setup = function () {
