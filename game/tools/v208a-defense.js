@@ -2,6 +2,7 @@
 // v2.08a 성 방어 — 풀아머 문지기 2명 · 기본 석궁/마법 타워(Lv0) · 6종 시설 두 갈래 정리 JSC 전수 검사
 const root = arguments[0] || '.';
 load(root + '/tools/headless-engine.js');
+DATA.DEFENSE.matchup.on = false;   // v2.34g: 이 검사는 포대 자체 수치(정확한 피해·범위)를 잰다. 포대×적 상성은 tools/v234g-matchup.js가 따로 검사
 
 let assertions = 0;
 let dispatches = 0;

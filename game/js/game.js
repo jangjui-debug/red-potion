@@ -4122,9 +4122,22 @@
       if(stage>=1 && level>=1)text+=' · 약 '+Math.ceil(eta)+'초';
       if(stage>=2 && level>=1)text+=' · '+(level>=2?count+'기':'약 '+Math.round(count/10)*10+'기');
       if(stage>=2 && level>=2)text+=' · '+verdict;
-      out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,canCall:ratio>=R.earlyCallAt});
+      const gap=stage>=1 && level>=1?gapRead(side,kind,count,w):null;
+      out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,gap,canCall:ratio>=R.earlyCallAt});
     }
     return out.sort((a,b)=>b.ratio-a.ratio);
+  }
+  // v2.34g D-2 구멍 판독: 그 문에 올 적(주력 + 무리 크기로 섞일 특수병)에 강한 포대가 그 문에 있나 → 1줄 + 추천 포대 1개
+  const FOE_NAME={shield:'방패병',archer:'사수',rush:'돌격병',breaker:'파쇄병',ram:'충차',ladder:'사다리',tunnel:'땅굴',catapult:'투석기',banner:'깃발병'};
+  function gapRead(side,kind,count,w=S.world){
+    const M=MU(),wall=wallOf(1,w),foes=[M.cls[kind] || 'breaker'];
+    for(const [k,min] of Object.entries(SU().minCount || {}))if(count>=min)foes.push(k==='sapper'?'tunnel':k);
+    const towers=defsOf(wall).map((df,i)=>df && df.hp!==0 && castle().slots[i]?.side===side && !slotCollapsed(i) && M.rows[df.t]?df.t:null).filter(Boolean);
+    const best=c=>Math.max(0,...towers.map(t=>M[M.rows[t]][c] ?? 1));
+    const hole=foes.find(c=>best(c)<M.strong);
+    if(!hole)return {hole:null,text:'상성 충분 · '+foes.map(c=>FOE_NAME[c]).join('·')+'에 강한 포대 있음'};
+    const pick=D.DEFENSE.types.filter(t=>M.rows[t]).sort((a,b)=>(M[M.rows[b]][hole] ?? 1)-(M[M.rows[a]][hole] ?? 1))[0];
+    return {hole,pick,text:'예상 구멍: '+FOE_NAME[hole]+'에 강한 포대 없음 · 추천 '+(D.DEFENSE[pick]?.short || pick)};
   }
   function tickScout(w){
     const R=D.DEFENSE.scout;
@@ -9993,6 +10006,8 @@
       st.limit = lv + 3;
     } else if (df.t === 'ballista') st.limit = T.limit;
     else if (df.t === 'herb') st.bonus = T.bonus[Math.max(0, lv - 1)] || 0;
+    const cornerAdd = Number.isInteger(i) && MU().on && df.t !== 'herb' && df.t !== 'oil' && df.t !== 'saw' && castle().slots[i]?.tower ? MU().cornerRange : 0;   // v2.34g 모서리 망루
+    st.range += cornerAdd;
     const plus = plusAt != null ? (basinDefense(world) ? clampPlus(plusAt) : 0) : Number.isInteger(i) ? effSlotPlus(i, world) : 0;
     if (!plus) return st;
     st.plus = plus;
@@ -10000,7 +10015,7 @@
     if (df.t === 'archer' || df.t === 'magic') {
       st.dmg = Math.max(st.dmg, C.dmg[plus]);
       st.every = Math.min(st.every, C.every[plus]);
-      st.range = Math.max(st.range, C.range[plus]);
+      st.range = Math.max(st.range, C.range[plus] + cornerAdd);
       if (df.t === 'magic') { st.splash = Math.max(st.splash, C.splash[plus]); st.limit = Math.max(st.limit, C.limit[plus]); }
       else st.fire = st.fire || plus >= C.fireFrom;
     } else if (df.t === 'herb') {
@@ -10382,8 +10397,19 @@
     }
     return best;
   }
-  function facilityHit(m, damage, noFlash=false) {
-    const taken = rangedTaken(m); if (taken !== 1) damage = Math.max(1, Math.round(damage * taken));   // v2.34e 충차·방패깃발병·굴착 중 땅굴꾼
+  // v2.34g D-2 상성: 적 병과 칸(특수병이 먼저)
+  const MU = () => D.DEFENSE.matchup;
+  const foeClass = m => m.special === 'sapper' ? 'tunnel' : m.special || MU().cls[m.elite ? 'captain' : m.kind] || 'breaker';
+  const shieldStripped = m => m.oilStripUntil > S.t;
+  function matchMul(m, src) {
+    const M = MU(), row = M.on && src && M[M.rows[src]];
+    if (!row || !m.siege) return 1;
+    const c = foeClass(m); let k = row[c] ?? 1;
+    if (shieldStripped(m) && (c === 'shield' || c === 'banner')) k = Math.max(1, k);
+    return k;
+  }
+  function facilityHit(m, damage, noFlash=false, src=null) {   // src: 포대 종류(상성표 줄)
+    const taken = rangedTaken(m, src) * matchMul(m, src); if (taken !== 1) damage = Math.max(1, Math.round(damage * taken));   // v2.34e 충차·방패깃발병·굴착 중 땅굴꾼
     if (floodBoss(m)) damage = Math.min(damage, m.hp - 1);
     hurtMon(m, damage, { facility: true, noFlash });
   }
@@ -10410,7 +10436,7 @@
     }
     hits.sort((a, b) => a.along - b.along);
     const flashGroup={};
-    for (const { m } of hits.slice(0, limit)) areaFacilityHit(m, damage * (m.elite || m.d.bodySize === 'l' ? T.largeMult : 1),flashGroup);
+    for (const { m } of hits.slice(0, limit)) areaFacilityHit(m, damage * (m.elite || m.d.bodySize === 'l' ? T.largeMult : 1),flashGroup,'ballista');
     defense.shots.push({ kind: 'bolt', fx: slot.x, fy: slot.y, top: slot.top, t: 0,
       m: { x: slot.x + dx * T.range, y: slot.y + dy * T.range } });
   }
@@ -10432,16 +10458,19 @@
       pool.left -= dt; pool.tick -= dt;
       if (pool.tick <= 1e-8) {
         const flashGroup={};
-        for (const m of live) if (targetable(m) && dist(m, pool) <= T.range)
-          areaFacilityHit(m, pool.damage * (pool.fire ? T.fireMult : 1),flashGroup);
+        for (const m of live) if (targetable(m) && dist(m, pool) <= T.range) {
+          if (pool.fire) m.oilStripUntil = S.t + MU().oilStrip;   // v2.34g 불붙은 기름: 방패 감쇄 해제
+          areaFacilityHit(m, pool.damage * (pool.fire ? T.fireMult : 1),flashGroup,'oil');
+        }
         pool.tick += T.tick;
       }
       if (pool.left <= 1e-8) delete defense.oil[side];
     }
     if (!Object.keys(defense.oil).length) delete defense.oil;
   }
-  function areaFacilityHit(m, damage, flashGroup) {
+  function areaFacilityHit(m, damage, flashGroup, src=null) {
     // Ground and blade share one visual per area, even in a full horde.
+    if (src) { const k = rangedTaken(m, src) * matchMul(m, src); if (k !== 1) damage = Math.max(1, Math.round(damage * k)); }   // v2.34g 상성(출처 있는 범위 공격만)
     if (floodBoss(m)) damage = Math.min(damage, m.hp - 1);
     hurtMon(m, damage, { facility: true, wave: { total: 0 }, flashGroup });
   }
@@ -10450,7 +10479,7 @@
     for (const m of live) {
       const hits = sh.hits.get(m) || 0;
       if (!targetable(m) || hits >= T.limit || Math.hypot(m.x - x, m.y - y) > reach) continue;
-      sh.hits.set(m, hits + 1); areaFacilityHit(m, sh.dmg,sh);
+      sh.hits.set(m, hits + 1); areaFacilityHit(m, sh.dmg,sh,'saw');
     }
   }
   function updateFacilityShot(sh, live, defense) {
@@ -10513,7 +10542,7 @@
       if (df.t === 'archer') {
         if (ts.fire) igniteOil(best, 0);
         defense.shots.push({ fx: x, fy: y, m: best, t: 0, kind: 'arrow', fire: ts.fire, top });
-        facilityHit(best, dmg);
+        facilityHit(best, dmg, false, 'archer');
         if (!best.dead && ts.fire) {
           best.burnTicks = 3;
           best.burnCd ??= 1;
@@ -10856,7 +10885,7 @@
     }
   }
   function spikeHit(m, damage) {
-    facilityHit(m, damage);
+    facilityHit(m, damage, false, 'spike');
   }
   function fortifiedHit(gate, m, dmg, captainCharge) {
     const mod = D.FORTIFY.gateMods[gate.mod];
@@ -11154,11 +11183,12 @@
     }
   }
   const chokeOn = (sg, side) => (sg.chokes || []).some(z => z.side === side && S.t >= z.on && S.t < z.until);
-  function rangedTaken(m) {   // 포대 피해 감쇄: 충차 -50%, 방패깃발병 반경 1.8 안 -45%
+  function rangedTaken(m, src=null) {   // 포대 피해 감쇄: 충차 -50%, 방패깃발병 반경 1.8 안 -45%
     if (!m.siege) return 1;
-    const U = SU();
-    let k = m.special === 'ram' || m.kind === 'ramcrew' ? U.ram.rangedTaken : 1;
+    const U = SU(), mu = !!(src && MU().on && MU().rows[src]);
+    let k = !mu && (m.special === 'ram' || m.kind === 'ramcrew') ? U.ram.rangedTaken : 1;   // v2.34g 출처가 있으면 충차 감쇄는 상성표 한 곳에서(중복 곱 금지)
     if (m.sapDig) k *= U.sapper.digTaken;
+    if (shieldStripped(m)) return k;   // 불붙은 기름: 깃발 보호막 해제
     if (m.special === 'banner' || m.siege.mons.some(o => o.special === 'banner' && !o.dead && o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
     return k;
   }
@@ -13873,7 +13903,7 @@
           const best = defenseTarget(live, tx, ty, T.range);
           if (best) {
             defense.shots.push({ fx: tx, fy: ty, m: best, t: 0 });
-            facilityHit(best, T.dmg);
+            facilityHit(best, T.dmg, false, 'tower');
           }
         }
       }
@@ -13890,7 +13920,7 @@
         const targets = live.filter(m => targetable(m) && Math.hypot(m.x - sh.lx, m.y - sh.ly) <= sh.splash);
         targets.sort((a, b) => Math.hypot(a.x - sh.lx, a.y - sh.ly) - Math.hypot(b.x - sh.lx, b.y - sh.ly));
         const flashGroup = {};
-        for (const m of targets.slice(0, sh.limit)) areaFacilityHit(m, sh.dmg, flashGroup);
+        for (const m of targets.slice(0, sh.limit)) areaFacilityHit(m, sh.dmg, flashGroup, 'magic');
         burst(sh.lx, sh.ly, 5, ['#72efdd', '#c77dff', '#e0ffff'], 11, 1.1, 36);
         if (dist(S.p, { x: sh.lx, y: sh.ly }) < 12) SFX.subDrop?.(0.16);
       }
@@ -13898,7 +13928,7 @@
         sh.hit = true;
         const targets = live.filter(m => !m.dead && m.fleeLeft == null && Math.hypot(m.x - sh.lx, m.y - sh.ly) <= sh.splash);
         targets.sort((a, b) => Math.hypot(a.x - sh.lx, a.y - sh.ly) - Math.hypot(b.x - sh.lx, b.y - sh.ly));
-        targets.slice(0, sh.limit).forEach(m => facilityHit(m, sh.dmg,true));
+        targets.slice(0, sh.limit).forEach(m => facilityHit(m, sh.dmg,true,'catapult'));
         gfx?.flash(tiles[0], sh.lx, sh.ly, 'blast');
         burst(sh.lx, sh.ly, 6, [P.stoneHi, P.dirtHi, P.dirt, P.white], 14, 1.4, 50);
         ring(sh.lx, sh.ly, P.dirtHi, sh.splash * 0.9, 0.3);
@@ -36669,7 +36699,7 @@
     frameOnce: frame,   // 화면 캡처 도구용: 한 프레임 전체(그리기 + 화면 조작부 갱신)
     guildAllowed: caveFlows, nestReady, guildClasses, GUILD_TRAITS, GUILD_CAPS, updateWell, upgradeWell, canUpgradeWell, nearWellSupply, bagSpace, fillBagFromShop, depotOf, depotPts, depotPut, depotTake, depotStep, facilityRepair, wallLocked, gateMax, gateDefOf, defenseTrial, pilotSide, fortifyLocked, fortifyActions, fortifyAction, fortifyHint, hasWallMaterials, openGateCamera, gateRepair, slotLocked, sideLocked, canRepairGate,
     switchClass, playerRange, feelToggle, feelDummy, feelApply, FEEL_DEFAULT,
-    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
+    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, gapRead, matchMul, foeClass, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
     buy, sellLoot, tidyUp, tidyTarget, weight, inTown, enterTown, exitTown, interact:()=>localInput('interact'), townSpots, wellDoor, townReturn, attackNearest, heavy, SFX,
     start() { resize(); requestAnimationFrame((t) => { last = t; frame(t); }); },
   };

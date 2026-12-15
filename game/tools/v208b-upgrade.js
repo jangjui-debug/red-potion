@@ -8,6 +8,7 @@ globalThis.load = path => {
   (0, eval)(readFile(path).replace(entry, `  window.fixture = { addSiegeChest, claimSiegeChests };\n` + entry));
 };
 load(root + '/tools/headless-engine.js');
+DATA.DEFENSE.matchup.on = false;   // v2.34g: 이 검사는 포대 자체 수치(정확한 피해·범위)를 잰다. 포대×적 상성은 tools/v234g-matchup.js가 따로 검사
 globalThis.load = originalLoad;
 
 let assertions = 0;

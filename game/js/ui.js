@@ -3305,7 +3305,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      (G.scoutReports?.(world) || []).map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
+      (G.scoutReports?.(world) || []).map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
@@ -3491,6 +3491,7 @@ window.UI = (() => {
       return `<section class="defense-card defense-scout-card">
         <div class="def-card-head"><span class="def-card-title">🔭 정찰 보고</span><span class="def-slot-pill">눈금 ${lv}단${lv<2?` · ${lv?'망루와 수비 인원 둘 다면 2단':'전초 망루나 수비 인원이 있으면 1단'}`:''}</span></div>
         <p class="def-scout-line stage-${r?.stage||0}">${r?esc(r.text):`${DEF_GATE_NAMES[side]}: 침공이 이미 예고됐거나 싸우는 중 — 맨 위 경보 띠를 보세요`}</p>
+        ${r?.gap?`<p class="def-scout-gap${r.gap.hole?' hole':''}">${esc(r.gap.text)}</p>`:''}
         ${others.length?`<p class="def-scout-sub">${others.map(x=>esc(x.text)).join('<br>')}</p>`:''}
         <button type="button" class="def-full-btn def-drum-btn" data-def-act="drum" data-side="${side}" ${r?.canCall?'':'disabled'}>${drumTxt}</button>
         <div class="def-ledger"><b>📜 수성 장부</b>${log.length?log.map(t=>`<span>${esc(t)}</span>`).join(''):'<span>아직 기록 없음</span>'}</div>

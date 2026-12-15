@@ -239,6 +239,7 @@ function testViewport(view, root, source, url, width, height) {
     // 비율 0.78이 되게: 보고의 ratio로 cap을 역산
     const c0 = camps.find(c => c.id === rep0.camp); c0.pop = 1; const r1 = GAME.scoutReports(w).find(r => r.side === 'west');
     c0.pop = .78 / r1.ratio;
+    p.gold = Math.max(p.gold || 0, 5000); GAME.dispatch({ type: 'fortify', actorId: p.id, side: 'west', target: 'roadPost', key: 'watchpost' });   // v2.34g 망루 → 구멍 판독 줄
     w.lastDefenseLog = ['🛡 동문 방어 승리! 처치 31(길 요격 4 · 초소 2) · 성문 82% · 상자+명성+1', '⚠ 남문 피해 · 수리비 40G · 물약 피해 없음'];
     const wl = GAME.wallOf(); wl.gates.east.hp = Math.floor(GAME.gateMax(wl, 'east') * .6);
     UI.closeDefenseSheet(true); UI.openDefenseSheet('west');
@@ -251,6 +252,8 @@ function testViewport(view, root, source, url, width, height) {
     check(drum && !drum.disabled && /북 울려 바로 부르기/.test(drum.textContent), '북 단추 켜짐');
     for (const b of [drum, all]) { const r = b.getBoundingClientRect(); check(r.height >= 44, '단추 44px ' + r.height); assertNoRed(b, '정찰 단추'); }
     check(card.querySelectorAll('.def-ledger span').length === 2 && !all.disabled, '장부 2줄 · 수리 단추');
+    const gp = card.querySelector('.def-scout-gap');
+    check(gp && gp.getClientRects().length && gp.getBoundingClientRect().right <= innerWidth + 1 && /예상 구멍|상성 충분/.test(gp.textContent), '구멍 판독 줄 ' + gp?.textContent);
     for (const el of [card, ...card.querySelectorAll('*')]) assertNoRed(el, '정찰 패 ' + (el.className || el.tagName));
     if (innerHeight > innerWidth) check(dlg.querySelector('.def-scout.at-west'), '도면 서문 옆 압력 표시');
     card.scrollIntoView?.();

@@ -900,6 +900,24 @@ window.DATA = (() => {
     screen: { east: { share: .56 }, south: { share: .65, attack: .54 }, north: { share: .68, attack: .85, reach: 2.1 } },
     // v2.34d 디펜스 D-1(설계_찐디펜스 2·9장): 거점 인구 비율 = 압력. 65% 징후 · 85% 확정 · 100% 넘침(출발).
     //   정찰 눈금: 전초 망루 또는 그 문 수비 인원 → 1단, 둘 다 → 2단. 70%부터 지휘소 '북 울려 바로 부르기'(callDelay초 뒤 출발, 골드·종족 재료 +15%)
+    // v2.34g 디펜스 D-2(설계_공성AI4_디펜스D2_수치표 2장): 포대 × 적 병과 피해 배율. 첫 값, 밸런스는 나중.
+    //   포대 → 줄: 궁수·성탑·노포 = bow, 마법 = magic, 투석 = stone, 톱날·가시 = blade, 기름 = oil
+    //   (안티 표에서 파쇄병만 불리 포대가 없어 화살→파쇄 1.00을 .85로 — 오우거·충차조 같은 덩치는 화살이 덜 먹힌다)
+    //   적 → 칸: 방패(오크·해골병) · 사수(해골궁수·돌고블린·오크창) · 돌격(고블린·늑대·멧돼지) · 파쇄(폭탄·충차조·오우거·대장) + 특수병
+    matchup: {
+      on: true,
+      rows: { archer: 'bow', tower: 'bow', ballista: 'bow', magic: 'magic', catapult: 'stone', saw: 'blade', spike: 'blade', oil: 'oil' },
+      cls: { orc: 'shield', skelSoldier: 'shield', skelarcher: 'archer', rockGob: 'archer', orcSpear: 'archer',
+        goblin: 'rush', wolf: 'rush', boar: 'rush', bomber: 'breaker', ramcrew: 'breaker', ogre: 'breaker', captain: 'breaker' },
+      bow:   { shield: .65, banner: .65, archer: 1.35, rush: 1.25, breaker: .85, ram: .50, ladder: 1.45, tunnel: .40, catapult: .75 },
+      magic: { shield: 1.45, banner: 1.40, archer: 1.05, rush: .85, breaker: 1.25, ram: 1.15, ladder: 1.00, tunnel: .90, catapult: .80 },
+      stone: { shield: 1.15, banner: 1.15, archer: 1.30, rush: .65, breaker: 1.10, ram: 1.60, ladder: .75, tunnel: .80, catapult: 1.65 },
+      blade: { shield: .95, banner: .95, archer: .50, rush: 1.40, breaker: 1.35, ram: .85, ladder: 1.70, tunnel: 1.30, catapult: .30 },
+      oil:   { shield: 1.30, banner: 1.25, archer: .40, rush: .95, breaker: 1.20, ram: 1.75, ladder: 1.35, tunnel: 1.60, catapult: .25 },
+      oilStrip: 5,          // 불붙은 기름에 맞으면 5초 동안 방패 감쇄(방패 칸 1 미만·깃발 -45%) 해제
+      cornerRange: 1.5,     // 모서리 망루 자리(top 80) 포대 사거리 +1.5칸
+      strong: 1.3, weak: .85,   // 지휘소 판독 기준
+    },
     scout: { stage1At: .65, stage2At: .85, earlyCallAt: .70, earlyBonus: .15, callDelay: 2, bigAt: 70, midAt: 40 },
     types: ['archer', 'catapult', 'oil', 'ballista', 'herb', 'saw'],
     allTypes: ['archer', 'ballista', 'saw', 'magic', 'catapult', 'oil', 'herb'],

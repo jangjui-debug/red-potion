@@ -7,6 +7,7 @@ globalThis.load = path => {
     '  window.fortTest = {applyWedgeFunnel, fortifiedHit, chooseFacility, siegeStep, wedgePoints, facilityHit, areaFacilityHit, defenseTarget, pfAllow};\n  window.GAME = {'));
 };
 load(root+'/tools/headless-engine.js');
+DATA.DEFENSE.matchup.on = false;   // v2.34g: 이 검사는 포대 자체 수치(정확한 피해·범위)를 잰다. 포대×적 상성은 tools/v234g-matchup.js가 따로 검사
 function check(ok, message) { if (!ok) throw Error(message); }
 function fresh() {
   Math.random = rng(112);

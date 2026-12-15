@@ -13,3 +13,5 @@ desktop-strip/*.app/
 
 # Test screenshots and output produced by game/tools checks
 game/검사화면*/
+
+.claude/settings.local.json
