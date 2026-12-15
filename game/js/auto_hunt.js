@@ -174,6 +174,9 @@
     if (L && !L.dead && L.autoHunt?.on && L.autoHunt.phase === 'hunt' && !L.caveInput) {   // v2.22m 파티원: 파티장 곁에서 싸운다
       if (dist(L, p) > A.followR) return { x: L.x, y: L.y, id: null, follow: true };
       center = { x: L.x, y: L.y }; radius = A.followFight;
+      // v2.34n 원거리 파티장은 멀리서 쏜다: 파티장이 노리는 무리 쪽까지 범위를 넓혀 파티원도 같은 무리를 친다
+      const lg = rangedCls(L) && L.autoHunt.goal;
+      if (lg && lg.id != null && dist(lg, L) > 3) { center = { x: (L.x + lg.x) / 2, y: (L.y + lg.y) / 2 }; radius = A.followFight + dist(lg, L) / 2; }
     }
     else if (s.aim === 'defend') { const g = defendGoal(p, w, api, s, list); if (!g.center) return g; center = g.center; radius = g.radius; }
     else if (s.route === 'here') { center = s.anchor; radius = A.leash; }
@@ -202,10 +205,17 @@
       for (const o of rivals) if (dist(o, m) <= A.crowdR || (o.autoHunt.goal && (o.autoHunt.goal.id === m.id || dist(o.autoHunt.goal, m) <= A.crowdR))) d += A.crowdCost;   // 이미 가는 중인 무리도   // 희귀템·주문서: 정예 있는 무리를 더 멀리서도 고른다
       if (d < bd) { bd = d; best = m; }
     }
-    if (best) return { x: best.x, y: best.y, id: best.id };
-    if (L && center && dist(L, p) > 3) return { x: L.x, y: L.y, id: null, follow: true };   // 파티장 곁이 비었으면 붙어 다닌다
+    if (best) {
+      // v2.34n 원거리 파티원(활·주문은 서 있어야 쏜다): 적 발밑까지 걷지 않고 쏠 거리에서 멈춘다
+      const R = L && rangedCls(p) ? D().rangedStand : 0, d = dist(best, p);
+      if (R && d > R) return { x: best.x + (p.x - best.x) / d * R, y: best.y + (p.y - best.y) / d * R, id: best.id };
+      return { x: best.x, y: best.y, id: best.id };
+    }
+    if (L && center && dist(L, p) > (rangedCls(p) ? D().rangedFollow : 3)) return { x: L.x, y: L.y, id: null, follow: true };   // 파티장 곁이 비었으면 붙어 다닌다(원거리는 조금 떨어져도 그대로)
     return center ? { x: center.x, y: center.y, id: null, rest: true } : null;
   }
+  const RANGED = new Set(['archer', 'crossbow', 'thrower', 'wizard', 'mage']);
+  function rangedCls(p) { return RANGED.has(p.cls); }
   function foesNear(p, api, r) {
     let n = 0;
     for (const m of api.monsters()) if (!m.dead && m.hp > 0 && !m.asleep && !m.canyonPillar && !m.supplyCart && !m.bossProp && !m.ally && dist(m, p) <= r) n++;

@@ -3317,7 +3317,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
+      G.aftermathOf?.(world)?.step,Math.ceil(((G.aftermathOf?.(world)?.until)||0)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
@@ -3498,6 +3498,8 @@ window.UI = (() => {
       const jobs=G.repairJobs?.() || [], due=jobs.filter(j=>j.cost && !j.state.repair), outerDown=new Set(due.filter(j=>!j.key.includes('-') && j.key!=='wall' && j.key!=='innerWall' && !j.state.hp).map(j=>j.key)), cost=due.filter(j=>!(j.key.startsWith('inner-') && outerDown.has(j.key.slice(6)))).reduce((n,j)=>n+j.cost,0);   // v2.34h 무너진 외문 비용에 내문이 이미 포함
       const log=(world.lastDefenseLog || []).slice(0,5);
       const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      const aft=G.aftermathOf?.(world),AF=aft && D.DEFENSE.aftermath[aft.step];   // v2.34n 패배 계단 후유증
+      const afterFx=AF?[AF.respawnAdd?`문지기 부활 +${AF.respawnAdd}초`:'',AF.well<1?`우물 -${Math.round((1-AF.well)*100)}%`:''].filter(Boolean).join(' · '):'';
       const drumTxt=!r?'🥁 북 울리기 · 이미 예고됐거나 싸우는 중':r.canCall?`🥁 북 울려 바로 부르기 · 보상 +${Math.round(R.earlyBonus*100)}%`:`🥁 북 울리기 · ${Math.round(R.earlyCallAt*100)}%부터 보상 +${Math.round(R.earlyBonus*100)}% (지금 ${Math.round(r.ratio*100)}%)`;
       // v2.34k 안티 TOP6: 정찰 줄 → 구멍 판독 → 북 → 밀린 수리 → 다른 문 → 장부(최근 1줄, 제목 눌러 5줄)
       return `<section class="defense-card defense-scout-card">
@@ -3507,6 +3509,7 @@ window.UI = (() => {
         ${r?.gap?`<p class="def-scout-gap${r.gap.hole?' hole':''}"${r.gap.hole?' data-def-act="room" data-room="towers"':''}>${esc(r.gap.text)}${r.gap.hole?' ▸':''}</p>`:''}
         <button type="button" class="def-full-btn def-drum-btn" data-def-act="drum" data-side="${side}" ${r?.canCall?'':'disabled'}>${drumTxt}</button>
         <button type="button" class="def-full-btn" data-def-act="repairAll" ${cost?'':'disabled'}>🔧 밀린 수리 전부 맡기기${cost?` · ${due.length}곳 ${cost}G`:' · 없음'}</button>
+        ${aft?`<p class="def-after-line">🩹 ${DEF_GATE_NAMES[aft.side]} ${AF.name} 후유증 · ${afterFx} · ${Math.ceil(aft.until-world.t)}초</p>${AF.fee?`<button type="button" class="def-full-btn" data-def-act="settle">🩹 성채 수습 · ${AF.fee}G${aft.step<3?' (또는 밀린 수리)':''}</button>`:''}`:''}
         ${others.length?`<p class="def-scout-sub">${others.map(x=>esc(x.text)).join('<br>')}</p>`:''}
         <details class="def-ledger"><summary><b>📜 수성 장부</b> <small>${log.length?esc(log[0]):'아직 기록 없음'}</small></summary>${log.map(t=>`<span>${esc(t)}</span>`).join('')}</details>
       </section>`;
@@ -3701,6 +3704,11 @@ window.UI = (() => {
       if (act==='drum') {   // v2.34d
         const s=btn.dataset.side || defenseSide, r=G.dispatch({type:'castleDefense',actorId:p.id,op:'drum',side:s});
         defenseNote=r===true?`🥁 ${DEF_GATE_NAMES[s]} 북을 울렸습니다 — 곧 적이 출발합니다.`:String(r || '북을 울릴 수 없어요');
+        renderDefenseSheet(p,true); return;
+      }
+      if (act==='settle') {   // v2.34n
+        const r=G.dispatch({type:'castleDefense',actorId:p.id,op:'settle'});
+        defenseNote=r===true?'🩹 성채를 수습했습니다.':String(r || '수습할 수 없어요');
         renderDefenseSheet(p,true); return;
       }
       if (act==='repairAll') {

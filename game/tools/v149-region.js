@@ -4,6 +4,7 @@ function instrumentWalk(s) {
   return s.replace('  window.GAME = {','  window.wasteTest={updateWorldPaths,regionProgress,currentPoise,losePoise,hurtPlayer,wellDoor,invadeTown,raidDepot,floodTroop,addSiegeChest,claimSiegeChests,gainXp};\n  window.GAME = {');
 }
 load(root+'/tools/v062-engine.js');
+DATA.DEFENSE.noPotionLoot=false;   // v2.34n 물약 약탈은 기본 꺼짐 — 이 검사는 약탈 계산 자체를 본다
 const G=GAME,F=fightTest,T=wasteTest,D=DATA,W=D.WORLD_REGIONS.waste,B=D.WASTE_WARLORD;
 const check=(ok,msg)=>{if (!ok) throw Error(msg);};
 const place=at=>{[G.S.p.x,G.S.p.y]=at;};

@@ -2160,7 +2160,7 @@ window.HordeTrial = (() => {
       emit(h,{type:'bowImpact',x:target.x,y:target.y,material:target.d.material});
     }
     feed(p,w,h.totals.kills-before);
-    h.bolts=bolts.filter(b=>w.t-b.at<.16);
+    h.bolts=bolts.filter(b=>w.t-b.at<(b.life||.24));   // v2.34n 화살 효과 조금 더 길게
     h.totals.swings++;h.totals.hits+=hits;if(hits>1) h.totals.multi++;
     if(h.cave) HordeCave.ignite(w,p);
   }
@@ -2202,7 +2202,7 @@ window.HordeTrial = (() => {
   }
   function spellFx(h,w,at,r,color,points,column=false){
     const effects=(h.spellFx || []).filter(e=>e.until>w.t);
-    effects.push({x:at.x,y:at.y,r,color,points,column,at:w.t,until:w.t+(points?.length ? .14:.2)});
+    effects.push({x:at.x,y:at.y,r,color,points,column,at:w.t,until:w.t+(points?.length ? .24:.34)});   // v2.34n 주문 효과가 너무 짧아 안 보이던 것 → 조금 더 길게
     h.spellFx=effects.slice(-C.eventCap);
   }
   function spellHit(p,w,m,mult,api,kind){

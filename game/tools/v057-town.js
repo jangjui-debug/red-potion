@@ -15,6 +15,7 @@ globalThis.load = path => {
   (0, eval)(readFile(path).replace(marker, '  window.townTest = { findPath, walkable, wallOpening, wallOpeningTiles, gate:side=>castle().gates[side], townBlockCenter, townStructure, practiceDummy, trainingStations, drawStorehouse, drawTrainingItem, drawTownMapItem, buildTownMapItems, townSpotAtPointer, toScreen, drawWallSeg, drawWallPost, center(x,y) { [camX,camY] = toScreenRaw(x,y); VW=1024; VH=768; }, PIXEL_WALL_ITEMS };\n' + marker));
 };
 load(root + '/tools/headless-engine.js');
+DATA.DEFENSE.noPotionLoot=false;   // v2.34n 물약 약탈은 기본 꺼짐 — 이 검사는 약탈 계산 자체를 본다
 const T = DATA.TOWNMAP, F = townTest, origin = DATA.FIELD1.town.x0;
 const world = local => local.map(v => v + origin);
 const key = 'red-potion-save-v1';

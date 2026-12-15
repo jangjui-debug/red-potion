@@ -6,6 +6,7 @@ globalThis.load=path=>{
     '  window.probe124={guildResupply,raidDepot,wellDoor,invadeTown,updateCave,townStructure,buildTownMapItems};\n  window.GAME = {'));
 };
 load(root+'/tools/headless-engine.js');
+DATA.DEFENSE.noPotionLoot=false;   // v2.34n 물약 약탈은 기본 꺼짐 — 이 검사는 약탈 계산 자체를 본다
 globalThis.load=original;
 const G=GAME, D=DATA, F=probe124, saveKey='red-potion-save-v1';
 let now=1000000000;

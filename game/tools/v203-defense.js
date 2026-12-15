@@ -88,7 +88,7 @@ Object.assign(mob,{x:target.x,y:target.y,intruder:true,building:{key:'depot',x:t
 Q.invadeTown(mob,dt,F.castle().gates.east,w);
 check(!depot.hp && sg.sanctumFallen && w.lastStand.outcome==='lose','창고·우물 동시 함락');
 G.endSiege('win',sg,false);
-check(w.lastDefenseText.includes('물약 창고') && w.lastDefenseText.includes('수리비') && w.lastDefenseText.includes('-'+(100-w.depot.red)+'병'),'실제 피해 정산');
+check(w.lastDefenseText.includes('물약 창고') && w.lastDefenseText.includes('수리비') && w.depot.red===100 && w.lastDefenseText.includes('물약 피해 없음'),'실제 피해 정산(v2.34n 물약 약탈 없음) '+w.lastDefenseText);
 G.saveGame();const old=G.readSave();delete old.lastStand;delete old.walls[1].roadPosts;delete old.lastDefenseLog;
 localStorage.setItem('red-potion-save-v1',JSON.stringify(old));
 check(G.loadGame() && Object.values(G.wallOf().roadPosts).every(v=>v===null),'이전 저장');

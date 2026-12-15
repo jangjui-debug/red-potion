@@ -921,7 +921,18 @@ window.DATA = (() => {
     // v2.34l 디펜스 D-3 1부(설계_디펜스D3_공성AI5 1-1·1-3절): 정찰 3단 = 2단 + 그 문 수비 2명 이상 → 65%부터 정확한 마릿수·특수병 종류·2파 확률.
     //   철벽 연승: 문 70%↑·구멍·침입 없이 이기면 +1(최대 5), 30~69% 유지, 30% 미만·구멍 -1, 결사항전 승리 절반, 내성 함락 0. 상자 골드·재료 +4%/단.
     //   벌은 연승 감소뿐(물약·장비·포대 손실 없음). 경제 페널티·회복 경로는 D-3 2부.
+    // v2.34n 주인 결정("없애버려"): 공성 때 창고·가마솥 물약 약탈 없음. 함락 벌은 후유증(aftermath)·응급 복구비로만.
+    noPotionLoot: true,
     scout3: { guards: 2 },
+    // v2.34n 디펜스 D-3 2부(설계_디펜스D3_공성AI5 1-3절 ②): 패배 계단 후유증. 물약·장비·포대 손실 없음, 기다리거나 바로 수습.
+    //   1 고전(문 30% 미만·구멍): 그 문 문지기 부활 +6초 60초 — 밀린 수리 맡기면 해제.
+    //   2 외성 함락(결사항전 승리): 우물 양수 -25% 90초 — 일괄 수리·수습 60G·그 방면 거점 토벌로 해제.
+    //   3 내성 함락: 응급 복구비 180G(보유 금화 15%·상한 200까지 바로, 나머지는 성벽 외상) + 우물 -40% 180초 — 수습 90G·거점 토벌로 해제.
+    aftermath: {
+      1: { name: '고전', dur: 60, respawnAdd: 6, well: 1, fee: 0 },
+      2: { name: '외성 함락', dur: 90, respawnAdd: 0, well: .75, fee: 60 },
+      3: { name: '내성 함락', dur: 180, respawnAdd: 0, well: .60, fee: 90, emergency: 180, payShare: .15, payCap: 200 },
+    },
     streak: { max: 5, ironAt: .70, holdAt: .30, chestPer: .04 },
     scout: { stage1At: .65, stage2At: .85, earlyCallAt: .70, earlyBonus: .15, callDelay: 2, bigAt: 70, midAt: 40 },
     types: ['archer', 'catapult', 'oil', 'ballista', 'herb', 'saw'],
@@ -1454,7 +1465,8 @@ window.DATA = (() => {
   const CHANNEL_SHARE = { unseenR: 8 };
   const AUTO_HUNT = {
     reward: .5, homeRed: [5, 10, 20, 3], stock: 150, full: 1, think: .25,
-    followR: 10, followFight: 9,
+    followR: 10, followFight: 9, rangedStand: 3, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
+   
     offline: { rate: .5, capH: 8, minMin: 3, tau: 5, itemTau: 30, itemMinM: 5 },   // v2.22r 꺼 둔 동안: 최근 사냥 속도(5분 평균)의 50%로 최대 8시간, 3분 넘게 비웠을 때만. v2.22t 재료·주문서·장비도(30분 평균, 5분은 돌아야)
     crowdR: 8, crowdCost: 14,   // v2.22o 채널 나눠 쓰기: 다른 모험가(내 파티 아님)가 8칸 안에 있는 무리는 1명당 14칸 더 먼 것처럼   // v2.22m 파티원: 파티장에게서 10칸 넘게 떨어지면 따라가고, 9칸 안 몹만 친다
     topUp: .85, fightPot: .7, flee: 0, fleeFor: 2.5, eliteFull: .95,   // v2.22j 전투 머리: 싸움 사이 85%까지 채움, 싸움 중 70% 아래면 물약, 정예 무리는 95%로 출발. 물러나기(flee)는 길 막힌 자리에 끼어 꺼 둠(0)

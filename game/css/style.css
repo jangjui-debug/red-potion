@@ -7064,3 +7064,6 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 
 /* v2.34l 정찰 3단 특수병 줄 */
 .def-scout-intel { margin: 2px 0; font-size: 12px; color: #b9a8ff; }
+
+/* v2.34n 패배 계단 후유증 줄 */
+.def-after-line { margin: 4px 0 2px; font-size: 12px; color: #f2b84b; }

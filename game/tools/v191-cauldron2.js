@@ -14,6 +14,7 @@ globalThis.readFile=(path,...args)=>{
     '  window.brewTest={reserveCart,raidBrew,raidDepot,allocateSpecial,brewLedger,caveSupport,playerImpact,frontClock,packSpecial};  window.GAME = {'):text;
 };
 load(root+'/tools/party-engine.js');
+DATA.DEFENSE.noPotionLoot=false;   // v2.34n 물약 약탈은 기본 꺼짐 — 이 검사는 약탈 계산 자체를 본다
 globalThis.readFile=source;
 const C=D.CAULDRON,T=brewTest;
 function setup(tier=4){

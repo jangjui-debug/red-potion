@@ -6,6 +6,7 @@ globalThis.readFile=(path,...args)=>{
     '  window.boxTest={townStructure,raidDepot,guildResupply,guildStow,loadCart,tickDepotDonation,enterHomeland,homeChestAt,autoCartRefill,townBuildingCenter,toScreenRaw,stepToward,heroMoveSpeed};  window.GAME = {') : data;
 };
 load(root+'/tools/party-engine.js');
+DATA.DEFENSE.noPotionLoot=false;   // v2.34n 물약 약탈은 기본 꺼짐 — 이 검사는 약탈 계산 자체를 본다
 globalThis.readFile=readOriginal;
 load(root+'/tools/png-alpha.js');
 const B=boxTest;
