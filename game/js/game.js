@@ -3002,7 +3002,7 @@
   const vaultSlots = actor => Math.max(D.VAULT_BOX.levels[actor.vault.lv].slots, actor.guildHq?.vaultSlots|0);   // v2.22i 길드 공용 창고면 길드 칸 수
   const storageNames = {red:'빨간 물약',orange:'주황 물약',blue:'파란 물약',green:'초록 물약',brave:'질풍 물약',
     jelly:'점액',fang:'송곳니',arrows:'화살',matWeapon:'무기 주문서',matArmor:'방어구 주문서',ore:'광석',essence:'정수',
-    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
+    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',saltBloom:'결정 소금꽃',gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
   function logDepot(world,name,op,label,n) {
     if (!(n>0)) return;
     const log=world.depotShared.log;
@@ -7643,7 +7643,7 @@
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
       id: 'local', caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
-      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
+      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
       statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, statAuto: true, freeStatReset: 0, _statCls: cls, _statLv: 1,
       skillSchema: D.SKILL_MASTERY.schema, skillRanks: D.SKILL_MASTERY.emptyRanks(), skillPts: 0, freeSkillReset: 1, _skillLv: 1,
       hp: st.hp, maxhp: st.hp, mp: st.mp, maxmp: st.mp, powderMax: st.powderMax, atk: st.atk, def: st.def, critRate: critRateOf({ cls, lv: 1, statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, _statCls: cls }),
@@ -30856,6 +30856,10 @@
         const bone=e.kind==='skelSoldier';
         burst(e.x,e.y,10,bone?['#e9e1bc','#afa588']:['#abdfb0','#e4e9ac'],n,bone?1.5:.8,bone?44:28);
         if(e.kind==='slime' && fx.filter(o=>o.type==='ring').length<D.SKILL_FX_LIMIT) ring(e.x,e.y,'#a5e0a7',.65,.22);
+      } else if(e.type==='boneBurst'){   // v2.35e 코덱스 검토 9: 해골 사망 파편(상아·청록 뼛조각 + 짧은 청록 고리)
+        const n=Math.max(0,Math.min(4,D.FEEL.react.sparkMax-sparks));sparks+=n;
+        burst(e.x,e.y,12,['#e9e1bc','#73edce','#afa588'],n,1.4,40);
+        if(fx.filter(o=>o.type==='ring').length<D.SKILL_FX_LIMIT) ring(e.x,e.y,'#73edce',e.r||1.5,.25);
       } else if(e.type==='bowImpact'){
         SFX.materialHit(e.material || 'metal',1);
         const n=Math.max(0,Math.min(3,D.FEEL.react.sparkMax-sparks));sparks+=n;

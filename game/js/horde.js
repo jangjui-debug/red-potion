@@ -912,7 +912,7 @@ window.HordeTrial = (() => {
   function boneParty(p,w){
     const reg=window.GAME?.S?.players,leadOf=o=>o.autoHunt?.on && o.autoHunt.follow!=null?reg?.get(o.autoHunt.follow):o;
     const lead=leadOf(p);
-    return !!(p.fieldParty?.slots?.length || (w.players||[]).some(o=>o!==p && !o.dead && leadOf(o)===lead) || w.horde?.cave && w.players.filter(o=>o.caveInput && !o.dead).length>1);
+    return !!(p.fieldParty?.enabled!==false && p.fieldParty?.slots?.length || (w.players||[]).some(o=>o!==p && !o.dead && leadOf(o)===lead) || w.horde?.cave && w.players.filter(o=>o.caveInput && !o.dead).length>1);
   }
   function boneCap(p,w){
     const wpn=DATA.MAGE.weapons[p.gear?.weapon?.kind],party=boneParty(p,w);
@@ -929,6 +929,15 @@ window.HordeTrial = (() => {
     h.bones ||= [];
     const mine=bonesOf(h,p),cap=boneCap(p,w);
     if(kind==='mix')kind=boneMix(p,p.boneSeq|0);
+    if(mine.length<cap && h.bones.length>=MS.worldCap){   // v2.35e 코덱스 검토 4: 방이 꽉 차도 법사마다 몫(6÷법사 수, 최소 1)은 보장
+      const owners=[...new Set(h.bones.map(b=>b.ownerId)),p.id],share=Math.max(1,Math.floor(MS.worldCap/owners.length));
+      if(mine.length<share){
+        const count=id=>h.bones.filter(b=>b.ownerId===id).length;
+        const rich=owners.filter(id=>id!==p.id).sort((a,b)=>count(b)-count(a))[0];
+        const vic=rich!=null && count(rich)>share && h.bones.filter(b=>b.ownerId===rich && b.kind!=='giant').sort((a,b)=>a.hp/a.maxhp-b.hp/b.maxhp)[0];
+        if(vic)h.bones.splice(h.bones.indexOf(vic),1);
+      }
+    }
     if(mine.length>=cap || h.bones.length>=MS.worldCap){
       const giant=mine.find(b=>b.kind==='giant');
       if(kind!=='giant' && giant && mine.length>=cap){giant.hp=Math.min(giant.maxhp,giant.hp+giant.maxhp*.25);giant.until=Math.min(w.t+MS.giantLife,giant.until+6);return giant;}
@@ -983,11 +992,20 @@ window.HordeTrial = (() => {
     emit(h,{type:'boneBurst',x:b.x,y:b.y,r});
   }
   function bonesTick(w,dt,api){
+    // v2.35e 코덱스 검토 2: 동굴에 들어가면 들판에 두고 온 내 해골은 흩어진다(전멸 뒤 돌아와도 옛 군단이 남던 것)
+    if(w.horde && w.fieldHorde?.bones?.length)w.fieldHorde.bones=w.fieldHorde.bones.filter(b=>!w.players.some(o=>o.id===b.ownerId));
     const h=boneArena(w);if(!h?.bones?.length)return;
-    const keep=[];
+    const keep=[],count=new Map();
+    // v2.35e 코덱스 검토 3: 파티에 들어가거나 무기를 바꿔 상한이 줄면 넘친 해골(약한 것부터)이 흩어진다 — 사망 파편 없음
+    for(const b of [...h.bones].sort((a,b)=>(b.kind==='giant')-(a.kind==='giant') || b.hp/b.maxhp-a.hp/a.maxhp)){   // 거신병·튼튼한 것부터 남긴다
+      const p=w.players.find(o=>o.id===b.ownerId);if(!p)continue;
+      const n=(count.get(p.id)||0)+1;count.set(p.id,n);
+      if(n>boneCap(p,w))b.dismiss=true;
+    }
     for(const b of h.bones){
       const p=w.players.find(o=>o.id===b.ownerId);
-      if(!p || p.dead || !boneActor(p) || p.interior){continue;}
+      // 주인이 쓰러지면(동굴은 dead 없이 체력 0으로 남는다) 해골도 흩어진다
+      if(!p || p.dead || !(p.hp>0) || !boneActor(p) || p.interior || b.dismiss){continue;}
       const bf=buff(p,w),undying=bf.skelUndying;
       if(b.restUntil>w.t || b.hp<=1+1e-6){
         if(undying){b.hp=Math.max(b.hp,b.maxhp*.3);b.restUntil=0;}
@@ -2164,7 +2182,7 @@ window.HordeTrial = (() => {
         continue;
       }
       m.hitT=Math.max(0,m.hitT-dt);
-      if(h.cave && m.boss) continue;
+      if(h.cave && (m.boss || m.guardian)) continue;   // v2.35e 코덱스 검토 5: 필드 레이드 수호자는 보스 부품만 움직인다(정예 공격과 겹치던 것)
       if(h.groups && !fieldPursuit(h,m,w,dt)) continue;
       if(!players.length) continue;
       let a=survivors.get(m.followId) || players[0];
@@ -3226,5 +3244,5 @@ window.HordeTrial = (() => {
     }
     return true;
   }
-  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,boneSpawn,boneSkill,boneDrink,boneCap,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
+  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
 })();

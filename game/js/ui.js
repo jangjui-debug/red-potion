@@ -2198,17 +2198,20 @@ window.UI = (() => {
     if (slotKey==='tapRed') {
       if (cls==='knight') return wep.red.lineWidth?'긴 직선 찌르기+회복':'전방 베기+부상 회복';
       if (cls==='crossbow') return wep.red.pelletDamage?'근거리 산탄+부상 회복':wep.red.rounds>1?'속사 2연발+방패':'장거리 관통+부상 회복';
+      if (cls==='mage') return '무소모 지휘탄+해골 표적';
       return '무소모 마력탄+역류 충전';
     }
     if (slotKey==='tapBlue') {
       if (cls==='knight') return wep.blue.arc===360?'내 둘레 360° 광역 베기':'전방 반원 광역 휩쓸기';
       if (cls==='crossbow') return '전방 부채꼴 다발 사격';
+      if (cls==='mage') return '해골 증원+군단 명령';
       return wep.blue.selfCenter?'내 주변 광역 낙뢰':'표적 중심 광역 폭발';
     }
     const table={
       knight:{r1:'공속·이속 상승 버프',b1:'둘레 후려쳐 밀침',r2:'피해 경감+가시 반격',b2:'직선 돌파+기절',r3:'화력·흡혈·밀침 면역',b3:'대지 폭발+지속 장판'},
       crossbow:{r1:'화약 충전+속사 버프',b1:'부채 산탄 밀침·둔화',r2:'관통 광선+폭발 파편',b2:'2연속 말뚝통 폭발',r3:'무소모 과열 관통광선',b3:'4연속 포격+막타 기절'},
       wizard:{r1:'마나 충전+보호막 절감',b1:'광역 역류탄+마나 회복',r2:'둔화 오라+기절 반격',b2:'3연속 줄벼락+기절',r3:'마나 완충+무소모 난사',b3:'끌어모아 대폭발+장판'},
+      mage:{r1:'피해 경감+해골 치료',b1:'혼백 폭발+해골 2기',r2:'반격+해골 공격↑',b2:'백골 창 3연타+기절',r3:'해골 불사+화력↑',b3:'끌어모아 폭발+군단 가득'},
     };
     return table[cls]?.[slotKey] || '';
   }
@@ -2308,8 +2311,9 @@ window.UI = (() => {
     const cells=tier*HordeTrial.twoPer({combo:true},color);
     const labels={knight:['공격·이동 속도 증가','피해 경감과 가시 반격','화력 증가와 흡혈'],
       crossbow:['연사 간격 단축','추가 관통과 폭발 파편','과열 관통 광선'],
-      wizard:['주변 밀침과 보호막 강화','둔화 오라와 서리 반격','주문 범위 증가와 간격 단축']};
-    const desc=red?labels[cls][tier-1]:cls==='wizard' && skill.resource
+      wizard:['주변 밀침과 보호막 강화','둔화 오라와 서리 반격','주문 범위 증가와 간격 단축'],
+      mage:['피해 경감과 해골 치료','반격과 해골 공격 강화','해골 불사와 화력 증가']};
+    const desc=red?(labels[cls]?.[tier-1] ?? spc.desc):cls==='wizard' && skill.resource
       ?(skill.count?`줄벼락 ${skill.count}연타로 기절`:'주변에 역류탄 폭발'):spc.desc;
     const power=spc.powerText.split(' · ').filter(part=>!/(화약|마나)/.test(part)).join(' · ');
     return {...spc,cells,desc,powerText:power,boardLine:power,

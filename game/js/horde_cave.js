@@ -1496,6 +1496,8 @@ window.FieldRaid=(()=>{
     Object.assign(sd,{down:true,downAt:w.t,fight:null});sd.kills++;
     for(const a of team(w)){HordeCave.share(c,a).gold+=F().downGold;a.inv.red=(a.inv.red||0)+F().downRed;}   // 수호자마다 골드 + 현지 물약 보급
     c.flashes?.push({x:m.x,y:m.y,r:4,color:F().sides[m.guardian].color,at:w.t});
+    // v2.35e 코덱스 검토 8: 같은 틱에 먼저 쓰러진 수호자의 부활 시각이 지났으면 부활이 먼저다
+    for(const k of F().order){const o=A.sides[k];if(o!==sd && o.down && w.t>=o.downAt+F().reviveSec){o.revives++;A.revives++;raise(w,c,actor,k,F().reviveHp,F().reviveAdds);}}
     if(F().order.every(k=>A.sides[k].down))openCenter(w,c,actor);
   }
   function openCenter(w,c,p){

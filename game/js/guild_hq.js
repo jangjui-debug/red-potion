@@ -20,7 +20,7 @@
     lab:    { name: '물약 공방', icon: '🧪', desc: '빨간 물약 한 병 회복량 ↑', from: 0, cost: [800, 2000, 4000] },
     spring: { name: '물약 샘', icon: '⛲', desc: lv => '마을 들를 때마다 빨간 물약 ' + lv * 15 + '병 공짜', from: 0, cost: [700, 1500, 3000, 5000, 8000] },
     bag:    { name: '짐 창고', icon: '🎒', desc: '더 많이 들고 물약 더 싸게', from: 0, cost: [600, 1500, 3000] },
-    hall:   { name: '길드 숙소', icon: '🛏', desc: lv => '모험가 정원 ' + hallCap(lv) + '명 → ' + hallCap(lv + 1) + '명', from: 0, cost: [1000, 2500, 5000, 9000, 15000] },
+    hall:   { name: '길드 숙소', icon: '🛏', desc: lv => '모험가 정원 ' + hallCap(lv) + '명 → ' + hallCap(lv + 1) + '명', from: 0, cost: [1000, 2500, 5000, 9000, 15000, 24000, 36000] },   // v2.35e 코덱스 검토 12: 6·7단계(정원 16·18) — 보기 1명 남기고도 16인 필드 레이드
     store:  { name: '길드 창고', icon: '📦', desc: lv => '공용 창고 ' + storeSlots(lv) + '칸 → ' + storeSlots(lv + 1) + '칸', from: 0, cost: [1500, 4000, 8000] },
     ops:    { name: '작전실', icon: '🗺', desc: lv => { const A = D().AUTO_HUNT.aims, nx = Object.values(A).filter(v => (v.ops | 0) === lv + 1).map(v => v.name); return nx.length ? '다음 단계에 ' + nx.join('·') + ' 목적 열림' : '모든 목적 열림'; }, from: 0, cost: [1200, 3000, 6000] },
     wall:   { name: '방벽·망루', icon: '🏯', desc: '마을 성벽 단계(4단계부터 망루가 쏨)', from: 1, cost: [1000, 2500, 5000, 9000] },
@@ -135,6 +135,7 @@
       const s = a.sum ||= { lv: 1 }, need = D().XP_NEXT, max = D().MAX_LV;
       s.xp = (s.xp || 0) + x;
       while (s.lv < max && s.xp >= need[s.lv - 1]) { s.xp -= need[s.lv - 1]; s.lv++; changed.add(a.partyOf); toast('⬆ ' + a.name + ' Lv' + s.lv); }
+      if (s.lv >= max) { s.xp = 0; a.pendingXp = 0; }   // v2.35e 코덱스 검토 14: 최고 레벨은 실제 캐릭터처럼 경험치 0
     }
     for (const l of changed) pushParty(l);
   }
@@ -238,7 +239,8 @@
     // v2.35b 레이드 파티는 한 작업자에 모여야 한다(같은 땅 작업자가 여럿이면 갈라져 입구에서 못 모였다):
     //   대장은 레이드 인원이 다 들어갈 작업자로, 나머지 파티장은 이미 레이드 동료가 있는 작업자로.
     const R = a.task.raid, mates = R && [...all].find(r => r.land === land && [...r.members].some(m => m !== a.id && !adv(m)?.partyOf && adv(m)?.task?.raid?.id === R.id));
-    for (const rec of mates ? [mates] : R ? [...all].filter(r => r.members.size + (R.size || size) <= WORKER_ADV_MAX) : all) {
+    const raidIn = r => [...r.members].filter(m => m !== a.id && adv(m)?.task?.raid?.id === R.id).length;   // v2.35e 코덱스 검토 6: 이미 들어 있는 레이드 동료는 R.size에 들어 있다
+    for (const rec of mates ? [mates] : R ? [...all].filter(r => r.members.size - raidIn(r) + (R.size || size) <= WORKER_ADV_MAX) : all) {
       if (rec.land !== land || rec.members.size + size > WORKER_ADV_MAX) continue;
       // 파티장 자리는 여섯 명까지, 함께 오는 대원 자리는 여덟 명까지 본다.
       if (!A.cave && (rec.fieldMembers.size >= FIELD_CH_MAX || rec.fieldMembers.size + size > FIELD_CH_MAX + 2)) continue;
@@ -697,7 +699,8 @@
     const set = raidSet(ids);
     if (st.viewing && set.has(st.viewing) && !st.advs.some(x => !x.partyOf && !set.has(x.id))) return '화면에 비출 모험가 1명은 남겨야 해요';
     const keep = [...realWorkers()].filter(r => [...r.members].some(m => !set.has(m)));   // 레이드로 빠지고 남는 작업자
-    if (!keep.some(r => r.land === cfg.land && r.members.size + n <= WORKER_ADV_MAX) && keep.length >= maxWorkers()) return '작업자 ' + maxWorkers() + '개 모두 사용 중 — 한 땅을 비워 주세요';
+    if (!keep.some(r => r.land === cfg.land && [...r.members].filter(m => !set.has(m)).length + n <= WORKER_ADV_MAX) && keep.length >= maxWorkers())   // v2.35e 코덱스 검토 6: 레이드로 빠질 인원은 빼고 센다
+      return '작업자 ' + maxWorkers() + '개 모두 사용 중 — 한 땅을 비워 주세요';
     return '';
   }
   async function startRaid(leadId, ids, homeRed, key = RAID_KEY) {
@@ -845,7 +848,7 @@
     return Object.keys(WS().raidDeliver).find(k => k === it.origin || cfg[k]?.origin && cfg[k].origin === it.origin) || null;
   }
   function salvageValue(e) {
-    const it = e.item || {}, X = WS().salvage, t = Math.max(1, Math.min(4, it.tier | 0 || 1));
+    const it = e.item || {}, X = WS().salvage, t = Math.max(1, Math.min(X.tier.length - 1, it.tier | 0 || 1));   // v2.35e 코덱스 검토 7: 5티어 백금도 표대로(14)
     return { ash: X.tier[t] + (it.raid === 1 ? X.raid : 0) + X.perLevel * (it.lv | 0), mat: it.raid === 1 ? (WS().raidDeliver[raidKeyOf(it)] ? Object.keys(WS().raidDeliver[raidKeyOf(it)]).find(k => k !== 'ash') : 'blackIron') : null };
   }
   const needsConfirm = e => e.item?.raid === 1 || (e.item?.lv | 0) >= 5;

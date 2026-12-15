@@ -2784,7 +2784,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3959,7 +3959,8 @@ DATA.SKILL_MASTERY = (() => {
   const cache = new Map();
 
   function totalSpForLv(lv) {
-    return Math.max(0, Math.floor((Math.max(1, lv | 0) - 1) / 2));
+    // v2.35e 코덱스 검토 13: 레벨 상한 54에서 남던 2점 → 다 연마할 수 있는 만큼(6기술×4단계 = 24, Lv49)에서 멈춘다
+    return Math.min(keys.length * (maxRank - 1), Math.max(0, Math.floor((Math.max(1, lv | 0) - 1) / 2)));
   }
   function emptyRanks() {
     return { r1: 1, r2: 1, r3: 1, b1: 1, b2: 1, b3: 1 };
@@ -4178,6 +4179,47 @@ DATA.SKILL_MASTERY = (() => {
         costText: `소모 0 · 화약 빈칸 ${J.powderDrinkGap}+ 시 파랑 1병 (+${J.blueMana})`,
         shortCost: `화약충전 +${J.blueMana}`,
       };
+    } else if (cls === 'mage') {   // v2.35e 코덱스 검토 1: 소환 법사는 역류가 없다(옛 원소 법사 분기에서 NaN이 나던 것)
+      const MW = DATA.MAGE.weapons[kind] || {}, MS = DATA.MAGE.summon;
+      const rMult = +(B.damage.red * (J.damage[kind] ?? 1) * J.redHit).toFixed(4);
+      const soloCap = MS.soloCap + (MW.extraCap || 0), partyCap = MS.partyCap + (MW.extraCap || 0);
+      red = {
+        name: '백골 지휘탄',
+        desc: `마나 소모 없이 적을 맞히며 해골 분대의 표적을 정합니다. 해골이 모자라면 방패창병을 불러냅니다.${oneHand ? ` 방패 착용 시 받는 피해 −${guardPct}%.` : ''}`,
+        damageMult: rMult,
+        damagePctText: `${fmtPct(rMult)}% (해골이 주 화력)`,
+        shortDmg: `${fmtPct(rMult)}%`,
+        reach: W.reach,
+        lineWidth: B.lineWidth,
+        rangeText: `직선 ${fmtNum(W.reach)}칸`,
+        cap: W.cap,
+        finalCap: W.cap,
+        rounds: 1,
+        targetsText: `1마리 · 해골 최대 ${soloCap}기(파티 ${partyCap}기)`,
+        healBase: redHeal,
+        costText: `마나 0 · 부상 시 빨강 1병 (+${redHeal})`,
+        shortCost: '마나 0',
+      };
+      blue = {
+        name: '군단 증원',
+        desc: `마무리로 해골을 더 불러내고 분대에 돌격·일제 사격 명령을 내립니다.`,
+        damageMult: 0,
+        damagePctText: '해골 증원·명령',
+        shortDmg: '증원',
+        radius: 0,
+        radii: [0, 0, 0],
+        arc: 360,
+        rangeText: `해골 ${soloCap}기까지`,
+        shortRange: `${soloCap}기`,
+        cap: soloCap,
+        rounds: 1,
+        targetsText: `내 해골 (파티 ${partyCap}기)`,
+        manaCost: 0,
+        bottleGain: J.blueMana,
+        drinkGap: J.manaDrinkGap,
+        costText: `마나 0 (빈칸 ${J.manaDrinkGap}+ 시 파랑 1병 +${J.blueMana})`,
+        shortCost: '마나 0',
+      };
     } else {
       const rMult = +(B.damage.red * J.damage[kind] * J.redHit).toFixed(4);
       const refluxPct = Math.round(J.reflux * 100);
@@ -4307,6 +4349,30 @@ DATA.SKILL_MASTERY = (() => {
         rangeText = `주문 반경 ×${fmtNum(sk.reach)} · 시전 간격 ×${fmtNum(sk.interval)}`;
         targetsText = '지속 중 파랑 주문 마나 소모 0';
         boardLine = `무한마나(${fmtNum(dur)}초) · 범위+${fmtNum(reachPct)}% · 전체 · ${cells}칸`;
+      } else if (cls === 'mage') {   // v2.35e 코덱스 검토 1: 소환 법사 빨강 기술 설명(없어서 기술창이 터지던 것)
+        const cut = Math.round((1 - (sk.taken ?? 1)) * 100);
+        if (tier === 1) {
+          const hp = Math.round((sk.skelHeal || 0) * 100), sp = Math.round(((sk.skelSpeed || 1) - 1) * 100);
+          desc = `마나를 채우고 ${fmtNum(dur)}초 동안 받는 피해를 줄이며, 해골을 즉시 치료하고 빠르게 움직이게 합니다.`;
+          powerText = `받는 피해 −${cut}% · 해골 치료 ${hp}% · 해골 이속 +${sp}% · 회복 +${heal}`;
+          rangeText = `자신·내 해골 (${fmtNum(dur)}초 지속)`;
+          targetsText = '자신 + 내 해골 전부';
+          boardLine = `피해−${cut}%·해골치료${hp}% · 자신+해골(${fmtNum(dur)}초) · ${cells}칸`;
+        } else if (tier === 2) {
+          const pw = Math.round(((sk.skelPower || 1) - 1) * 100);
+          desc = `마나를 채우고 ${fmtNum(dur)}초 동안 받는 피해를 줄이고 맞으면 주변에 반격하며, 해골 공격력을 높입니다.`;
+          powerText = `받는 피해 −${cut}% · 반격 ${fmtPct(sk.reflect)}% · 해골 공격 +${pw}% · 회복 +${heal}`;
+          rangeText = `반격 반경 ${fmtNum(sk.r)}칸 (${fmtNum(sk.gap)}초 간격 · ${fmtNum(dur)}초)`;
+          targetsText = `반격 최대 ${cap}마리 · 내 해골 전부`;
+          boardLine = `피해−${cut}%·해골공+${pw}% · ${fmtNum(sk.r)}칸 · ${cells}칸`;
+        } else {
+          const pw = Math.round(((sk.power || 1) - 1) * 100), sp = Math.round(((sk.skelSpeed || 1) - 1) * 100);
+          desc = `주변 적을 기절시키고 ${fmtNum(dur)}초 동안 화력·사거리가 오르며, 해골이 쓰러지지 않고 빨라집니다.`;
+          powerText = `화력 ×${fmtNum(sk.power)}(+${pw}%) · 받는 피해 −${cut}% · 해골 불사·이속 +${sp}% · 회복 +${heal}`;
+          rangeText = `기절 반경 ${fmtNum(sk.r)}칸(${fmtNum(sk.stun)}초) · 사거리 ×${fmtNum(sk.reach)}`;
+          targetsText = `기절 최대 ${cap}마리 · 내 해골 불사`;
+          boardLine = `화력×${fmtNum(sk.power)}·해골불사 · ${fmtNum(sk.r)}칸 · ${cells}칸`;
+        }
       }
     } else {
       const resNote = sk.resource ? ` · 마나 +${sk.resource} 회복` : '';
@@ -4355,6 +4421,9 @@ DATA.SKILL_MASTERY = (() => {
       else if (cls === 'wizard' && tier === 1) desc = '역류 마력탄을 터뜨려 주변 적을 타격하고 마나를 되찾습니다.';
       else if (cls === 'wizard' && tier === 2) desc = '3연속 줄벼락을 꽂아 적들을 기절시키고 마나를 회복합니다.';
       else if (cls === 'wizard' && tier === 3) desc = '적들을 한곳으로 끌어모은 뒤 대폭발과 소용돌이 장판을 남깁니다.';
+      else if (cls === 'mage' && tier === 1) desc = '혼백을 터뜨려 주변 적을 치고 해골 2기를 불러 돌격시킵니다.';
+      else if (cls === 'mage' && tier === 2) desc = '앞쪽에 백골 창을 3번 솟구쳐 기절시키고 해골이 일제히 사격합니다.';
+      else if (cls === 'mage' && tier === 3) desc = '적을 끌어모아 터뜨린 뒤 해골을 가득 채우고 거신병으로 키워 광폭하게 만듭니다.';
     }
 
     return {

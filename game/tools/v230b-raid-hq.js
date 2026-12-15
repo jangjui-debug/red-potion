@@ -20,7 +20,7 @@ localStorage.setItem('rp_hq_v1',JSON.stringify({advs,board:[],fac:{ops:3},gold:1
 load('./js/guild_hq.js');
 const H=GuildHQ,R=H.raid,st=H.state(),W=H.workers(),A=id=>st.advs.find(a=>a.id===id);
 (async()=>{
-  check(R.RAIDS().join()==='waste_smelter,volcano_caldera,jungle_altar','레이드 3종 레벨 순 '+R.RAIDS());
+  check(R.RAIDS().join()==='waste_smelter,volcano_caldera,jungle_altar,four_altar','레이드 4종 레벨 순(v2.35b 필드 레이드 포함) '+R.RAIDS());
   check(R.raidFor(A('A'))==='volcano_caldera' && R.raidFor(A('D'))==='jungle_altar' && R.raidFor({sum:{lv:20,lands:['waste']}})==='waste_smelter','레벨·땅 맞춤 고르기');
   check(/야영지/.test(R.raidCheck('A',['A','B','C'],'waste_smelter')),'B는 황무지 야영지 없음');
   check(R.raidCheck('A',['A','B','C'],'volcano_caldera')==='','칼데라 10명 가능');
