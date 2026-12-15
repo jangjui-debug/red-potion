@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.31b | 12-15 | HQ gear (D5b): each adventurer has a ⚔ gear sheet to equip guild-storage gear in one tap (even while hunting, without stopping), one-tap 'stronger gear' auto-equip, guild-wide hand-out by level (replaced gear passes down), and bulk breakdown of low-tier storage gear | v2.30_변경내역.md |
 | v2.31a | 12-15 | HQ workshop (D5a): raids also pay the guild a share of ash and raid materials; the HQ turns ash and materials into potions, upgrade scrolls, tier 2–4 gear and ★ raid gear for the guild storage, and can break storage gear down into ash | v2.30_변경내역.md |
 | v2.30b | 12-15 | Two more raids (Volcano Caldera Lv30, Jungle Altar Lv38), boss mechanics for all three raids, auto-hunters now dodge boss warnings, dungeon boss warnings use the new effects, HQ raid picker and raid progress line | v2.30_변경내역.md |
 | v2.30a | 12-15 | First raid: the Iron Smelter in the wasteland (8–12 adventurers, 2 floors, ★ raid gear); HQ can call several parties into it and they return to their old jobs afterwards; charge lines and boss area warnings redrawn on the ground with a fill-up timer; fixes from Codex's review of v2.29g–h | v2.30_변경내역.md |

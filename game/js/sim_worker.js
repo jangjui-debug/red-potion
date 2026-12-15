@@ -56,7 +56,7 @@ function status(mid) {
     // v2.22i 창고 골드 = 길드 금고: 창고에 들어간 골드는 알림마다 본부 금고로 보낸다
     const deposit = Math.max(0, Math.floor(p.vault?.gold || 0)); if (deposit) p.vault.gold -= deposit;
     const stash = p.vault?.slots?.length ? p.vault.slots.splice(0) : null;   // 장비·주문서·재료도 길드 창고로
-    return { id: mid, err, halted: !timer, deposit, stash, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
+    return { id: mid, err, halted: !timer, deposit, stash, gear: p.gear || null, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
       phase: p.autoHunt?.on ? p.autoHunt.phase : 'off', region: G.S.region, kills: p.kills || 0, cave: !!G.viewerHorde()?.cave, channel: members.size,
       help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, raid: p.autoHunt?.raid ? { id: p.autoHunt.raid.id, done: p.autoHunt.raidDone || '', here: p.autoHunt.raid.here | 0, inside: !!p.caveId, lead: !p.autoHunt.raid.lead && !p.autoHunt.raid.hq, ...raidInfo(p) } : null, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
   });
@@ -186,6 +186,26 @@ self.onmessage = e => {
   } else if (m.type === 'collect') {
     const n = asMember(mid, () => { const p = G?.S?.world?.localActor; const k = p ? Math.min(Math.floor(p.gold), m.n) : 0; if (p) p.gold -= k; return k; }) || 0;
     postMessage({ type: 'collected', id: mid, n, status: status(mid) });
+  } else if (m.type === 'equip') {   // v2.31b 본부 장비 배분: 작업자 안에서 갈아입힌다(사냥·던전은 그대로). better면 지금 낀 것보다 강할 때만
+    const out = { applied: [], returned: [], skipped: [] }; let blob = null, gear = null;
+    try {
+      asMember(mid, () => {
+        const p = G.S.world.localActor, KG = self.KnightGear;
+        if (!p?.gear) return;
+        for (const op of m.ops || []) {
+          const it = op.item, slot = KG.slotOf(it.kind), cur = p.gear[slot];
+          if (m.better) {
+            const two = p.cls !== 'knight' && slot === 'weapon' && !KG.oneHand(it.kind) && p.gear.shield;
+            if (KG.score(it) <= (cur ? KG.score(cur) : 0) + (two ? KG.score(p.gear.shield) : 0)) { out.skipped.push(op.uid); continue; }
+          }
+          const r = KG.equipDirect(p, it);
+          if (r.ok) { out.applied.push(op.uid); out.returned.push(...r.returned); } else out.skipped.push(op.uid);
+        }
+        gear = JSON.parse(JSON.stringify(p.gear));
+      });
+      if (out.applied.length) blob = blobOf(mid);
+    } catch (x) { err = String(x); }
+    postMessage({ type: 'equipped', id: mid, reqId: m.reqId, ...out, uids: (m.ops || []).map(o => o.uid), blob, gear });
   } else if (m.type === 'devCrash') { if (m.hang) { for (;;) {} } G.update = () => { throw Error('시험용 멈춤'); };   // 사고 대비 시험용
   } else if (m.type === 'rack') { try { G.setRack?.(m.rack); } catch (x) { err = String(x); }
   } else if (m.type === 'party') { try { asMember(mid, () => G.setGuildParty?.(m.party)); } catch (x) { err = String(x); }

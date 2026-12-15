@@ -407,6 +407,7 @@
     if (m.mask && rec) { rec.mask = m.mask; rec.maskImg = null; }
     if (m.rack?.length) rackEvents(m.rack);
     if (m.pxp) partyXp(m.pxp);
+    if (m.type === 'equipped') equipReply(a, m);   // v2.31b
     if (m.type === 'saved' && m.blob) { a.blob = m.blob; save(); }
     if (m.type === 'collected') { st.gold += m.n; save(); toast(a.name + '에게서 회비 ' + m.n + '골드'); }
     if ((m.type === 'saved' || m.type === 'collected') && rec?.waits.length) rec.waits.shift()(m);
@@ -811,6 +812,7 @@
     vaultSync();
     const S = st.stash ||= [], i = S.findIndex(e => e.k === 'gear' && e.uid === uid);
     if (i < 0) return '창고에 없는 장비';
+    if (pendingEq.has(uid)) return '장착 중인 장비';
     const e = S[i];
     if (needsConfirm(e) && !force && salvageArm !== uid) { salvageArm = uid; return '한 번 더 누르면 분해'; }
     salvageArm = null;
@@ -849,8 +851,130 @@
       '<button type="button" data-act="wcls">' + (icon[cls] || '') + ' ' + (D().CLASSES?.[cls]?.name || cls) + '용</button></div>' +
       '<div class="hq-pick">' + WS().recipes.map(rc => { const open = recipeOpen(rc), can = open && Object.entries(rc.cost).every(([k, n]) => (r[k] | 0) >= n);
         return '<button type="button" style="flex-direction:column;gap:2px' + (rc.gear?.raid ? ';border-color:#ffd166' : '') + '" data-act="wcraft" data-k="' + rc.id + '"' + (can ? '' : ' disabled') + '>' + rc.name + '<small>' + (open ? costText(rc.cost) : '🔒 ' + lockText(rc)) + '</small></button>'; }).join('') + '</div>' +
+      '<div class="hq-pick"><button type="button" data-act="eqall" style="border-color:#9be37a">⚡ 길드 자동 배분</button><button type="button" data-act="wbulk" style="border-color:' + (bulkArm ? '#ffd166' : '#73edce') + '">🧹 분해(' + (st.bulkTier || 2) + 'T↓)' + (bulkArm ? '<small>한 번 더</small>' : '') + '</button><button type="button" data-act="wbulkt">기준 ' + (st.bulkTier || 2) + 'T↓</button></div>' +
       (gear.length ? '<p class="hq-help">길드 창고 장비 ' + gear.length + '점 · 분해하면 잿가루(★는 재료도)</p><div class="hq-pick">' + gear.slice(-12).reverse().map(e => { const v = salvageValue(e), arm = salvageArm === e.uid;
         return '<button type="button" style="flex-direction:column;gap:2px;border-color:' + (arm ? '#ffd166' : '#73edce') + '" data-act="wsalv" data-u="' + e.uid + '">' + (e.item ? window.KnightGear.name(e.item) : gearLabel(e)) + '<small>' + (arm ? '정말 분해?' : '분해 → 잿 ' + v.ash + (v.mat ? ' · ' + WS().mats[v.mat] + ' 1' : '')) + '</small></button>'; }).join('') + '</div>' : '');
+  }
+  // ---- v2.31b D5b 본부 장비 배분(안티 D5b 지시서, 주인 '추천대로' 12-15) ----
+  //   보는 모험가 = 전경에서 바로 · 쉬는 모험가 = 저장본(a.blob)을 고침 · 일하는 모험가 = 작업자에 'equip'(사냥은 그대로)
+  //   빠진 장비는 길드 창고로. 자동 장착은 점수(KnightGear.score)가 더 높을 때만, ★도 점수대로(벗은 ★는 창고에 보관)
+  const KG = () => window.KnightGear;
+  const pendingEq = new Set(), eqWaits = new Map(), gearCache = new Map();
+  let eqSeq = 0, equipPick = null, bulkArm = false;
+  function gearOf(a) {   // 지금 낀 장비(읽기만)
+    if (st.viewing === a.id) return G()?.S?.world?.localActor?.gear || null;
+    if (workers.has(a.id)) return a.sum?.gear || null;
+    if (!a.blob) return null;
+    const c = gearCache.get(a.id); if (c?.blob === a.blob) return c.gear;
+    let gear = null; try { const d = JSON.parse(a.blob); gear = Array.isArray(d.gearBag) && d.gear || null; } catch {}
+    gearCache.set(a.id, { blob: a.blob, gear }); return gear;
+  }
+  const gsc = it => it?.kind ? KG().score(it) : 0;
+  function fitsAdv(a, e) {
+    if (e.k !== 'gear' || !e.item?.kind || pendingEq.has(e.uid)) return false;
+    const p = { cls: a.cls }, k = e.item.kind;
+    return KG().kindsFor(p).includes(k) && (KG().slotOf(k) !== 'weapon' || KG().weaponKinds(p).includes(k));
+  }
+  function autoPick(a, gear, pool) {   // 부위마다 더 강한 것 하나(무기 먼저 — 방패를 버리는 양손 무기는 무기+방패보다 강할 때만)
+    gear = gear || {};
+    const cand = pool.filter(e => fitsAdv(a, e)), oneH = k => KG().oneHand(k);
+    const by = slot => cand.filter(e => KG().slotOf(e.item.kind) === slot).sort((x, y) => gsc(y.item) - gsc(x.item));
+    const ops = []; let weapon = gear.weapon;
+    const w = by('weapon').find(e => gsc(e.item) > gsc(weapon) + (a.cls !== 'knight' && !oneH(e.item.kind) && oneH(weapon?.kind) ? gsc(gear.shield) : 0));
+    if (w) { ops.push(w); weapon = w.item; }
+    for (const slot of ['shield', 'armor', 'belt']) {
+      if (slot === 'shield' && !oneH(weapon?.kind)) continue;
+      const c = by(slot)[0]; if (c && gsc(c.item) > gsc(gear[slot])) ops.push(c);
+    }
+    return ops;
+  }
+  function equipLocal(p, ops) {
+    const out = { applied: [], returned: [], skipped: [] };
+    for (const e of ops) { const r = KG().equipDirect(p, JSON.parse(JSON.stringify(e.item))); if (r.ok) { out.applied.push(e.uid); out.returned.push(...r.returned); } else out.skipped.push(r.reason); }
+    return out;
+  }
+  function settleEquip(a, applied, returned) {   // 낀 것은 창고에서 빼고 벗은 것은 창고로 — 한 번에
+    vaultSync();
+    const S = st.stash ||= [];
+    for (const u of applied) { const i = S.findIndex(e => e.k === 'gear' && e.uid === u); if (i >= 0) S.splice(i, 1); }
+    for (const it of returned) if (it?.kind) S.push({ k: 'gear', slot: KG().slotOf(it.kind), cls: a.cls, lv: it.lv | 0, item: it, uid: st.stashUid = (st.stashUid || 1) + 1 });
+    vaultSync(); save();
+  }
+  function askEquip(id, ops, better) {
+    const rec = workers.get(id); if (!rec) return Promise.resolve(null);
+    const reqId = 'eq' + (++eqSeq);
+    for (const e of ops) pendingEq.add(e.uid);
+    return new Promise(res => {
+      eqWaits.set(reqId, res);
+      rec.w.postMessage({ type: 'equip', id, reqId, better: !!better, ops: ops.map(e => ({ uid: e.uid, item: e.item })) });
+      setTimeout(() => { if (eqWaits.delete(reqId)) { for (const e of ops) pendingEq.delete(e.uid); res(null); } }, 5000);
+    });
+  }
+  function equipReply(a, m) {   // 작업자 답(늦게 와도 창고는 맞춘다)
+    for (const u of m.uids || []) pendingEq.delete(u);
+    if (m.applied?.length) settleEquip(a, m.applied, m.returned || []);
+    if (m.blob) a.blob = m.blob;
+    if (m.gear) a.sum.gear = m.gear;
+    const f = eqWaits.get(m.reqId); eqWaits.delete(m.reqId); f?.(m);
+  }
+  async function equipTo(id, ops, better = false) {
+    const a = adv(id);
+    if (!a || !ops.length) return { n: 0, text: '바꿀 장비가 없어요' };
+    if (inRaid(a)) return { n: 0, text: '🛡 레이드 중엔 장비 교체 불가 — 끝나면 갈아입힐 수 있어요' };
+    const gear = gearOf(a);
+    if (!gear) return { n: 0, text: workers.has(id) ? '장비 정보를 받는 중 — 잠시 뒤 다시' : '한 번 보내거나 본 뒤 장착할 수 있어요' };
+    const sim = equipLocal({ id, cls: a.cls, gear: JSON.parse(JSON.stringify(gear)) }, ops);
+    if (!sim.applied.length) return { n: 0, text: sim.skipped[0] || '낄 수 없는 장비' };
+    if (sim.returned.length - sim.applied.length > guild().vaultSlots - (st.stash || []).length) return { n: 0, text: '길드 창고에 빈 칸이 필요해요' };
+    let n;
+    if (st.viewing === id) {
+      const r = equipLocal(G().S.world.localActor, ops); settleEquip(a, r.applied, r.returned); syncViewed(); save(); n = r.applied.length;
+    } else if (workers.has(id)) {
+      const m = await askEquip(id, ops, better);
+      if (!m) return { n: 0, text: '작업자 응답 없음 — 잠시 뒤 다시' };
+      n = m.applied?.length || 0;
+    } else {
+      const d = JSON.parse(a.blob), p = { id, cls: d.cls || a.cls, gear: d.gear, gearBag: d.gearBag || [] };
+      const r = equipLocal(p, ops);
+      if (r.applied.length) { if (p.fieldWeapon != null) d.fieldWeapon = p.fieldWeapon; a.blob = JSON.stringify(d); settleEquip(a, r.applied, r.returned); }
+      n = r.applied.length;
+    }
+    return { n, text: n ? '⚔ ' + a.name + ' 장비 ' + n + '개 교체 · 벗은 것은 길드 창고로' : '이미 더 강한 장비를 끼고 있어요' };
+  }
+  const autoEquip = id => { const a = adv(id); return equipTo(id, autoPick(a, gearOf(a), st.stash || []), true); };
+  async function autoEquipAll() {   // 레벨 높은 순(같으면 파티장 먼저) — 벗은 장비가 아래로 물려진다
+    const list = st.advs.filter(a => !inRaid(a) && gearOf(a)).sort((x, y) => (y.sum?.lv | 0) - (x.sum?.lv | 0) || !!x.partyOf - !!y.partyOf);
+    let n = 0, who = 0;
+    for (const a of list) { const r = await equipTo(a.id, autoPick(a, gearOf(a), st.stash || []), true); if (r.n) { n += r.n; who++; } }
+    return n ? '⚡ ' + who + '명 · 장비 ' + n + '개 갈아입힘' : '더 강한 창고 장비가 없어요';
+  }
+  const bulkList = () => (st.stash || []).filter(e => e.k === 'gear' && e.item && !pendingEq.has(e.uid) && !e.item.locked && !e.item.star && (e.item.tier | 0 || 1) <= (st.bulkTier || 2) && e.item.raid !== 1 && (e.item.lv | 0) < 5);
+  function salvageBulk(force = false) {   // 저티어 일괄 분해(★·+5 이상·잠금은 늘 뺀다) — 두 번 눌러야
+    vaultSync();
+    const L = bulkList(); if (!L.length) { bulkArm = false; return '분해할 저티어 장비가 없어요'; }
+    const sum = L.reduce((n, e) => n + salvageValue(e).ash, 0);
+    if (!force && !bulkArm) { bulkArm = true; return L.length + '점 → 잿가루 +' + sum + ' · 한 번 더 누르면 분해'; }
+    bulkArm = false;
+    st.stash = st.stash.filter(e => !L.includes(e)); addRes('ash', sum);
+    vaultSync(); save();
+    return '🧹 ' + L.length + '점 일괄 분해 → 잿가루 +' + sum;
+  }
+  const upCount = a => { const g = gearOf(a); return g && !inRaid(a) ? autoPick(a, g, st.stash || []).length : 0; };
+  function renderEquip() {
+    const a = adv(equipPick), g = gearOf(a) || {}, SL = { weapon: '무기', shield: '방패', armor: '갑옷', belt: '허리띠' };
+    const lock = inRaid(a) ? '🛡 레이드 중엔 장비 교체 불가' : !gearOf(a) ? (workers.has(a.id) ? '장비 정보를 받는 중' : '한 번 보내거나 본 뒤 장착할 수 있어요') : '';
+    const where = st.viewing === a.id ? '보는 중' : workers.has(a.id) ? '사냥 중 · 그 자리에서 갈아입음' : '쉬는 중';
+    const tag = it => (it.tier > 1 ? it.tier + 'T ' : '') + (it.lv ? '+' + it.lv + ' ' : '');
+    const cand = (st.stash || []).filter(e => fitsAdv(a, e)).map(e => ({ e, d: gsc(e.item) - gsc(g[KG().slotOf(e.item.kind)]) })).sort((x, y) => y.d - x.d);
+    const ups = lock ? 0 : autoPick(a, g, st.stash || []).length;
+    return setBox('<div class="sheet rpg-sheet hq-box"><header><h2>⚔ ' + icon[a.cls] + ' ' + a.name + ' 장비</h2></header>' +
+      '<p class="hq-help">' + (D().CLASSES[a.cls]?.name || a.cls) + ' Lv' + (a.sum?.lv || 1) + ' · ' + where + '</p>' +
+      (lock ? '<p class="hq-help" style="color:#ffd166">' + lock + '</p>' : '') +
+      '<div class="hq-pick">' + ['weapon', 'shield', 'armor', 'belt'].map(s => { const it = g[s]; return '<button type="button" disabled style="flex-direction:column;gap:2px' + (it?.raid === 1 ? ';border-color:#ffd166' : '') + '">' + SL[s] + '<small>' + (it?.kind ? KG().name(it) + ' ' + tag(it) + '· ' + gsc(it) + '점' : '없음') + '</small></button>'; }).join('') + '</div>' +
+      '<div class="hq-act"><button type="button" data-act="eqauto"' + (ups ? ' style="border-color:#9be37a"' : ' disabled') + '>⚡ 더 강한 것 자동 장착' + (ups ? ' (' + ups + '부위 ↑)' : '') + '</button></div>' +
+      '<h3>길드 창고 — 이 모험가가 낄 수 있는 장비 <small>' + cand.length + '점 · 누르면 바로 장착</small></h3>' +
+      '<div class="hq-pick">' + cand.slice(0, 24).map(({ e, d }) => '<button type="button" data-act="eqone" data-u="' + e.uid + '"' + (lock ? ' disabled' : '') + ' style="flex-direction:column;gap:2px;border-color:' + (e.item.raid === 1 ? '#ffd166' : d > 0 ? '#9be37a' : '#5c6670') + '">' + KG().name(e.item) + ' ' + tag(e.item) + '<small style="color:' + (d > 0 ? '#9be37a' : '#9aa4b2') + '">' + (d > 0 ? '+' + d + '점 ⬆' : d + '점') + '</small></button>').join('') + '</div>' +
+      '<div class="hq-act"><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
   }
   function applyPolicy(k) {
     const P = POLICY[k]; if (!P) return;
@@ -942,7 +1066,7 @@
   function render() {
     if (!st || box.classList.contains('hidden')) return;
     // 1초마다 다시 그려도 내려 둔 자리를 지킨다(전에는 매번 맨 위로 튀었다)
-    const view = sending ? 'send' : partyPick ? 'party' : 'main', keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
+    const view = sending ? 'send' : partyPick ? 'party' : equipPick ? 'equip' : 'main', keep = view === lastView ? box.querySelector('.hq-box')?.scrollTop || 0 : 0;
     lastView = view;
     renderView(); drawMaps();
     const sh = box.querySelector('.hq-box'); if (sh && keep) sh.scrollTop = keep;
@@ -953,6 +1077,7 @@
     const clsName = c => D().CLASSES[c]?.name || c;
     if (sending) return renderSend();
     if (partyPick) return renderParty();
+    if (equipPick) return renderEquip();
     if (setBox('<div class="sheet rpg-sheet hq-box"><header><h2>🏰 길드 본부</h2><span class="hq-gold">금고 ' + st.gold + '골드</span>' +
       '<button type="button" class="ghost" data-act="strip" title="화면 아래 작은 줄로 파티 모험만 보기">▁ 작은 줄</button>' +
       (st.viewing ? '<button type="button" class="ghost" data-act="close">닫기</button>' : '') + '</header>' +
@@ -961,7 +1086,7 @@
       '<div class="hq-list">' + ordered().map(a => '<div class="hq-card' + (st.viewing === a.id ? ' viewing' : '') + (a.partyOf ? ' hq-member' : membersOf(a.id).length ? ' hq-lead' : '') + '"><div class="hq-who"><b>' + icon[a.cls] + ' ' + a.name + '</b><span>' + clsName(a.cls) + ' · Lv' + (a.sum?.lv || 1) + (a.sum?.gold != null ? ' · ' + a.sum.gold + '골드' : '') + '</span><small>' + statusLine(a) + '</small>' + (a.log?.min ? '<small class="hq-log">' + logLine(a.log) + '</small>' : '') + '</div>' + (a.partyOf ? '' : '<div class="hq-live" data-live="' + a.id + '"></div>') +
         (membersOf(a.id).length ? '<small class="hq-party">🤝 파티원: ' + membersOf(a.id).map(m => icon[m.cls] + m.name).join(' · ') + '</small>' : '') +
         '<div class="hq-btns">' + (a.partyOf ? '' : '<button type="button" data-act="view" data-id="' + a.id + '">👁 보기</button><button type="button" data-act="send" data-id="' + a.id + '">보내기</button>') +
-        (a.task && !a.partyOf ? '<button type="button" data-act="rest" data-id="' + a.id + '">쉬기</button>' : '') + '<button type="button" data-act="party" data-id="' + a.id + '">🤝 파티</button>' + (a.partyOf ? '' : '<button type="button" data-act="collect" data-id="' + a.id + '">회비</button>') + '</div></div>').join('') + '</div>' +
+        (a.task && !a.partyOf ? '<button type="button" data-act="rest" data-id="' + a.id + '">쉬기</button>' : '') + '<button type="button" data-act="party" data-id="' + a.id + '">🤝 파티</button>' + (n => '<button type="button" data-act="equip" data-id="' + a.id + '"' + (n ? ' style="border-color:#9be37a"' : '') + '>⚔ 장비' + (n ? ' ↑' + n : '') + '</button>')(upCount(a)) + (a.partyOf ? '' : '<button type="button" data-act="collect" data-id="' + a.id + '">회비</button>') + '</div></div>').join('') + '</div>' +
       renderBoard() +
       '<h3>마을 시설 <small>모든 모험가에게</small></h3><div class="hq-fac">' + Object.entries(FAC).map(([k, F]) => { const lv = guild()[k], c = F.cost[lv - F.from];
         return '<button type="button" data-act="fac" data-k="' + k + '"' + (c == null ? ' disabled' : '') + '><b>' + F.icon + ' ' + F.name + ' ' + (lv - F.from) + '/' + F.cost.length + '</b><small>' + (typeof F.desc === 'function' ? F.desc(Math.max(1, lv)) : F.desc) + '</small><small>' + (c == null ? '최고 단계' : c + '골드') + '</small></button>'; }).join('') + '</div>' +
@@ -1047,6 +1172,13 @@
       if (b.dataset.act === 'back') { partyPick = null; return render(); }
       return;
     }
+    if (equipPick) {   // v2.31b 장비 시트
+      const id = equipPick;
+      if (b.dataset.act === 'back') { equipPick = null; return render(); }
+      if (b.dataset.act === 'eqauto') { autoEquip(id).then(r => { render(); toast(r.text); }); return; }
+      if (b.dataset.act === 'eqone') { const e = (st.stash || []).find(x => x.k === 'gear' && x.uid === +b.dataset.u); if (e) equipTo(id, [e]).then(r => { render(); toast(r.text); }); return; }
+      return;
+    }
     if (sending) {
       if (b.dataset.aim) { sending.aim = b.dataset.aim; return render(); }
       if (b.dataset.raid) { sending.raidKey = b.dataset.raid; return render(); }   // v2.30b
@@ -1081,6 +1213,10 @@
     if (act === 'party') { partyPick = id; return render(); }
     if (act === 'wcraft') { const t = craft(b.dataset.k, st.workCat || 'weapon'); render(); toast(t); return; }   // v2.31a 공방
     if (act === 'wsalv') { const t = salvage(+b.dataset.u); render(); toast(t); return; }
+    if (act === 'equip') { equipPick = id; return render(); }   // v2.31b
+    if (act === 'eqall') { autoEquipAll().then(t => { render(); toast(t); }); return; }
+    if (act === 'wbulk') { const t = salvageBulk(); render(); toast(t); return; }
+    if (act === 'wbulkt') { st.bulkTier = (st.bulkTier || 2) % 3 + 1; bulkArm = false; save(); return render(); }
     if (act === 'wcollect') { const t = collectRes(); render(); toast(t); return; }
     if (act === 'wcat') { st.workCat = b.dataset.k; save(); return render(); }
     if (act === 'wcls') { const L = ['knight', 'archer', 'crossbow', 'wizard'].filter(c => D().CLASSES?.[c]); st.workCls = L[(L.indexOf(workCls()) + 1) % L.length]; save(); return render(); }
@@ -1126,7 +1262,7 @@
   function openStrip() { deskSize('small'); document.body.classList.add('strip-on'); box.classList.add('hidden'); strip.classList.remove('hidden'); renderStrip(); }
   strip.addEventListener('click', open);   // 옆으로 미는 건 click이 안 생겨서 그냥 누르면 본부로
   setInterval(() => { if (!strip.classList.contains('hidden')) renderStrip(); }, 1000);
-  function close() { if (!st.viewing) return; box.classList.add('hidden'); sending = null; }
+  function close() { if (!st.viewing) return; box.classList.add('hidden'); sending = null; equipPick = null; }
   btn.addEventListener('click', open);
   // 작은 실시간 화면(js/hq_live.js)에 넘길 모험가 상태
   function liveInfo(id) {
@@ -1170,5 +1306,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid }, equip: { equipTo, autoEquip, autoEquipAll, autoPick, salvageBulk, gearOf, upCount, open: id => { equipPick = id; render(); } },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();

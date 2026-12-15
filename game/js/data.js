@@ -3220,6 +3220,20 @@ window.KnightGear=(()=>{
     }
     sync(p);
   }
+  // v2.31b D5b 본부 장비 배분: 가방을 거치지 않고 바로 낀다(빠진 장비는 returned로 — 본부가 길드 창고에 넣는다). equip()과 같은 직업·방패 규칙
+  function equipDirect(p,it) {
+    if(!supported(p) || !p.gear || !it?.kind) return {ok:false,reason:'낄 수 없는 장비'};
+    const slot=slotOf(it.kind);
+    if(!kindsFor(p).includes(it.kind)) return {ok:false,reason:'직업에 안 맞는 장비'};
+    if(slot==='weapon' && !weaponKinds(p).includes(it.kind)) return {ok:false,reason:'직업 전용 무기'};
+    if(slot==='shield' && !oneHand(p.gear.weapon?.kind)) return {ok:false,reason:p.cls==='wizard'?'마법봉 전용':p.cls==='crossbow'?'손석궁 전용':'한손검 전용'};
+    const returned=[];
+    if(p.cls!=='knight' && slot==='weapon' && !oneHand(it.kind) && p.gear.shield){returned.push(p.gear.shield);p.gear.shield=null;}
+    if(p.gear[slot]) returned.push(p.gear[slot]);
+    p.gear[slot]=it;
+    if(slot==='weapon' || slot==='shield') sync(p);
+    return {ok:true,slot,returned};
+  }
   function raiseShield(p) {
     if(!oneHand(p.gear.weapon?.kind)) return;
     const best=representative(p,'shield');
@@ -3448,7 +3462,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {equipDirect,seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.
