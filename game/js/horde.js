@@ -103,11 +103,13 @@ window.HordeTrial = (() => {
   }
   function buff(p,w){
     const s=p.twoFight;
-    return s?.buffUntil>w.t && twoSkill(p,'red',s.buffLevel) || {};
+    const base=s?.buffUntil>w.t && twoSkill(p,'red',s.buffLevel) || {};
+    const east=w.horde?.cave?.altar && FieldRaid.bonus(p,w,'east');
+    return east?{...base,move:(base.move||1)*(1+east.moveMul),aspdMul:east.aspdMul}:base;
   }
   function twoMove(p,w){
     const gale=p?.galeBoostUntil>w.t?(p.galeBoostMove||1):1;
-    if(!twoActive(p,w)) return gale;
+    if(!twoActive(p,w))return gale*(1+(window.FieldRaid?.bonus(p,w,'east')?.moveMul||0));
     const s=p.twoFight;
     return gale*(buff(p,w).move||1)*(s?.redRapid>w.t?1+((T.jobs[p.cls].rapidMove||T.rapidMove)-1)*twoWalkBonus(p):1);
   }
@@ -139,9 +141,11 @@ window.HordeTrial = (() => {
     return tail.length===pattern.length && tail.map(e=>e.key).join('')===pattern &&
       tail.at(-1).at-tail[0].at<=window+1e-8 && (!manual || tail.at(-1).manual);
   }
+  const potScale=(p,w)=>1+(window.FieldRaid?.bonus(p,w,'south')?.potMul||0);
+  const rangeScale=(p,w)=>1+(window.FieldRaid?.bonus(p,w,'north')?.rangeMul||0);
   function twoRedHeal(p,w){
     if(w.fieldHorde && !w.horde && window.GAME?.potHeal) return window.GAME.potHeal('red',p);
-    return T.jobs[p.cls].redHeal+(window.GAME?.vitPotBonus?.('red',p)||0);
+    return (T.jobs[p.cls].redHeal+(window.GAME?.vitPotBonus?.('red',p)||0))*potScale(p,w);
   }
   function twoTap(p,w,color,manual,api){
     const s=twoState(p,w),job=T.jobs[p.cls],h=w.horde||w.fieldHorde;
@@ -152,7 +156,7 @@ window.HordeTrial = (() => {
     const wet=s.combo || free || p.inv[color]>0 || !red && (bow?s.powder>pMax-job.powderDrinkGap:p.mp>=cost);
     const interval=red && p.cls==='knight'?1/(activeBuff.speed||1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
     const fastBolt=red && (bow || job.wheelJob) && activeBuff.speed && s.buffUntil-w.t>(activeBuff.duration??T.duration[s.buffLevel-1])-activeBuff.speedTime;
-    s.next=w.t+T.gap*interval/(fastBolt?activeBuff.speed:1)/(s.fever>w.t?T.feverSpeed:1);
+    s.next=w.t+T.gap*interval/(1+(activeBuff.aspdMul||0))/(fastBolt?activeBuff.speed:1)/(s.fever>w.t?T.feverSpeed:1);
     if(!manual) p.twoCount=(p.twoCount||0)+1;
     if(s.combo){
       if(!red){
@@ -247,7 +251,7 @@ window.HordeTrial = (() => {
     const sinewB=kind==='vortexBook'?power(p,w,'sinewBook'):0;
     const galeTier=gale===K.recipes.galeScatter[4][1]?1:0;
     const boneExpand=!red && mage && boneS?1+boneS:1;
-    const scale=twoArea(s,w)*(boost.reach||1)*(!red && s.blueRapid>w.t?T.rapidArea:1);
+    const scale=rangeScale(p,w)*twoArea(s,w)*(boost.reach||1)*(!red && s.blueRapid>w.t?T.rapidArea:1);
     const radius=(red?(knight && lv===3?cfg.finisherReach:weapon.reach):
       knight?Math.max(weapon.radius||0,cfg.knightRadius[i])+(weapon.extra||0):mage?cfg.wizardRadius[i]*boneExpand:weapon.radius)*scale;
     const cap=step && longbow?weapon.cap:red?(mage?lv:(lv===3?(weapon.finalCap||Math.min(3,weapon.cap+1)):weapon.cap)+stake):cfg.blueCap;
@@ -816,7 +820,7 @@ window.HordeTrial = (() => {
     if(k.slow)for(const m of targets(h,p,k.r,T.cap))spellSlow(m,w,T.gap,k.slow);
     if(p.hp<=p.maxhp*T.orangeHealth && p.inv.orange>0 && !(s.orangeAt>w.t)){
       const orangeBonus=window.GAME?.vitPotBonus?window.GAME.vitPotBonus('orange',p):0;
-      p.inv.orange--;p.potsUsed++;p.hp=Math.min(p.maxhp,p.hp+T.orangeHeal+orangeBonus);s.orangeAt=w.t+T.orangeReady;
+      p.inv.orange--;p.potsUsed++;p.hp=Math.min(p.maxhp,p.hp+(T.orangeHeal+orangeBonus)*potScale(p,w));s.orangeAt=w.t+T.orangeReady;
     }
     // 콤보는 손을 떼도 잠깐(keep초) 남고, 그 뒤 decay초에 하나씩 준다.
     if(s.combo && s.comboN>0 && w.t>=(s.comboAt||0)+CB.keep){s.comboN--;s.comboAt=w.t-CB.keep+CB.decay;}
@@ -839,7 +843,7 @@ window.HordeTrial = (() => {
     const route=w.horde?'destination':'moveTo';
     if(p.cls==='knight' && p.hp<=p.maxhp*T.standHealth && s.autoStep && p[route]===s.autoStep)p[route]=null;
     const job=T.jobs[p.cls],wizard=spellActor(p);
-    const range=p.cls==='archer'?T.basic.weapons.longbow.reach:bowActor(p) || boneActor(p) && T.basic.weapons[p.gear?.weapon?.kind]?T.basic.weapons[p.gear.weapon.kind].reach:basicRange(p,w,api),foes=targets(h,p,range,Infinity,p.cls==='archer'||bowActor(p)||wizard||boneActor(p));
+    const range=p.cls==='archer'?T.basic.weapons.longbow.reach*rangeScale(p,w):bowActor(p) || boneActor(p) && T.basic.weapons[p.gear?.weapon?.kind]?T.basic.weapons[p.gear.weapon.kind].reach*rangeScale(p,w):basicRange(p,w,api),foes=targets(h,p,range,Infinity,p.cls==='archer'||bowActor(p)||wizard||boneActor(p));
     const close=targets(h,p,job.crowdRange||range,T.autoClose).length;
     const blueSkill=twoSkill(p,'blue',1);
     const blueCount=targets(h,p,blueSkill.r*twoArea(s,w),Infinity,true).filter(m=>!blueSkill.arc || !foes[0] ||
@@ -847,7 +851,7 @@ window.HordeTrial = (() => {
     const canSpend=color=>s[color]===per(s,color) && !s[color+'Locked'] && !(s.longAt>w.t) &&
       (bowActor(p)?targets(h,p,T.bowAuto[color],T.bowAuto.count,true).length>=T.bowAuto.count:color==='red'?p.hp<=p.maxhp*T.autoHealth || close>=T.autoClose:blueCount>=T.autoTargets);
     if(s.combo && p.hp<=p.maxhp*CB.autoPotion)twoPotion(p,w,s);
-    function spend(color){twoLong(p,w,color,api,false);p.twoCount=(p.twoCount||0)+1;s.next=s.autoAt=w.t+T.gap;}
+    function spend(color){twoLong(p,w,color,api,false);p.twoCount=(p.twoCount||0)+1;s.next=s.autoAt=w.t+T.gap/(1+(k.aspdMul||0));}
     if(canSpend('red')){spend('red');return;}
     if(canSpend('blue')){spend('blue');return;}
     const device=h.cave?.plan && CaveRooms.nearDevice(w,p);
@@ -902,7 +906,7 @@ window.HordeTrial = (() => {
     const urgent=close>=T.crowd || p.hp<=p.maxhp*T.fastHealth;
     const interval=wizard && color==='blue'?(p.mp<=p.maxmp*job.autoMana?job.lowGap:job.autoGap):
       urgent?T.gap:T.normalGap;
-    s.autoAt=w.t+interval;
+    s.autoAt=w.t+interval/(1+(k.aspdMul||0));
   }
   // ── v2.35b 소환 법사 해골 군단(안티 설계 §1·§3) ─────────────────────────────
   // 해골은 h.bones에 산다(동료 파티와 같은 ally 꼴 — 몹이 노리고, 때리면 주인 몫). 피해는 주인 공격력 × 병종 배율.
@@ -1135,6 +1139,7 @@ window.HordeTrial = (() => {
   }
   const open=(x,y)=>terrain(x,y)==='grass';
   function move(m,dx,dy,passable=m.hordeOpen || open) {
+    if(m.immobile)return;
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/.18);
     for(let i=0;i<n;i++) {
       const x=m.x+dx/n,y=m.y+dy/n;
@@ -1171,7 +1176,7 @@ window.HordeTrial = (() => {
     return found;
   }
   function nearest(h,p,r) {
-    return nearby(h,p.x,p.y,r).sort((a,b)=>distance(a,p)-distance(b,p)||a.serial-b.serial);
+    return nearby(h,p.x,p.y,r).sort((a,b)=>Number(!!b.remnant)-Number(!!a.remnant) || distance(a,p)-distance(b,p)||a.serial-b.serial);
   }
   function emit(h,event,priority=false) {
     if(priority && h.events.length>=C.eventCap)h.events.shift();
@@ -1179,7 +1184,7 @@ window.HordeTrial = (() => {
   }
   const biteDamage=heal=>heal*C.attackEvery/(C.biteFront*C.bottleSeconds);
   // v2.19 바깥 땅 몹(갈라지는 정예의 새끼)도 부를 수 있게 모든 몹 표에서 찾는다.
-  const monsterDef=k=>DATA.MONSTERS[k] || DATA.STEPPE_MONSTERS?.[k] || DATA.ASH_MONSTERS?.[k] || DATA.SWAMP_MONSTERS?.[k] || DATA.TAIGA_MONSTERS?.[k] || DATA.WASTE_MONSTERS?.[k];
+  const monsterDef=k=>DATA.MONSTERS[k] || DATA.MONSTERS[DATA.FIELD_RAID?.looks?.[k]] || DATA.STEPPE_MONSTERS?.[k] || DATA.ASH_MONSTERS?.[k] || DATA.SWAMP_MONSTERS?.[k] || DATA.TAIGA_MONSTERS?.[k] || DATA.WASTE_MONSTERS?.[k];
   function grade(base,level,elite,slot) {
     const knight=DATA.CLASSES.knight,atk=knight.base.atk+(level-1)*knight.grow.atk;
     return {...base,tier:elite?'elite':'minion',hp:Math.round(atk*(elite?C.eliteHp:C.hp[slot%2])*(base.hordeHp||1)),
@@ -1446,9 +1451,9 @@ window.HordeTrial = (() => {
       const hold=h.holds.get(h.groups[m.packId]?.holdId);
       if(hold && hold.state!=='cooldown' && w.players.includes(owner)) hold.contributors.add(owner.id);
     }
-    if(m.boss && h.cave?.fight?.action?.type==='shield' && h.cave.bossId===m.id) amount=BOSS_PARTS.shieldHit(h.cave.fight,amount);   // v2.30b 레이드 보스 방패: 반감, 맞을수록 깨짐
-    else if(m.bossFight?.action?.type==='shield') amount=BOSS_PARTS.shieldHit(m.bossFight,amount);   // v2.35b 필드 레이드 수호자 방패
-    if(m.ward) amount*=m.ward;   // v2.35b 사방 결속(살아 있는 다른 수호자 하나당 -10%)
+    if(m.boss && h.cave?.fight?.action?.type==='shield' && h.cave.bossId===m.id) amount=BOSS_PARTS.shieldHit(h.cave.fight,amount,window.FieldRaid?.bonus(owner,w,'west')?.shieldExtraHit);   // v2.30b 레이드 보스 방패: 반감, 맞을수록 깨짐
+    else if(m.bossFight?.action?.type==='shield') amount=BOSS_PARTS.shieldHit(m.bossFight,amount,FieldRaid.bonus(owner,w,'west')?.shieldExtraHit);   // v2.35b 필드 레이드 수호자 방패
+    if(m.ward) amount*=m.ward;   // v2.35b 사방 결속·강철 외피
     m.hp-=amount;m.hitT=.12;
     if(!skill && m.elite && m.hp>0 && m.breakUntil<=w.t) api.poise(m,finish?12:6);
     if(!skill) emit(h,{type:'number',x:m.x,y:m.y,value:amount,lethal:m.hp<=0,crit:isCrit});
@@ -1459,6 +1464,10 @@ window.HordeTrial = (() => {
       monsterDeath(w,h,m,owner,source?.selfBlast);
       if(!m.selfBlast && !m.alarm && !m.revived && !m.endlessSpawn){h.totals.kills++;h.kills.push(w.t);}
       if(!p?.ally && m.packId==null && !m.selfBlast && !m.alarm && !m.revived && !m.endlessSpawn) KnightGear.healKill(p,w.t,twoActive(p,w) && h.cave?.dungeon==='cave'?T.cave.killHeal:Infinity);
+      if(h.cave?.altar && !m.guardian && !m.boss && !m.remnant && !m.selfBlast && owner.hp>0){
+        const heal=FieldRaid.bonus(owner,w,'south')?.killHealAdd;
+        if(heal)owner.hp=Math.min(owner.maxhp,owner.hp+heal);
+      }
       h.onKill?.(owner,h.totals.kills,m);
       const length=m.elite?0:C.flight[m.serial%2];
       m.flightX=dx*length/C.flightTime;m.flightY=dy*length/C.flightTime;
@@ -1568,7 +1577,7 @@ window.HordeTrial = (() => {
     if(total)emit(h,{type:'number',x:p.x,y:p.y,value:Math.round(total),crit});
     twoFx(w,h,p,'hit_spark',p.twoFight.buffLevel,T.visual.tap);
   }
-  function hurt(p,w,m,value) {
+  function hurt(p,w,m,value,cap) {
     if(p && !p.ally && p.escortRed==null) p.lastCombatAt=w.t;
     twoCombat(p,w);
     if(m.packId!=null || m.siege?.invasion) {m.attackAt=w.t;w.fieldHorde.hurt(p,w,m,value);return;}
@@ -1591,9 +1600,13 @@ window.HordeTrial = (() => {
         const it=p.gear?.[slot];
         if(it?.grade && (slot!=='shield' || KnightGear.oneHand(p.gear.weapon?.kind))) defense+=KnightGear.stat(it);
       }
-      if(defense) value=Math.max(1,value-defense);
+      const steel=window.FieldRaid?.bonus(p,w,'west');
+      if(steel)defense+=steel.defAdd;
+      if(defense)value=Math.max(1,value-defense);
+      if(steel)value*=1-steel.cutPct/100;
     }
     value=GAME.brewIncoming(p,w,value,balanced);
+    if(cap!=null)value=Math.min(value,p.maxhp*cap);
     const reflected=KnightGear.bonus(p,'reflect');
     if(reflected && m.d && !m.dead) hit(p,w,m,reflected,false,{},{reflect:true,noCrit:true},true);
     const h=w.horde || w.fieldHorde,loss=Math.min(Math.max(0,p.hp-(m.nonlethal?1:h.escape || h.cave?0:1)),value);
@@ -2182,6 +2195,7 @@ window.HordeTrial = (() => {
         continue;
       }
       m.hitT=Math.max(0,m.hitT-dt);
+      if(m.immobile)continue;
       if(h.cave && (m.boss || m.guardian)) continue;   // v2.35e 코덱스 검토 5: 필드 레이드 수호자는 보스 부품만 움직인다(정예 공격과 겹치던 것)
       if(h.groups && !fieldPursuit(h,m,w,dt)) continue;
       if(!players.length) continue;
@@ -2207,7 +2221,7 @@ window.HordeTrial = (() => {
   }
   function bowTargets(h,p,r){
     return nearby(h,p.x,p.y,r).filter(m=>!m.dead && visible(h,p,m))
-      .sort((a,b)=>distance(p,a)-distance(p,b) || Number(!!(b.elite||b.boss))-Number(!!(a.elite||a.boss)) || a.hp-b.hp || a.serial-b.serial);
+      .sort((a,b)=>Number(!!b.remnant)-Number(!!a.remnant) || distance(p,a)-distance(p,b) || Number(!!(b.elite||b.boss))-Number(!!(a.elite||a.boss)) || a.hp-b.hp || a.serial-b.serial);
   }
   function blast(p,w,h,center,r,damage,api){
     for(const m of bowTargets(h,center,r)) hit(p,w,m,api.damage(p,m,damage),false,api,null,true);
@@ -2261,7 +2275,7 @@ window.HordeTrial = (() => {
     if(w.horde && !h.cave && !h.escape && !p.autoSwing && !p.manual) return;
     const manual=shot || p.manual;
     p.manual=false;
-    const job=T.jobs.crossbow,s=shot?.state,reach=shot?twoArea(s,w):1;
+    const job=T.jobs.crossbow,s=shot?.state,reach=rangeScale(p,w)*(shot?twoArea(s,w):1);
     const foes=bowTargets(h,p,weapon.range*reach),target=foes[0];
     if(!target && !shot){
       if(manual && h.cave){HordeCave.ignite(w,p);p.atkCd=weapon.gap;}
@@ -2381,7 +2395,7 @@ window.HordeTrial = (() => {
       }
     }
     for(const m of h.invasionTargets?.() || [])if(sq(at,m)<=r*r && !exclude?.includes(m) && (!sight || visible(h,at,m)))found.push(m);
-    return found.sort((a,b)=>sq(a,at)-sq(b,at) || Number(!!(b.boss||b.elite))-Number(!!(a.boss||a.elite)) || a.hp-b.hp || a.serial-b.serial).slice(0,cap);
+    return found.sort((a,b)=>Number(!!b.remnant)-Number(!!a.remnant) || sq(a,at)-sq(b,at) || Number(!!(b.boss||b.elite))-Number(!!(a.boss||a.elite)) || a.hp-b.hp || a.serial-b.serial).slice(0,cap);
   }
   function cluster(h,p,r){
     if(targets(h,p,W.close,W.crowd).length===W.crowd) return p;
@@ -2501,7 +2515,7 @@ window.HordeTrial = (() => {
     const featherW=kind==='stormWand'?power(p,w,'featherWand'):0;
     const sinewB=kind==='vortexBook'?power(p,w,'sinewBook'):0;
     const cost=s?(buff(p,w).full?0:job.mana[kind]):weapon.mp;
-    const scale=spellScale(p)*(s?twoArea(s,w)*(buff(p,w).reach||1)*(s.blueRapid>w.t?T.rapidArea:1):1),r=(spellRange(p)*scale/spellScale(p))*(boneS?1+boneS:1),bare=p.mp<cost;
+    const scale=rangeScale(p,w)*spellScale(p)*(s?twoArea(s,w)*(buff(p,w).reach||1)*(s.blueRapid>w.t?T.rapidArea:1):1),r=(spellRange(p)*scale/spellScale(p))*(boneS?1+boneS:1),bare=p.mp<cost;
     const base=s?job.damage[kind]*(s.reflux?1+job.reflux:1)*(s.blueRapid>w.t?1+job.rapidPower:1):weapon.damage;
     const cap=(bare?Math.ceil(weapon.cap/2):weapon.cap)+featherW,mult=base*(bare?W.mana.bareDamage:1)*(1+W.multiPower*(KnightGear.bonus(p,'multi')+Number(p.boilUntil>w.t)));
     const at=kind==='vortexBook'?(cluster(h,p,r)||(s?p:null)):p;
@@ -2583,7 +2597,7 @@ window.HordeTrial = (() => {
     return C.classes[p.cls];
   }
   function basicRange(p,w,api) {
-    if(weaponOf(p,w)===1) return DATA.CLASSES.lancer.range*(1+KnightGear.bonus(p,'range')/100);
+    if(weaponOf(p,w)===1) return DATA.CLASSES.lancer.range*rangeScale(p,w)*(1+KnightGear.bonus(p,'range')/100);
     return api.range(p)*(w.horde && p.rageUntil>w.t?C.sword.rageRange:1);
   }
   function stun(m,w,duration,api) {

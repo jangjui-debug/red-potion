@@ -610,6 +610,16 @@
     }
     return false;
   }
+  // 핵 담당 파티는 주변 전투보다 성소 이동이 먼저다. 대원도 같은 길찾기 표를 쓴다.
+  function seekCore(p,w,c){
+    if(!c?.altar?.deadline)return false;
+    const core=FieldRaid.coreFor(c,p,w.horde);
+    if(!core)return false;
+    p.autoHunt.path=null;
+    p.destination=dist(p,core)<=DATA.FIELD_RAID.remnant.stopRange?null:
+      HordeTrial.visible(w.horde,p,core)?{x:core.x,y:core.y}:CaveGround.nextStep(c,p,core);
+    return true;
+  }
   function caveFollowerTick(p, leader, w, c) {
     const s = p.autoHunt;
     if (!s?.on || w.t < s.next) return;
@@ -617,6 +627,7 @@
     combat(p, true);
     if (unwall(p, w.horde?.open)) return;   // v2.26h 안티 검토 11: 대원도 문간 벽 끼임에서 빠져나온다
     if (dodge(p, w, w.horde?.open)) return;   // v2.30b
+    if (seekCore(p,w,c))return;
     if (dist(p, leader) <= 1) return;
     if (CaveGround.isWide?.(c.map.shape)) combat(p, dist(p, leader) <= 9);   // v2.27c 넓은 맵: 9칸 넘게 처지면 싸움 멈추고 리더에게 붙는다
     // 미로와 둥지에서는 몹도 쓰는 리더 쪽 길을 세 대원이 같이 본다.
@@ -645,6 +656,7 @@
     combat(p, true);
     if (unwall(p, cv.open)) { s.path = null; return; }
     if (dodge(p, w, cv.open)) { s.path = null; return; }   // v2.30b 보스 예고 피하기
+    if (cv.altar && seekCore(p,w,w.horde.cave))return;
     const foes = api.caveFoes(p), near = foes.some(m => dist(m, p) <= A.engage), kills = p.kills || 0;
     // 진전 = 처치가 늘거나 가까운 몹 피가 줄었을 때(굴은 둥지에서 계속 나와 몹 수로는 못 잰다)
     const nearHp = foes.reduce((n, m) => n + (dist(m, p) <= A.engage ? m.hp : 0), 0);

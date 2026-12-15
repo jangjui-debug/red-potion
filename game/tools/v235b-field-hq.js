@@ -12,7 +12,7 @@ class FakeWorker{messages=[];postMessage(m){this.messages.push(m);if(m.type==='s
 globalThis.Worker=FakeWorker;globalThis.requestAnimationFrame=()=>0;
 const advs=[];
 const add=(id,lv,lands,leader)=>advs.push({id,name:id,cls:'knight',gender:'male',sum:{lv,lands},partyOf:leader,task:leader?null:{land:'jungle',aim:'xp',route:'sweep',homeRed:5}});
-for(const L of ['A','B','C','D','E']){add(L,44,['jungle'],null);for(const i of [1,2,3])add(L+i,42,[],L);}
+for(const L of ['A','B','C','D','E']){add(L,48,['jungle'],null);for(const i of [1,2,3])add(L+i,42,[],L);}
 localStorage.setItem('rp_hq_v1',JSON.stringify({advs,board:[],fac:{ops:3},gold:100,nextId:60,lastSeen:Date.now()}));
 load('./js/horde_cave.js');
 load('./js/guild_hq.js');
@@ -32,8 +32,9 @@ const H=GuildHQ,R=H.raid,st=H.state(),W=H.workers(),A=id=>st.advs.find(a=>a.id==
   const rec=W.get('A');print([...W.entries()].map(([k,r])=>k+':'+[...r.members].join('/')).join(' '));ok(rec.land==='jungle' && W.get('D3')===rec,'밀림 작업자 하나 16명');
   rec.w.onmessage({data:{id:'A',type:'status',status:{raid:{id:st.raid.id,inside:true,lead:true,floor:1,boss:null,alive:15,members:16,field:{sides:{east:'✔',west:62,north:41,south:'✔'},revive:135,opened:false}}}}});
   ok(/동✔ 서62% 북41% 남✔ · 부활 2:15 · 생존 15\/16/.test(R.raidLine(A('A'))),'방위 현황 '+R.raidLine(A('A')));
-  rec.w.onmessage({data:{id:'A',type:'status',status:{raid:{id:st.raid.id,inside:true,lead:true,floor:1,boss:47,alive:16,members:16,field:{sides:{east:'✔',west:'✔',north:'✔',south:'✔'},revive:null,opened:true}}}}});
+  rec.w.onmessage({data:{id:'A',type:'status',status:{raid:{id:st.raid.id,inside:true,lead:true,floor:1,boss:47,alive:16,members:16,field:{sides:{east:'✔',west:'✔',north:'✔',south:'✔'},revive:null,opened:true,blessings:['east','west','north','south'],cores:['north','south'],left:23}}}}});
   ok(/태초왕 47%/.test(R.raidLine(A('A'))),'태초왕 현황 '+R.raidLine(A('A')));
+  ok(/축복4 · 핵 북남 23초/.test(R.raidLine(A('A'))),'축복과 핵 시계');
   rec.w.onmessage({data:{id:'A',type:'status',status:{raid:{id:st.raid.id,done:'clear'}}}});
   for(let i=0;i<300;i++)await 0;
   ok(!st.raid && st.raidCd.four_altar>Date.now()+890e3 && st.raidClears.four_altar===1,'성공 15분 쉼·전적');

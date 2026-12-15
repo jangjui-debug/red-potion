@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-15, at **v2.35g**.
+Last updated: 2026-12-16, at **v2.35h**.
 
 ## What the game is
 

@@ -3,7 +3,8 @@ window.BOSS_PARTS = (() => {
   'use strict';
   const inside = (shape, p) => Math.hypot(shape.x - p.x, shape.y - p.y) <= shape.r;
   const circle = (x, y, r) => ({ x, y, r });
-  const phaseAt = m => m.hp <= .35 * m.max ? 2 : m.hp <= .70 * m.max ? 1 : 0;
+  const phaseAt = m => m.hp <= (m.dungeonBoss.thresholds?.[1] ?? .35) * m.max ? 2 :
+    m.hp <= (m.dungeonBoss.thresholds?.[0] ?? .70) * m.max ? 1 : 0;
 
   function lane(m, p, part, canWalk) {
     const distance = Math.hypot(p.x - m.x, p.y - m.y);
@@ -133,10 +134,10 @@ window.BOSS_PARTS = (() => {
     return f?.prop && !f.prop.dead ? f.prop.bossProp.atkBonus || 0 : 0;
   }
 
-  function shieldHit(f, damage) {
+  function shieldHit(f, damage, extra=0) {
     const a = f.action;
     if (a?.type !== 'shield') return damage;
-    if (--a.hitsLeft === 0) {
+    if ((a.hitsLeft=Math.max(0,a.hitsLeft-1-extra)) === 0) {
       f.action = f.pattern = null;
       f.down = a.part.down;
       f.m.state = 'idle';
@@ -276,7 +277,7 @@ window.BOSS_PARTS = (() => {
         const swamp=f.m.dungeonBoss.swamp;
         const total=actor.id===a.aimId && !swamp ? a.total : Math.max(1,Math.round(part.power-actor.def));
         const hit=Math.floor(total*(i+1)/n)-Math.floor(total*i/n);
-        if (swamp) hitActor(f,actor,part,hit,api);
+        if (swamp || api.deferFlurryCap) hitActor(f,actor,part,hit,api);
         else if (hit>0) hitActor(f,actor,null,capped(actor,hit,part.cap ?? .12),api);
       }
       if (i===n-1 && part.aftershock) api.ashShock(f.m,f.m.x,f.m.y,1.5);

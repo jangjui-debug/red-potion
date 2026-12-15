@@ -3169,45 +3169,56 @@ DATA.HQ_WORKSHOP = {
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],
     jungle_altar:[{patterns:[spore,thorns]},{patterns:[roots,spore,sweep]},{patterns:[spore,roots,thorns,sweep]}],
   };
-  // v2.35b 필드 레이드 「네 수호자의 제단」(안티 설계서 2-3·2-5절). 위력은 설계(Lv48 기준)의 ×.75 — 새 땅 전 임시 권장 Lv40. 처음 값
-  const gale=P('청풍 왕복 유린',.8,{type:'return',warn:1.1,turnWarn:.35,length:11,width:1.1,speed:16,power:106});
-  const whirl=P('소용돌이 칼바람',.8,{type:'ring',inner:2,radius:7.5,warn:1.3,power:100});
-  const bastion=P('황금 철옹성',.6,{type:'shield',warn:10,hits:22,pass:.35,down:3.5,release:{type:'ring',inner:1.2,radius:6.5,warn:.9,power:117,cap:.12}});
-  const anvil=P('모루 3연속 대지진',.7,{type:'flurry',radius:3.4,warn:.95,beats:[0,.42,.84],power:140});
-  const star8=P('성좌 팔방 광선',.8,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.5,power:111});
-  const meteor=P('운석 성단 폭격',.8,{type:'impact',count:3,radius:1.9,warn:1.4,power:102,linger:4,tickPower:5});
-  const bloom=P('신록 포자 장판',.8,{type:'impact',count:3,radius:1.8,warn:1.2,power:96,linger:4,tickPower:5});
-  const thorn3=P('가시 세 줄기',.8,{type:'lines',angles:[-25,0,25],aimed:true,width:.6,warn:.95,power:104});
-  const titanCharge=P('질풍 돌파 후 팔방 성좌선',.8,{type:'charge',warn:1.1,length:10,width:1.1,speed:16,power:111},{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.4,power:114});
-  const titanRing=P('성운 도넛 파동',.7,{type:'ring',inner:2.6,radius:10,warn:1.8,power:110},{type:'sweep',radius:3.4,warn:.85,power:104,parryable:true});
-  const titanShield=P('태초 철옹성',.6,{type:'shield',warn:12,hits:32,pass:.5,down:4,release:{type:'ring',inner:1.4,radius:11,warn:1,power:131,cap:.12}});
-  const titanSpores=P('포자 성단',.8,{type:'impact',count:4,radius:2,warn:1.3,power:98,linger:5,tickPower:5});
-  const titanStomp=P('개벽 4연속 짓밟기',.7,{type:'flurry',radius:3.8,warn:.95,beats:[0,.4,.8,1.2],power:158});
-  const titanAll=P('사방 개벽 3연격',.7,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.8,warn:1.3,power:117},{type:'return',warn:1,turnWarn:.35,length:12,width:1.1,speed:16,power:115},{type:'ring',inner:2.5,radius:11,warn:1.5,power:123});
-  Object.assign(DATA.RAID_BOSS_PHASES,{
+  // 필드 레이드 2차 첫 값. 개방은 밀림 제단 그대로.
+  DATA.FIELD_RAID = {
+    level:48,tier:5,bossHp:5.6,damage:[1.75,1.55,1.65],cap:.18,heavyCap:.22,wardFloor:.5,
+    // 구름마루 몹이 없어도 동·서 수호자의 기병·방벽 그림을 쓸 수 있게 한다.
+    looks:{galeRider:'orcrider',bastionWard:'ramcrew'},
+    raidRules:{maxPlayers:16,clearCd:900},flashRadius:4,
+    arena:{size:88,outer:38,ring:26,seal:11,camp:[-22,22],cap:160},
+    sides:{
+      east:{name:'질풍각 비류',kind:'galeRider',color:'#73edce',at:[1,0],escort:{fast:6,melee:10},scale:1.5,
+        blessing:{name:'청풍의 축복',moveMul:.10,aspdMul:.10},reclaim:{name:'질풍 가속',intervalMul:.75,dmgMul:1.15}},
+      west:{name:'철벽성 현무갑',kind:'bastionWard',color:'#ffd166',at:[-1,0],escort:{armor:10,bomb:6},scale:1.45,
+        blessing:{name:'강철의 축복',defAdd:10,cutPct:8,shieldExtraHit:1},reclaim:{name:'강철 외피',wardMul:.65}},
+      north:{name:'성좌안 천경',kind:'prismCaster',color:'#c77dff',at:[0,-1],escort:{shot:10,armor:6},scale:1.5,
+        blessing:{name:'성좌의 축복',critAdd:10,rangeMul:.12},reclaim:{name:'성좌 과충전',dmgMul:1.25,capAdd:.05}},
+      south:{name:'만생근 수풀어미',kind:'thornBrute',color:'#9be37a',at:[0,1],escort:{slime:12,giant:6},scale:1.4,brood:{every:11,n:5},
+        blessing:{name:'만생의 축복',potMul:.20,killHealAdd:3},reclaim:{name:'만생 재생',regenPct:.006,regenCap:.25,extraAdds:{every:12,n:8}}},
+    },
+    order:['east','west','north','south'],
+    guardHp:46, guardHpPerExtra:.05, halfAt:.5, halfAdds:12, leash:13, aggro:16,
+    ward:.12, bossDamageMul:2.0, deferDamageCap:true,
+    reviveSec:165, reviveHp:.5, reviveAdds:10,
+    downGold:250, downRed:12, downOrange:2,
+    remnant:{atHp:.35,count:2,stopRange:1.2,coreHp:8,coreHpPerExtra:.10,limitSec:35,breakRed:6,breakStun:1.5},
+    boss:{name:'사방의 거신 태초왕',kind:'starColossus',scale:1.95,adds:24,secondAt:.70},
+  };
+  const RP=(id,rest,...parts)=>({id,rest,parts:parts.map(x=>({cap:DATA.FIELD_RAID.cap,...x}))});
+  const gale=RP('청풍 왕복 유린',.8,{type:'return',warn:1.1,turnWarn:.35,length:11,width:1.1,speed:16,power:195});
+  const whirl=RP('소용돌이 칼바람',.8,{type:'ring',inner:2,radius:7.5,warn:1.3,power:185});
+  const bastion=RP('황금 철옹성',.6,{type:'shield',warn:10,hits:24,pass:.35,down:3.5,release:{type:'ring',inner:1.2,radius:6.5,warn:.9,power:215,cap:DATA.FIELD_RAID.heavyCap}});
+  const anvil=RP('모루 3연속 대지진',.7,{type:'flurry',radius:3.4,warn:.95,beats:[0,.42,.84],power:265,cap:DATA.FIELD_RAID.heavyCap});
+  const star8=RP('성좌 팔방 광선',.8,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.45,power:202});
+  const meteor=RP('운석 성단 폭격',.8,{type:'impact',count:3,radius:1.9,warn:1.35,power:188,linger:4,tickPower:14});
+  const bloom=RP('신록 포자 장판',.8,{type:'impact',count:3,radius:1.8,warn:1.2,power:180,linger:4,tickPower:14});
+  const thorn3=RP('가시 세 줄기',.8,{type:'lines',angles:[-25,0,25],aimed:true,width:.65,warn:.95,power:190});
+  const titanCharge=RP('질풍 돌파 후 팔방 성좌선',.8,{type:'charge',warn:1.1,length:10,width:1.1,speed:16,power:205},{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.75,warn:1.35,power:210});
+  const titanRing=RP('성운 도넛 파동',.7,{type:'ring',inner:2.6,radius:10,warn:1.75,power:202},{type:'sweep',radius:3.4,warn:.85,power:196,parryable:true});
+  const titanShield=RP('태초 철옹성',.6,{type:'shield',warn:12,hits:32,pass:.45,down:4,release:{type:'ring',inner:1.4,radius:11,warn:1,power:240,cap:DATA.FIELD_RAID.heavyCap}});
+  const titanSpores=RP('포자 성단',.8,{type:'impact',count:4,radius:2,warn:1.25,power:186,linger:5,tickPower:16});
+  const titanStomp=RP('개벽 4연속 짓밟기',.7,{type:'flurry',radius:3.8,warn:.95,beats:[0,.4,.8,1.2],power:305,cap:DATA.FIELD_RAID.heavyCap});
+  const titanAll=RP('사방 개벽 3연격',.7,{type:'lines',angles:[0,45,90,135,180,225,270,315],width:.8,warn:1.25,power:216},{type:'return',warn:1,turnWarn:.35,length:12,width:1.1,speed:16,power:212},{type:'ring',inner:2.5,radius:11,warn:1.45,power:225});
+
+  DATA.FIELD_RAID.phases={
     altar_east:[{patterns:[gale,whirl]},{patterns:[whirl,gale]},{patterns:[gale,whirl,gale]}],
     altar_west:[{patterns:[anvil,bastion]},{patterns:[bastion,anvil]},{patterns:[anvil,bastion,anvil]}],
     altar_north:[{patterns:[star8,meteor]},{patterns:[meteor,star8]},{patterns:[star8,meteor,star8]}],
     altar_south:[{patterns:[bloom,thorn3]},{patterns:[thorn3,bloom]},{patterns:[bloom,thorn3,bloom]}],
     four_altar:[{patterns:[titanCharge,titanRing]},{patterns:[titanShield,titanSpores,titanStomp]},{patterns:[titanAll,titanSpores,titanStomp]}],
-  });
+  };
+  Object.assign(DATA.RAID_BOSS_PHASES,DATA.FIELD_RAID.phases);
 })();
-// v2.35b 필드 레이드 「네 수호자의 제단」 1차(안티 설계서 2-2~2-7절). 설계의 112칸 섬을 88칸으로 줄였다(16명 길찾기 부담). 처음 값
-DATA.FIELD_RAID = {
-  arena:{size:88,outer:38,ring:26,seal:11,camp:[-22,22],cap:150},
-  sides:{
-    east:{name:'질풍각 비류',kind:'jungleStalker',color:'#73edce',at:[1,0],escort:{fast:6,melee:10},scale:1.45},
-    west:{name:'철벽성 현무갑',kind:'barkShield',color:'#ffd166',at:[-1,0],escort:{armor:10,melee:6},scale:1.5},
-    north:{name:'성좌안 천경',kind:'blowgunner',color:'#c77dff',at:[0,-1],escort:{shot:10,armor:6},scale:1.45},
-    south:{name:'만생근 수풀어미',kind:'thornBrute',color:'#9be37a',at:[0,1],escort:{slime:12,giant:6},scale:1.35,brood:{every:12,n:4}},
-  },
-  order:['east','west','north','south'],
-  guardHp:30, halfAdds:12, leash:13, aggro:16,
-  ward:.10,             // 살아 있는 다른 수호자 하나당 받는 피해 -10%(넷 다 살면 -30%)
-  reviveSec:210, reviveHp:.5, reviveAdds:10,
-  downGold:250, downRed:12,
-  boss:{name:'사방의 거신 태초왕',kind:'thornBrute',scale:1.9,adds:24},
-};
 // v2.29d D3b 토벌 인장(안티 지시서 3장, 주인 '추천대로' 12-15): 모험가마다 p.res.dungeonSeal(상한 30).
 // 던전 판을 새로 열 때 들어가는 모험가가 1장 자동으로 쓴다(자동 사냥은 2티어 이상 던전에서만). 0장이면 그냥 무료 판.
 // 인장 판: 골드·주문서 ×1.5, 보스 장비는 위험 문 보스 표(riskBoss), 특화 확률 +15%p, 분지 1티어도 특화(35%).

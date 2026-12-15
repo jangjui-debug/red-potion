@@ -10,7 +10,7 @@ for(const k of FR.order){
   ok(DATA.RAID_BOSS_PHASES['altar_'+k]?.length===3 && HordeTrial.monsterDef(FR.sides[k].kind),'수호자 '+k);
   ok(!/#(e0|ff|d0|c0)[0-4]/i.test(FR.sides[k].color),'빨강 아님 '+k);
 }
-for(const ph of [...FR.order.map(k=>DATA.RAID_BOSS_PHASES['altar_'+k]),DATA.RAID_BOSS_PHASES[K]].flat())for(const pt of ph.patterns)for(const part of pt.parts)check(part.cap===.12,'단발 상한');
+for(const ph of [...FR.order.map(k=>DATA.RAID_BOSS_PHASES['altar_'+k]),DATA.RAID_BOSS_PHASES[K]].flat())for(const pt of ph.patterns)for(const part of pt.parts)ok(part.cap===(part.type==='flurry'?.22:.18) && (!part.release || part.release.cap===.22),'단발 상한');
 // 2) 16명
 localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(2351);
 window.SIM_WORKER=true;
@@ -28,7 +28,7 @@ for(const [pi,classes] of P.entries()){
     G.applyGearBench('normal',p.lv,p);G.dev.refreshStats(p);p.hp=p.maxhp;
     if(all.length){p.x=L0.x+all.length*.3;p.y=L0.y+pi;if(p.regions?.jungle)Object.assign(p.regions.jungle,{open:true,arrived:true,campFound:true});}
     const a=head?{aim:'xp',follow:head.id}:{aim:'raid',dungeon:K,raid:{id:'fr1',size:SIZE,lead:lead?.id||null}};
-    check(G.dispatch({type:'autoHunt',actorId:p.id,op:'start',route:'sweep',homeRed:5,...a}),'시작 '+pi+cls);
+    ok(G.dispatch({type:'autoHunt',actorId:p.id,op:'start',route:'sweep',homeRed:5,...a}),'시작 '+pi+cls);
     if(!head){head=p;heads.push(p);if(!lead)lead=p;}
     all.push(p);
   }
@@ -60,7 +60,7 @@ print('field',lead.autoHunt.raidDone,'inside',((doneAt-enterAt)/60).toFixed(1)+'
 ok(forced?.seen && Math.abs(forced.seen.ratio-FR.reviveHp)<.02 && forced.seen.locked>300 && forced.seen.revives===1,'수호자 공명 부활(체력 50%·결계 잠김) '+JSON.stringify(forced));
 ok(rec.nan===0,'NaN');
 ok(rec.rooms.size===1 && rec.max===SIZE,'한 방 '+rec.max+'명');
-ok(rec.wardMin<=.71,'사방 결속 -30%');
+ok(rec.wardMin<=.65,'사방 결속 -36%');
 ok(Object.keys(rec.downs).length===4 && rec.openAt>0,'수호자 넷 → 결계 열림');
 ok(lead.autoHunt.raidDone==='clear','필드 레이드 성공 '+lead.autoHunt.raidDone);
 print('v235b-field-raid 통과 · 단언 '+n+'개');

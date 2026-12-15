@@ -97,6 +97,7 @@ window.HordeCave=(()=>{
         x>=s.x && x<s.end+(c.phase==='clear'?1.5:0);
     };
     h.onKill=(actor,n,m)=>{
+      if(m.remnant)return FieldRaid.breakCore(w,c,m);
       if(m.alarm) return;
       if(c.dungeon==='crypt') CaveRooms.leaveBones(w,m);
       if(m.revived || m.endlessSpawn || m.selfBlast){CaveRooms.checkClear(w,actor);return;}
@@ -110,6 +111,7 @@ window.HordeCave=(()=>{
       } else reward(w,actor,m.elite?'elite':'normal',m);
       if(c.killGoal && !m.boss && section(c).kind!=='boss')CaveGround.addGauge(w,actor,m.elite?DATA.WIDE_CAVE.score.elite:DATA.WIDE_CAVE.score.normal);   // v2.27b 광역 토벌 게이지
       if(m.boss){
+        if(c.altar)FieldRaid.finish(w,c);
         c.fight=null;c.bossCleanup=true;
         if(c.dungeon==='crypt'){c.sealed=true;for(const o of c.objects)if(o.kind==='bone')o.hp=0;}
         if(c.plan){
@@ -268,7 +270,7 @@ window.HordeCave=(()=>{
     const h=w.horde,c=h.cave,s=section(c),alive=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
     c.marks=c.marks.filter(m=>m.until>w.t);
     if(!w.players.length) return;
-    if(!alive.length) return 'fallen';
+    if(!alive.length){if(c.altar)FieldRaid.finish(w,c);return 'fallen';}
     if(!alive.includes(p)) p=alive[0];
     if(c.plan) return CaveRooms.tick(w,p,dt,api,alive);
     if(c.phase==='entry' && alive.some(a=>a.x>=s.x+C.entryDepth)) start(w,p,api);
@@ -304,7 +306,7 @@ window.HordeCave=(()=>{
         else spawn(w,alive[0],C.adds,false,c.waves?1:-1);
         c.waves++;
       }
-      BOSS_PARTS.update(c.fight,alive,dt,{
+      BOSS_PARTS.update(c.fight,alive,dt,c.altar?FieldRaid.partsApi(w,c,c.fight):{
         walk:h.open,face:(m,a)=>{m.face=m.x-m.y<a.x-a.y?1:-1;},
         chase:(m,a,dt)=>{const dx=a.x-m.x,dy=a.y-m.y,d=Math.hypot(dx,dy)||1;
           const x=m.x+dx/d*dt*2,y=m.y+dy/d*dt*2;if(h.open(x,y)){m.x=x;m.y=y;HordeTrial.index(h,m);}},
@@ -462,9 +464,10 @@ window.CaveRooms=(()=>{
       drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1250,scroll:12,material:5,ash:12}}}
   };
   // v2.35b 필드 레이드 1차: 밀림 제단을 바탕으로 한 원형 제단 섬 한 판(FieldRaid가 수호자 넷·중앙 보스를 돌린다). 밀림 제단 성공 뒤 열림
-  themes.four_altar={...themes.jungle_altar,name:'네 수호자의 제단',level:40,maxDepth:1,after:'jungle_altar',legacySite:'altarSite',field:true,
-    raidRules:{maxPlayers:16,clearCd:900},bossName:'사방의 거신 태초왕',bossHp:4.5,bossAdds:[0,0],
-    bossDef:{from:'cave',name:'사방의 거신 태초왕',kind:'thornBrute',phases:DATA.RAID_BOSS_PHASES.four_altar},
+  const field=DATA.FIELD_RAID;
+  themes.four_altar={...themes.jungle_altar,name:'네 수호자의 제단',level:field.level,tier:field.tier,damage:field.damage,maxDepth:1,after:'jungle_altar',legacySite:'altarSite',field:true,
+    raidRules:field.raidRules,bossName:field.boss.name,bossHp:field.bossHp,bossAdds:[0,0],
+    bossDef:{from:'cave',name:field.boss.name,kind:field.boss.kind,deferDamageCap:field.deferDamageCap,phases:DATA.RAID_BOSS_PHASES.four_altar},
     drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1800,scroll:16,material:6,ash:18}}};
   const devices=DATA.HORDE_ROOM_DEVICES={
     powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
@@ -1459,9 +1462,9 @@ window.CaveGround=(()=>{
   return {nextStep,layout,reset,tick,breakObject,addGauge,isWide};
 })();
 
-// v2.35b 필드 레이드 「네 수호자의 제단」 1차(안티 설계서 2-2~2-6절). 레이드 방(CaveRooms 판) 위에 얹는다:
+// v2.35h 필드 레이드 「네 수호자의 제단」 2차. 레이드 방(CaveRooms 판) 위에 얹는다:
 //   들어가면 동서남북 성소에 수호자와 호위가 서고, 가운데는 잠겨 있다. 수호자는 성소를 멀리 못 떠난다(방위끼리 안 엉킴).
-//   살아 있는 다른 수호자 하나당 받는 피해 -10%. 쓰러진 수호자는 210초 안에 넷 다 못 잡으면 체력 50%·호위 10과 되살아난다(한 파티로 돌면 못 엶).
+//   다른 수호자가 살아 있으면 피해가 줄고, 공명 부활하면 그 방위의 축복을 회수한다.
 //   넷 다 쓰러지면 결계가 풀리고 가운데에 태초왕(3단계)이 나온다. 잡으면 방이 끝나고 야영지로 나간다.
 window.FieldRaid=(()=>{
   const F=()=>DATA.FIELD_RAID,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -1471,7 +1474,7 @@ window.FieldRaid=(()=>{
     c.lockedTiles.clear();
     for(let y=0;y<A.size;y++)for(let x=0;x<A.size;x++)if(Math.hypot(x+.5-o,y+.5-o)<=A.seal)c.lockedTiles.add(y*m.width+x);
     c.altar={sides:Object.fromEntries(F().order.map(k=>[k,{key:k,id:null,fight:null,down:false,downAt:0,kills:0,revives:0,half:false,broodAt:0}])),
-      opened:false,revives:0,sectors:{},bossAt:0,waves:0};
+      blessings:{},cores:{},reclaimed:{},opened:false,revives:0,sectors:{},guardN:0,bossAt:0,waves:0};
   }
   function spawnKey(w,c,p,role,at){   // 수호자·태초왕은 몹 상한에 막히면 안 된다
     const cap=c.map.cap;c.map.cap=Infinity;
@@ -1491,18 +1494,25 @@ window.FieldRaid=(()=>{
     const m=spawnKey(w,c,p,'elite',at);
     if(!m)return null;
     Object.assign(m,{kind:S.kind,guardian:k,home:{x:at.x,y:at.y}});
-    m.max=Math.round(m.max*F().guardHp);m.hp=Math.max(1,Math.round(m.max*ratio));
+    c.altar.blessings[k]=false;
+    m.max=guardMax(c,m);m.hp=Math.max(1,Math.round(m.max*ratio));
     m.dungeonBoss={...CaveRooms.bossOf(c),name:S.name,kind:S.kind,phases:DATA.RAID_BOSS_PHASES['altar_'+k].map(({patterns})=>({patterns}))};
-    Object.assign(sd,{id:m.id,down:false,half:ratio<=.5});
+    Object.assign(sd,{id:m.id,down:false,half:ratio<=F().halfAt});
     sd.fight=fightOf(h,()=>sd.id);BOSS_PARTS.init(sd.fight);m.bossFight=sd.fight;
     escort(w,c,p,k,adds);
     return m;
   }
   function partsApi(w,c,f){
     const h=w.horde,C=DATA.HORDE_CAVE,RR=DATA.raidRules(c.dungeon);
-    return {walk:h.open,face:(m,a)=>{m.face=m.x-m.y<a.x-a.y?1:-1;},
+    return {deferFlurryCap:F().deferDamageCap,walk:h.open,face:(m,a)=>{m.face=m.x-m.y<a.x-a.y?1:-1;},
       chase:(m,a,dt)=>{const dx=a.x-m.x,dy=a.y-m.y,d=Math.hypot(dx,dy)||1,x=m.x+dx/d*dt*2,y=m.y+dy/d*dt*2;if(h.open(x,y)){m.x=x;m.y=y;HordeTrial.index(h,m);}},
-      hurt:(amount,m,periodic,part,actor)=>HordeTrial.hurt(actor,w,m,amount*C.bossDamage*(part?.type==='basic'?CaveRooms.config[c.dungeon].bossBasic:1)*(f.age>RR.enrageSec?RR.enrageMul:1)),
+      hurt:(amount,m,periodic,part,actor)=>{
+        const R=m.boss && c.altar.reclaimed,S=F().sides,basic=part?.type==='basic';
+        const mul=(basic?CaveRooms.config[c.dungeon].bossBasic:1)*(f.age>RR.enrageSec?RR.enrageMul:1)*
+          (R?.east?S.east.reclaim.dmgMul:1)*(R?.north&&!basic?S.north.reclaim.dmgMul:1);
+        const cap=(part?.cap??F().cap)+(R?.north?S.north.reclaim.capAdd:0);
+        HordeTrial.hurt(actor,w,m,amount*C.bossDamage*F().bossDamageMul*mul,cap);
+      },
       staggered:m=>m.breakUntil>w.t,roar:()=>{},impact:shapes=>{for(const shape of shapes)h.rings.push({...shape,radius:shape.r,end:w.t+.25});}};
   }
   const team=w=>w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
@@ -1510,8 +1520,13 @@ window.FieldRaid=(()=>{
     const A=c.altar,sd=A?.sides[m.guardian];
     if(!sd || sd.down)return;
     Object.assign(sd,{down:true,downAt:w.t,fight:null});sd.kills++;
-    for(const a of team(w)){HordeCave.share(c,a).gold+=F().downGold;a.inv.red=(a.inv.red||0)+F().downRed;}   // 수호자마다 골드 + 현지 물약 보급
-    c.flashes?.push({x:m.x,y:m.y,r:4,color:F().sides[m.guardian].color,at:w.t});
+    A.blessings[m.guardian]=true;
+    for(const a of team(w)){
+      HordeCave.share(c,a).gold+=F().downGold;
+      a.inv.red=(a.inv.red||0)+F().downRed;
+      a.inv.orange=(a.inv.orange||0)+F().downOrange;
+    }
+    c.flashes?.push({x:m.x,y:m.y,r:F().flashRadius,color:F().sides[m.guardian].color,at:w.t});
     // v2.35e 코덱스 검토 8: 같은 틱에 먼저 쓰러진 수호자의 부활 시각이 지났으면 부활이 먼저다
     for(const k of F().order){const o=A.sides[k];if(o!==sd && o.down && w.t>=o.downAt+F().reviveSec){o.revives++;A.revives++;raise(w,c,actor,k,F().reviveHp,F().reviveAdds);}}
     if(F().order.every(k=>A.sides[k].down))openCenter(w,c,actor);
@@ -1524,7 +1539,7 @@ window.FieldRaid=(()=>{
     const base=m.max*cfg.bossHp*(RR.bossHpMul||1);
     m.boss=true;m.kind=F().boss.kind;m.hp=m.max=Math.round(base*(1+Math.max(0,n-RR.minPlayers)*RR.hpPerExtra));
     c.raidBase=base;c.raidN=n;
-    m.dungeonBoss={...b,name:F().boss.name,phases:b.phases.map(({patterns})=>({patterns}))};
+    m.dungeonBoss={...b,name:F().boss.name,thresholds:[F().boss.secondAt,F().remnant.atHp],phases:b.phases.map(({patterns})=>({patterns}))};
     c.bossId=m.id;c.fight=fightOf(h,()=>c.bossId);BOSS_PARTS.init(c.fight);
   }
   function bridgeAdds(w,c,p,n){   // 2·3단계 시작: 네 다리에서 호위가 가운데로
@@ -1538,6 +1553,9 @@ window.FieldRaid=(()=>{
     const h=w.horde,c=h.cave,A=c.altar;
     if(!A)return;
     if(c.phase==='clear')return (w.activeInstance?dist(p,c.map.exit)<=1.6:alive.some(a=>dist(a,c.map.exit)<=1.6))?'exit':undefined;
+    // 첫 파티가 먼저 입장한다. 지원 파티가 도착할 때 기존 체력 비율을 지킨다.
+    const joined=!A.opened && alive.length>A.guardN;
+    if(joined)A.guardN=alive.length;
     if(c.phase==='entry'){c.phase='fight';c.start=w.t;for(const k of F().order)raise(w,c,p,k);}
     for(const k of F().order){
       const sd=A.sides[k];
@@ -1547,28 +1565,48 @@ window.FieldRaid=(()=>{
       }
       const m=h.byId.get(sd.id);
       if(!m || m.dead)continue;
+      if(joined){
+        const max=guardMax(c,m);
+        if(m.max!==max){m.hp=Math.max(1,Math.round(max*m.hp/m.max));m.max=max;}
+      }
       m.ward=1-F().ward*F().order.filter(o=>o!==k && !A.sides[o].down).length;
       const d=dist(m,m.home);
       if(d>F().leash){m.x=m.home.x+(m.x-m.home.x)/d*F().leash;m.y=m.home.y+(m.y-m.home.y)/d*F().leash;HordeTrial.index(h,m);}
       const near=alive.filter(a=>dist(a,m)<=F().aggro);
       if(!near.length)continue;
-      if(!sd.half && m.hp<=m.max*.5){sd.half=true;escort(w,c,near[0],k,F().halfAdds);}
+      if(!sd.half && m.hp<=m.max*F().halfAt){sd.half=true;escort(w,c,near[0],k,F().halfAdds);}
       const B=F().sides[k].brood;
       if(B && w.t>=sd.broodAt){if(sd.broodAt)escort(w,c,near[0],k,B.n);sd.broodAt=w.t+B.every;}   // 남: 수풀어미가 졸개를 계속 낳는다
       BOSS_PARTS.update(sd.fight,near,dt,partsApi(w,c,sd.fight));
     }
     if(c.fight){
       const b=h.byId.get(c.bossId);
-      while(b && A.waves<2 && b.hp<=b.max*(A.waves?.35:.70)){A.waves++;bridgeAdds(w,c,alive[0],F().boss.adds);}
+      if(!b || b.dead)return;
+      const thresholds=b.dungeonBoss.thresholds;
+      while(A.waves<thresholds.length && b.hp<=b.max*thresholds[A.waves]){
+        bridgeAdds(w,c,alive[0],F().boss.adds);
+        if(++A.waves===thresholds.length)spawnCores(w,c,alive);
+      }
+      if(A.deadline || A.reclaimed.south)tickCores(w,c,alive,b,dt);
       HordeCave.bossTick(w,alive,dt);
     }
   }
   // 자동 사냥: 파티장마다 방위 하나(먼저 온 순서로 동·서·북·남). 자기 수호자가 쓰러지면 남은 곳 중 덜 붙은·체력 많은 곳으로, 열리면 가운데로
+  function coreFor(c,p,h){
+    const lead=p.autoHunt?.follow??p.id;
+    const x=Object.values(c.altar.cores).find(o=>o.lead===lead);
+    return x && h.byId.get(x.id);
+  }
   function goal(c,p,h){
     const A=c?.altar;
     if(!A)return null;
     if(c.phase==='clear')return c.map.exit;
-    if(A.opened){const b=h.byId.get(c.bossId);return b && !b.dead?{x:b.x,y:b.y}:c.map.center;}
+    if(A.opened){
+      const core=coreFor(c,p,h);
+      if(core)return core;
+      const b=h.byId.get(c.bossId);
+      return b && !b.dead?{x:b.x,y:b.y}:c.map.center;
+    }
     const count=k=>Object.values(A.sectors).filter(x=>x===k).length;
     let k=A.sectors[p.id];
     if(!k)k=A.sectors[p.id]=F().order.find(x=>!count(x)) || F().order.slice().sort((a,b)=>count(a)-count(b))[0];
@@ -1591,7 +1629,93 @@ window.FieldRaid=(()=>{
       sides[k]=sd.down?'✔':m && m.max?Math.max(0,Math.round(m.hp/m.max*100)):null;
       if(sd.down && !A.opened){const left=Math.ceil(sd.downAt+F().reviveSec-now);revive=revive==null?left:Math.min(revive,left);}
     }
-    return {sides,revive,opened:A.opened,revives:A.revives};
+    const blessings=F().order.filter(k=>A.blessings[k]),cores=Object.keys(A.cores);
+    return {sides,revive,opened:A.opened,revives:A.revives,blessings,cores,reclaimed:Object.keys(A.reclaimed),
+      left:cores.length?Math.max(0,Math.ceil(A.deadline-now)):null};
   }
-  return {reset,tick,down,goal,actions,summary,isAltar};
+  // 방 상태에서만 읽는다. 모험가·저장본에는 축복을 복사하지 않는다.
+  function bonus(p,w,k){
+    const c=w?.horde?.cave;
+    if(!c?.altar?.blessings[k] || c.phase!=='fight' || !p?.caveInput || !w.players.includes(p) ||
+       (w.activeInstance && p.caveId!==w.activeInstance.id))return;
+    return F().sides[k].blessing;
+  }
+  function scaled(c,n,base,extra){
+    return base*(1+Math.max(0,n-DATA.raidRules(c.dungeon).minPlayers)*extra);
+  }
+  function guardMax(c,m){
+    return Math.round(m.d.hp*scaled(c,c.altar.guardN,F().guardHp,F().guardHpPerExtra));
+  }
+  function spawnCores(w,c,alive){
+    const A=c.altar,R=F().remnant,keys=F().order.slice();
+    A.deadline=w.t+R.limitSec;
+    while(keys.length && Object.keys(A.cores).length<R.count){
+      const [key]=keys.splice(Math.floor(w.rng()*keys.length),1);
+      const m=spawnKey(w,c,alive[0],'elite',c.map.shrines[key]);
+      m.remnant=key;m.immobile=true;m.d.name='수호자 잔영 핵';
+      m.hp=m.max=Math.round(m.max*scaled(c,alive.length,R.coreHp,R.coreHpPerExtra));
+      A.cores[key]={key,id:m.id};
+    }
+  }
+  function assignCores(c,alive){
+    const A=c.altar,cores=Object.values(A.cores);
+    const heads=alive.filter(p=>p.autoHunt?.on && p.autoHunt.follow==null);
+    for(const x of cores){
+      const i=heads.findIndex(p=>p.id===x.lead);
+      if(i<0)delete x.lead;else heads.splice(i,1);
+    }
+    // 먼저 원래 방위 담당을 확보하고 남은 핵은 가까운 파티에 맡긴다.
+    for(const home of [true,false])for(const x of cores){
+      if(x.lead!=null || !heads.length)continue;
+      const at=c.map.shrines[x.key];
+      heads.sort((a,b)=>dist(a,at)-dist(b,at));
+      const i=heads.findIndex(p=>!home || A.sectors[p.id]===x.key);
+      if(i>=0)x.lead=heads.splice(i,1)[0].id;
+    }
+  }
+  function removeCore(w,m){
+    if(!m || m.dead)return;
+    m.dead=true;m.fell=w.t;m.flightX=m.flightY=0;
+    HordeTrial.index(w.horde,m);w.horde.active--;w.horde.elites--;
+  }
+  function reclaim(w,c,k){
+    const A=c.altar,b=c.fight.m,r=F().sides[k].reclaim;
+    removeCore(w,w.horde.byId.get(A.cores[k].id));
+    delete A.cores[k];A.reclaimed[k]=true;
+    if(r.wardMul)b.ward=Math.max(F().wardFloor,(b.ward||1)*r.wardMul);
+    if(r.intervalMul){
+      b.dungeonBoss.interval*=r.intervalMul;
+      if(c.fight.next>c.fight.age)c.fight.next=c.fight.age+(c.fight.next-c.fight.age)*r.intervalMul;
+    }
+    if(r.extraAdds){A.healed=0;A.nextAdds=w.t+r.extraAdds.every;}
+  }
+  function breakCore(w,c,m){
+    const A=c.altar,k=m.remnant;
+    if(A.cores[k]?.id!==m.id)return;
+    if(w.t>=A.deadline)return reclaim(w,c,k);
+    delete A.cores[k];
+    for(const a of team(w))a.inv.red=(a.inv.red||0)+F().remnant.breakRed;
+    const b=c.fight.m;
+    b.breakUntil=Math.max(b.breakUntil||0,w.t+F().remnant.breakStun);
+    c.flashes.push({x:m.x,y:m.y,r:F().flashRadius,color:F().sides[k].color,at:w.t});
+  }
+  function tickCores(w,c,alive,b,dt){
+    const A=c.altar;
+    if(A.deadline){
+      if(w.t>=A.deadline)for(const k of Object.keys(A.cores))reclaim(w,c,k);
+      else assignCores(c,alive);
+      if(!Object.keys(A.cores).length)A.deadline=0;
+    }
+    if(A.reclaimed.south){
+      const r=F().sides.south.reclaim;
+      const heal=Math.max(0,Math.min(b.max-b.hp,b.max*r.regenCap-A.healed,b.max*r.regenPct*dt));
+      b.hp+=heal;A.healed+=heal;
+      if(w.t>=A.nextAdds){bridgeAdds(w,c,alive[0],r.extraAdds.n);A.nextAdds+=r.extraAdds.every;}
+    }
+  }
+  function finish(w,c){
+    for(const x of Object.values(c.altar.cores))removeCore(w,w.horde.byId.get(x.id));
+    Object.assign(c.altar,{blessings:{},cores:{},reclaimed:{},deadline:0,healed:0,nextAdds:0});
+  }
+  return {reset,tick,down,goal,actions,summary,isAltar,coreFor,bonus,breakCore,finish,partsApi};
 })();

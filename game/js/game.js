@@ -1972,7 +1972,7 @@
     if (!D.STATS?.crit?.enabled || !actor || actor.ally || actor.escortRed != null) return false;
     const players = world?.players;
     if (Array.isArray(players) ? !players.includes(actor) : S?.players?.get(actor.id) !== actor) return false;
-    const rate = critRateOf(actor);
+    const rate = critRateOf(actor)+(window.FieldRaid?.bonus(actor,world,'north')?.critAdd||0);
     if (!(rate > 0)) return false;
     const rngFn = world ? (world.critRng ||= GameRandom.seeded(((world.seed || 131) ^ 0x205c) >>> 0)) : (() => 0.999999);
     return rngFn() * 100 < rate;
@@ -3466,7 +3466,8 @@
     mob.slowUntil=Math.max(mob.slowUntil || 0,t+dur); mob.slowMul=Math.min(mob.slowUntil>t && mob.slowMul ? mob.slowMul : 1,mul);
   }
   const hordeApi={tapDamage,
-    range:playerRange,speed:p=>p.aspd*classSpeed(p)*(HordeTrial.spellActor(p)?hasteMul(p):1),damage:heroDamage,poise:losePoise,basic:basicAttack,
+    range:p=>playerRange(p)*(1+(FieldRaid.bonus(p,S.world,'north')?.rangeMul||0)),
+    speed:p=>p.aspd*classSpeed(p)*(1+(FieldRaid.bonus(p,S.world,'east')?.aspdMul||0))*(HordeTrial.spellActor(p)?hasteMul(p):1),damage:heroDamage,poise:losePoise,basic:basicAttack,
     clear(p){fx.length=projs.length=0;p.hordeSwing=p.tech.pending=p.target=p.focusId=null;clearHitDisplay();},
     drink(p,w,auto){const used=drink('red',auto,false,p,w);if(used) w.horde.pots.push(w.t);return used;},
     arrow(p,m,share,i){fireArrow(m,share,false,i,newSwing());}
@@ -5430,6 +5431,7 @@
     inst.entryPos.delete(p.id);inst.memberIds.delete(p.id);inst.partyIds.delete(p.id);
     inst.roster=null;w.fieldRoster=null;w.fieldRosterTick=-1;
     if(!inst.memberIds.size){
+      if(inst.horde?.cave?.altar)FieldRaid.finish(inst,inst.horde.cave);
       w.instances.delete(inst.id);
       if(gridMons===inst.mons){grid.clear();gridMons=null;}
     }
@@ -19171,7 +19173,7 @@
 
     const isOrange = kind === 'orange', isBlue = kind === 'blue';
     if (pot.hp) {
-      const v = Math.min(potHeal(kind,p) * (world.horde?.cave?.lit && !world.horde.cave.plan?D.HORDE_CAVE.heal:1) * (1 + (auto ? 0 : herbBonus())), p.maxhp - p.hp);
+      const v = Math.min(potHeal(kind,p) * (1+(window.FieldRaid?.bonus(p,world,'south')?.potMul||0)) * (world.horde?.cave?.lit && !world.horde.cave.plan?D.HORDE_CAVE.heal:1) * (1 + (auto ? 0 : herbBonus())), p.maxhp - p.hp);
       const residual = isOrange ? v * pot.hotShare : 0;
       p.hp += v - residual;
       if (residual) {
@@ -31251,6 +31253,19 @@
     if(w.t-(m.healedAt ?? -9)<.4) pixelRing(x,y,13,6,'#9be8a8');
   }
   function drawHordeMob(m,p,w,x,y,heroX,heroY) {
+    if(m.remnant){
+      if(m.dead)return;
+      const color=D.FIELD_RAID.sides[m.remnant].color;
+      cx.save();pixelRing(x,y,16,8,color);
+      for(let i=-6;i<=6;i++){
+        const width=2*(7-Math.abs(i));
+        cx.fillStyle=color;cx.fillRect(x-width/2,y-22+2*i,width,2);
+        cx.fillStyle='#172338';cx.fillRect(x,y-22+2*i,width/2,2);
+      }
+      cx.fillRect(x-17,y-43,34,5);cx.fillStyle=color;cx.fillRect(x-16,y-42,32*m.hp/m.max,3);
+      cx.textAlign='center';cx.font=canvasFont(11);dropLabel('잔영 핵',x,y-47,color);cx.restore();
+      return;
+    }
     const C=D.HORDE,mutedEnemy=w.fieldHorde?.layoutVersion===200 && m.packId!=null || w.horde?.escape || w.horde?.cave?.plan;
     const age=m.dead?(w.t-m.fell)/C.flightTime:0;
     const group=w.fieldHorde?.groups?.[m.packId];
@@ -31259,14 +31274,14 @@
       m.stunUntil>w.t?'hitM':m.hitT>0?'hitL':m.tell || w.t-m.attackAt<.2?'atkA':
       group?.state==='idle' && !group.route?'idle':m.frenzy || m.ambushBoostUntil>w.t || ['soulJar','paleGhoul'].includes(m.kind)?'run':'walk';
     const sec=DIR8.sector((p.x-m.x-p.y+m.y)*32,(p.x-m.x+p.y-m.y)*16);
-    const base=m.kind==='ironOrc'?'orc':m.kind==='wraith'?'skelSoldier':m.kind;
+    const base=m.kind==='ironOrc'?'orc':m.kind==='wraith'?'skelSoldier':D.FIELD_RAID.looks[m.kind]||m.kind;
     const look=monsterOutfit(m,base,w),artKind=look?.art||base;
     const timing=DIR8.unitActs(artKind)?.[act];
     const frame=m.dead?(age<1?Math.floor(age*3):Math.floor((w.t-m.fell-C.flightTime)*1000/(timing?.ms||120))):Math.floor(w.t*1000/(timing?.ms||140)+m.bob)%(timing?.n||4);
     const f=DIR8.frameInfo(artKind,act,sec,frame);
     const guard=m.guard || m.guardSpawn, sheet=guard?guardSheet:mutedEnemy?prisonSheet:null;
     if(f) f.image=guard?guardSheet(DIR8.coatImage(look,f.image)):DIR8.coatImage(look,sheet?sheet(f.image):f.image);
-    const scale=(m.midBoss?1.5:m.boss && (w.horde?.escape || w.horde?.cave)?1.65:m.elite?1.15:.64)*(m.d?.scale||1);
+    const scale=m.guardian?D.FIELD_RAID.sides[m.guardian].scale:m.boss && w.horde?.cave?.altar?D.FIELD_RAID.boss.scale:(m.midBoss?1.5:m.boss && (w.horde?.escape || w.horde?.cave)?1.65:m.elite?1.15:.64)*(m.d?.scale||1);
     const size=look?.scale||1;
     if(m.frenzy && !m.dead){cx.fillStyle=guard?D.HQ_GUARD.palette.accent:'#ffd166';cx.fillText('ϟ',x,y-30);}
     if(m.midBoss && m.tell)pixelRing(x,y,46,23,'#73edce');
@@ -32246,6 +32261,16 @@
       dropLabel('×'+b.count,x,y-47-(w.t-b.at)*30,'#fff3ac');cx.restore();
     }
     drawGearMarks(p,w,h.cave?.marks);
+    if(h.cave?.altar && h.cave.phase==='fight'){
+      const A=h.cave.altar,F=D.FIELD_RAID,active=F.order.filter(k=>A.blessings[k]);
+      cx.save();cx.font=canvasFont(11);cx.textAlign='center';
+      active.forEach((k,i)=>{
+        const side=F.sides[k],x=VW/2+(i-(active.length-1)/2)*51;
+        dropLabel('◆'+side.blessing.name.split(' ')[0],x,VH*.17,side.color);
+        if(A.cores[k] || A.reclaimed[k])dropLabel(A.cores[k]?'핵 '+Math.max(0,Math.ceil(A.deadline-w.t))+'초':'권능',x,VH*.17+14,side.color);
+      });
+      cx.restore();
+    }
   }
   function drawGearMarks(p,w,marks){
     if(marks?.length) for(const rare of [false,true]) for(const m of marks){
