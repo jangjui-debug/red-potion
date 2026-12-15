@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+/* 대장간: 장면 안 모루 위에 '지금 다루는 장비'가 놓여 있다. 도구 = 탭(강화·재련·제작) */
+.onanvil{position:absolute;left:150px;top:150px;width:150px;padding:6px 8px;background:rgba(17,13,10,.82);border:2px solid #000;outline:1px solid #6b5236}
+.onanvil b{font-size:14px;color:#c9a6ff}
+.onanvil .lv{float:right;color:var(--gold-hi);font-weight:700}
+.onanvil .op{font:11px "G9";color:var(--paper2);margin-top:3px}
+.tools{display:flex;gap:6px;margin:2px 0 10px}
+.tool{flex:1;height:52px;border:2px solid #000;background:var(--wood);color:var(--paper2);font:13px "G11";display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 2px 0 var(--wood-hi)}
+.tool i{font-style:normal;font:11px "G9";color:var(--dim)}
+.tool.on{background:#4b3826;color:var(--gold-hi);transform:translateY(-4px);box-shadow:inset 0 2px 0 #b98d55,0 4px 0 #000}
+.tool svg{width:22px;height:22px;margin-bottom:2px}
+.lines{background:#15100c;border:2px solid #000;padding:8px 10px;margin-bottom:10px}
+.line{display:flex;align-items:center;height:34px;border-bottom:1px dashed #3a2c20;font-size:15px}
+.line:last-child{border:0}
+.line .k{flex:1}
+.line .v{color:var(--gold-hi);font-weight:700;width:46px;text-align:right}
+.line .rng{width:64px;text-align:right;font:11px "G9";color:var(--dim)}
+.line.sel{background:linear-gradient(90deg,rgba(115,237,206,.12),transparent);box-shadow:inset 3px 0 0 var(--teal)}
+.bag{display:flex;gap:6px;overflow:hidden;margin:4px 0 12px}
+.slot{flex:0 0 58px;height:58px;border:2px solid #000;background:#251c15;position:relative;box-shadow:inset 0 0 0 1px #4a3826}
+.slot img{position:absolute;inset:6px;width:42px;height:42px;object-fit:contain;image-rendering:pixelated}
+.slot b{position:absolute;right:2px;bottom:0;font:10px "G9";color:var(--gold-hi);text-shadow:1px 1px 0 #000}
+.slot.cur{outline:2px solid var(--gold-hi)}
+.row2{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 0}
+.ash{font:13px "G11";color:var(--paper2)}
+.ash b{color:var(--gold-hi)}
+</style></head><body>
+<div class="scene"><img class="bg" src="../../../game/art/room/forge.png"><div class="vign"></div>
+  <div class="place">대장간<small>화덕이 달아올라 있다</small></div><div class="coin">1,240 G</div>
+  <div class="onanvil"><b>[빛] ★흑철 장궁</b><span class="lv">+7</span><div class="op">3티어 · 점수 292</div></div>
+  <div class="x">✕</div>
+</div>
+<div class="bench">
+  <div class="tools">
+    <div class="tool"><svg viewBox="0 0 16 16"><path fill="#c9b48a" d="M2 3h7v4H2zM9 4h2v2H9zM10 6h2v8h-2z"/></svg>강화<i>+7 → +8</i></div>
+    <div class="tool on"><svg viewBox="0 0 16 16"><path fill="#ffd98c" d="M1 10h14v3H1zM3 7h10v3H3zM6 2h4v5H6z"/></svg>재련<i>옵션 다시</i></div>
+    <div class="tool"><svg viewBox="0 0 16 16"><path fill="#c9b48a" d="M2 2h12v12H2zM4 4v8h8V4z"/><path fill="#c9b48a" d="M5 6h6v1H5zM5 9h4v1H5z"/></svg>제작<i>주문서</i></div>
+  </div>
+  <div class="lines">
+    <div class="line sel"><span class="k">공격 속도</span><span class="rng">16 ~ 21</span><span class="v">+20</span></div>
+    <div class="line"><span class="k">공격 범위</span><span class="rng">20 ~ 27</span><span class="v">+25</span></div>
+    <div class="line"><span class="k">다수 타격</span><span class="rng">2 ~ 4</span><span class="v">+4</span></div>
+  </div>
+  <button class="big">망치로 다시 두드리기<small>잿가루 10 · 고른 줄 하나만 바뀜</small></button>
+  <div class="row2"><span class="ash">잿가루 <b>86</b></span><span class="link">정밀하게(흑철 1)</span></div>
+  <div class="note" style="margin:14px 2px 6px">가방</div>
+  <div class="bag">
+    <div class="slot cur"><svg viewBox="0 0 16 16" style="position:absolute;inset:7px;width:40px;height:40px"><path fill="#c9a6ff" d="M4 1h2v2h2v2h1v6H8v2H6v2H4v-2h1v-2h1V5H5V3H4z"/><path fill="#e5dfd3" d="M4 2h1v12H4z" opacity=".6"/></svg><b>+7</b></div>
+    <div class="slot"><svg viewBox="0 0 16 16" style="position:absolute;inset:7px;width:40px;height:40px"><path fill="#9be37a" d="M11 1h3v3l-7 7-2-2z"/><path fill="#8a6644" d="M3 10l3 3-1 1-1-1-2 2-1-1 2-2-1-1z"/></svg><b>+3</b></div><div class="slot"><svg viewBox="0 0 16 16" style="position:absolute;inset:7px;width:40px;height:40px"><path fill="#b8c4c2" d="M3 3h10v3l-1 8H4L3 6z"/><path fill="#7d8894" d="M6 3h4v2H6z"/></svg><b>+5</b></div><div class="slot"></div><div class="slot"></div><div class="slot"></div>
+  </div>
+</div>
+</body></html>

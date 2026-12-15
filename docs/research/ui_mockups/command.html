@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+/* 지휘소: 지도 탁자 위 성 도면. 문을 누르면 아래 서랍이 그 문 하나만 보여 줌 */
+.table{position:relative;height:420px;background:#2a1f17;border-bottom:4px solid #000;overflow:hidden}
+.map{position:absolute;left:20px;top:56px;width:350px;height:340px;background:#d8ccb0;border:3px solid #000;box-shadow:inset 0 0 0 4px #bfae8b,6px 6px 0 rgba(0,0,0,.5);transform:rotate(-1.5deg)}
+.map::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,transparent 50%,rgba(90,60,30,.25))}
+.wall{position:absolute;left:95px;top:85px;width:160px;height:160px;border:6px solid #5a4a36;background:repeating-linear-gradient(45deg,#cbbd9e 0 6px,#c4b595 6px 12px)}
+.keep{position:absolute;left:150px;top:140px;width:50px;height:50px;background:#5a4a36;border:2px solid #2b2016}
+.road{position:absolute;background:#b39d74}
+.gate{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 13px "G11";color:#2b2016}
+.gate .ring{width:40px;height:40px;border-radius:50%;background:conic-gradient(#4f7a46 var(--p),#a8977a 0);display:flex;align-items:center;justify-content:center;border:2px solid #2b2016}
+.gate .ring span{width:28px;height:28px;border-radius:50%;background:#efe6d2;display:flex;align-items:center;justify-content:center;font:700 12px "G11"}
+.gate.sel .ring{outline:3px solid #2b2016;box-shadow:0 0 0 6px rgba(255,217,140,.8)}
+.foe{position:absolute;font:11px "G9";color:#5a2f6e}
+.pin{position:absolute;width:10px;height:10px;background:#5a2f6e;border:1px solid #000;transform:rotate(45deg)}
+.place{z-index:2}
+.drawer{position:relative;height:424px;background:linear-gradient(#2a1f17,#1d1610);padding:12px}
+.ttl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.ttl b{font:700 18px "G11";color:var(--gold-hi)}
+.ttl span{font:12px "G9";color:var(--paper2)}
+.parts{display:flex;gap:6px;margin-bottom:10px}
+.part{flex:1;height:70px;border:2px solid #000;background:#251c15;display:flex;flex-direction:column;align-items:center;justify-content:center;font:13px "G11";color:var(--paper2);box-shadow:inset 0 0 0 1px #4a3826}
+.part b{font:700 16px "G11";color:var(--paper)}
+.part.on{background:#3a2c1f;box-shadow:inset 0 0 0 2px var(--gold)}
+.delta{font:14px "G11";color:var(--paper2);margin:4px 2px 12px}
+.delta em{font-style:normal;color:var(--lime)}
+.odds{display:flex;gap:4px;margin:0 2px 12px}
+.odds i{flex:1;height:8px;background:#4f7a46;border:1px solid #000}
+.odds i.f{background:#3a2c20}
+</style></head><body>
+<div class="table">
+  <div class="place">지휘소<small>동문에 적 무리 접근</small></div><div class="coin">1,240 G</div>
+  <div class="map">
+    <div class="road" style="left:0;top:160px;width:95px;height:12px"></div><div class="road" style="left:255px;top:160px;width:95px;height:12px"></div>
+    <div class="road" style="left:170px;top:0;width:12px;height:85px"></div><div class="road" style="left:170px;top:245px;width:12px;height:95px"></div>
+    <div class="wall"></div><div class="keep"></div>
+    <div class="gate sel" style="left:262px;top:166px;--p:72%"><div class="ring"><span>동</span></div>72%</div>
+    <div class="gate" style="left:176px;top:252px;--p:100%"><div class="ring"><span>남</span></div></div>
+    <div class="gate" style="left:88px;top:166px;--p:100%"><div class="ring"><span>서</span></div></div>
+    <div class="gate" style="left:176px;top:80px;--p:100%"><div class="ring"><span>북</span></div></div>
+    <div class="pin" style="left:318px;top:150px"></div><div class="pin" style="left:330px;top:170px"></div><div class="pin" style="left:312px;top:185px"></div>
+    <div class="foe" style="left:290px;top:200px">고블린 23</div>
+  </div>
+</div>
+<div class="drawer">
+  <div class="ttl"><b>동문</b><span>청동 · 문 72% · 문지기 2/2</span></div>
+  <div class="parts">
+    <div class="part on"><b>+0</b>문지기</div><div class="part"><b>+0</b>석궁</div><div class="part"><b>+0</b>마법</div>
+  </div>
+  <div class="delta">문지기 체력 140 → <em>165</em> · 화력 8 → <em>9</em></div>
+  <div class="odds"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <button class="big">문지기 단련 +0 → +1<small>60 G · 점액 4 · 실패해도 부서지지 않음</small></button>
+  <div style="display:flex;justify-content:space-between;margin:14px 2px 0"><span class="link">동문 시점 보기</span><span class="link">기동대 보내기</span><span class="link">성벽 수리 360/360</span></div>
+</div>
+</body></html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+/* 길드 회관 · 명부: 장면은 낮게(접수대), 명부는 '장부 종이' 위 줄. 줄마다 행동 하나 */
+.scene{height:190px}
+.ledger{background:#d9ceb6;color:#2b2016;border:3px solid #000;box-shadow:inset 0 0 0 3px #b9a888,0 4px 0 #000;padding:8px 10px 4px;margin-top:2px}
+.ledger h3{font:700 15px "G11";display:flex;justify-content:space-between;border-bottom:2px solid #8f7d5d;padding-bottom:5px;margin-bottom:2px}
+.ledger h3 span{font:12px "G9";color:#6b5a40}
+.who{display:flex;align-items:center;height:62px;border-bottom:1px dashed #a8977a;gap:8px}
+.who:last-child{border:0}
+.face{width:44px;height:44px;border:2px solid #2b2016;background:#3b2f24 center/cover no-repeat;image-rendering:pixelated;flex:0 0 44px}
+.nm{flex:1;min-width:0}
+.nm b{font:700 15px "G11"}
+.nm i{font-style:normal;font:12px "G9";color:#6b5a40;margin-left:4px}
+.st{font:12px "G9";margin-top:3px;display:flex;align-items:center;gap:5px;color:#3b3022}
+.dot{width:8px;height:8px;border:1px solid #2b2016}
+.hp{height:5px;width:90px;background:#8f7d5d;border:1px solid #2b2016;margin-top:3px}
+.hp div{height:100%;background:#4f7a46}
+.act{flex:0 0 74px;height:40px;border:2px solid #2b2016;background:#efe6d2;font:700 13px "G11";color:#2b2016;box-shadow:0 3px 0 #2b2016}
+.act.go{background:#2b2016;color:#ffd98c}
+.party{font:11px "G9";color:#6b5a40;margin:-6px 0 4px 52px}
+/* 방 옮기기: 화면 아래 나무 표지판 다섯 */
+.rooms{position:absolute;left:0;right:0;bottom:0;height:70px;display:flex;background:#1a120c;border-top:3px solid #000}
+.room{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font:12px "G11";color:var(--dim);gap:3px}
+.room svg{width:22px;height:22px}
+.room.on{color:var(--gold-hi);background:linear-gradient(#2e2218,#1a120c);box-shadow:inset 0 3px 0 var(--gold)}
+.badge{font:10px "G9";color:#111;background:var(--lime);padding:0 4px;margin-left:2px}
+</style></head><body>
+<div class="scene"><img class="bg" src="../../../game/art/room/guild.png" style="top:62%"><div class="vign"></div>
+  <div class="place">길드 회관<small>원정 4팀 · 쉬는 2명</small></div><div class="coin">금고 12,480</div>
+</div>
+<div class="bench" style="height:654px;padding-bottom:80px">
+  <div class="ledger">
+    <h3>모험가 명부<span>정원 11/14</span></h3>
+    <div class="who"><div class="face" style="background-image:url(../../../game/art/room/cls_knight.png)"></div>
+      <div class="nm"><b>로웬</b><i>기사 Lv33</i><div class="st"><span class="dot" style="background:#4f7a46"></span>화산 칼데라 2층 · 보스 64%</div><div class="hp"><div style="width:82%"></div></div></div>
+      <button class="act">보기</button></div>
+    <div class="party">함께: 이브 · 미르 · 한</div>
+    <div class="who"><div class="face" style="background-image:url(../../../game/art/room/cls_wizard.png)"></div>
+      <div class="nm"><b>루나</b><i>마법사 Lv30</i><div class="st"><span class="dot" style="background:#c9a14a"></span>마을로 돌아오는 중 · 물약 4</div><div class="hp"><div style="width:35%"></div></div></div>
+      <button class="act">보기</button></div>
+    <div class="who"><div class="face" style="background-image:url(../../../game/art/room/cls_archer.png)"></div>
+      <div class="nm"><b>핀</b><i>장궁수 Lv22</i><div class="st"><span class="dot" style="background:#8a8a8a"></span>쉬는 중</div><div class="hp"><div style="width:100%"></div></div></div>
+      <button class="act go">보내기</button></div>
+    <div class="who"><div class="face" style="background-image:url(../../../game/art/room/cls_crossbow.png)"></div>
+      <div class="nm"><b>타오</b><i>석궁수 Lv19</i><div class="st"><span class="dot" style="background:#8a8a8a"></span>쉬는 중 · 더 좋은 장비 2</div><div class="hp"><div style="width:100%"></div></div></div>
+      <button class="act go">보내기</button></div>
+  </div>
+  <p class="note" style="margin:10px 4px">줄을 누르면 그 모험가 쪽지(장비·파티·회비)가 펼쳐짐 · 길게 누르면 바로 보기</p>
+  <div class="rooms">
+    <div class="room on"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 1h10v14H3zM5 3v2h6V3zM5 7v1h6V7zM5 10v1h4v-1z"/></svg>명부</div>
+    <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M1 3l4-2 6 2 4-2v12l-4 2-6-2-4 2zM5 2v11M11 4v11" stroke="#1a120c"/></svg>원정 지도</div>
+    <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M1 6l7-4 7 4v9H1zM4 9h8v5H4z"/></svg>창고<span class="badge">2</span></div>
+    <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 2h12v9H2zM7 11h2v4H7zM4 4h5v1H4zM4 6h7v1H4z"/></svg>게시판</div>
+    <div class="room"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 14V6l3-3 3 3 3-3 3 3v8zM6 9h4v5H6z"/></svg>시설</div>
+  </div>
+</div>
+</body></html>

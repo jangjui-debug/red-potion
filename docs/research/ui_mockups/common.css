@@ -1,0 +1,22 @@
+@font-face{font-family:"G11";src:url("../../../game/fonts/Galmuri11.woff2")}
+@font-face{font-family:"G11";src:url("../../../game/fonts/Galmuri11-Bold.woff2");font-weight:700}
+@font-face{font-family:"G9";src:url("../../../game/fonts/Galmuri9.woff2")}
+:root{--ink:#111214;--ink2:#1b1c1f;--wood:#3a2a1f;--wood2:#5a4030;--wood-hi:#8a6644;--iron:#4a525c;--iron-hi:#7d8894;--paper:#e5dfd3;--paper2:#cfc4ad;--dim:#9a9283;--gold:#e0bf7a;--gold-hi:#ffd98c;--teal:#73edce;--lime:#9be37a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden;background:#0b0c0e;color:var(--paper);font-family:"G11",sans-serif;-webkit-font-smoothing:none}
+.px{image-rendering:pixelated}
+/* 화면 = 장면(위) + 작업대(아래). 패널 대신 '장소' */
+.scene{position:relative;height:300px;overflow:hidden;border-bottom:4px solid #000}
+.scene img.bg{position:absolute;left:50%;top:50%;min-height:100%;min-width:100%;transform:translate(-50%,-50%);image-rendering:pixelated}
+.scene .vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.75))}
+.place{position:absolute;left:12px;top:10px;font-size:20px;font-weight:700;color:var(--gold-hi);text-shadow:2px 2px 0 #000,0 0 8px rgba(0,0,0,.8)}
+.place small{display:block;font:12px "G9";color:var(--paper2);text-shadow:1px 1px 0 #000}
+.coin{position:absolute;right:10px;top:12px;font:13px "G11";color:var(--gold-hi);background:rgba(0,0,0,.55);padding:4px 8px;border:2px solid #000}
+.x{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border:2px solid #000;background:rgba(0,0,0,.55);color:var(--paper2);font-size:20px;line-height:36px;text-align:center}
+/* 작업대: 나무 판 위에 물건 */
+.bench{position:relative;height:544px;background:linear-gradient(#2a1f17,#1d1610);padding:10px 12px 0}
+.bench::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 2px,transparent 2px 9px);pointer-events:none}
+.big{display:block;width:100%;height:64px;border:3px solid #000;background:linear-gradient(#e7c27a,#b98d45);color:#241707;font:700 19px "G11";box-shadow:inset 0 -5px 0 rgba(0,0,0,.25),inset 0 3px 0 rgba(255,255,255,.35),0 4px 0 #000}
+.big small{display:block;font:12px "G9";color:#4a3414;margin-top:2px}
+.link{font:13px "G9";color:var(--paper2);text-decoration:underline;text-underline-offset:3px}
+.note{font:12px "G9";color:var(--dim)}
