@@ -266,8 +266,33 @@ function testViewport(view, root, source, url, width, height) {
     return { metrics: m3 };
   });
   capture('3_정찰_북');
+  // v2.34o 초소 카드: 성벽 자리 탭 → 원거리 길드원 목록 → 탭으로 배치(3탭 이내)
+  const step4 = page(() => {
+    const w = GAME.S.world, p = w.localActor;
+    p.lv = Math.max(p.lv, DATA.CAVE.minLv); p.gold = Math.max(p.gold || 0, 5000);
+    const g = GAME.guildOf();
+    for (const cls of ['archer', 'knight']) { const id = g.nextId++; g.recruits.push({ id, cls, grade: 'normal', traits: ['steady'], lv: p.lv, name: cls === 'archer' ? '벨라' : '도윤', wait: 600 }); check(GAME.guildHire(id), '고용 ' + cls); }
+    UI.closeDefenseSheet(true); UI.openDefenseSheet('east'); defRoom('gate');
+    const dlg = document.getElementById('defense-sheet'), card = () => dlg.querySelector('.defense-post-card');
+    check(card() && card().getClientRects().length, '초소 카드');
+    const seats = card().querySelectorAll('[data-def-act="postSeat"]');
+    check(seats.length === 2, '성벽 2석 ' + seats.length);
+    for (const b of seats) { const r = b.getBoundingClientRect(); check(r.height >= 44 && r.right <= innerWidth + 1, '자리 단추 ' + r.height); }
+    touchBtn(seats[0], '1번 자리');
+    const picks = [...card().querySelectorAll('[data-def-act="postPut"]')];
+    check(picks.length === 1 && /벨라/.test(picks[0].textContent) && !picks[0].disabled, '원거리만 목록 ' + picks.map(b => b.textContent).join('|'));
+    for (const b of picks) check(b.getBoundingClientRect().height >= 44, '목록 단추 44px');
+    touchBtn(picks[0], '벨라 배치');
+    check(/벨라/.test(card().querySelector('[data-def-act="postSeat"]').textContent) && GAME.postMembers('east').length === 1, '배치 반영 ' + card().textContent.slice(0, 80));
+    for (const el of [card(), ...card().querySelectorAll('*')]) assertNoRed(el, '초소 카드 ' + (el.className || el.tagName));
+    card().scrollIntoView?.();
+    const m4 = inspectDefense('4_초소');
+    check(!window.qaErrors.length, '콘솔 오류 0: ' + JSON.stringify(window.qaErrors));
+    return { metrics: m4 };
+  });
+  capture('4_초소');
 
-  return { viewport: tagRes, sheetMin: [step1, step2, step3].map(s => s.metrics.minW + 'x' + s.metrics.minH).join(' '), screenshots: savedFiles.length };
+  return { viewport: tagRes, sheetMin: [step1, step2, step3, step4].map(s => s.metrics.minW + 'x' + s.metrics.minH).join(' '), screenshots: savedFiles.length };
 }
 
 function run() {

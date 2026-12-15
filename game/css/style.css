@@ -7067,3 +7067,9 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 
 /* v2.34n 패배 계단 후유증 줄 */
 .def-after-line { margin: 4px 0 2px; font-size: 12px; color: #f2b84b; }
+
+/* v2.34o 초소 카드 */
+.def-post-seat, .def-post-pick { min-height: 44px; text-align: left; }
+.def-post-seat.on { outline: 2px solid #ffd266; }
+.def-post-list { display: grid; gap: 4px; margin-top: 4px; }
+.def-post-pick small { opacity: .75; }

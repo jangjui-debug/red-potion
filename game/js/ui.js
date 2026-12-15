@@ -3073,7 +3073,7 @@ window.UI = (() => {
 
   // v2.08a 성 방어 관리 창 (4문 풀아머 문지기 · 석궁/마법 두 갈래 기본 타워 · 성벽 3단~ 보조 포대 8칸)
   // v2.08b 강화 모루(문 일괄 기본 · 한 자리씩 선택) · 등급(나무/돌/강철) 표시
-  let defenseSide='east', defenseAuxOpen=false, defenseFortOpen=false, defenseNote='', lastDefenseSig='';
+  let defenseSide='east', defenseAuxOpen=false, defenseFortOpen=false, defenseNote='', lastDefenseSig='', defensePostPick=null;   // v2.34o 초소 배정 판에서 고른 성벽 자리
   let defenseRoom='forge';   // v2.33e 지휘소 서랍: forge 단련 · towers 포대 · gate 정비
   let defensePick='gate', defenseFxPlayed=0, defenseFxBurst=false, defenseKeepScroll=false;
   const DEF_GATE_NAMES={east:'동문',south:'남문',west:'서문',north:'북문'};
@@ -3317,7 +3317,7 @@ window.UI = (() => {
       allies.map(a=>[Math.ceil(a.hp),Math.ceil(a.respawn || 0)]),
       ds.map(df=>df && [df.t,df.lv,df.on,df.hp==null?null:Math.ceil(df.hp),Math.ceil(df.down || 0)]),
       slotPlus,guardPlus,cmd && [cmd.alive,cmd.total,cmd.hornSide,Math.ceil(cmd.hornLeft || 0),Math.ceil(cmd.hornCd || 0)],
-      G.aftermathOf?.(world)?.step,Math.ceil(((G.aftermathOf?.(world)?.until)||0)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
+      defensePostPick,JSON.stringify(G.S.p.guild?.posts||[]),(G.S.p.guild?.parties||[]).map(pt=>pt.mission?.target||'').join(),(G.S.p.guild?.roster||[]).map(a=>a.hp>0?1:0).join(''),G.aftermathOf?.(world)?.step,Math.ceil(((G.aftermathOf?.(world)?.until)||0)/5),scouts.map(r=>[r.side,r.stage,r.level,Math.round(r.ratio*40),r.canCall,r.gap?.text]),(world.lastDefenseLog || [])[0],G.repairJobs?.().reduce((n,j)=>n+(j.state.repair?0:j.cost),0),
       defensePick,defenseRoom,w.segs&&Object.values(w.segs).map(f=>Math.round(f*50)),w.breachSeg,p.lastDefEnhance?.seq,['east','south','west','north'].map(s=>G.plusCombatCap?.(s,world)),p.res?.fortStone,p.inv?.east,p.inv?.west,p.inv?.south,p.inv?.north,w.plusFail
     ]);
     if (!force && sig===lastDefenseSig) return;
@@ -3492,6 +3492,35 @@ window.UI = (() => {
          ${defenseAuxOpen?auxIds.map((idx,k)=>renderSlotCard(idx,k===0?`🏰 ${gName} 모서리 망루`:`🧱 ${gName} 외벽 보조포대`,null)).join(''):''}`;
 
     // v2.34d 디펜스 D-1: 정찰 패 + 북 울리기 + 수성 장부(최근 5줄) + 밀린 수리 한 번에
+    // v2.34o 디펜스 D-3 2부(나): 초소 카드 — 그 문 성벽 자리 2석(원거리 길드원)·문 수비 파티를 지휘소에서 바로 배정
+    const renderPostCard=side=>{
+      const g=G.S.p.guild;
+      if (!g) return '';
+      const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      const seats=D.WALL_POSTS.map((post,i)=>post.side===side?i:-1).filter(i=>i>=0);
+      const nameOf=id=>{const a=g.roster.find(x=>x.id===id);return a?`${esc(a.name)} · ${G.guildClasses[a.cls].name}${a.hp>0?'':' (회복 중)'}`:'';};
+      const seatBtn=i=>{const id=g.posts[i];return `<button type="button" class="def-post-seat${defensePostPick===i?' on':''}" data-def-act="postSeat" data-seat="${i}">${id!=null?'🏹 '+nameOf(id):'＋ 성벽 '+(seats.indexOf(i)+1)+'번 자리'}</button>`;};
+      let pick='';
+      if (defensePostPick!=null && seats.includes(defensePostPick)) {
+        const cur=g.posts[defensePostPick];
+        const rows=g.roster.filter(a=>G.guildClasses[a.cls].wall && a.id!==cur).map(a=>{
+          const why=G.guildPostReason(defensePostPick,a.id);
+          return `<button type="button" class="def-post-pick" data-def-act="postPut" data-id="${a.id}" ${why?'disabled':''}>${esc(a.name)} · ${G.guildClasses[a.cls].name} Lv${a.lv||1}${why?` <small>${esc(why)}</small>`:` <small>보수 ${G.guildPay([a])}G</small>`}</button>`;}).join('');
+        pick=`<div class="def-post-list">${rows || '<p class="def-scout-sub">원거리 길드원이 없어요 — 길드에서 궁수·석궁·법사를 모집하세요</p>'}
+          ${cur!=null?`<button type="button" class="def-post-pick" data-def-act="postPut" data-id="">↩ ${nameOf(cur)} 내리기</button>`:''}</div>`;
+      }
+      const party=g.parties.findIndex(pt=>pt.mission?.type==='gate' && pt.mission.target===side);
+      const idle=g.parties.map((pt,i)=>({pt,i})).filter(({pt})=>!pt.mission && pt.ids.length);
+      const gateLine=party>=0?`⚔ 파티 ${party+1} 문 수비 중 · ${g.parties[party].ids.length}명`:idle.length?'':'문 수비 파티 없음 · 길드에서 파티를 꾸리면 여기서 보낼 수 있어요';
+      const guards=(G.postMembers?.(side)||[]).length+(G.guildGateMembers?.(side)||[]).length;
+      return `<section class="defense-card defense-post-card">
+        <div class="def-card-head"><span class="def-card-title">🛡 초소 · 길드원 배치</span><span class="def-slot-pill">수비 ${guards}명${guards<D.DEFENSE.scout3.guards?` · ${D.DEFENSE.scout3.guards}명이면 정찰 3단`:''}</span></div>
+        <div class="def-btn-grid-2">${seats.map(seatBtn).join('')}</div>
+        ${pick}
+        ${gateLine?`<p class="def-scout-sub">${gateLine}</p>`:''}
+        ${party<0?idle.map(({i,pt})=>`<button type="button" class="def-full-btn" data-def-act="postParty" data-party="${i}">⚔ 파티 ${i+1}(${pt.ids.length}명) ${DEF_GATE_NAMES[side]} 수비로 보내기</button>`).join(''):''}
+      </section>`;
+    };
     const renderScoutCard=side=>{
       const R=D.DEFENSE.scout, r=scouts.find(x=>x.side===side), lv=r?r.level:0;
       const others=scouts.filter(x=>x.side!==side && x.stage);
@@ -3543,7 +3572,7 @@ window.UI = (() => {
             </div>
             ${basin?`<button type="button" class="def-full-btn def-to-anvil" data-def-act="pick" data-pick="guard" aria-pressed="${defensePick==='guard'}">⚒ 문지기만 강화 모루에 올리기 (+${gPlusNow}${gPlusNow>=D.DEFENSE.plus.max?' 최고':` ▸ +${gPlusNow+1}`})</button>`:''}
           </section>
-          ${basin?renderScoutCard(side):''}
+          ${basin?renderScoutCard(side)+renderPostCard(side):''}
           <section class="defense-card defense-quick-box">
             <div class="def-card-head">
               <span class="def-card-title">📯 현장 지휘 · 성문 정비</span>
@@ -3704,6 +3733,21 @@ window.UI = (() => {
       if (act==='drum') {   // v2.34d
         const s=btn.dataset.side || defenseSide, r=G.dispatch({type:'castleDefense',actorId:p.id,op:'drum',side:s});
         defenseNote=r===true?`🥁 ${DEF_GATE_NAMES[s]} 북을 울렸습니다 — 곧 적이 출발합니다.`:String(r || '북을 울릴 수 없어요');
+        renderDefenseSheet(p,true); return;
+      }
+      if (act==='postSeat') {   // v2.34o 초소 자리 고르기(다시 누르면 닫힘)
+        const i=+btn.dataset.seat;defensePostPick=defensePostPick===i?null:i;
+        renderDefenseSheet(p,true); return;
+      }
+      if (act==='postPut' && defensePostPick!=null) {
+        const id=btn.dataset.id===''?null:+btn.dataset.id, ok=G.guildPost(defensePostPick,id);
+        defenseNote=ok?(id==null?'↩ 성벽 자리에서 내렸습니다.':'🏹 성벽 자리에 배치했습니다.'):(id!=null && G.guildPostReason(defensePostPick,id) || '배치할 수 없어요');
+        if (ok) defensePostPick=null;
+        renderDefenseSheet(p,true); return;
+      }
+      if (act==='postParty') {
+        const ok=G.guildOrder(+btn.dataset.party,'gate',defenseSide,'front');
+        defenseNote=ok?`⚔ 파티를 ${DEF_GATE_NAMES[defenseSide]} 수비로 보냈습니다.`:'파티를 보낼 수 없어요(회복 중·성벽 근무 중인 대원 확인)';
         renderDefenseSheet(p,true); return;
       }
       if (act==='settle') {   // v2.34n

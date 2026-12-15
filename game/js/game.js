@@ -4103,7 +4103,7 @@
   // ── v2.34d 디펜스 D-1: 정찰 보고 · 북 울려 바로 부르기 ─────────────────────────────
   const SCOUT_RACE={east:'고블린',west:'오크',north:'해골',south:'야수'};
   function scoutLevel(w,side){
-    const post=watchWarning(w,side)>0,guards=guildGateMembers(side).filter(a=>a.hp>0).length+mobileAt(side).length;
+    const post=watchWarning(w,side)>0,guards=guildGateMembers(side).filter(a=>a.hp>0).length+postMembers(side).length+mobileAt(side).length;   // v2.34o 성벽 자리 길드원도 수비 인원
     return post && guards>=D.DEFENSE.scout3.guards?3:post && guards?2:post || guards?1:0;   // v2.34l 3단
   }
   function scoutCamp(w,side){
