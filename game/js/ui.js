@@ -147,14 +147,22 @@ window.UI = (() => {
         if (k === tab) pane.classList.add('active');
       }
     }
+    placeHead(tab);
     lastShopSig = '';
     if (window.GAME && window.GAME.S && !$('shop').classList.contains('hidden')) {
       renderShop(window.GAME.S.p);
-      if (tab === 'forge') {
-        const sh = $('shop')?.querySelector('.shop-sheet'), pf = $('pane-forge');
-        if (sh && pf && Number.isFinite(pf.offsetTop)) sh.scrollTop = Math.max(0, pf.offsetTop - 8);
-      }
+      const sh = $('shop')?.querySelector('.shop-sheet'); if (sh) sh.scrollTop = 0;   // v2.32a 장소 창은 맨 위(그림)부터
     }
+  }
+  // v2.32a 장소 창: 탭마다 장소 이름과 한 줄 분위기 (위 그림은 CSS가 고름)
+  const PLACES={shop:['물약방','병들이 선반에서 반짝인다'],alchemy:['물약방','증류기에서 김이 오른다'],depot:['물약방','수조에 물약이 찰랑인다'],
+    forge:['대장간','화덕이 달아올라 있다'],build:['마을 건설','설계도가 탁자에 펼쳐져 있다'],wall:['성벽 관리소','망루에서 바람이 분다'],
+    vault:['개인 금고','철띠 궤짝이 묵직하다'],guild:['모험가 길드','접수대에 이름표가 쌓여 있다'],camp:['야영지','모닥불 옆에 짐이 놓여 있다']};
+  function placeHead(tab){
+    const pl=PLACES[tab]||PLACES.shop;
+    if($('place-name')) $('place-name').textContent=pl[0];
+    if($('place-mood')) $('place-mood').textContent=pl[1];
+    $('shop').dataset.place=tab;
   }
   ui.storageOpen=()=>['vault','depot'].includes(activeShopTab) && !$('shop').classList.contains('hidden');
   ui.canOpenTab=canOpenTab;
@@ -4738,7 +4746,7 @@ window.UI = (() => {
 
   // v2.06a 대장간 통합 강화 화면 (세 직업 4부위+가방 여분 · 지금→다음 비교 · 성공률/파괴 미리 알림 · 0.5초 결과 연출 · 연속 강화)
   let lastForgeSig = '';
-  const gearTabs={enh:'⚒ 강화',craft:'🔨 제작',buy:'📜 보급',bag:'📦 정리'};
+  const gearTabs={enh:'<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#pi-anvil"/></svg>강화',craft:'<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#pi-hammer"/></svg>제작',buy:'<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#pi-scroll"/></svg>보급',bag:'<svg viewBox="0 0 16 16" aria-hidden="true"><use href="#pi-bag"/></svg>정리'};
   let gearTab='enh',craftMode='make',gearSelection=null,castKind='greatsword',enhTarget=null;
   let temperTarget=null,temperOptIdx=0;
   let armedEquippedId=null,lastBrokenBagKind=null,legacyForgeSlot='weapon';
@@ -5042,17 +5050,17 @@ window.UI = (() => {
           `<button type="button" class="forge-unlock-btn" data-kit="lock" data-key="${escapeGuild(targetItem.id)}">🔓 잠금 해제</button>` +
         `</div>`;
       } else if (mats <= 0) {
-        actionHtml = `<div class="anvil-actions"><button type="button" class="forge-go" data-kit="enhance" data-key="${escapeGuild(targetItem.id)}" ${enhAttr} disabled>📜 주문서 부족 · 아래 단추로 바로 보충</button></div>`;
+        actionHtml = `<div class="anvil-actions"><button type="button" class="forge-go" data-kit="enhance" data-key="${escapeGuild(targetItem.id)}" ${enhAttr} disabled>주문서 부족<small>아래에서 바로 보충</small></button></div>`;
       } else if (wornSlot) {
         const armed = armedEquippedId === targetItem.id;
         const stepTitle = nextLv === 4 ? '+4 발현' : nextLv === 7 ? '+7 각성' : '+' + nextLv;
         const label = armed
-          ? `⚒ 한 번 더 누르면 ${stepTitle} 강화! (성공 ${pct} · 실패 시 파괴)`
-          : `⚠ 착용 장비 ${stepTitle} 강화 (성공 ${pct} · 한 번 더 눌러 실행)`;
+          ? `+${targetItem.lv} → ${stepTitle} 망치질<small>한 번 더 누르면 친다 · 성공 ${pct} · 실패 시 파괴</small>`
+          : `+${targetItem.lv} → ${stepTitle} 강화<small>착용 중 · 두 번 눌러 확정 · 성공 ${pct}</small>`;
         actionHtml = `<div class="anvil-actions"><button type="button" class="forge-go danger ${armed ? 'is-armed' : 'is-warn'}" data-kit="enhance" data-key="${escapeGuild(targetItem.id)}" ${enhAttr} data-worn-arm="1">${label}</button></div>`;
       } else {
         const stepTitle = nextLv === 4 ? '+4 발현' : nextLv === 7 ? '+7 각성' : '+' + nextLv;
-        actionHtml = `<div class="anvil-actions"><button type="button" class="forge-go danger" data-kit="enhance" data-key="${escapeGuild(targetItem.id)}">⚒ ${stepTitle} 강화하기 (성공 ${pct} · 주문서 1장)</button></div>`;
+        actionHtml = `<div class="anvil-actions"><button type="button" class="forge-go danger" data-kit="enhance" data-key="${escapeGuild(targetItem.id)}">+${targetItem.lv} → ${stepTitle} 강화<small>성공 ${pct} · 주문서 1장</small></button></div>`;
       }
 
       const targetSp = KnightGear.specialInfo?.(targetItem);
@@ -5311,8 +5319,8 @@ window.UI = (() => {
     if(!bagOnly && gearTab==='craft'){
       const craftSubNav=
         `<div class="craft-mode-nav" role="tablist" aria-label="특별 제작과 옵션 담금질 전환">`+
-          `<button type="button" data-kit="craftMode" data-key="make" aria-pressed="${craftMode!=='temper'}">🔨 특별 제작 · 주조</button>`+
-          `<button type="button" data-kit="craftMode" data-key="temper" aria-pressed="${craftMode==='temper'}">🔥 옵션 담금질${hasPending?' ●':''}</button>`+
+          `<button type="button" data-kit="craftMode" data-key="make" aria-pressed="${craftMode!=='temper'}">특별 제작 · 주조</button>`+
+          `<button type="button" data-kit="craftMode" data-key="temper" aria-pressed="${craftMode==='temper'}">옵션 담금질${hasPending?' ●':''}</button>`+
         `</div>`;
       if(craftMode==='temper') {
         return renderKnightTemperView(p, tabbar, craftSubNav);

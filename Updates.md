@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.32a | 2026-12-15 | The town shop's nine tabs became places: each opens with its room picture on top and a route strip of pixel icons at the bottom; the potion shop, alchemy and potion storage share one 물약방 with three tools; the blacksmith got lifted tool tabs and one large hammer button. | `game/v2.30_변경내역.md` |
 | v2.31c | 12-15 | HQ option reroll (D5c): reroll one option line of guild-storage gear with HQ ash (same cost as personal tempering), or a precise reroll with a raid material that only rolls the upper half of the range; pick old or new afterwards; rerolling (at the blacksmith and in the HQ) now plays a hammer-and-anvil animation with sparks, a slot-style reel and a gold burst for top rolls | v2.30_변경내역.md |
 | v2.31b | 12-15 | HQ gear (D5b): each adventurer has a ⚔ gear sheet to equip guild-storage gear in one tap (even while hunting, without stopping), one-tap 'stronger gear' auto-equip, guild-wide hand-out by level (replaced gear passes down), and bulk breakdown of low-tier storage gear | v2.30_변경내역.md |
 | v2.31a | 12-15 | HQ workshop (D5a): raids also pay the guild a share of ash and raid materials; the HQ turns ash and materials into potions, upgrade scrolls, tier 2–4 gear and ★ raid gear for the guild storage, and can break storage gear down into ash | v2.30_변경내역.md |

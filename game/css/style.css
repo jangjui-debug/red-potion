@@ -6820,3 +6820,93 @@ body.desk #hq-strip{background:#0c0d10}
 body.desk #hq-strip .st-shade{display:none}
 body.desk #hq-strip .st-bar{flex:1;border-top:0;background:#0c0d10;align-items:center}
 body.desk #hq-strip .st-row{align-items:center}
+
+/* ===== v2.32a 장소 창 (U1): 위 = 그 장소 그림, 아래 = 길 줄. 탭 9칸 대신 장소 ===== */
+#shop .shop-sheet { padding-top: 0; padding-bottom: 0; }
+.place-scene {
+  position: relative; height: 150px; margin: 0 -18px 10px; text-align: left;
+  background: #000 center 60% / cover no-repeat; image-rendering: pixelated;
+  border-bottom: 3px solid #000; flex: none;
+}
+.place-scene::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(0,0,0,.72)), linear-gradient(transparent 55%, rgba(0,0,0,.65)); }
+#shop:has(#pane-shop.active) .place-scene    { background-image: url(../art/room/shop.png); }
+#shop:has(#pane-alchemy.active) .place-scene { background-image: url(../art/room/alchemy.png); }
+#shop:has(#pane-depot.active) .place-scene   { background-image: url(../art/room/depot.png); }
+#shop:has(#pane-forge.active) .place-scene   { background-image: url(../art/room/forge.png); }
+#shop:has(#pane-build.active) .place-scene   { background-image: url(../art/room/build.png); }
+#shop:has(#pane-wall.active) .place-scene    { background-image: url(../art/room/wall.png); }
+#shop:has(#pane-vault.active) .place-scene   { background-image: url(../art/room/depot.png); background-position: center 30%; }
+#shop:has(#pane-camp.active) .place-scene    { background-image: url(../art/room/build.png); }
+#place-name { position: absolute; left: 12px; top: 10px; margin: 0; font-size: 20px; color: var(--gold-hi);
+  text-shadow: 2px 2px 0 #000, 0 0 8px rgba(0,0,0,.8); letter-spacing: 0; }
+#place-mood { position: absolute; left: 12px; top: 38px; font-size: 11px; color: #cfc4ad; text-shadow: 1px 1px 0 #000; }
+#shop .place-scene #shop-close.place-x { position: absolute; right: 8px; top: 8px; width: auto; min-width: 52px; min-height: 44px;
+  margin: 0; padding: 0 10px; font-size: 12px; color: #cfc4ad; background: rgba(0,0,0,.6); border: 2px solid #000; box-shadow: none; }
+#shop .place-scene #shop-gold { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 5px 10px;
+  display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; background: rgba(0,0,0,.55); font-size: 11px; }
+/* 물약방 안의 도구: 진열대 · 연금대 · 창고 */
+.place-tools { display: flex; gap: 6px; margin: 0 0 10px; }
+#shop:not(:has(#pane-shop.active, #pane-alchemy.active, #pane-depot.active)) .place-tools { display: none; }
+#shop .place-tools button.place-tool { flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; padding: 4px; font-size: 13px; color: #9a9283; background: #251c15; border: 2px solid #000;
+  box-shadow: inset 0 0 0 1px #4a3826, 0 3px 0 #000; }
+#shop .place-tools button.place-tool svg { width: 18px; height: 18px; }
+#shop .place-tools button.place-tool.active { color: #ffd98c; background: #3a2c1f; transform: translateY(-3px);
+  box-shadow: inset 0 0 0 2px #e0bf7a, 0 6px 0 #000; }
+#shop .place-tools button.place-tool[hidden] { display: none; }
+/* 길 줄: 창 아래에 붙는 장소 바꾸기 (창이 열렸을 때만 보임) */
+#shop .shop-sheet .shop-tabs.place-route { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 0;
+  margin: 12px -18px 0; background: #1a120c; border-top: 3px solid #000; }
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab { flex: 1 1 0; min-width: 44px; min-height: 58px; margin: 0; padding: 6px 0 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 11px; font-weight: 700; color: #9a9283; background: transparent; border: 0; box-shadow: none; }
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab svg { width: 22px; height: 22px; }
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab.active,
+#shop:has(#pane-alchemy.active, #pane-depot.active) .shop-sheet .shop-tabs.place-route button.shop-tab[data-shop-tab="shop"] {
+  color: #ffd98c; background: linear-gradient(#2e2218, #1a120c); box-shadow: inset 0 3px 0 #e0bf7a; }
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab[hidden],
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab:is([data-shop-tab="alchemy"], [data-shop-tab="depot"]) { display: none; }
+#shop .shop-sheet .shop-tabs.place-route .tab-dot { position: absolute; top: 6px; right: calc(50% - 16px); }
+#shop .shop-sheet .shop-tabs.place-route button.shop-tab { position: relative; }
+.place-route:has(#dot-alchemy:not(.hidden)) [data-shop-tab="shop"]::after { content: ""; position: absolute; top: 6px; right: calc(50% - 16px);
+  width: 7px; height: 7px; background: #e0bf7a; border: 1px solid #000; }
+/* 장소 이름이 위에 있으니 패널 안 같은 제목·규칙 문장은 뺌 */
+#shop .forge-head .bld-title, #pane-forge .forge-rule { display: none; }
+#shop .forge-head { justify-content: flex-end; }
+/* U2 대장간: 도구 = 강화·제작·보급·정리 (고른 도구는 떠오름) */
+#pane-forge .kit-nav button { display: flex; align-items: center; justify-content: center; gap: 5px; background: #251c15;
+  border: 2px solid #000; color: #9a9283; box-shadow: inset 0 0 0 1px #4a3826, 0 3px 0 #000; }
+#pane-forge .kit-nav button svg { width: 18px; height: 18px; flex: none; }
+#pane-forge .kit-nav button[aria-pressed="true"] { color: #ffd98c; background: #3a2c1f; transform: translateY(-3px);
+  box-shadow: inset 0 0 0 2px #e0bf7a, 0 6px 0 #000; border-color: #000; }
+#kit-panel .kit-nav button svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 3px; }
+/* 장비창으로 돌아가기는 작은 밑줄 글 */
+#pane-forge button.forge-back-btn { display: block; width: auto; min-height: 44px; margin: 0 0 6px auto; padding: 0 4px;
+  background: none; border: 0; box-shadow: none; color: #cfc4ad; font-size: 12px; text-decoration: underline; text-underline-offset: 4px; }
+/* 주된 행동 하나: 두꺼운 금속판 */
+#pane-forge button.forge-go:not(:disabled) { min-height: 58px; font-size: 15px; color: #2a1a08;
+  background: linear-gradient(#f2dc9e, #c9a45c 55%, #9c7a3c); border: 3px solid #000;
+  box-shadow: inset 0 2px 0 #fff3c8, inset 0 -3px 0 #7a5a26, 0 4px 0 #000; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+#pane-forge button.forge-go.is-armed:not(:disabled) { background: linear-gradient(#fff0b8, #e8c060 55%, #b08a3c);
+  box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #7a5a26, 0 4px 0 #000, 0 0 14px rgba(255,217,140,.55); }
+/* 폰 세로: 창이 화면 전체 = 그 장소 */
+@media (max-width: 520px) {
+  #shop:not(.guild-open) { padding: 0; }
+  #shop:not(.guild-open) .shop-sheet { max-width: none; height: 100%; border-width: 0; box-shadow: none; padding-left: 10px; padding-right: 10px;
+    display: flex; flex-direction: column; }
+  #shop:not(.guild-open) .shop-sheet > * { flex: none; }
+  #shop .shop-sheet .shop-tabs.place-route { margin-top: auto; }
+  .place-scene { margin-left: -10px; margin-right: -10px; }
+  #shop .shop-sheet .shop-tabs.place-route { margin-left: -10px; margin-right: -10px; }
+}
+/* 가로 낮은 화면: 그림은 얇게, 길 줄은 흐름 안에 */
+@media (max-height: 520px) {
+  .place-scene { height: 72px; }
+  #place-mood { display: none; }
+  #shop .shop-sheet .shop-tabs.place-route { position: static; }
+  #shop .shop-sheet .shop-tabs.place-route button.shop-tab { min-height: 48px; }
+}
+body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
+#pane-forge button.forge-go small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; opacity: .85; text-shadow: none; }
+#pane-forge button.forge-go:has(small) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
