@@ -1537,7 +1537,7 @@ window.DATA = (() => {
       hq: { ops: 1, name: '본거지·보스 재료', hint: '바깥 땅 본거지 세 곳을 제압해 정예 호위대 사냥(보스 재료·주문서)', forceRoute: 'hq', elite: 2.5, guardBonus: 4 },
       boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상(만렙이면 바로)이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
       defend: { name: '성 방어', hint: '분지 · 쳐들어오는 무리부터 · 꽉 찬 거점 정리', basin: true },
-      raid: { ops: 2, name: '레이드', hint: '8~12명이 한 방 · 용광로·칼데라·제단 2층 보스 · ★레이드 장비 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
+      raid: { ops: 2, name: '레이드', hint: '용광로·칼데라·밀림 제단 8~12인 · 사방봉인 환초 8~16인 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
     },
     scrollKeep: 600,   // 주문서 살 때 남길 골드(물약 값)
     safety: { deaths: 3, window: 600 },   // v2.22g 안전 장치: 10분에 3번 쓰러지면 한 단계 쉽게(돌기→땅 전체, 던전 층↓, 더 쉬운 땅, 귀환 물약↑)
@@ -1905,7 +1905,8 @@ window.DATA = (() => {
         [{ bronzeSentinel: 2, prismCaster: 2, ruinPanther: 2 }, { monolithGolem: 1, ruinPanther: 3 }, { lodestoneOrb: 2, bronzeSentinel: 2, prismCaster: 2 }, { ruinPanther: 4, prismCaster: 2 }],
         [{ monolithGolem: 2, bronzeSentinel: 2, prismCaster: 3 }, { lodestoneOrb: 2, ruinPanther: 4, bronzeSentinel: 2 }, { monolithGolem: 2, prismCaster: 3, lodestoneOrb: 2 }, { bronzeSentinel: 3, lodestoneOrb: 2, prismCaster: 3 }],
       ],
-      holdMix: [{ bronzeSentinel: 1, ruinPanther: 3, prismCaster: 2 }, { bronzeSentinel: 2, monolithGolem: 1, prismCaster: 2, lodestoneOrb: 2 }, { bronzeSentinel: 3, monolithGolem: 2, prismCaster: 3, lodestoneOrb: 2, ruinPanther: 2 }] },
+      holdMix: [{ bronzeSentinel: 1, ruinPanther: 3, prismCaster: 2 }, { bronzeSentinel: 2, monolithGolem: 1, prismCaster: 2, lodestoneOrb: 2 }, { bronzeSentinel: 3, monolithGolem: 2, prismCaster: 3, lodestoneOrb: 2, ruinPanther: 2 }],
+      south: { at: [200.5, 508.5], arrival: [200.5, 505.5] } },
     // v2.35g 구름마루 바람단구: 석회 자갈길·구름서리 풀결 + 상승기류 바람구멍(화산 열기 분출구 기물 재사용)
     skyridge: { old: 0, prefix: '단구', base: 'grass', rim: 'rockEdge', road: 'dirt2', hold: 'cobble', water: 'water', shore: 'rocky2', pondScale: .65, heatVents: true,
       lead: [[1, 10], [13, 10], [30, 18]], levels: [49, 51, 53],
@@ -2016,7 +2017,6 @@ window.DATA = (() => {
     more: [[800,900],[1220,900]], camp: [12.5, 10.5], campName: '덩굴 야영지',   // v2.20
     dungeonSite: { name: '고대 밀림 지하 사원', dungeon: 'jungle_temple', label: '광역 2층', color: '#9be37a', prop: 'props/beast_totem_gate', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     raidSite: { name: '밀림 제단', dungeon: 'jungle_altar', label: '레이드 8~12인', color: '#9be37a', prop: 'props/grave_arch', at: [36.5,24.5], approach: [34.5,24.5] },   // v2.30b D4b 레이드 입구(본부 소집 전용)
-    altarSite: { name: '네 수호자의 제단', dungeon: 'four_altar', label: '필드 레이드 8~16인', color: '#73edce', prop: 'props/grave_arch', at: [38.5,30.5], approach: [36.5,30.5] },   // v2.35b 필드 레이드 1차 입구(본부 소집 전용, 새 땅 생기기 전 임시로 밀림)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 36, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '만년 빙원 보스 처치 후 황금 대사막 동쪽 끝 해안 항로로 진입' });
   region('saltflat', '백염 소금벌', '하얗게 갈라진 염전과 청록 소금물 웅덩이, 난파선 뼈대가 꽂힌 해안', [1255,695], [214,210,190], 'dune', 38, 43, {
@@ -2038,8 +2038,12 @@ window.DATA = (() => {
     { condition: '대초원 해안 항로 개방(안)' });
   region('dragon', '용의 둥지 섬', '마지막 땅', [175,560], [118,78,96], 'volcano', 60, 60,
     { condition: '군도 바깥 항로 개방(안)' });
-  region('lost', '???', '아직 아무도 모르는 섬', [330,770], [150,150,150], 'none', null, null,
-    { condition: '아직 알려지지 않음' });
+  region('lost', '사방봉인 환초', '동·서·북·남 네 수호자의 성소와 태초의 거신이 봉인된 고대 환초', [330, 770], [112, 146, 144], 'rock', 48, 50, {
+    camp: [12.5, 10.5], campName: '봉인 나루 야영지',
+    hiddenName: '???', raidOnly: true,
+    altarSite: { name: '네 수호자의 제단', dungeon: 'four_altar', label: '필드 레이드 8~16인', color: '#73edce', prop: 'props/grave_arch', at: [22.5, 14.5], approach: [20.5, 14.5] },
+    meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 48, campRadius: 3.5, fire: [12, 11.8], nests: [] },
+    condition: '별빛 거석원 보스(천문대장 성좌거신) 처치 후 남서쪽 봉인 해협 항로 개방' });
 
   // 양방향 연결표. 좌표가 없는 길목·항로는 다음 버전용 배치안이다.
   function connect(a, b, name, from = {}, back = {}) {
@@ -2064,6 +2068,7 @@ window.DATA = (() => {
   connect('desert', 'jungle', '사막 해안 항로', WIDE_LANDS.desert.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.20
   connect('jungle', 'saltflat', '밀림 갯벌 물길', WIDE_LANDS.jungle.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35d
   connect('saltflat', 'monolith', '고대 해안 석교', WIDE_LANDS.saltflat.south, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35f
+  connect('monolith', 'lost', '봉인 해협 항로', WIDE_LANDS.monolith.south, { at: [2.5, 10.5], arrival: [5.5, 10.5] });
   connect('plateau', 'skyridge', '구름계단 산길', WIDE_LANDS.plateau.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35g
   connect('steppe', 'coral', '대초원 해안 항로');
   connect('coral', 'dragon', '군도 바깥 항로');
@@ -2520,6 +2525,7 @@ window.DATA = (() => {
   // v2.16 석회 낙석 기둥: 세 번 치면 무너져 둘레 몬스터에게만 큰 피해와 경직. 주인공은 다치지 않는다.
   // v2.17 새 땅 재료(보스 첫 처치 5, 다시 잡으면 2)와 대장간 각인(장비 칸마다 하나, 다른 각인을 새기면 갈아끼움).
   const LAND_MATS = {
+    sealCore: { name: '봉인핵' },
     stormGlass: { name: '폭풍유리', repeat: 'repeatGlass' },
     faultTopaz: { name: '단층 황옥', repeat: 'repeatTopaz' },
     whiteSulfur: { name: '백열 유황', repeat: 'repeatSulfur' },
@@ -2905,7 +2911,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','sealCore']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3134,8 +3140,8 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
-  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액'},
-  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, venomSap:6}},   // v2.35b 필드 레이드(설계의 사방 봉인핵은 새 땅과 함께)
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name},
+  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}},
   salvage:{tier:[0,2,4,7,10,14], raid:2, perLevel:1, raidMat:1},
   recipes:[
     {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
@@ -3143,9 +3149,11 @@ DATA.HQ_WORKSHOP = {
     {id:'tier2', name:'2티어 장비', cost:{ash:18}, gear:{tier:2, table:'caveBoss'}},
     {id:'tier3', name:'3티어 장비', cost:{ash:30, blackIron:4}, gear:{tier:3, table:'caveBoss', special:.2, pool:'canyon_gorge'}, unlock:{raid:'waste_smelter', land:'waste'}},
     {id:'tier4', name:'4티어 장비', cost:{ash:45, whiteSulfur:4}, gear:{tier:4, table:'caveBoss', special:.25, pool:'ice_citadel'}, unlock:{raid:'volcano_caldera', land:'volcano'}},
+    {id:'tier5', name:'5티어 장비', cost:{ash:65, starIron:4}, gear:{tier:5, table:'caveBoss', special:.28, pool:'monolith_vault'}, unlock:{land:'monolith'}},
     {id:'raid_smelter', name:'용광로 ★ 장비', cost:{ash:40, blackIron:8}, gear:{tier:3, raid:'waste_smelter', table:'raidBoss', special:.4}, unlock:{raid:'waste_smelter'}},
     {id:'raid_caldera', name:'칼데라 ★ 장비', cost:{ash:55, whiteSulfur:8}, gear:{tier:4, raid:'volcano_caldera', table:'raidBossHi', special:.5}, unlock:{raid:'volcano_caldera'}},
-    {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}}
+    {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}},
+    {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}}
   ]
 };
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
@@ -3171,8 +3179,12 @@ DATA.HQ_WORKSHOP = {
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],
     jungle_altar:[{patterns:[spore,thorns]},{patterns:[roots,spore,sweep]},{patterns:[spore,roots,thorns,sweep]}],
   };
-  // 필드 레이드 2차 첫 값. 개방은 밀림 제단 그대로.
+  // 필드 레이드 2차 첫 값. 성좌거신 처치 뒤 환초 개방.
   DATA.FIELD_RAID = {
+    locked:'별빛 거석원 보스 천문대장 성좌거신 처치 뒤 열려요',
+    needCamp:'별빛 거석원이나 사방봉인 환초 야영지를 찾은 파티만',
+    opened:'거석원 남쪽 봉인 해협 항로와 잿빛 고원 동쪽 구름계단 산길이 열렸다. 사방봉인 환초와 구름마루 바람단구로 갈 수 있다.',
+    drop:{normal:{gold:5.8,scroll:.085},elite:{gold:68,scroll:.6,material:.75,ash:1},room:{gold:0},chest:{gold:110,scroll:.75,ash:2},boss:{gold:1800,scroll:16,material:6,ash:18}},
     level:48,tier:5,bossHp:5.6,damage:[1.75,1.55,1.65],cap:.18,heavyCap:.22,wardFloor:.5,
     // 구름마루 몹이 없어도 동·서 수호자의 기병·방벽 그림을 쓸 수 있게 한다.
     looks:{galeRider:'orcrider',bastionWard:'ramcrew'},

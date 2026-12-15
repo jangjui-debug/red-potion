@@ -134,7 +134,7 @@ window.WORLD_MAP = (() => {
       const [x, y] = r.at;
       if (r.id === 'basin') continue;
       g.globalAlpha = open[r.id] ? 1 : .76;
-      label((open[r.id] ? '' : '🔒 ') + r.name, x, y - 4, 22, '#fff7df');
+      label(open[r.id] ? r.name : '🔒 ' + (r.hiddenName || r.name), x, y - 4, 22, '#fff7df');
     }
     g.globalAlpha = 1;
     // 지금 만든 곳

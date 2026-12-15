@@ -52,7 +52,7 @@ ok(/e\.type==='boneBurst'/.test(readFile(root+'/js/game.js')),'해골 파편 화
 // 5 수호자 = 보스 부품만
 ok(/if\(h\.cave && \(m\.boss \|\| m\.guardian\)\) continue;/.test(readFile(root+'/js/horde.js')),'수호자 일반 정예 행동 제외');
 // 8 부활 경계: down()에서 다른 수호자 부활 먼저
-ok(/o\.down && w\.t>=o\.downAt\+F\(\)\.reviveSec/.test(readFile(root+'/js/horde_cave.js')),'마지막 처치 전에 만료 부활 반영');
+ok(/o\.down && w\.t-o\.downAt>=F\(\)\.reviveSec/.test(readFile(root+'/js/horde_cave.js')),'마지막 처치 전에 만료 부활 반영');
 // 10 금고
 ok(D.VAULT_BOX.storableItems.includes('saltBloom'),'결정 소금꽃 금고 보관');
 // 11 지도 카드

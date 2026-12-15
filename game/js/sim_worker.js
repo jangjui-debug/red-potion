@@ -71,6 +71,7 @@ function applyTask(mid, move) {
   if (!task) return;
   asMember(mid, () => {
     const p = G.S.world.localActor;
+    if (task.land === 'lost') Object.assign(p.regions.lost, { open:true, arrived:true, campFound:true });
     if (move) {   // 주인만 땅을 옮긴다(손님은 이미 같은 땅 채널)
       const R = self.DATA.WORLD_REGIONS[task.land], here = self.DATA.worldRegion(G.S.region)?.id;
       if (task.land && here !== task.land && R?.camp && R.meadow) G.dev.moveRegion(task.land, false, true, R.camp);

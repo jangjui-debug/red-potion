@@ -1,11 +1,12 @@
 // v2.35b 필드 레이드 「네 수호자의 제단」 1차: game/에서 jsc tools/v235b-field-raid.js -- . [분] [레벨] [파티수]
 //   4파티 16명이 한 방에서 동서남북 수호자를 나눠 잡고(결속·부활 시계), 열린 가운데 태초왕을 잡고 나오는지.
-var keepFieldFeel=true;const root='.',dt=1/30,K='four_altar',MIN=+(arguments[1]||14),LV=+(arguments[2]||44),NP=+(arguments[3]||4);load('./tools/party-engine.js');
+var keepFieldFeel=true;const root='.',dt=1/30,K='four_altar',LV=+(arguments[2]||44),NP=+(arguments[3]||4);load('./tools/party-engine.js');
 let n=0;const ok=(c,m)=>{n++;check(c,m);};
+const MIN=+(arguments[1]||DATA.raidRules(K).giveUpSec/60);
 const CR=CaveRooms.config,cfg=CR[K],FR=DATA.FIELD_RAID;
 // 1) 설정
-ok(cfg.kind==='raid' && cfg.field && cfg.after==='jungle_altar' && cfg.maxDepth===1 && DATA.raidRules(K).maxPlayers===16 && DATA.raidRules('jungle_altar').maxPlayers===12,'설정·규칙');
-ok(D.WORLD_REGIONS.jungle.altarSite?.dungeon===K && D.WORLD_REGIONS.jungle.altarSite.approach,'입구');
+ok(cfg.kind==='raid' && cfg.field && cfg.after===null && cfg.maxDepth===1 && DATA.raidRules(K).maxPlayers===16 && DATA.raidRules('jungle_altar').maxPlayers===12,'설정·규칙');
+ok(D.WORLD_REGIONS.lost.altarSite?.dungeon===K && D.WORLD_REGIONS.lost.altarSite.approach,'입구');
 for(const k of FR.order){
   ok(DATA.RAID_BOSS_PHASES['altar_'+k]?.length===3 && HordeTrial.monsterDef(FR.sides[k].kind),'수호자 '+k);
   ok(!/#(e0|ff|d0|c0)[0-4]/i.test(FR.sides[k].color),'빨강 아님 '+k);
@@ -16,7 +17,7 @@ localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.
 window.SIM_WORKER=true;
 G.newGame('knight','male',{seed:2351,race:'human',twoPrologue:true,skipPrologue:true});
 const L0=G.S.p;if(L0.prologue)L0.prologue.done=true;
-Object.assign(L0.regions.jungle,{open:true,arrived:true,campFound:true});G.dev.moveRegion('jungle',false,true,D.WORLD_REGIONS.jungle.camp);
+Object.assign(L0.regions.lost,{open:true,arrived:true,campFound:true});G.dev.moveRegion('lost',false,true,D.WORLD_REGIONS.lost.camp);
 for(let i=0;i<5;i++)G.update(dt);
 const w=G.S.world,all=[],heads=[],P=[['knight','archer','crossbow','wizard'],['knight','wizard','archer','mage'],['crossbow','wizard','knight','archer'],['archer','knight','wizard','crossbow']].slice(0,NP),SIZE=P.flat().length;
 let lead=null;
@@ -26,7 +27,7 @@ for(const [pi,classes] of P.entries()){
     const p=!all.length?L0:G.addGuestBlob(null,'f'+pi+cls,{cls,gender:'female'});
     p.lv=LV;p.gold=40000;p.inv.red=400;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};
     G.applyGearBench('normal',p.lv,p);G.dev.refreshStats(p);p.hp=p.maxhp;
-    if(all.length){p.x=L0.x+all.length*.3;p.y=L0.y+pi;if(p.regions?.jungle)Object.assign(p.regions.jungle,{open:true,arrived:true,campFound:true});}
+    if(all.length){p.x=L0.x+all.length*.3;p.y=L0.y+pi;if(p.regions?.lost)Object.assign(p.regions.lost,{open:true,arrived:true,campFound:true});}
     const a=head?{aim:'xp',follow:head.id}:{aim:'raid',dungeon:K,raid:{id:'fr1',size:SIZE,lead:lead?.id||null}};
     ok(G.dispatch({type:'autoHunt',actorId:p.id,op:'start',route:'sweep',homeRed:5,...a}),'시작 '+pi+cls);
     if(!head){head=p;heads.push(p);if(!lead)lead=p;}
@@ -63,4 +64,5 @@ ok(rec.rooms.size===1 && rec.max===SIZE,'한 방 '+rec.max+'명');
 ok(rec.wardMin<=.65,'사방 결속 -36%');
 ok(Object.keys(rec.downs).length===4 && rec.openAt>0,'수호자 넷 → 결계 열림');
 ok(lead.autoHunt.raidDone==='clear','필드 레이드 성공 '+lead.autoHunt.raidDone);
+ok(all.some(a=>a.res?.sealCore>0),'봉인핵 정산');
 print('v235b-field-raid 통과 · 단언 '+n+'개');

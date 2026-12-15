@@ -267,11 +267,13 @@ window.UI = (() => {
     $('world-races').textContent='만난 종족 · '+met;
     $('world-card').hidden = !r;
     $('world-hint').hidden = !!r;
+    const island = DATA.WORLD_REGIONS.lost;
+    $('world-select').querySelector('[value="lost"]').textContent = p.regions.lost.open ? island.name : island.hiddenName;
     $('world-select').value = mapSelection;
     if (!r) return;
-    $('world-name').textContent = r.name;
+    $('world-name').textContent = state.open ? r.name : r.hiddenName || r.name;
     $('world-desc').textContent = r.description;
-    $('world-level').textContent = r.quarry ? '입구 12~13 · 안쪽 15~16 · 잿빛 엄니왕 17' : r.meadow ? '들판 권장 레벨 ' + r.levels.entry + '~' + r.meadow.maxLevel : '권장 레벨(안) · 입구 ' + (r.levels.entry ?? '미정') + ' / 보스 ' + (r.levels.boss ?? '미정');
+    $('world-level').textContent = r.altarSite ? r.altarSite.label + ' · Lv' + r.levels.entry : r.quarry ? '입구 12~13 · 안쪽 15~16 · 잿빛 엄니왕 17' : r.meadow ? '들판 권장 레벨 ' + r.levels.entry + '~' + r.meadow.maxLevel : '권장 레벨(안) · 입구 ' + (r.levels.entry ?? '미정') + ' / 보스 ' + (r.levels.boss ?? '미정');
     const camp = state.open ? (state.campFound ? ' · 야영지 발견' : state.arrived ? ' · 야영지 미발견' : ' · 첫 방문 전') : '';
     $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp;
     $('world-coach').hidden = !coach;

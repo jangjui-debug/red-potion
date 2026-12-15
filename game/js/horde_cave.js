@@ -463,12 +463,14 @@ window.CaveRooms=(()=>{
       props:['coffin_0','candle_stand','broken_statue'],roamRoles:['fast','shot','armor','melee','slime','giant'],
       drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1250,scroll:12,material:5,ash:12}}}
   };
-  // v2.35b 필드 레이드 1차: 밀림 제단을 바탕으로 한 원형 제단 섬 한 판(FieldRaid가 수호자 넷·중앙 보스를 돌린다). 밀림 제단 성공 뒤 열림
+  // v2.35b 필드 레이드 1차: 밀림 제단을 바탕으로 한 원형 제단 섬 한 판(FieldRaid가 수호자 넷·중앙 보스를 돌린다). 성좌거신 처치 뒤 열림
   const field=DATA.FIELD_RAID;
-  themes.four_altar={...themes.jungle_altar,name:'네 수호자의 제단',level:field.level,tier:field.tier,damage:field.damage,maxDepth:1,after:'jungle_altar',legacySite:'altarSite',field:true,
+  themes.four_altar={...themes.jungle_altar,name:DATA.WORLD_REGIONS.lost.altarSite.name,land:'lost',origin:'lost',level:field.level,tier:field.tier,damage:field.damage,maxDepth:1,after:null,legacySite:'altarSite',field:true,material:'sealCore',
+    melee:'ruinPanther',shooter:'prismCaster',elite:'monolithGolem',
+    kinds:{fast:'galeRider',armor:'bastionWard',shield:'bastionWard',bomb:'lodestoneOrb',giant:'monolithGolem',slime:'vineSlime'},
     raidRules:field.raidRules,bossName:field.boss.name,bossHp:field.bossHp,bossAdds:[0,0],
     bossDef:{from:'cave',name:field.boss.name,kind:field.boss.kind,deferDamageCap:field.deferDamageCap,phases:DATA.RAID_BOSS_PHASES.four_altar},
-    drop:{normal:{gold:4.6,scroll:.08},elite:{gold:56,scroll:.55,material:.75,ash:1},room:{gold:0},chest:{gold:90,scroll:.7,ash:2},boss:{gold:1800,scroll:16,material:6,ash:18}}};
+    drop:field.drop};
   const devices=DATA.HORDE_ROOM_DEVICES={
     powder:{hits:2,fuse:.7,radius:3,splash:.45,hurt:12,shield:8,broken:10,armor:.65,exposed:1.25,regen:12,ash:[1,2],oreChance:.5,gold:15},
     cart:{warn:1,travel:1.4,reach:.85,hurt:18},
@@ -1529,7 +1531,7 @@ window.FieldRaid=(()=>{
     }
     c.flashes?.push({x:m.x,y:m.y,r:F().flashRadius,color:F().sides[m.guardian].color,at:w.t});
     // v2.35e 코덱스 검토 8: 같은 틱에 먼저 쓰러진 수호자의 부활 시각이 지났으면 부활이 먼저다
-    for(const k of F().order){const o=A.sides[k];if(o!==sd && o.down && w.t>=o.downAt+F().reviveSec){o.revives++;A.revives++;raise(w,c,actor,k,F().reviveHp,F().reviveAdds);}}
+    for(const k of F().order){const o=A.sides[k];if(o!==sd && o.down && w.t-o.downAt>=F().reviveSec){o.revives++;A.revives++;raise(w,c,actor,k,F().reviveHp,F().reviveAdds);}}
     if(F().order.every(k=>A.sides[k].down))openCenter(w,c,actor);
   }
   function openCenter(w,c,p){
@@ -1561,7 +1563,7 @@ window.FieldRaid=(()=>{
     for(const k of F().order){
       const sd=A.sides[k];
       if(sd.down){
-        if(!A.opened && w.t>=sd.downAt+F().reviveSec){sd.revives++;A.revives++;raise(w,c,alive[0],k,F().reviveHp,F().reviveAdds);}   // 수호자 공명 부활
+        if(!A.opened && w.t-sd.downAt>=F().reviveSec){sd.revives++;A.revives++;raise(w,c,alive[0],k,F().reviveHp,F().reviveAdds);}   // 수호자 공명 부활
         continue;
       }
       const m=h.byId.get(sd.id);

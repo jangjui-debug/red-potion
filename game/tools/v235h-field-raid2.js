@@ -7,13 +7,13 @@ let n=0;
 const ok=(v,msg)=>{n++;check(v,msg);}, FR=D.FIELD_RAID, R=FR.remnant;
 const cfg=CaveRooms.config[K];
 ok(cfg.level===48 && cfg.tier===5 && cfg.bossHp===5.6 && cfg.damage.join()==='1.75,1.55,1.65','2차 난이도');
-ok(cfg.land==='jungle' && cfg.after==='jungle_altar','개방 위치 유지');
+ok(cfg.land==='lost' && cfg.after===null,'환초 개방 위치');
 function start(LV,NP){
   localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(2351);
   window.SIM_WORKER=true;
   G.newGame('knight','male',{seed:2351,race:'human',twoPrologue:true,skipPrologue:true});
   const L0=G.S.p;if(L0.prologue)L0.prologue.done=true;
-  Object.assign(L0.regions.jungle,{open:true,arrived:true,campFound:true});G.dev.moveRegion('jungle',false,true,D.WORLD_REGIONS.jungle.camp);
+  Object.assign(L0.regions.lost,{open:true,arrived:true,campFound:true});G.dev.moveRegion('lost',false,true,D.WORLD_REGIONS.lost.camp);
   for(let i=0;i<5;i++)G.update(dt);
   const w=G.S.world,all=[],heads=[],P=[['knight','archer','crossbow','wizard'],['knight','wizard','archer','mage'],['crossbow','wizard','knight','archer'],['archer','knight','wizard','crossbow']].slice(0,NP),SIZE=P.flat().length;
   let lead=null;
@@ -23,7 +23,7 @@ function start(LV,NP){
       const p=!all.length?L0:G.addGuestBlob(null,'f'+pi+cls,{cls,gender:'female'});
       p.lv=LV;p.gold=40000;p.inv.red=400;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};
       G.applyGearBench('normal',p.lv,p);G.dev.refreshStats(p);p.hp=p.maxhp;
-      if(all.length){p.x=L0.x+all.length*.3;p.y=L0.y+pi;if(p.regions?.jungle)Object.assign(p.regions.jungle,{open:true,arrived:true,campFound:true});}
+      if(all.length){p.x=L0.x+all.length*.3;p.y=L0.y+pi;if(p.regions?.lost)Object.assign(p.regions.lost,{open:true,arrived:true,campFound:true});}
       const a=head?{aim:'xp',follow:head.id}:{aim:'raid',dungeon:K,raid:{id:'fr1',size:SIZE,lead:lead?.id||null}};
       ok(G.dispatch({type:'autoHunt',actorId:p.id,op:'start',route:'sweep',homeRed:5,...a}),'시작 '+pi+cls);
       if(!head){head=p;heads.push(p);if(!lead)lead=p;}
