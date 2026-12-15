@@ -112,8 +112,9 @@ for(const key of ['cave','den','crypt']){
   check(sg?.mons.length===D.CAVE_POP.overflow.sendCount[key] && sg.mons.every(m=>m.x===entry.at[0] && m.y===entry.at[1]),'문 앞 출발 '+key);
   const side=D.NESTS[key].side,gate=G.wallOf().gates[side],previous=gate.arrivals||0;
   [p.x,p.y]=D.FIELD1.spawn;
-  for(let i=0;i<4000 && sg.mons.some(m=>!m.dead && !m.arrived);i++){p.hp=p.maxhp;G.update(dt);}
-  check(gate.arrivals-previous===D.CAVE_POP.overflow.sendCount[key],'성문 도착 '+key+' '+(gate.arrivals-previous));
+  const odd=sg.mons.filter(m=>m.special==='sapper' || m.special==='catapult' || m.decoy).length;   // v2.34e 땅굴꾼·투석기·미끼는 문 앞에 서지 않는다
+  for(let i=0;i<4000 && sg.mons.some(m=>!m.dead && !m.arrived && !m.special && !m.decoy && !m.climb);i++){p.hp=p.maxhp;G.update(dt);}
+  check(gate.arrivals-previous>=D.CAVE_POP.overflow.sendCount[key]-odd,'성문 도착 '+key+' '+(gate.arrivals-previous)+' (예외 '+odd+')');
   G.dispatch({type:'stronghold',op:'clear',id:D.CAVE_POP.linkedStronghold[key]});
 }
 const ground=readFile(root+'/js/horde_cave.js').split('window.CaveGround=')[1];
