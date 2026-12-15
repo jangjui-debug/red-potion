@@ -1039,6 +1039,37 @@ window.DATA = (() => {
     skelSoldier: { gate: 1, wall: 1, cooldown: 1.6, range: 1.2 },
     captain: { gate: 1.75, wall: 1.25, cooldown: 2, range: 1.7 },
   };
+  // v2.34i 공성 AI 4회차(설계_공성AI4_디펜스D2_수치표 1장): 방면 × 위협 ★0~3 편성. 첫 값, 밸런스는 나중.
+  //   ★ = 침공 첫 무리 수(threatAt 24·40·60 이상이면 ★1·★2·★3). min 미만이면 특수병 없음. 땅굴(tunnel)은 sapper 키.
+  //   bias = 분대 작전 점수 가산(±18 이내, 주인공 -25를 혼자 뒤집지 못함). 안티 표의 DECOY_FEINT는 미끼 확률(decoy)로만 반영.
+  //   wave2: 확률 · 지연 초 · 비율(그 비율만큼 첫 무리에서 떼어 지연 뒤 같은 문으로 2파).
+  const SIEGE_MIX = {
+    threatAt: [24, 40, 60],
+    east: [
+      { min: 20, specials: { ladder: 2 }, bias: { GATE_RUSH: -6, WEAK_FLANK: 6 }, decoy: 0.15, wave2: { chance: 0.1, delay: 18, ratio: 0.4 } },
+      { min: 24, specials: { ladder: 2, sapper: 1 }, bias: { GATE_RUSH: -8, WALL_BREAKER: 2, TURRET_SNIPE: 4, WEAK_FLANK: 10 }, decoy: 0.3, wave2: { chance: 0.25, delay: 17, ratio: 0.45 } },
+      { min: 30, specials: { ladder: 3, sapper: 2, banner: 1 }, bias: { GATE_RUSH: -10, WALL_BREAKER: 4, TURRET_SNIPE: 6, WEAK_FLANK: 14, SCORCH_CHOKE: 4 }, decoy: 0.48, wave2: { chance: 0.45, delay: 16, ratio: 0.5 } },
+      { min: 40, specials: { ladder: 4, sapper: 3, banner: 1, catapult: 1 }, bias: { GATE_RUSH: -10, WALL_BREAKER: 6, TURRET_SNIPE: 8, WEAK_FLANK: 16, SCORCH_CHOKE: 6 }, decoy: 0.65, wave2: { chance: 0.65, delay: 15, ratio: 0.55 } },
+    ],
+    west: [
+      { min: 20, specials: { ram: 1 }, bias: { GATE_RUSH: 8, WALL_BREAKER: 6, WEAK_FLANK: -6 }, decoy: 0, wave2: { chance: 0.1, delay: 22, ratio: 0.45 } },
+      { min: 24, specials: { ram: 1, banner: 1 }, bias: { GATE_RUSH: 12, WALL_BREAKER: 10, TURRET_SNIPE: 2, WEAK_FLANK: -8 }, decoy: 0.05, wave2: { chance: 0.25, delay: 20, ratio: 0.5 } },
+      { min: 30, specials: { ram: 2, banner: 2, catapult: 1 }, bias: { GATE_RUSH: 15, WALL_BREAKER: 14, TURRET_SNIPE: 4, WEAK_FLANK: -10, SCORCH_CHOKE: 4 }, decoy: 0.1, wave2: { chance: 0.45, delay: 19, ratio: 0.55 } },
+      { min: 40, specials: { ram: 2, banner: 3, sapper: 1, catapult: 2 }, bias: { GATE_RUSH: 18, WALL_BREAKER: 16, TURRET_SNIPE: 6, WEAK_FLANK: -10, SCORCH_CHOKE: 6 }, decoy: 0.15, wave2: { chance: 0.6, delay: 18, ratio: 0.65 } },
+    ],
+    south: [
+      { min: 20, specials: { ladder: 2 }, bias: { GATE_RUSH: -4, WALL_BREAKER: 2, TURRET_SNIPE: 4, WEAK_FLANK: 8 }, decoy: 0.1, wave2: { chance: 0.15, delay: 15, ratio: 0.45 } },
+      { min: 24, specials: { ladder: 3, sapper: 1 }, bias: { GATE_RUSH: -4, WALL_BREAKER: 6, TURRET_SNIPE: 4, WEAK_FLANK: 12 }, decoy: 0.22, wave2: { chance: 0.35, delay: 14, ratio: 0.5 } },
+      { min: 30, specials: { ladder: 4, sapper: 2, banner: 1 }, bias: { GATE_RUSH: -2, WALL_BREAKER: 10, TURRET_SNIPE: 6, WEAK_FLANK: 15, SCORCH_CHOKE: 2 }, decoy: 0.35, wave2: { chance: 0.55, delay: 13, ratio: 0.55 } },
+      { min: 40, specials: { ladder: 5, sapper: 3, banner: 1, ram: 1 }, bias: { GATE_RUSH: 2, WALL_BREAKER: 12, TURRET_SNIPE: 8, WEAK_FLANK: 18, SCORCH_CHOKE: 4 }, decoy: 0.45, wave2: { chance: 0.75, delay: 12, ratio: 0.6 } },
+    ],
+    north: [
+      { min: 20, specials: { banner: 1 }, bias: { WALL_BREAKER: 4, TURRET_SNIPE: 6, WEAK_FLANK: -4, SCORCH_CHOKE: 6 }, decoy: 0.05, wave2: { chance: 0.15, delay: 20, ratio: 0.45 } },
+      { min: 24, specials: { banner: 1, catapult: 1 }, bias: { GATE_RUSH: 2, WALL_BREAKER: 6, TURRET_SNIPE: 10, WEAK_FLANK: -4, SCORCH_CHOKE: 10 }, decoy: 0.15, wave2: { chance: 0.3, delay: 19, ratio: 0.5 } },
+      { min: 30, specials: { banner: 2, sapper: 1, catapult: 2 }, bias: { GATE_RUSH: 4, WALL_BREAKER: 10, TURRET_SNIPE: 14, WEAK_FLANK: -2, SCORCH_CHOKE: 14 }, decoy: 0.25, wave2: { chance: 0.5, delay: 18, ratio: 0.6 } },
+      { min: 40, specials: { ram: 1, banner: 2, sapper: 2, catapult: 3 }, bias: { GATE_RUSH: 6, WALL_BREAKER: 12, TURRET_SNIPE: 16, SCORCH_CHOKE: 18 }, decoy: 0.35, wave2: { chance: 0.7, delay: 16, ratio: 0.65 } },
+    ],
+  };
   const NESTS = {
     cave:    { name: '고블린 굴', icon: '👹', gap: 36, legacyMax: 14, main: 'goblin', side: 'east', captain: 'gobChief' },
     lookout: { name: '고블린 망루', icon: '👹', gap: 41, legacyMax: 14, main: 'goblin', special: 'rockGob', side: 'east', captain: 'gobChief' },
@@ -2788,7 +2819,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).

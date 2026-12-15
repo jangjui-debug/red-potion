@@ -47,7 +47,7 @@ check(gate.arrivals-priorArrivals===expected,'실제 성문 도착 '+gate.arriva
 cmd('clear');
 for(const side of ['west','north','south','east']){
   const base=camp(side,4);check(cmd('depart',base),'방면 출격 '+side);
-  sg=w.sieges.find(s=>s.side===side);check(sg?.mons.length===72,'본거지 72 '+side);
+  sg=w.sieges.find(s=>s.side===side);check(sg && sg.mons.length+(sg.invasion.wave2?.count||0)===72,'본거지 72(v2.34i 2파 보류 포함) '+side);
   const path=sg.invasion.path;
   for(let i=1;i<path.length;i++){
     const [x,y]=path[i-1],[tx,ty]=path[i],n=Math.ceil(Math.hypot(tx-x,ty-y)*4);

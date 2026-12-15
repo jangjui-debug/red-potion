@@ -3963,7 +3963,12 @@
       }else c.pop=Math.max(0,c.pop-(order.kind==='revenge'?revenge.costPop:count));
     }
     const inv=sg.invasion,sector=D.WORLD_REGIONS.basin.wideHorde.sectors.find(s=>s.id===c.side);
-    for(let i=0;i<batch;i++){
+    let n=batch,hold=0;
+    if(first && order.kind!=='coalition' && !order.caveKey){   // v2.34i 2파(동굴 분출은 한꺼번에): 일부를 떼어 지연 뒤 같은 문으로
+      const cell=mixCell(c.side,count);
+      if(cell && w.rng()<cell.wave2.chance){hold=Math.round(count*cell.wave2.ratio);n=batch-hold;inv.wave2={delay:cell.wave2.delay,count:hold,said:false};}
+    }
+    for(let i=0;i<n;i++){
       const kind=inv.kind==='revenge'?sector.rider:sector.front;
       const [x,y]=inv.path[0],sx=x+(w.rng()-.5)*2,sy=y+(w.rng()-.5)*2;
       const pos=!inv.caveKey && walkable(sx,sy) && !inTown(sx,sy)?[sx,sy]:[x,y];
@@ -3973,7 +3978,8 @@
       spawned.push(m);
     }
     if(first)mixSpecials(sg,spawned,count,w);   // v2.34e 특수병·미끼
-    inv.remaining-=batch;inv.waveWait=coalition.waveGapSec;
+    if(!first && inv.wave2 && !inv.wave2.said){inv.wave2.said=true;say(`⚑ ${NEST_DIRECTIONS[c.side]}쪽 2파 도착! ${n}기`,'gold');}
+    inv.remaining-=n;inv.waveWait=hold?inv.wave2.delay:coalition.waveGapSec;
     w.fieldHorde.refreshGroups(true);
   }
   function finishInvasion(w,sg,how){
@@ -4121,6 +4127,7 @@
       if(stage>=1)text+=' · '+(stage>=2 || level>=1?main+' ':'')+size;
       if(stage>=1 && level>=1)text+=' · 약 '+Math.ceil(eta)+'초';
       if(stage>=2 && level>=1)text+=' · '+(level>=2?count+'기':'약 '+Math.round(count/10)*10+'기');
+      if(stage>=2 && level>=1)text+=' · 위협 ★'+siegeThreat(count);   // v2.34i
       if(stage>=2 && level>=2)text+=' · '+verdict;
       const gap=stage>=1 && level>=1?gapRead(side,kind,count,w):null;
       out.push({side,camp:c.id,ratio,stage,level,eta,count,size,main,verdict,text,gap,canCall:ratio>=R.earlyCallAt});
@@ -11023,9 +11030,24 @@
     if (kind === 'catapult') { m.d = { ...m.d, hp: U.catapult.hp, spd: m.d.spd * U.catapult.spd, atk: 1 }; m.max = m.hp = U.catapult.hp; m.catCd = U.catapult.every; }
     return m;
   }
+  // v2.34i 공성 AI 4회차: 침공 규모 → 위협 ★0~3, 방면 × ★ 편성표(D.SIEGE_MIX)
+  const siegeThreat = count => D.SIEGE_MIX.threatAt.filter(n => count >= n).length;
+  function mixCell(side, count) {
+    const row = D.SIEGE_MIX[side]; if (!row) return null;
+    const cell = row[siegeThreat(count)];
+    return cell && count >= cell.min ? cell : null;
+  }
   function mixSpecials(sg, list, count, w) {
     const U = SU(); if (!U.mix) return;
     const free = list.filter(m => !m.elite && !m.special && !structureRole(m).facility).reverse();   // 뒤쪽 대열부터(선두는 보통 병사)
+    const cell = sg.invasion && mixCell(sg.side, count);
+    if (sg.invasion) sg.invasion.mix = { threat: siegeThreat(count), cell: !!cell };
+    if (cell) {
+      for (const k of ['banner', 'ladder', 'sapper', 'ram', 'catapult']) for (let i = 0; i < (cell.specials[k] || 0) && free.length; i++) armSpecial(free.shift(), k);
+      if (w.rng() < cell.decoy) startDecoy(sg, free.slice(0, U.decoy.size), w);
+      return;
+    }
+    if (sg.invasion && D.SIEGE_MIX[sg.side]) return;   // 표가 있는 방면인데 최소 무리 미달 → 일반 병사만
     for (const k of ['banner', 'ladder', 'sapper', 'ram', 'catapult']) if (count >= U.minCount[k] && free.length) armSpecial(free.shift(), k);
     if (count >= U.decoy.minCount && w.rng() < U.decoy.chance) startDecoy(sg, free.slice(0, U.decoy.size), w);
   }
@@ -11244,6 +11266,8 @@
   function squadScore(q, c, sg, world) {
     const P = D.SIEGE_PLANS, K = P.score, w = wallOf(), defs = defsOf(w);
     let v = (P.w[q.cls][c.plan] ?? -999) + (c.plan === q.plan && c.target === q.target ? P.keep : 0);
+    const mc = sg.invasion?.mix?.cell && D.SIEGE_MIX[sg.side]?.[sg.invasion.mix.threat];
+    if (mc) v += Math.max(-18, Math.min(18, mc.bias[c.plan] || 0));   // v2.34i 방면 성향
     if (c.plan === 'WALL_BREAKER' && q.breaker) v += K.breaker;
     const live = i => defs[i] && defs[i].hp !== 0 && !slotCollapsed(i);
     if (c.plan === 'SCORCH_CHOKE') {   // v2.34e 문 앞에 수비가 뭉쳐 있으면 독안개로 흩는다
@@ -36722,7 +36746,7 @@
     frameOnce: frame,   // 화면 캡처 도구용: 한 프레임 전체(그리기 + 화면 조작부 갱신)
     guildAllowed: caveFlows, nestReady, guildClasses, GUILD_TRAITS, GUILD_CAPS, updateWell, upgradeWell, canUpgradeWell, nearWellSupply, bagSpace, fillBagFromShop, depotOf, depotPts, depotPut, depotTake, depotStep, facilityRepair, wallLocked, gateMax, gateDefOf, defenseTrial, pilotSide, fortifyLocked, fortifyActions, fortifyAction, fortifyHint, hasWallMaterials, openGateCamera, gateRepair, slotLocked, sideLocked, canRepairGate,
     switchClass, playerRange, feelToggle, feelDummy, feelApply, FEEL_DEFAULT,
-    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, gapRead, matchMul, foeClass, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
+    overheatDrink, get S() { return S; }, get drops() { return drops; }, toggleChain, get tiles() { return tiles; }, D, newGame, skipGuide, enterCave, exitCave, caveFlood, nestSt, wallOf, wallMax, segMax, syncSegs, segOf, segPoint, slotCollapsed, scoutReports, siegeThreat, mixCell, gapRead, matchMul, foeClass, drumCall, repairAll, armSpecial, wallRepair, wallUpgrade, wallUpCost, defsOf, defBuild, defCost, defRemove, defToggle, herbBonus, startSiege, endSiege, siegeTest, bldCost, bldMax, stonePrice, enhance, buyGear, buyStone, gearName, gearAtk, gearDef, smithCap, toggleRaid, enterPass, exitPass, startPassBattle, passOpen, startTower, endTower, buyCross, townComplete, travel, curReg, startBoss, startStage, stageOpen, build, canBuild, bossReady, alcCap, saveGame, loadGame, readSave, exportBackup, markBackup, replaceBackup, hasPreviousBackup:() => !!localStorage.getItem(SAVE_KEY+'_prev'), speedTier, unlockStage, upgrade, canUpgrade, carryMax, carrySlow, potHeal, potPrice, update, draw, resize, drink, useSkill, useSkill2, gather, toggleAuto, respawn,
     buy, sellLoot, tidyUp, tidyTarget, weight, inTown, enterTown, exitTown, interact:()=>localInput('interact'), townSpots, wellDoor, townReturn, attackNearest, heavy, SFX,
     start() { resize(); requestAnimationFrame((t) => { last = t; frame(t); }); },
   };
