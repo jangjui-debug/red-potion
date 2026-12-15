@@ -14,6 +14,8 @@ globalThis.load=originalLoad;
 const H=HordeTrial,T=DATA.TWO_BUTTON;
 let assertions=0;
 function check(value,label){if(!value)throw Error(label);assertions++;}
+// v2.34r 밸런스 1차: 석궁 화약 배율 1.1→1.15·무기 계수 .92→1.00, 법사 파동 .8→1.02·빨강 타격 .8→1.0 — 옛 기준값에 비율을 곱한다
+const TJ=DATA.TWO_BUTTON.jobs,kp=TJ.crossbow.powderBonus/1.1,kd=TJ.crossbow.damage.heavybow/.92,kw=TJ.wizard.damage.waveStaff/.8,kr=TJ.wizard.redHit/.8;
 function equal(a,b,label){check(Math.abs(a-b)<1e-6,label+' ('+a+' / '+b+')');}
 const command=(type,options={})=>G.dispatch({type,...options});
 for(const [cls,kills,red,blue] of [['knight',507,132,0],['crossbow',817,135,0],['wizard',1112,55,191]]){
@@ -66,11 +68,11 @@ for(const cls of ['crossbow','wizard']){
   }
   let s=reset(),m=layout();
   press(main);equal(s[main],1,'가득 +1 '+main);
-  equal(10000-m.hp,bow?121*.92:55*.8,'주력 타격');equal(bow?s.powder:p.mp,bow?97:191,'주력 자원');
+  equal(10000-m.hp,bow?121*.92*kp*kd:55*.8*kw,'주력 타격');equal(bow?s.powder:p.mp,bow?97:191,'주력 자원');
   equal(bow?p.heat:p.charge,88,'옛 게이지 미증가');
   s=reset();m=layout();press(bow?'blue':'red');equal(s[bow?'blue':'red'],1,'보조 가득 +1');
-  equal(10000-m.hp,bow?55*.92*(1+4*.35):110*.8*.8,'보조 피해');check(!m.slowUntil,'1단계 둔화 없음');
-  if(!bow){tick(.25);const hp=m.hp;press('blue');equal(hp-m.hp,55*.8*1.35,'역류');check(!s.reflux,'역류 소진');}
+  equal(10000-m.hp,bow?55*.92*(1+4*.35)*kd:110*.8*.8*kw*kr,'보조 피해');check(!m.slowUntil,'1단계 둔화 없음');
+  if(!bow){tick(.25);const hp=m.hp;press('blue');equal(hp-m.hp,55*.8*1.35*kw,'역류');check(!s.reflux,'역류 소진');}
   for(const color of ['red','blue']){
     s=reset();layout();press(color);tick(.1);press(color);tick(.1);press(color);
     check(s[color+'Rapid']>w.t,'연타 '+color);
@@ -82,10 +84,10 @@ for(const cls of ['crossbow','wizard']){
     }
   }
   s=reset();m=layout();p.inv.red=p.inv.blue=0;p.mp=0;press(main);
-  equal(10000-m.hp,bow?88*.92:55*.8*.55,'빈 병 주력');equal(s[main],0,'빈 병 초과');
+  equal(10000-m.hp,bow?88*.92*kd:55*.8*.55*kw,'빈 병 주력');equal(s[main],0,'빈 병 초과');
   if(bow){
     s=reset();m=layout();p.moving=true;press('red');
-    equal(10000-m.hp,121*.92,'이동 사격 정상 피해');equal(s.red,1,'이동 중 온전한 충전');
+    equal(10000-m.hp,121*.92*kp*kd,'이동 사격 정상 피해');equal(s.red,1,'이동 중 온전한 충전');
     check(p.moving,'걷기 보존');equal(H.shieldDamage(p,w,100),100,'옛 연사열 방어 격리');
     s.red=30;equal(H.shieldDamage(p,w,100),85,'빨강 보유 방어');
   }else{
@@ -97,7 +99,7 @@ for(const cls of ['crossbow','wizard']){
   if(bow){
     s=reset();m=layout();p.gear.weapon=KnightGear.item(p,'scatter');
     h.bolts=[];press('red');equal(s.lastBasic.rounds,3,'좁은 산탄 세 발');
-    equal(10000-m.hp,121*.44*3,'근거리 전탄');
+    equal(10000-m.hp,121*.44*3*kp,'근거리 전탄');
     s=reset();layout(Array.from({length:10},(_,i)=>1+i*.4));press('red');
     equal(w.monsters.filter(o=>o.hp<10000).length,3,'중석궁 관통');
     s=reset();m=layout();p.gear.weapon=KnightGear.item(p,'handbow');p.gear.shield=KnightGear.item(p,'shield');

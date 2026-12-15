@@ -31,31 +31,35 @@ function advance(t){G.S.t+=t;}
 const crowd=Array.from({length:20},(_,i)=>1+i*.1);
 let foes=layout([7]);p.mp=100;fire();check(p.mp===100,'빈 사거리');
 foes=layout(crowd);fire(0,true);check(p.mp===100,'이동 정지');fire();
-check(p.mp===93 && foes.filter(m=>m.hp<10000).length===12 && close(foes[0].hp,9862.5) && close(foes[11].hp,9890),'파동 거리·상한·내곽');
-foes=layout([3.7]);
+// v2.34r 파동 지팡이 mp 7→6, 위력 1.10→1.22
+check(p.mp===94 && foes.filter(m=>m.hp<10000).length===12 && close(foes[0].hp,10000-137.5*1.22/1.10) && close(foes[11].hp,10000-110*1.22/1.10),'파동 거리·상한·내곽 '+[p.mp,foes[0].hp,foes[11].hp]);
+const WW=D.WIZARD.weapons,WM=D.WIZARD.mana,WC=D.WIZARD.charge,out=WW.waveStaff.range+.5;   // v2.34r 수치는 데이터에서
+foes=layout([out]);
 p.gear.weapon.options=[{key:'range',value:6}];fire();check(foes[0].hp<10000,'범위 변환');
-p.gear.weapon.options=[];foes=layout([3.7]);fire();check(foes[0].hp===10000,'기본 범위');
+p.gear.weapon.options=[];foes=layout([out]);fire();check(foes[0].hp===10000,'기본 범위');
 p.charge=0;p.mp=2;foes=layout(crowd);fire();
-check(p.mp===0 && close(p.atkCd,.65*1.25) && p.charge===3 && foes.filter(m=>m.hp<10000).length===6 && close(10000-foes[0].hp,137.5*.55),'맨마력');
+check(p.mp===0 && close(p.atkCd,WW.waveStaff.gap*WM.bareGap) && p.charge===3 && foes.filter(m=>m.hp<10000).length===6 && close(10000-foes[0].hp,100*WW.waveStaff.damage*WW.waveStaff.inner*WM.bareDamage),'맨마력 '+[p.atkCd,10000-foes[0].hp]);
 cycle();check(p.gear.weapon.kind==='vortexBook' && !p.gear.shield && p.charge===3,'마법서·충전 보존');
 p.mp=100;fire();const oldest=h.vortices[0];fire();fire();
 check(h.vortices.length===2 && !h.vortices.includes(oldest),'장판 상한');
 foes=layout(crowd);advance(.4);fire(0,true);
-check(foes.filter(m=>m.hp===9904).length===10 && foes[0].slowMul===.75,'이동 중 장판 두 틱');
+check(foes.filter(m=>close(m.hp,10000-2*100*WW.vortexBook.damage)).length===WW.vortexBook.cap && foes[0].slowMul===.75,'이동 중 장판 두 틱 '+foes.map(m=>Math.round(m.hp)));
 h.vortices=[];cycle();check(p.gear.weapon.kind==='stormWand' && p.gear.shield,'마법봉+방패');
-foes=layout([1,3,5,7,9,15]);fire();check(foes.filter(m=>m.hp===9925).length===5,'무감쇠 5명');
-foes=layout([2]);fire();check(close(10000-foes[0].hp,120),'고립 잔류');
+foes=layout([1,3,5,7,9,15]);fire();// v2.34r 연쇄 상한 5→7: 대상이 5명뿐이면 남은 연쇄가 첫 대상에 한 번 더 튈 수 있다
+check(foes.slice(1,5).every(m=>close(m.hp,10000-100*WW.stormWand.damage)) && foes[0].hp<=10000-100*WW.stormWand.damage && foes[5].hp===10000,'무감쇠 5명 '+foes.map(m=>Math.round(m.hp)));
+foes=layout([2]);fire();{const d=10000-foes[0].hp,b=100*WW.stormWand.damage;check(d>b && d<=b*2,'고립 잔류(연쇄가 혼자인 적에게 되튐) '+d);}
 cycle();p.mp=100;p.charge=0;
 check(close(H.absorb(p,w,100),40) && close(p.mp,52) && p.charge===5,'보호막');
 p.mp=8;p.charge=0;check(close(H.absorb(p,w,100),90) && p.mp===0,'부분 흡수');
 p.charge=100;p.mp=100;p.fullCasts=0;foes=layout(crowd);
-for(let i=0;i<4;i++) fire();
-check(close(10000-foes[0].hp,4*137.5+95) && close(foes[10].hp,10000-4*137.5),'네 번째 방출·10명');
-fire(1.5,true);check(p.charge===100,'이동 유예');fire(.4,true);check(close(p.charge,90),'이동 감쇠');
+const wv=100*WW.waveStaff.damage*WW.waveStaff.inner;
+for(let i=0;i<WC.every;i++) fire();
+check(close(10000-foes[0].hp,WC.every*wv+95) && close(foes[10].hp,10000-WC.every*wv),'방출·10명 '+[10000-foes[0].hp,10000-foes[10].hp]);
+fire(WC.grace,true);check(p.charge===100,'이동 유예');fire(.4,true);check(close(p.charge,100-.4*WC.cool),'이동 감쇠 '+p.charge);
 p.mp=0;p.charge=0;foes=layout([1]);p.caveInput.ready=[0,0,0];
 check(H.cast(p,w,0,api) && close(foes[0].x,p.x+2.4) && foes[0].slowMul===.55 && p.mp===0,'서리 충격파');
 foes=layout([1,1.5,1.9]);check(H.cast(p,w,1,api) && p.charge===35 && close(foes[0].x,p.x+.2),'끌어오기·충전');
-advance(.31);fire(0,true);check(close(foes[0].hp,10000-270*.55),'지연 낙뢰');
+advance(D.WIZARD.storm.delay+.01);fire(0,true);check(close(foes[0].hp,10000-270*WM.bareDamage),'지연 낙뢰 '+foes[0].hp);
 p.maxhp=p.hp=100;p.mp=0;p.inv.red=p.inv.blue=10;p.inv.orange=0;p.charge=0;
 check(G.drink('red',false,false,p,w) && p.inv.blue===9 && p.inv.red===10 && p.mp===24 && p.charge===12,'파랑 단독');
 check(!G.drink('red',false,false,p,w),'연타 간격');
@@ -75,12 +79,12 @@ G.brewKills(p,w,1);check(p.cauldron.blueStock===stock+1 && p.cauldron.fuel===0,'
 // Empty-mana caps and shared modifiers on the actual cave spell path.
 p.autoPot=false;p.freeSkills=true;p.charge=0;p.mp=0;
 cycle();foes=layout(crowd);fire();
-check(h.vortices.at(-1).cap===5,'맨마력 장판 5명');h.vortices=[];
-cycle();foes=layout([1,2,3,4,5]);fire();check(foes.filter(m=>m.hp<10000).length===3,'맨마력 연쇄 3명');
+check(h.vortices.at(-1).cap===Math.floor(WW.vortexBook.cap/2),'맨마력 장판 절반 '+h.vortices.at(-1).cap);h.vortices=[];
+cycle();foes=layout([1,2,3,4,5]);fire();check(foes.filter(m=>m.hp<10000).length===Math.ceil(WW.stormWand.cap/2),'맨마력 연쇄 절반 '+foes.filter(m=>m.hp<10000).length);
 cycle();p.mp=100;p.charge=0;p.boilUntil=0;
 p.gear.weapon.options=[{key:'speed',value:10},{key:'multi',value:2}];
 foes=layout(crowd);fire();
-check(close(p.atkCd,.65/1.1) && close(10000-foes[0].hp,137.5*1.1) && foes.filter(m=>m.hp<10000).length===12,'다수 타격 환산·속도·절대 상한');
+check(close(p.atkCd,WW.waveStaff.gap/1.1) && close(10000-foes[0].hp,100*WW.waveStaff.damage*WW.waveStaff.inner*1.1) && foes.filter(m=>m.hp<10000).length===12,'다수 타격 환산·속도·절대 상한');
 p.gear.weapon.options=[{key:'range',value:8}];foes=layout([4]);
 check(H.cast(p,w,0,api) && foes[0].hp<10000,'기술 범위 변환');
 p.gear.weapon.options=[];foes=layout([4]);check(!H.cast(p,w,0,api),'기본 서리 범위');

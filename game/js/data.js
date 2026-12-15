@@ -1465,7 +1465,7 @@ window.DATA = (() => {
   const CHANNEL_SHARE = { unseenR: 8 };
   const AUTO_HUNT = {
     reward: .5, homeRed: [5, 10, 20, 3], stock: 150, full: 1, think: .25,
-    followR: 10, followFight: 9, rangedStand: 3, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
+    followR: 10, followFight: 9, rangedStand: 4.5, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
    
     offline: { rate: .5, capH: 8, minMin: 3, tau: 5, itemTau: 30, itemMinM: 5 },   // v2.22r 꺼 둔 동안: 최근 사냥 속도(5분 평균)의 50%로 최대 8시간, 3분 넘게 비웠을 때만. v2.22t 재료·주문서·장비도(30분 평균, 5분은 돌아야)
     crowdR: 8, crowdCost: 14,   // v2.22o 채널 나눠 쓰기: 다른 모험가(내 파티 아님)가 8칸 안에 있는 무리는 1명당 14칸 더 먼 것처럼   // v2.22m 파티원: 파티장에게서 10칸 넘게 떨어지면 따라가고, 9칸 안 몹만 친다
@@ -3050,18 +3050,18 @@ for(const key of ['base','grow']){
 }
 DATA.WIZARD={
   hp:.70, atk:.90, close:2, sample:16, crowd:3, rangeBonus:1.2, multiPower:.05,
-  mana:{base:120,level:16,combat:3,rest:10,recent:3,bareDamage:.55,bareGap:1.25},
+  mana:{base:120,level:16,combat:4.5,rest:10,recent:3,bareDamage:.70,bareGap:1.10},
   blue:{mp:24,bonus:4,w:.10,price:4,pack:180,auto:.35,every:.60,dual:.65,gap:.15,share:.60,kills:4},
   shield:{share:.60,cost:.8,wand:.80},
-  charge:{max:100,cast:7,bare:3,hurt:5,drink:12,speed:.003,guard:.0015,grace:1.5,cool:25,
-    every:4,gap:1,radius:3,cap:10,damage:.95},
+  charge:{max:100,cast:10,bare:3,hurt:5,drink:12,speed:.003,guard:.0015,grace:2.5,cool:12,
+    every:3,gap:1,radius:3,cap:10,damage:.95},
   weapons:{
-    waveStaff:{name:'파동 지팡이',range:3.2,cap:12,gap:.65,mp:7,damage:1.10,inner:1.25,weight:3},
-    vortexBook:{name:'소용돌이 마법서',range:5,radius:2.6,cap:10,gap:.95,mp:10,damage:.48,tick:.4,ticks:6,zones:2,slow:.75,weight:2.5},
-    stormWand:{name:'벼락 마법봉',range:5.5,jump:3,cap:5,gap:.45,mp:4,damage:.75,residual:.15,stagger:.2,weight:1.5}
+    waveStaff:{name:'파동 지팡이',range:4.0,cap:12,gap:.56,mp:6,damage:1.22,inner:1.25,weight:3},
+    vortexBook:{name:'소용돌이 마법서',range:5.5,radius:2.6,cap:12,gap:.82,mp:8,damage:.56,tick:.32,ticks:6,zones:2,slow:.75,weight:2.5},
+    stormWand:{name:'벼락 마법봉',range:6.0,jump:3,cap:7,gap:.38,mp:3,damage:.88,residual:.15,stagger:.2,weight:1.5}
   },
   frost:{name:'서리 충격파',cd:5.5,radius:3.5,cap:14,damage:1.4,push:1.4,time:3,slow:.55},
-  storm:{name:'벼락 낙뢰진',cd:9,range:3.5,radius:3.4,cap:15,mp:12,pull:.8,delay:.3,damage:2.7,charge:35}
+  storm:{name:'벼락 낙뢰진',cd:9,range:3.5,radius:3.4,cap:15,mp:12,pull:.8,delay:.18,damage:2.7,charge:35}
 };
 {
   const rules=DATA.WIZARD,knight=DATA.CLASSES.knight;
@@ -3584,12 +3584,12 @@ DATA.TWO_BUTTON={
       greatsword:{reach:1.9,cap:3,arc:80,extra:.4,red:'slash_arc',blue:'slash_vortex'},
       spear:{width:.46,radius:1.9,reach:2.4,cap:2,arc:180,line:true,red:'bolt_pierce',blue:'slash_arc'},
       longbow:{reach:6.5,width:.24,cap:1,radius:3,red:'bolt_single',blue:'bolt_pierce'},
-      handbow:{reach:5,cap:2,finalCap:4,rounds:2,radius:4,arc:95,red:'bolt_single',blue:'bolt_fan'},
+      handbow:{reach:5,cap:3,finalCap:4,rounds:2,radius:4,arc:95,red:'bolt_single',blue:'bolt_fan'},
       heavybow:{reach:7,cap:3,finalCap:5,radius:4.5,arc:105,red:'bolt_pierce',blue:'bolt_fan'},
       scatter:{pelletDamage:true,reach:3,cap:4,finalCap:5,rounds:3,radius:3.6,arc:135,red:'bolt_single',blue:'bolt_fan'},
       stormWand:{reach:6,cap:1,red:'orb_shot',blue:'lightning_strike'},
-      waveStaff:{reach:5,cap:1,red:'lightning_strike',blue:'pulse_ring'},
-      vortexBook:{reach:4,cap:1,red:'bolt_pierce',blue:'slash_vortex'}
+      waveStaff:{reach:4.5,cap:1,red:'lightning_strike',blue:'pulse_ring'},
+      vortexBook:{reach:5.5,cap:1,red:'bolt_pierce',blue:'slash_vortex'}
     }},
   humanHand:{gap:.34,burstGap:.28,burstTargets:5,burstLength:4,redHealth:.55,
     blueTargets:3,wizardTargets:2,finishCells:3,redSkillTargets:3,blueSkillTargets:4,
@@ -3598,16 +3598,16 @@ DATA.TWO_BUTTON={
   // v2.22 한손검·방패 기사 빨강 2단계 = 광역 도발
   shieldTaunt:{level:2,skill:{name:'부르는 방패',taunt:4.5,tauntTime:5,reflect:0}},
   jobs:{knight:{blueCost:4,manaDrinkGap:8,shieldTaken:.80,blueShare:.4,redHeal:6,blueMana:10,blueHit:.9,dryHit:.6},
-    crossbow:{blueShare:.25,redHeal:6,blueMana:25,powderMax:100,powderDrinkGap:15,powderCost:3,powderBonus:1.1,boost:4,
-      damage:{scatter:.44,heavybow:.92,handbow:.92},dryHit:.80,moveHit:1,moveBonus:.5,power:.08,guard:.05,
+    crossbow:{blueShare:.25,redHeal:6,blueMana:25,powderMax:100,powderDrinkGap:15,powderCost:3,powderBonus:1.15,boost:1,
+      damage:{scatter:.44,heavybow:1.00,handbow:1.00},dryHit:.80,moveHit:1,moveBonus:.5,power:.08,guard:.05,
       rapidPower:.15,
       netHit:.85,netArc:70,netRange:3.5,netPush:.8,netTime:1.5,
-      slow:.7,crowdRange:2.5},
-    wizard:{manaDrinkGap:18,shieldShare:.45,shieldCost:1.20,blueShare:.7,redHeal:6,blueMana:24,damage:{stormWand:.75,waveStaff:.8,vortexBook:.58},
+      slow:.7,crowdRange:4.2},
+    wizard:{manaDrinkGap:18,shieldShare:.45,shieldCost:1.20,blueShare:.7,redHeal:6,blueMana:24,damage:{stormWand:.96,waveStaff:1.02,vortexBook:.92},
       mana:{stormWand:7,waveStaff:9,vortexBook:11},power:.1,guard:.05,redGuard:.03,rapidGuard:.15,rapidMove:1.2,
-      rapidPower:.15,reflux:.35,redHit:.80,dryHit:.55,push:.8,weakPush:.4,frostCap:10,time:1.5,slow:.7,
+      rapidPower:.15,reflux:.35,redHit:1.0,dryHit:.55,push:.8,weakPush:.4,frostCap:10,time:1.5,slow:.7,
       waveEvery:3,
-      waveCap:10,waveHit:.95,autoHealth:.65,autoMana:.3,autoGap:.44,lowGap:.35,crowd:3,crowdRange:4.2},
+      waveCap:10,waveHit:.95,autoHealth:.65,autoMana:.3,autoGap:.28,lowGap:.25,crowd:3,crowdRange:4.2},
     archer:{wheelJob:'crossbow',blueShare:0,blueCost:0,redHeal:6,dryHit:1}},
   colors:['#4DD0E1','#FFD54F','#B388FF'],tones:[523,659,784],rings:['ring_silver','ring_green','ring_violet'],
   heal:[10,22,40],duration:[5,8,11],autoHealth:.75,autoCritical:.45,autoHealRatio:2,autoClose:5,autoTargets:4,
@@ -3633,7 +3633,7 @@ DATA.TWO_BUTTON={
       {name:'찬 기운 두르기',resource:30,r:2,push:1,cost:.8,fx:['mana_ward']},
       {name:'서리 거울막',resource:50,r:2.4,slow:.6,stun:1.2,reflect:1,fx:['frost_aura','frost_nova']},
       {name:'무한 마력샘',full:true,interval:.65,reach:1.35,fx:['rune_circle','arcane_flare','aura_violet']}],
-      blue:[{name:'마력 역류탄',r:2.8,cap:15,damage:2.3,resource:20,fx:['pulse_ring']},
+      blue:[{name:'마력 역류탄',r:4.5,cap:15,damage:2.5,resource:20,fx:['pulse_ring']},
         {name:'줄벼락 꽂기',r:3.6,cap:18,damage:1.8,resource:25,count:3,gap:.2,stun:.9,fx:['lightning_strike','chain_arc']},
         {name:'소용돌이 붕괴',r:4.5,cap:30,pull:1.8,delay:.75,damage:7.5,zone:4,dot:.9,fx:['arcane_flare','arcane_nova','rune_circle']}]}
   },
@@ -3678,11 +3678,11 @@ DATA.TWO_BUTTON={
         {name:'단발 사격',reach:1,cap:0,mult:1},
         {name:'두 발 연사',reach:1,cap:0,mult:1.1,volley:2,acts:['atkB','atkB','atkC']},
         {name:'굵은 관통탄',reach:1.3,cap:3,mult:1.2,width:.55,size:1.35,red:'bolt_pierce'},
-        {name:'확산 밀침탄',reach:.75,cap:4,mult:1.3,cone:true,arc:110,push:.5,red:'bolt_fan',acts:['atkD','atkD','atkD']}],
+        {name:'확산 밀침탄',reach:1.0,cap:4,mult:1.3,cone:true,arc:110,push:.5,red:'bolt_fan',acts:['atkD','atkD','atkD']}],
       finishers:[
         {name:'그물 견제탄',r:3.5,arc:70,cap:6,damage:.5,push:.8,slow:[1.5,.7],tone:1,aimFx:2.356,fx:['bolt_fan']},
         {name:'그물 견제탄',r:3.5,arc:70,cap:6,damage:.5,push:.8,slow:[1.5,.7],tone:1,aimFx:2.356,fx:['bolt_fan']},
-        {name:'후퇴 산탄',r:4,arc:100,cap:10,damage:1.5,push:.4,retreat:1.2,tone:2,aimFx:2.356,fx:['bolt_fan']},
+        {name:'후퇴 산탄',r:5.2,arc:100,cap:10,damage:1.60,push:.4,retreat:1.2,tone:2,aimFx:2.356,fx:['bolt_fan']},
         {name:'화약 말뚝탄',r:2.2,far:5,cap:12,damage:2.2,slow:[2,.6],tone:2,fx:['rune_circle','blast_yellow']},
         {name:'화살비 포격',r:2.8,far:5.5,cap:18,damage:3.4,stun:.8,shake:2,stop:true,tone:3,acts:['atkC','atkC'],fx:['arrow_rain','shock_ring']}]},
     archer:{
@@ -3696,20 +3696,20 @@ DATA.TWO_BUTTON={
         {name:'바람 걸음',r:3,width:1.2,cap:4,damage:.5,push:.7,slow:[1,.7],retreat:.4,side:.3,tone:1,lanes:[0],fx:['bolt_single']},
         {name:'바람 세 줄기',r:7.5,width:.65,cap:8,volley:3,damage:1.6,slow:[1,.7],tone:2,lanes:[0],fx:['bolt_pierce']},
         {name:'회오리 꿰뚫기',r:9,width:1.8,cap:12,linePull:.8,damage:2.2,tone:2,lanes:[0],fx:['bolt_pierce']},
-        {name:'폭풍 일제사',r:11,width:.48,cap:30,damage:3.4,stun:.8,drawTime:.12,stop:true,tone:3,lanes:[-1.6,-.8,0,.8,1.6],fx:['bolt_pierce']}]},
+        {name:'폭풍 일제사',r:9.5,width:.48,cap:30,damage:3.0,stun:.8,drawTime:.12,stop:true,tone:3,lanes:[-1.6,-.8,0,.8,1.6],fx:['bolt_pierce']}]},
     // 마법사: 무기 3종의 기본 탄은 그대로, 콤보 뼈대와 마무리는 무기 공통. 마무리 = 한기 밀치기 / 연쇄 벼락 / 서리 파도 / 중력 소용돌이.
     wizard:{
       steps:[
-        {name:'마력탄',reach:1,cap:0,mult:1},
-        {name:'튕기는 마력탄',reach:1,cap:0,mult:1.05,bounce:true},
-        {name:'강화 마력탄',reach:1.25,cap:0,mult:1.3,size:1.4,acts:['atkB','atkB','atkC']},
-        {name:'파동 마력탄',reach:1.1,cap:0,mult:1.2,size:1.2,splash:{r:1.3,damage:.6},acts:['atkC','atkD','atkD']}],
+        {name:'마력탄',reach:1,cap:0,mult:1.05},
+        {name:'튕기는 마력탄',reach:1,cap:0,mult:1.15,bounce:true},
+        {name:'강화 마력탄',reach:1.25,cap:1,mult:1.35,size:1.4,acts:['atkB','atkB','atkC']},
+        {name:'파동 마력탄',reach:1.1,cap:0,mult:1.30,size:1.2,splash:{r:1.8,damage:.8},acts:['atkC','atkD','atkD']}],
       finishers:[
         {name:'한기 밀치기',r:1.9,cap:8,damage:.5,push:.8,slow:[1,.7],tone:1,fx:['frost_nova']},
         {name:'한기 밀치기',r:1.9,cap:8,damage:.5,push:.8,slow:[1,.7],tone:1,fx:['frost_nova']},
-        {name:'연쇄 벼락',r:6,chain:6,jump:3,damage:1.4,stun:.3,tone:2,fx:['lightning_strike']},
-        {name:'서리 파도',r:4.2,arc:120,offsetFx:2,cap:14,damage:2.0,push:.7,slow:[2,.6],tone:2,fx:['frost_aura','frost_nova']},
-        {acts:['atkD'],name:'중력 소용돌이',r:3,far:5,pull:1.2,cap:18,damage:3.4,stun:.8,shake:2,stop:true,tone:3,fx:['slash_vortex','arcane_nova']}]}},
+        {name:'연쇄 벼락',r:6,chain:7,jump:3.4,damage:1.85,stun:.3,tone:2,fx:['lightning_strike']},
+        {name:'서리 파도',r:4.6,arc:120,offsetFx:2,cap:14,damage:2.40,push:.7,slow:[2,.6],tone:2,fx:['frost_aura','frost_nova']},
+        {acts:['atkD'],name:'중력 소용돌이',r:3.3,far:5.5,pull:1.2,cap:18,damage:3.65,stun:.8,shake:2,stop:true,tone:3,fx:['slash_vortex','arcane_nova']}]}},
   smallRadius:1.6,bigRadius:2.6,step:.4,seek:7,
   autoGap:.5,crowd:4,beat:.6,foot:.5,drag:12,deadZone:16,preview:{lv:5,red:300,blue:200,orange:10}
 };

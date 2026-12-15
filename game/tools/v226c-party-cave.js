@@ -78,7 +78,7 @@ const den=makeTeam('den',true), late=den[3], camp=DATA.WORLD_REGIONS.basin.camp;
 [late.x,late.y]=camp;late.autoHunt.phase='town';
 const world=GAME.S.world;
 let first,lateJoined=false,initial,delta;
-for(let i=0;i<1800;i++){
+for(let i=0;i<3600;i++){   // v2.34r 법사·석궁 상향으로 기사가 첫 무리를 못 잡을 수 있어 2분까지 본다
   GAME.update(1/30);
   const inst=world.instances.get(den[0].caveId);
   if(!inst)continue;
