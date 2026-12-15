@@ -321,7 +321,7 @@ for (const cls of ['knight', 'crossbow', 'wizard']) {
 function nearCheck(a, b) { return Math.abs(a - b) < 1e-6; }
 
 // 2. 옛 직업(장궁수·소환 법사)도 동일한 확률표·world.rng·GAME.dispatch·두 계단 도약으로 통합 동작하는지 확인
-for (const legacyCls of ['mage']) { // v2.11a: 장궁수는 콤보 직업이 됨
+for (const legacyCls of ['dual']) {   // v2.35a 소환 법사는 두 단추 직업 // v2.11a: 장궁수는 콤보 직업이 됨
   localStorage.data.clear();
   G.newGame(legacyCls, 'male', { seed: 206 });
   const w = G.S.world, p = w.localActor;

@@ -11,7 +11,7 @@
   const maxWorkers = () => WORKER_STEPS.includes(st?.workerLimit) ? st.workerLimit : MAX_REAL_WORKERS;
   const realWorkers = () => new Set(workers.values());
   const dungeonTask = task => !!D().AUTO_HUNT.aims[task?.aim]?.cave;
-  const CLASSES = ['knight', 'archer', 'crossbow', 'wizard'];
+  const CLASSES = ['knight', 'archer', 'crossbow', 'wizard', 'mage'];   // v2.35a 소환 법사
   const NAMES = ['아론', '벨라', '카이', '다나', '에린', '핀', '가람', '하나', '이안', '주노', '키라', '루크', '미르', '노아', '오린', '피아', '레아', '사샤', '타오', '유나', '바론', '세라', '도윤', '리안'];
   // 백그라운드 엔진은 화면이 없어 큰 그림 묶음(art_hd 1.7MB·art_anim)은 안 불러온다(sim_worker가 빈 자리만 채움).
   const SCRIPTS = ['sprites', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game'].map(s => s + '.js');
@@ -879,7 +879,7 @@
   }
   function renderWorkshop() {
     const r = hqRes(), cls = workCls(), cat = st.workCat || 'weapon', gear = (st.stash || []).filter(e => e.k === 'gear');
-    const CLS = ['knight', 'archer', 'crossbow', 'wizard'].filter(c => D().CLASSES?.[c]);
+    const CLS = ['knight', 'archer', 'crossbow', 'wizard', 'mage'].filter(c => D().CLASSES?.[c]);
     return '<h3>🔨 공방 <small>잿가루·레이드 재료로 빚기 · 결과는 길드 창고</small></h3>' +
       '<p class="hq-help" style="color:#73edce">자재함 · 잿가루 ' + r.ash + ' · ' + Object.entries(WS().mats).map(([k, n]) => n + ' ' + r[k]).join(' · ') + '</p>' +
       '<div class="hq-pick"><button type="button" data-act="wcollect">📥 자재 걷기</button>' +
@@ -1164,7 +1164,7 @@
   const btn = document.createElement('button');
   btn.id = 'hq-open'; btn.type = 'button'; btn.hidden = true; btn.textContent = '🏰 본부';
   let sending = null, partyPick = null, toastT = 0;
-  const icon = { knight: '🛡', archer: '🏹', crossbow: '🎯', wizard: '🔮' };
+  const icon = { knight: '🛡', archer: '🏹', crossbow: '🎯', wizard: '🔮', mage: '🦴' };
   const phaseName = { hunt: '사냥 중', recall: '귀환 중', town: '채비 중', toCave: '던전으로', off: '멈춤', manual: '직접 조작' };
   function toast(t) {
     const el = $('hq-toast'); if (!el) return;
@@ -1188,7 +1188,7 @@
   let lastView = '';
   // ---- v2.22p 채널 지도: 한 세계(채널)에 2명 넘게 돌면 작은 지도에 점으로 ----
   let mapRecs = [], mapAt = 0;
-  const DOT = { knight: '#9fc3e6', archer: '#8fd16a', crossbow: '#e6d27a', wizard: '#b79cff' };
+  const DOT = { knight: '#9fc3e6', archer: '#8fd16a', crossbow: '#e6d27a', wizard: '#b79cff', mage: '#73edce' };
   function mapsHtml() {
     mapRecs = [...new Set(workers.values())].filter(r => r.members.size >= 2 && r.mask && !r.dead);
     if (!mapRecs.length) return '';
@@ -1484,7 +1484,7 @@
     if (act === 'wbulkt') { st.bulkTier = (st.bulkTier || 2) % 3 + 1; bulkArm = false; save(); return render(); }
     if (act === 'wcollect') { const t = collectRes(); render(); toast(t); return; }
     if (act === 'wcat') { st.workCat = b.dataset.k; save(); return render(); }
-    if (act === 'wcls') { const L = ['knight', 'archer', 'crossbow', 'wizard'].filter(c => D().CLASSES?.[c]); st.workCls = L[(L.indexOf(workCls()) + 1) % L.length]; save(); return render(); }
+    if (act === 'wcls') { const L = ['knight', 'archer', 'crossbow', 'wizard', 'mage'].filter(c => D().CLASSES?.[c]); st.workCls = L[(L.indexOf(workCls()) + 1) % L.length]; save(); return render(); }
     if (act === 'rhang' || act === 'rtake') {
       const g = G(), r = act === 'rhang' ? g.rackHang(+b.dataset.u) : g.rackTake(b.dataset.r);
       if (r !== true) toast(r); rackEvents(g.rackEvents()); return render();

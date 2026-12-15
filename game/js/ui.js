@@ -647,14 +647,15 @@ window.UI = (() => {
     for (const id of Object.keys(D.CLASSES)) {
       const bow=id==='crossbow' && D.CROSSBOW && G.dev.fieldHordeEnabled();
       const wizard=id==='wizard' && G.dev.fieldHordeEnabled();
-      const c=wizard?D.WIZARD.hero:bow?D.CROSSBOW.hero:D.CLASSES[id],button=D.skills[id].slots.button1;
-      const featured=wizard?{name:D.WIZARD.frost.name,text:'사방의 적을 밀치고 둔화시킨다.'}:bow ? {name:D.CROSSBOW.net.name,text:'정면의 무리를 밀치고 둔화시킨다.'} : button.implemented ? button : c.skill;
+      const boneMage=id==='mage' && D.MAGE && G.dev.fieldHordeEnabled();   // v2.35a 소환 법사
+      const c=wizard?D.WIZARD.hero:boneMage?D.MAGE.hero:bow?D.CROSSBOW.hero:D.CLASSES[id],button=D.skills[id].slots.button1;
+      const featured=boneMage?{name:'무덤 군단 강림',text:'4타 뒤 특수 공격: 해골을 가득 불러내고 거신병 하나를 세운다.'}:wizard?{name:D.WIZARD.frost.name,text:'사방의 적을 밀치고 둔화시킨다.'}:bow ? {name:D.CROSSBOW.net.name,text:'정면의 무리를 밀치고 둔화시킨다.'} : button.implemented ? button : c.skill;
       const card = document.createElement('button');
       card.className = 'class-card';
       card.dataset.cls = id;
       card.hidden = true;
       card.innerHTML = `<div class="portrait-stage"></div>
-        <h3><small>${weaponLabel(id)}</small>${c.name}</h3><p>${bow || wizard?c.desc:c.desc+heroPassiveLine(id)}</p>
+        <h3><small>${weaponLabel(id)}</small>${c.name}</h3><p>${bow || wizard || boneMage?c.desc:c.desc+heroPassiveLine(id)}</p>
         <dl><dt>체력</dt><dd>${c.base.hp}</dd><dt>마나</dt><dd>${c.base.mp}</dd><dt>공격</dt><dd>${c.base.atk}</dd><dt>방어</dt><dd>${c.base.def}</dd><dt>사거리</dt><dd>${c.range}</dd><dt>방어 성장</dt><dd>+${c.grow.def}</dd></dl>
         <span class="skill-tag" title="${featured.text}">${featured.name}</span>
         <strong class="pick-start">이 무기로 시작 ▸</strong>`;

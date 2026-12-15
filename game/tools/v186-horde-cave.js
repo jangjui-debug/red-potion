@@ -80,7 +80,7 @@ function functional(){
   check(fire.c.lit && fire.w.monsters.filter(m=>!m.dead).every(m=>m.stunUntil>fire.w.t),'화로 타격·방 전체 움찔');
   fire.p.hp=10;const healing=G.potHeal('red',fire.p);
   check(command('drink',{kind:'red'}) && close(fire.p.hp,10+healing*C.heal),'화로 음용 회복');
-  for(const [cls,on] of [['knight',true],['knight',false],['mage',true]] /* v2.11a: 장궁수는 콤보 직업이 됨 → 옛 방식 대표는 소환 법사 */){
+  for(const [cls,on] of [['knight',true],['knight',false],['dual',true]]   /* v2.35a 소환 법사가 두 단추로 돌아와 옛 방식 대표는 쌍검 */ /* v2.11a: 장궁수는 콤보 직업이 됨 → 옛 방식 대표는 소환 법사 */){
     G.newGame(cls,null,{seed:131});G.unlockStage(2,true);const p=G.S.p;
     localStorage.setItem('redpotion.hordeCave',on?'1':'0');
     [p.x,p.y]=D.FIELD1.entrances.find(e=>e.key==='cave').at;

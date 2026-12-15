@@ -3070,19 +3070,48 @@ DATA.WIZARD={
   for(const key of ['base','grow']) hero[key]={...DATA.CLASSES.wizard[key],hp:knight[key].hp*rules.hp,atk:knight[key].atk*rules.atk,
     mp:rules.mana.level+(key==='base'?rules.mana.base:0)};
 }
+// v2.35a 소환 법사(백골 군단장) 부활 1차 — 안티 설계 docs/design/설계_소환법사_부활_안티.md(수치는 첫 값)
+DATA.MAGE={
+  hp:.78, atk:.86, rangeBonus:1.15,
+  mana:{base:110,level:14,combat:4.5,rest:10},
+  resonance:{hurtDur:3.5,hurtAspd:1.25,hurtNextMult:1.35,drinkDur:4,drinkHealPct:.35,drinkDmg:1.20,drinkMove:1.25},
+  summon:{
+    soloCap:4, partyCap:2, worldCap:6, partyConsolidate:.22, consolidateMax:1.65, minKeepSolo:2, minKeepParty:1,
+    life:28, giantLife:18, leash:8.5, returnDist:10.5, spawnRadius:1.15, orbitRadius:1.3, spacing:.55,
+    bossPierce:5, bossAoeCap:.40, giantBossAoeCap:.30,
+    deathBurst:{r:1.5,giantR:2.0,damage:.55,giantDamage:.90,cap:5,slow:.75,slowTime:1.2},
+    kinds:{
+      guard:{name:'해골 방패창병',unit:'skelSoldier',hpMul:.45,atkMul:.56,every:.95,spd:4.3,range:1.35,cleave:2,cleaveShare:.70,front:2},
+      archer:{name:'해골 궁수',unit:'skelarcher',hpMul:.32,atkMul:.64,every:1.05,spd:3.9,range:4.8,pierceEvery:2,pierceCap:2,front:0},
+      giant:{name:'백골 거신병',unit:'graveGiant',hpMul:.90,atkMul:1.05,every:1.25,spd:3.8,range:1.65,splashR:1.5,splashCap:4,stagger:.15,front:3,scale:.78}
+    }
+  },
+  weapons:{
+    oathGrimoire:{name:'서약의 백골서',range:4.8,cap:3,gap:.46,mp:4,damage:.62,weight:1.5,mix:['guard','guard','archer','guard']},
+    legionCodex:{name:'군단 묘비록',range:5.2,cap:5,gap:.54,mp:6,damage:.56,extraCap:1,weight:2.5,mix:['guard','archer','guard','archer','guard']},
+    soulBellBook:{name:'초혼 명패서',range:4.2,cap:4,gap:.50,mp:5,damage:.68,skelMult:1.15,weight:3,mix:['guard','guard','guard','archer']}
+  }
+};
+{
+  const rules=DATA.MAGE,knight=DATA.CLASSES.knight;
+  const hero=rules.hero={...DATA.CLASSES.mage,spd:knight.spd,potionMana:0,
+    desc:'백골 분대를 거느리고 전선 바로 뒤에서 지휘한다. 맞거나 물약을 마시면 군단이 광폭해진다.'};
+  for(const key of ['base','grow']) hero[key]={...DATA.CLASSES.mage[key],hp:knight[key].hp*rules.hp,atk:knight[key].atk*rules.atk,
+    mp:rules.mana.level+(key==='base'?rules.mana.base:0)};
+}
 window.KnightGear=(()=>{
   const C=DATA.KNIGHT_GEAR, slots=['weapon','shield','armor','belt'];
-  const weapons={archer:['longbow'],knight:C.weaponKinds,crossbow:Object.keys(DATA.CROSSBOW.weapons),wizard:Object.keys(DATA.WIZARD.weapons)};
+  const weapons={archer:['longbow'],knight:C.weaponKinds,crossbow:Object.keys(DATA.CROSSBOW.weapons),wizard:Object.keys(DATA.WIZARD.weapons),mage:Object.keys(DATA.MAGE.weapons)};
   const supported=p=>!!weapons[p?.cls];
   const weaponKinds=p=>weapons[p.cls];
   const shared=['shield','armor','belt'];
   const knightKinds=Object.keys(C.names);
   const kindsFor=p=>p.cls==='knight'?knightKinds:[...weaponKinds(p),...shared];
-  const oneHand=kind=>kind==='sword' || kind==='handbow' || kind==='stormWand';
-  for(const [key,w] of Object.entries({longbow:{name:'장궁',weight:2},...DATA.CROSSBOW.weapons,...DATA.WIZARD.weapons})){
+  const oneHand=kind=>kind==='sword' || kind==='handbow' || kind==='stormWand' || kind==='oathGrimoire';
+  for(const [key,w] of Object.entries({longbow:{name:'장궁',weight:2},...DATA.CROSSBOW.weapons,...DATA.WIZARD.weapons,...DATA.MAGE.weapons})){
     C.names[key]=w.name;C.prices[key]=30;C.bagWeights[key]=w.weight;
   }
-  const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind))?'weapon':kind;
+  const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind) || weapons.mage.includes(kind))?'weapon':kind;
   const basicOnly=p=>p.cls==='knight' && !!p.gear && (!p.gear.weapon || p.gear.weapon.kind==='sword' && !p.gear.shield);
   const raidTiers={};   // v2.30a 레이드 장비 ★: 티어 표에 레이드 덤을 얹은 표(티어마다 하나)
   const TIER=it=>{
@@ -3589,7 +3618,11 @@ DATA.TWO_BUTTON={
       scatter:{pelletDamage:true,reach:3,cap:4,finalCap:5,rounds:3,radius:3.6,arc:135,red:'bolt_single',blue:'bolt_fan'},
       stormWand:{reach:6,cap:1,red:'orb_shot',blue:'lightning_strike'},
       waveStaff:{reach:4.5,cap:1,red:'lightning_strike',blue:'pulse_ring'},
-      vortexBook:{reach:5.5,cap:1,red:'bolt_pierce',blue:'slash_vortex'}
+      vortexBook:{reach:5.5,cap:1,red:'bolt_pierce',blue:'slash_vortex'},
+      // v2.35a 소환 법사 소환서 3종
+      oathGrimoire:{reach:4.8,width:.3,cap:1,radius:3.6,red:'orb_shot',blue:'rune_circle'},
+      legionCodex:{reach:5.2,width:.3,cap:2,radius:4.0,red:'bolt_pierce',blue:'pulse_ring'},
+      soulBellBook:{reach:4.2,cap:2,radius:3.4,arc:140,red:'pulse_ring',blue:'arcane_flare'}
     }},
   humanHand:{gap:.34,burstGap:.28,burstTargets:5,burstLength:4,redHealth:.55,
     blueTargets:3,wizardTargets:2,finishCells:3,redSkillTargets:3,blueSkillTargets:4,
@@ -3608,7 +3641,12 @@ DATA.TWO_BUTTON={
       rapidPower:.15,reflux:.35,redHit:1.0,dryHit:.55,push:.8,weakPush:.4,frostCap:10,time:1.5,slow:.7,
       waveEvery:3,
       waveCap:10,waveHit:.95,autoHealth:.65,autoMana:.3,autoGap:.28,lowGap:.25,crowd:3,crowdRange:4.2},
-    archer:{wheelJob:'crossbow',blueShare:0,blueCost:0,redHeal:6,dryHit:1}},
+    archer:{wheelJob:'crossbow',blueShare:0,blueCost:0,redHeal:6,dryHit:1},
+    // v2.35a 소환 법사: 본체는 지휘탄(무기별 배율), 화력 대부분은 해골. v2.35b 3분 시뮬로 본체 지휘탄 ×.29·마무리기·파랑 기술 피해 ×.33·해골 ×1.47(설계 해골 60~65%)
+    mage:{blueCost:0,manaDrinkGap:18,shieldTaken:.80,blueShare:.35,redHeal:6,blueMana:24,
+      damage:{oathGrimoire:.18,legionCodex:.17,soulBellBook:.20},mana:{oathGrimoire:6,legionCodex:8,soulBellBook:7},
+      power:.08,guard:.05,redGuard:.04,rapidGuard:.12,rapidMove:1.15,rapidPower:.15,redHit:1.0,dryHit:.65,
+      autoHealth:.68,autoMana:.30,autoGap:.30,lowGap:.26,crowd:3,crowdRange:3.8}},
   colors:['#4DD0E1','#FFD54F','#B388FF'],tones:[523,659,784],rings:['ring_silver','ring_green','ring_violet'],
   heal:[10,22,40],duration:[5,8,11],autoHealth:.75,autoCritical:.45,autoHealRatio:2,autoClose:5,autoTargets:4,
   standHealth:.5,manualGrace:3.5,cap:30,zoneCap:2,zoneTick:1,guardHold:.75,orangeHealth:.35,orangeReady:8,
@@ -3635,9 +3673,17 @@ DATA.TWO_BUTTON={
       {name:'무한 마력샘',full:true,interval:.65,reach:1.35,fx:['rune_circle','arcane_flare','aura_violet']}],
       blue:[{name:'마력 역류탄',r:4.5,cap:15,damage:2.5,resource:20,fx:['pulse_ring']},
         {name:'줄벼락 꽂기',r:3.6,cap:18,damage:1.8,resource:25,count:3,gap:.2,stun:.9,fx:['lightning_strike','chain_arc']},
-        {name:'소용돌이 붕괴',r:4.5,cap:30,pull:1.8,delay:.75,damage:7.5,zone:4,dot:.9,fx:['arcane_flare','arcane_nova','rune_circle']}]}
+        {name:'소용돌이 붕괴',r:4.5,cap:30,pull:1.8,delay:.75,damage:7.5,zone:4,dot:.9,fx:['arcane_flare','arcane_nova','rune_circle']}]},
+    // v2.35a 소환 법사 바퀴 기술(빨강·진주황 효과 없음). skel*·summon·order는 해골 군단(2부)에서 쓴다
+    mage:{red:[
+      {name:'백골 호위진',resource:25,taken:.85,skelHeal:.50,skelSpeed:1.25,fx:['ward_cyan']},
+      {name:'혼백 갑주',ring:'ring_green',resource:40,taken:.78,reflect:.85,r:2.2,gap:.35,skelPower:1.30,fx:['mana_ward','aura_gold']},
+      {name:'불멸의 군단장',ring:'ring_violet',full:true,taken:.72,power:1.30,reach:1.25,skelUndying:true,skelSpeed:1.40,r:2.8,stun:.5,fx:['rune_circle','aura_violet','shock_ring']}],
+      blue:[{name:'영혼 쇄도',r:4.5,cap:14,damage:0.7,resource:20,summon:{count:2,kind:'mix'},order:{mode:'charge',mult:.80},fx:['pulse_ring','ward_cyan']},
+        {name:'백골 창숲',offset:2.2,r:3.4,cap:18,damage:0.58,resource:25,count:3,gap:.25,stun:.8,order:{mode:'volley',mult:.90},fx:['rune_circle','shock_ring']},
+        {name:'망자의 대행진',r:4.6,cap:30,pull:1.6,delay:.45,damage:1.91,zone:4,dot:.85,summon:{fillCap:true,promote:'giant'},order:{mode:'frenzy',dur:6,mult:1.35},fx:['arcane_flare','arcane_nova','rune_circle']}]}
   },
-  cave:{defK:32,minTaken:.55,firstBite:.24,killHeal:3.5,jobTaken:{archer:1.05,knight:1,crossbow:1.05,wizard:1.10}},
+  cave:{defK:32,minTaken:.55,firstBite:.24,killHeal:3.5,jobTaken:{archer:1.05,knight:1,crossbow:1.05,wizard:1.10,mage:1.04}},
   normalGap:.4,fastHealth:.6,approachMargin:.1,
   gap:.25,hold:.3,rapidWindow:.35,rapidCount:3,rapidLife:1,rapidSpeed:1.25,rapidMove:1.15,rapidArea:1.2,
   cells:30,perLevel:10,gain:1,redPower:.05,blueRange:.08,coolDelay:8,coolEvery:1,
@@ -3646,7 +3692,7 @@ DATA.TWO_BUTTON={
   // v2.10a 콤보 방식(시험, 기사 먼저): 기본 공격 N번 + 특수 공격 1번 = N에 따라 다른 마무리. 숫자는 전부 임시값.
   // 빨강 휠은 그대로 10칸 한 바퀴(기본 공격으로 참), 파랑 휠은 4칸 한 바퀴(마무리로 참).
   // v2.11n 생성 화면: 옛 방식 직업 감춤, 기사는 무기 세 가지를 이름에 보인다(무기는 게임 안에서 바꾼다).
-  create:{showLegacy:false,knightWeapons:[['sword','한손검·방패'],['greatsword','양손검'],['spear','창']],names:{archer:'장궁',crossbow:'석궁',wizard:'원소 마법'}},
+  create:{showLegacy:false,knightWeapons:[['sword','한손검·방패'],['greatsword','양손검'],['spear','창']],names:{archer:'장궁',crossbow:'석궁',wizard:'원소 마법',mage:'백골 소환'}},
   combo:{defaultOn:true,bluePer:4,minFinish:2,
     // 연구노트 31: 타수가 오를수록 궤적이 커지고 흰 → 하늘 → 금으로 짙어진다. 2타는 반대로 돌고, 3타는 곧은 선, 4타는 잔상이 하나 더 붙는다.
     stepFx:[{size:1,color:'#ffffff',edge:1},{size:1.12,color:'#e8f4ff',edge:1,flip:true},{size:1.2,color:'#a9dcff',edge:1.5,forward:.5,wide:2},{size:1.5,color:'#ffe9a8',edge:2,echo:1.18}],dashWide:2.4,
@@ -3709,7 +3755,20 @@ DATA.TWO_BUTTON={
         {name:'한기 밀치기',r:1.9,cap:8,damage:.5,push:.8,slow:[1,.7],tone:1,fx:['frost_nova']},
         {name:'연쇄 벼락',r:6,chain:7,jump:3.4,damage:1.85,stun:.3,tone:2,fx:['lightning_strike']},
         {name:'서리 파도',r:4.6,arc:120,offsetFx:2,cap:14,damage:2.40,push:.7,slow:[2,.6],tone:2,fx:['frost_aura','frost_nova']},
-        {acts:['atkD'],name:'중력 소용돌이',r:3.3,far:5.5,pull:1.2,cap:18,damage:3.65,stun:.8,shake:2,stop:true,tone:3,fx:['slash_vortex','arcane_nova']}]}},
+        {acts:['atkD'],name:'중력 소용돌이',r:3.3,far:5.5,pull:1.2,cap:18,damage:3.65,stun:.8,shake:2,stop:true,tone:3,fx:['slash_vortex','arcane_nova']}]},
+    // v2.35a 소환 법사: 본체 판정만 1부, command·summon·order(해골 군단)는 2부
+    mage:{
+      steps:[
+        {name:'혼불 지시탄',reach:1,cap:0,mult:1.00,act:'atkA',command:'focus',summonIfBelow:true},
+        {name:'연결 혼불탄',reach:1,cap:0,mult:1.10,bounce:true,act:'atkB',command:'focus'},
+        {name:'뼈송곳 관통탄',reach:1.2,cap:1,mult:1.22,size:1.3,red:'bolt_pierce',acts:['atkB','atkC','atkC']},
+        {name:'백골 징집탄',reach:1.1,cap:0,mult:1.25,size:1.25,splash:{r:1.6,damage:.65},acts:['atkC','atkD','atkD'],summon:{count:1,kind:'mix',healPct:.25}}],
+      finishers:[
+        {name:'백골 방벽진',act:'atkB',r:2.0,cap:6,damage:0.17,push:.75,slow:[1.2,.75],tone:1,fx:['ward_cyan'],order:{mode:'guard',recallNear:1.4}},
+        {name:'백골 방벽진',act:'atkB',r:2.0,cap:6,damage:0.17,push:.75,slow:[1.2,.75],tone:1,fx:['ward_cyan'],order:{mode:'guard',recallNear:1.4}},
+        {name:'백골 돌격령',act:'atkB',r:2.4,far:4.5,cap:8,damage:0.38,tone:2,fx:['shock_ring','slash_arc'],summon:{count:1,kind:'guard'},order:{mode:'charge',leap:2.6,mult:.85}},
+        {name:'뼈화살 제사',act:'atkC',r:4.8,arc:115,offsetFx:1.8,cap:12,damage:0.55,slow:[2.0,.65],tone:2,fx:['bolt_fan','rune_circle'],summon:{count:1,kind:'archer'},order:{mode:'volley',mult:.75}},
+        {acts:['atkD'],name:'무덤 군단 강림',r:3.2,far:4.8,pull:1.0,cap:16,damage:0.83,stun:.7,shake:2,stop:true,crack:true,tone:3,fx:['rune_circle','arcane_nova'],summon:{fillCap:true,promote:'giant'},order:{mode:'slam',mult:1.10}}]}},
   smallRadius:1.6,bigRadius:2.6,step:.4,seek:7,
   autoGap:.5,crowd:4,beat:.6,foot:.5,drag:12,deadZone:16,preview:{lv:5,red:300,blue:200,orange:10}
 };
@@ -3786,6 +3845,10 @@ DATA.STATS = {
   },
 };
 
+{   // v2.35a 소환 법사 능력치: 원소 법사 판을 체력 .78/.70, 공격 .86/.90, 마나 14/16으로(DATA.MAGE 비율)
+  const W=DATA.STATS.classes.wizard,M=DATA.MAGE,kh=M.hp/DATA.WIZARD.hp,ka=M.atk/DATA.WIZARD.atk,km=M.mana.level/DATA.WIZARD.mana.level;
+  DATA.STATS.classes.mage={...W,hp:{base:W.hp.base*kh,perVit:W.hp.perVit*kh},mp:{base:W.mp.base*km,perSpi:W.mp.perSpi*km},atk:{...W.atk,base:W.atk.base*ka,scale:W.atk.scale*ka}};
+}
 // v2.05d: 두 단추 기술 1~5단계 연마(SP) + 무기별 탭 기본기·바퀴 기술·피버·종족기 실시간 표기 규격
 DATA.SKILL_MASTERY = (() => {
   const keys = ['r1', 'r2', 'r3', 'b1', 'b2', 'b3'];

@@ -1795,15 +1795,16 @@
     }
   }
 
-  function heroClass(cls,modern=S?.world?.localActor?.c===D.WIZARD.hero || S?.world?.localActor?.c===D.CROSSBOW.hero || !!S?.world?.fieldHorde?.huntConfig){
+  function heroClass(cls,modern=S?.world?.localActor?.c===D.WIZARD.hero || S?.world?.localActor?.c===D.CROSSBOW.hero || S?.world?.localActor?.c===D.MAGE.hero || !!S?.world?.fieldHorde?.huntConfig){
     if(cls==='wizard' && modern) return D.WIZARD.hero;
+    if(cls==='mage' && modern) return D.MAGE.hero;   // v2.35a 소환 법사 두 단추
     return cls==='crossbow' && modern?D.CROSSBOW.hero:D.CLASSES[cls];
   }
   function statProfile(cls) {
     return D.STATS.classes[D.STATS.classAlias[cls] || 'knight'];
   }
   function isModernStatClass(cls, c) {
-    return cls === 'knight' || (cls === 'crossbow' && c === D.CROSSBOW.hero) || (cls === 'wizard' && c === D.WIZARD.hero);
+    return cls === 'knight' || (cls === 'crossbow' && c === D.CROSSBOW.hero) || (cls === 'wizard' && c === D.WIZARD.hero) || (cls === 'mage' && c === D.MAGE.hero);
   }
   const emptyStatAlloc = () => ({ str: 0, dex: 0, vit: 0, spi: 0 });
   const totalFreePtsForLv = lv => Math.max(0, (Math.max(1, lv | 0) - 1) * D.STATS.freePerLv);
@@ -1980,9 +1981,9 @@
   }
   const spiBlueMult = (actor = S?.world?.localActor) => 1 + spiBlueBonusPct(actor) / 100;
   function activateHordeClass(actor){
-    const hero={crossbow:D.CROSSBOW.hero,wizard:D.WIZARD.hero}[actor.cls];
+    const hero={crossbow:D.CROSSBOW.hero,wizard:D.WIZARD.hero,mage:D.MAGE.hero}[actor.cls];
     if(!hero || actor.c===hero) return;
-    if(actor.cls==='wizard') actor.mp=actor.maxmp=statsFor(actor.cls,actor.lv,hero,actor).mp;
+    if(actor.cls==='wizard' || actor.cls==='mage') actor.mp=actor.maxmp=statsFor(actor.cls,actor.lv,hero,actor).mp;
     const ratio=actor.hp/actor.maxhp;
     actor.c=hero;
     const st=statsFor(actor.cls,actor.lv,actor.c,actor);
@@ -2240,7 +2241,7 @@
       ...(p.settledCartBroken && {settledCartBroken:p.settledCartBroken}),
       ...(p.cartOverflow ? {cartOverflow:p.cartOverflow} : {}),
       ...(p.archerLoadout && {archerLoadout:p.archerLoadout}),
-      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, ...(p.wallDebt && Number.isFinite(p.debtMark) && {debtMark:p.debtMark}), dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
+      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.c===D.MAGE.hero && {modernMage:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, ...(p.wallDebt && Number.isFinite(p.debtMark) && {debtMark:p.debtMark}), dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
     const inst=instOf(p);
     if(inst){
       const c=inst.horde.cave, entry=inst.entryPos.get(p.id);
@@ -2611,7 +2612,7 @@
       worldTiles = null;
       curMapRegion = null; // newGame rebuilds the field and drops all old floor chunks.
     }
-    newGame(d.cls, d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,simT:Math.max(0,Number(d.depotShared?.simT) || 0)});
+    newGame(d.cls, d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage,simT:Math.max(0,Number(d.depotShared?.simT) || 0)});
     const p = S.world.localActor;
     if (Array.isArray(d.depotShared?.slots)) {
       const {simT,...saved}=d.depotShared;
@@ -3838,7 +3839,7 @@
       return;
     }
     if(a.escortRed!=null) hurtAlly(a,value,false,m);
-    else hurtPlayer(value,m,false,null,a,w);
+    else {hurtPlayer(value,m,false,null,a,w);if(value>0)HordeTrial.boneHurt?.(a,w);}   // v2.35b 혼백 공명
   }
   const frontRules=D.STRONGHOLD_FRONT;
   function caveRelief(w,key,m){
@@ -7624,7 +7625,7 @@
     return legacyWorldFields;
   }
   function createActorObject(cls, gender, options, world, tutorial=false) {
-    const c = heroClass(cls,!!(tutorial || options?.selection && fieldHordeEnabled() || options?.horde || (cls==='wizard'?options?.modernWizard:options?.modernBow)));
+    const c = heroClass(cls,!!(tutorial || options?.selection && fieldHordeEnabled() || options?.horde || (cls==='wizard'?options?.modernWizard:cls==='mage'?options?.modernMage:options?.modernBow)));
     const st = statsFor(cls, 1,c);
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
@@ -21519,7 +21520,7 @@
     if(!fresh && !d) return null;
     if(fresh && (!Object.hasOwn(D.CLASSES,fresh.cls) || demo && !D.DEMO.allowedClasses.includes(fresh.cls))) return null;
     const world=S.world;
-    const g=fresh ? freshGuest(fresh,world) : createActorObject(d.cls,d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard},world);
+    const g=fresh ? freshGuest(fresh,world) : createActorObject(d.cls,d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage},world);
     if(d) {
       applySaveToActor(g,d,world);
       HordeTrial.loadTwo(g,world,d.twoLaps);
@@ -22550,6 +22551,19 @@
     cx.restore();
     const boundsScale=scl/(look?.scale||1);
     return drawn && [sx-16*boundsScale,sy-34*boundsScale,32*boundsScale,36*boundsScale];
+  }
+  function drawBone(b) {   // v2.35b 소환 해골: 몹 시트를 그대로 쓰되 발밑 청록 고리로 아군 표시
+    const U=DIR8.unitActs(b.unit);if(!U)return false;
+    const act=b.attackT>0 && U.atkA?'atkA':b.moving && U.walk?'walk':'idle',A=U[act];
+    const fi=act==='atkA'?Math.min(A.n-1,Math.floor((1-b.attackT/(b.attackDur||.3))*A.n)):Math.floor(S.world.t*1000/A.ms+(b.bornAt*7|0))%A.n;
+    const sec=DIR8.sector((b.aimX-b.aimY)*2,b.aimX+b.aimY),[x,y]=toScreen(b.x,b.y),scl=b.scale||1;
+    const left=b.until-S.world.t,al=left<2?Math.max(.35,left/2):1;
+    cx.save();cx.globalAlpha=al*.55;cx.strokeStyle='#73edce';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(x,y,11*scl,3.6*scl,0,0,Math.PI*2);cx.stroke();
+    cx.globalAlpha=al;cx.translate(x,y);cx.scale(scl,scl);
+    const drawn=DIR8.draw(cx,b.unit,act,sec,fi,0,0,b.hitT>.05?'#b8fff0':0);
+    cx.restore();
+    if(b.hp<b.maxhp){cx.fillStyle='#00000088';cx.fillRect(x-8,y-36*scl,16,2);cx.fillStyle='#73edce';cx.fillRect(x-8,y-36*scl,16*Math.max(0,b.hp/b.maxhp),2);}
+    return drawn;
   }
   function regionBossFrame(e,kind,pose) {
     const act = e.dead ? 'die' : /Wind|Quake|Atk|Attack/.test(pose) ? 'atkA' :
@@ -32113,7 +32127,7 @@
       const [x,y]=toScreen(m.x,m.y);
       if(x>=-36 && y>=-12 && x<VW+36 && y<VH+70) visible.push(m);
     }
-    visible.push(...scenery,...h.party);
+    visible.push(...scenery,...h.party,...(h.bones || []));
     visible.sort((a,b)=>a.x+a.y-b.x-b.y);
     const [heroX,heroY]=toScreen(p.x,p.y);
     if((h.escape?.scene>=7 || h.cave) && visible.includes(p)){visible.splice(visible.indexOf(p),1);visible.push(p);}
@@ -32126,6 +32140,7 @@
       if(!h.spellSpriteCache || !m.d || m.dead || m.hitT>.06 || m.role==='wraith'){
         cx.fillStyle='rgba(21,28,20,.32)';cx.beginPath();cx.ellipse(x,y,m.elite?16:8,4,0,0,Math.PI*2);cx.fill();
       }
+      if(m.bone){drawBone(m);continue;}   // v2.35b
       if(m.ally) {
         drawHordeAlly(m,p,w,x,y,null);
         continue;
@@ -32840,6 +32855,7 @@
         }
       }
     }
+    if (!S.world.horde) for (const b of S.world.fieldHorde?.bones || []) list.push({k:'bone',e:b,depth:b.x+b.y});   // v2.35b 소환 해골
     for (const actor of S.world.players) if (actor.id!==p.id)
       list.push({k:'remotePlayer',e:actor,depth:actor.x+actor.y});
     const flying = it => +(it.k === 'gd' && !!it.e.dieFly && tt0 - it.e.dieFly.t0 < .525);
@@ -32849,6 +32865,7 @@
     function drawActor(it) {
       if (window.DIR8?.style === '3d' && outsideArtView(...toScreen(it.e.x,it.e.y))) return;
       if (['guildGround','mobileGuard','gateAlly'].includes(it.k)) return drawGroundAlly(it);
+      if (it.k==='bone') return drawBone(it.e);
       if (it.k==='remotePlayer') {
         const actor=it.e, [x,y]=toScreen(actor.x,actor.y);
         const act=actor.dead ? 'die' : actor.moving ? 'walk' : 'idle';

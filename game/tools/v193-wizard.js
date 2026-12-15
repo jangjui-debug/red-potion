@@ -5,7 +5,7 @@ const H=HordeTrial,W=D.WIZARD;
 localStorage.setItem('redpotion.fieldHorde','1');
 G.newGame('wizard',null,{modernWizard:true,seed:193});
 const p=G.S.p,w=G.S.world;
-check(!H.spellActor({c:D.CLASSES.mage}) && !KnightGear.supported({cls:'mage'}),'소환 법사 격리');
+check(!H.spellActor({c:D.CLASSES.mage}) && !H.spellActor({cls:'mage',c:D.MAGE.hero}) && !KnightGear.supported({cls:'dual'}),'소환 법사·옛 직업 격리');   // v2.35a 소환 법사는 두 단추 직업(주문 몸체는 아님)
 check(G.dispatch({type:'fieldStageNext'}) && w.fieldHorde.loop && G.dispatch({type:'fieldCamp'}),'넓은 들판');
 const st=G.dev.statsFor('wizard',5),base=G.dev.statsFor('knight',5);
 p.lv=5;

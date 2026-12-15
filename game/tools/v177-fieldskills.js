@@ -78,7 +78,7 @@ function position(h,m,x,y) {m.x=x;m.y=y;HordeTrial.index(h,m);}
   localStorage.setItem('red-potion-save-v1',JSON.stringify(data));
   check(G.loadGame() && G.S.p.fieldWeapon===0,'옛 저장 양손검');
   check(G.dispatch({type:'fieldHordeToggle'}) && !cast(0) && !HordeTrial.fieldKnight(G.S.p,G.S.world),'물량 끔 즉시 해제');
-  const archer=first('mage'); /* v2.11a: 장궁수는 콤보 직업 → 옛 방식 대표는 소환 법사 */check(!HordeTrial.fieldKnight(archer.localActor,archer) && !cast(1),'궁수 기술 숨김');
+  const archer=first('dual');   /* v2.35a 옛 방식 대표 쌍검 */ /* v2.11a: 장궁수는 콤보 직업 → 옛 방식 대표는 소환 법사 */check(!HordeTrial.fieldKnight(archer.localActor,archer) && !cast(1),'궁수 기술 숨김');
 }
 {
   const w=first(),p=w.localActor,h=w.fieldHorde,m=h.groups[0].members[1];
