@@ -538,7 +538,10 @@ window.RedPotionGfx = (() => {
     if (!(w>0 && h>0)) return null;
     let frames=silhouettes.get(im);
     if (!frames) silhouettes.set(im,frames=new Map());
-    const ratio=Math.min(f.scale || 1, 1, 256/w, 256/h);
+    // v2.39k 새 화풍(칸 128~256)은 가공 그림 한 장이 옛 그림(64칸)의 9~16배라 한도 8MB에 60장밖에 못 들어가 매 프레임 다시 구웠다(폰 렉).
+    //   새 화풍은 96픽셀로 줄여 굽는다(그림자·번쩍임이라 흐려도 티가 안 난다).
+    const cap=f.astra ? 96 : 256;
+    const ratio=Math.min(f.scale || 1, 1, cap/w, cap/h);
     const dw=Math.max(1,Math.round(w*ratio)), dh=Math.max(1,Math.round(h*ratio));
     const sx=f.sx || 0, sy=f.sy || 0, key=[sx,sy,w,h,dw,dh,color].join('/');
     if (!frames.has(key)) {
@@ -549,7 +552,7 @@ window.RedPotionGfx = (() => {
       g.drawImage(im,sx,sy,w,h,0,0,dw,dh);
       g.globalCompositeOperation='source-in'; g.fillStyle=color; g.fillRect(0,0,dw,dh);
       masks.set(cv,{frames,key}); maskBytes += dw*dh*4;
-      while (masks.size > MAX_SILHOUETTES || maskBytes > 8*1024*1024) dropMask(masks.keys().next().value);
+      while (masks.size > MAX_SILHOUETTES || maskBytes > 12*1024*1024) dropMask(masks.keys().next().value);
       frames.set(key,cv); totals.silhouetteBakes++;
     }
     return frames.get(key);

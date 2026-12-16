@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39k | 2026-12-17 | Silhouette mask cache sized for new-style art (was re-baking every frame); phone lag cause not fully confirmed | `game/v2.30_변경내역.md` |
 | v2.39j | 2026-12-17 | Wild dog on new-style art (Codex batch 50), packed into `field5.png` | `game/v2.30_변경내역.md` |
 | v2.39i | 2026-12-17 | Nine more field monsters use the new-style art already painted for the gate defence (4 new sheets `field3–6.png`) | `game/v2.30_변경내역.md` |
 | v2.39h | 2026-12-17 | HQ board card draws new-style units at half size (heads were cut off) | `game/v2.30_변경내역.md` |
