@@ -699,17 +699,17 @@ window.DIR8 = (() => {
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
-  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound'};
+  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear'};
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
-    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
+    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
     if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && !steppeColors[base]) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
   }
   // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.
   const ASTRA_OWN_OLD = new Set();
   function astraTint(kind) {
-    if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
+    if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
     return steppeColors[kind] || fallbackTints[kind] || null;
   }
   function astraSheet(unit, act) {

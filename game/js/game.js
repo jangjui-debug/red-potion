@@ -26768,6 +26768,18 @@
   }
 
   // v0.22 길목 키 큰 소품 1개 그리기 (깊이 정렬 · 가림 반투명)
+  // v2.40b 새 화풍 모닥불 불꽃(코드로 그린다): 화덕 그림(불꽃 없음) 가운데에서 주황·노랑·흰빛 세 겹이 흔들린다
+  function astraFlame(sx, sy, tt, seed, alpha = 1) {
+    cx.save(); cx.translate(Math.round(sx), Math.round(sy) - 10);
+    for (const [w, h, col, sp, a] of [[20, 26, '#c8501f', 9, .85], [14, 20, '#ee8a2b', 11, .92], [8, 13, '#ffd257', 13, 1], [4, 6, '#fff3c4', 15, 1]]) {
+      const k = Math.sin(tt * sp + seed * 3.1) * .5 + .5, hh = Math.round(h * (.78 + k * .3)), dx = Math.round(Math.sin(tt * sp * .6 + seed) * 2);
+      cx.globalAlpha = alpha * a; cx.fillStyle = col;
+      cx.fillRect(dx - (w >> 1), -Math.round(hh * .55), w, Math.round(hh * .55));                 // 아래 넓은 몸
+      cx.fillRect(dx - (w >> 2), -hh, w >> 1, hh - Math.round(hh * .5));                           // 위 좁은 혀
+      cx.fillRect(dx - (w >> 3) + Math.round(k * 2) - 1, -hh - Math.round(h * .18 * k), Math.max(2, w >> 2), Math.round(h * .2));   // 끝
+    }
+    cx.restore();
+  }
   function drawLinkProp(it, tt, p, alpha = 1) {
     const [sx, sy] = toScreen(it.x, it.y);
     if (sx < -Math.max(90, it.hw || 0) || sx > VW + Math.max(90, it.hw || 0) || sy < -100 || sy > VH + Math.max(100, it.topH || 0)) return;   // v2.40a 큰 나무는 밑동이 화면 밖이어도 수관이 보인다
@@ -26799,6 +26811,7 @@
       cx.restore();
       return;
     }
+    if (it.effect === 'fire' && PX.astraBox(it.asset)) { PX.draw(cx, it.asset, sx, sy, alpha); astraFlame(sx, sy, tt, it.x, alpha); return; }   // v2.40b 새 화풍 화덕: 불꽃 없는 그림 위에 큰 불꽃
     if (it.effect) {
       const wave = Math.sin(tt * (it.effect === 'fire' ? 11 : 4) + it.x);
       const wisp = it.effect === 'wisp';
@@ -34591,6 +34604,7 @@
         else if (it.kind==='homeNpc') drawHomeNpc(it,p,tt);
         else if (it.kind==='campProp' && it.asset.startsWith('npc/') && own3d(it.asset.slice(4,-5))) drawHomeNpc(it,p,tt,a);
         else if (it.kind==='campProp' && it.ruined) drawRuin(it.asset,...toScreen(it.x,it.y),it.ruinArt);
+        else if (it.kind==='campProp' && it.asset==='props/campfire' && PX.astraBox(it.asset)) { const [fx,fy]=toScreen(it.x,it.y); PX.draw(cx,it.asset,fx,fy,a); astraFlame(fx,fy,tt,it.x,a); }   // v2.40b
         else if (it.kind==='campProp') PX.draw(cx,it.asset,...toScreen(it.x,it.y),a,1,it.asset.startsWith('npc/') ? 0 : null,curMapRegion==='swamp' && it.asset==='props/campfire'?14:0);
         else if (it.village) drawTownMapItem(it, tt, p, a);
         else if (it.kind === 'gate') drawFieldOutpostGate(tt, p, a);

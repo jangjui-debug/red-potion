@@ -249,19 +249,20 @@ window.PIXEL_ENV = (() => {
   const astraMeta = window.PROPS_ASTRA || {}, astraProps = {};
   let astraPropsOn = false;
   try { astraPropsOn = Number(localStorage.getItem('rp_astra_knight')) > 0; } catch (_) {}
+  const astraName = key => key.startsWith('props/') ? key.slice(6) : key;
   function astraProp(key) {
-    if (!astraPropsOn || typeof key !== 'string' || !key.startsWith('props/')) return null;
-    const name = key.slice(6), m = astraMeta[name];
+    if (!astraPropsOn || typeof key !== 'string') return null;
+    const name = astraName(key), m = astraMeta[name];   // v2.40b 'props/' 밖의 그림(거점 건물)은 온 이름 그대로 찾는다
     if (!m) return null;
     let s = astraProps[name];
     if (!s) {
       s = astraProps[name] = { image: new Image(), ax: m[0], ay: m[1], hw: m[2], topH: m[3], ready: false, astra: true };
       s.image.onload = () => { s.ready = true; };
-      s.image.src = 'art/px/props_astra/' + name + '.png';
+      s.image.src = 'art/px/props_astra/' + name.replace('/', '__') + '.png';
     }
     return s.ready ? s : null;
   }
-  const warmAstraProps = () => { if (astraPropsOn) for (const name of Object.keys(astraMeta)) astraProp('props/' + name); };   // 26장 0.8MB: 켜져 있으면 미리 불러 둔다(나무가 옛 그림에서 새 그림으로 바뀌어 보이지 않게)
+  const warmAstraProps = () => { if (astraPropsOn) for (const name of Object.keys(astraMeta)) astraProp(name.includes('/') ? name : 'props/' + name); };   // 26장 0.8MB: 켜져 있으면 미리 불러 둔다(나무가 옛 그림에서 새 그림으로 바뀌어 보이지 않게)
   warmAstraProps();
   function lookup(key) {
     const own = astraProp(key);
@@ -545,5 +546,5 @@ window.PIXEL_ENV = (() => {
     return image.naturalWidth ? image : null;
   }
 
-  return { astraProps: on => { if (on !== undefined) { astraPropsOn = !!on; warmAstraProps(); } return astraPropsOn; }, astraBox: key => astraPropsOn && astraMeta[String(key).slice(6)] || null, lookup, hit, sheet, draw, tile, fieldTile, castleKey, wallHeight, preciseGateSlope: false, has: key => !!lookup(key), loaded: Promise.all(loads), whenReady: () => Promise.all(loads) };
+  return { astraProps: on => { if (on !== undefined) { astraPropsOn = !!on; warmAstraProps(); } return astraPropsOn; }, astraBox: key => astraPropsOn && astraMeta[astraName(String(key))] || null, lookup, hit, sheet, draw, tile, fieldTile, castleKey, wallHeight, preciseGateSlope: false, has: key => !!lookup(key), loaded: Promise.all(loads), whenReady: () => Promise.all(loads) };
 })();

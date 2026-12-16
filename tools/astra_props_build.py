@@ -1,27 +1,41 @@
 #!/usr/bin/env python3
-# v2.40a 새 화풍 들판 소품(나무·덤불·꽃·바위): 코덱스 원본 시트(art-source/astra_knight/codex70_nature)를 잘라
+# v2.40a 새 화풍 들판 소품(나무·덤불·꽃·바위 + v2.40b 야영지·묘지 소품): 코덱스 원본 시트(art-source/astra_knight/codex70_nature, codex71_campprops)를 잘라
 # game/art/px/props_astra/<이름>.png 과 game/js/art_props_astra_meta.js 를 만든다.
 # 사용: python3 tools/astra_props_build.py   (저장소 루트에서)
 import os, json
 from PIL import Image, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'art-source', 'astra_knight', 'codex70_nature')
+SRCS = os.path.join(ROOT, 'art-source', 'astra_knight')
+OLD = os.path.join(ROOT, 'game', 'art', 'px', 'props')
 OUT = os.path.join(ROOT, 'game', 'art', 'px', 'props_astra')
 KNIGHT = 108   # 게임 화면에서 기사의 선 키(소품 그림 화소 기준)
 # 시트 → (가장 큰 조각의 목표 키(기사 키의 배수), 조각 이름들: 왼쪽부터)
 SHEETS = {
-    'nature_broadleaf.png': (2.0, ['broadleaf', 'broadleaf_v1', 'broadleaf_v2', 'broadleaf_v3']),
-    'nature_pine.png': (2.3, ['pine', 'pine_v1', 'pine_v2', 'pine_v3']),
-    'nature_trees2.png': (2.4, ['birch', 'birch_v1', 'poplar', 'old_oak']),
-    'nature_dead.png': (1.8, ['dead_tree', 'dead_tree_v1', 'swamp_willow_0', 'swamp_willow_1']),
-    'nature_low.png': (0.62, ['bush_0', 'bush_1', 'reeds', 'rock_0', 'rock_1', 'rock_2']),
-    'nature_flowers.png': (0.24, ['flower_0', 'flower_2', 'flower_1', 'flower_3']),
+    'codex70_nature/nature_broadleaf.png': (2.0, ['broadleaf', 'broadleaf_v1', 'broadleaf_v2', 'broadleaf_v3']),
+    'codex70_nature/nature_pine.png': (2.3, ['pine', 'pine_v1', 'pine_v2', 'pine_v3']),
+    'codex70_nature/nature_trees2.png': (2.4, ['birch', 'birch_v1', 'poplar', 'old_oak']),
+    'codex70_nature/nature_dead.png': (1.8, ['dead_tree', 'dead_tree_v1', 'swamp_willow_0', 'swamp_willow_1']),
+    'codex70_nature/nature_low.png': (0.62, ['bush_0', 'bush_1', 'reeds', 'rock_0', 'rock_1', 'rock_2']),
+    'codex70_nature/nature_flowers.png': (0.24, ['flower_0', 'flower_2', 'flower_1', 'flower_3']),
+    # v2.40b 야영지·묘지 소품(코덱스 71). '+' = 앞 조각과 한 그림(돌 아치의 두 기둥)
+    'codex71_campprops/camp_a.png': (1.3, ['hide_tent', 'campfire', 'spear_heap', 'bone_heap']),
+    'codex71_campprops/camp_b.png': (1.7, ['orc_palisade', 'orc_skull_banner', 'torch', 'iron_fence']),
+    'codex71_campprops/camp_c.png': (1.9, ['grave_0', 'grave_1', 'grave_2', 'grave_arch', '+']),
+    # v2.40b 고블린 거점 건물(코덱스 72). 이름에 폴더가 있으면 파일 이름은 '/' 를 '__' 로 바꿔 쓴다.
+    'codex72_gobhold/gob_pavilion.png': (2.9, ['stronghold/gob_boss_pavilion_0', 'stronghold/gob_boss_pavilion_full', 'stronghold/gob_boss_pavilion_ruined']),
+    'codex72_gobhold/gob_tent.png': (1.25, ['stronghold/gob_tent_0', 'stronghold/gob_tent_ruined', 'stronghold/gob_scrap_fence_0', 'stronghold/gob_scrap_fence_ruined']),
+    'codex72_gobhold/gob_watchtower.png': (2.7, ['stronghold/gob_watchtower_0', 'stronghold/gob_watchtower_full', 'stronghold/gob_watchtower_ruined']),
 }
+SCALE = {'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_heap': .62}   # 조각별 손질 배수(코덱스가 요청보다 크게·작게 그린 것)
+# 옛 그림의 기준점(art_px.js). 이 이름들은 밑동 가운데가 아니라 옛 그림에서 기준점이 놓인 비율 그대로 새 그림에 옮긴다(울타리처럼 비스듬한 것 때문)
+ANCHOR_OLD = {'hide_tent': (56, 94), 'campfire': (56, 94), 'spear_heap': (56, 94), 'bone_heap': (56, 94), 'orc_palisade': (38, 53), 'orc_skull_banner': (25, 72), 'torch': (17, 50), 'iron_fence': (56, 94), 'grave_0': (25, 49), 'grave_1': (25, 49), 'grave_2': (25, 49), 'grave_arch': (56, 94)}
+for _n, _a in (('gob_boss_pavilion', (90, 148)), ('gob_tent', (56, 94)), ('gob_scrap_fence', (48, 64)), ('gob_watchtower', (56, 118))):
+    for _s in ('0', 'full', 'ruined'): ANCHOR_OLD['stronghold/%s_%s' % (_n, _s)] = _a
 def clean(im):
     im = im.convert('RGBA'); a = im.split()[3].point(lambda v: 255 if v >= 200 else 0)
     a = a.filter(ImageFilter.MinFilter(3))          # 가장자리 한 겹(색이 번진 테두리)을 깎는다
     im.putalpha(a); return im
-def pieces(im, n):
+def pieces(im, n, joins=()):
     a = im.split()[3]; w, h = im.size
     cols = [a.crop((x, 0, x + 1, h)).getbbox() is not None for x in range(w)]
     runs, start = [], None
@@ -38,6 +52,7 @@ def pieces(im, n):
         cut = min(range(lo, hi), key=lambda x: sum(1 for v in a.crop((x, 0, x + 1, h)).getdata() if v))
         i = merged.index(r); merged[i:i + 1] = [[x0, cut], [cut + 1, x1]]
     if len(merged) != n: raise SystemExit('조각 수가 다르다: %d != %d %s' % (len(merged), n, merged))
+    for i in sorted(joins, reverse=True): merged[i - 1:i + 1] = [[merged[i - 1][0], merged[i][1]]]
     out = []
     for x0, x1 in merged:
         box = im.crop((x0, 0, x1, h)); bb = box.getbbox(); out.append(box.crop(bb))
@@ -45,16 +60,21 @@ def pieces(im, n):
 os.makedirs(OUT, exist_ok=True)
 meta = {}
 for sheet, (k, names) in SHEETS.items():
-    im = clean(Image.open(os.path.join(SRC, sheet)))
-    ps = pieces(im, len(names)); f = k * KNIGHT / max(p.size[1] for p in ps)
+    im = clean(Image.open(os.path.join(SRCS, sheet)))
+    joins = [i for i, nm in enumerate(names) if nm == '+']; names = [nm for nm in names if nm != '+']
+    ps = pieces(im, len(names) + len(joins), joins); f = k * KNIGHT / max(p.size[1] for p in ps)
     for name, p in zip(names, ps):
-        w, h = max(1, round(p.size[0] * f)), max(1, round(p.size[1] * f))
+        g = f * SCALE.get(name, 1); w, h = max(1, round(p.size[0] * g)), max(1, round(p.size[1] * g))
         q = p.resize((w, h), Image.LANCZOS); a = q.split()[3].point(lambda v: 255 if v >= 128 else 0); q.putalpha(a)
         # 밑동 기준점: 맨 아래 6% 줄에서 불투명한 화소의 가운데
         base = a.crop((0, h - max(2, h // 16), w, h)).getbbox(); ax = (base[0] + base[2]) // 2 if base else w // 2
+        ay = h - 2
+        if name in ANCHOR_OLD:
+            ob = Image.open(os.path.join(OLD, name + '.png') if '/' not in name else os.path.join(OLD, '..', name + '.png')).convert('RGBA').getbbox(); oa = ANCHOR_OLD[name]
+            ax = round((oa[0] - ob[0]) / (ob[2] - ob[0]) * w); ay = round((oa[1] - ob[1]) / (ob[3] - ob[1]) * h)
         pad = Image.new('RGBA', (w + 2, h + 2), (0, 0, 0, 0)); pad.paste(q, (1, 1))
-        pad.save(os.path.join(OUT, name + '.png'), optimize=True)
-        meta[name] = [ax + 1, h - 1, max(ax, w - ax) + 2, h + 2]   # 기준점 x·y, 화면 걸러내기용 반폭·높이
+        pad.save(os.path.join(OUT, name.replace('/', '__') + '.png'), optimize=True)
+        meta[name] = [ax + 1, ay + 1, max(ax, w - ax) + 2, h + 2]   # 기준점 x·y, 화면 걸러내기용 반폭·높이
         print(name, (w, h), 'ax', ax)
 with open(os.path.join(ROOT, 'game', 'js', 'art_props_astra_meta.js'), 'w') as fp:
     fp.write('// tools/astra_props_build.py 가 만든다. 이름: [기준점 x, 기준점 y, 반폭, 높이]\nwindow.PROPS_ASTRA = ' + json.dumps(meta, separators=(',', ':')) + ';\n')
