@@ -6774,6 +6774,9 @@ body.hq-mode #select{display:none!important}
 #hq .hq-board button{flex:1 1 30%;min-height:52px;display:flex;flex-direction:column;align-items:flex-start;padding:4px 8px}
 #hq .hq-board small{font-size:11px;opacity:.75}
 #hq .hq-pick{display:flex;flex-wrap:wrap;gap:6px}
+#hq .hq-test-lb{display:block;margin-top:8px;opacity:.7;font-size:10px}
+#hq .hq-test{margin-top:2px}
+#hq .hq-test button{font-size:11px;opacity:.9}
 #hq .hq-pick button{flex:1 1 30%;min-height:44px;font-size:12px}
 #hq .hq-pick button[aria-pressed=true]{border-color:#9be37a!important;color:#eaffd8!important;background:#3b5a2e!important;background-image:none!important}
 #hq .hq-act{display:flex;gap:8px;margin-top:10px}

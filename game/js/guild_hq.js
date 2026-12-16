@@ -1720,6 +1720,19 @@
       risk >= 2 ? ['위험', 'warn'] : !running ? ['대기', 'rest'] : s.phase === 'town' || s.phase === 'recall' || live?.town ? ['채비', 'rest'] : live?.cave ? ['던전', 'ok'] : live?.act === 'fight' ? ['사냥', 'ok'] : ['이동', 'ok'];
     return { tag, risk, worst };
   }
+  // v2.39a 시험 단추 줄: 폰에서는 설정(화면·소리)이 본부 화면에 가려 안 보여서, 시험 기능을 현황판에서 바로 켠다(주인 12-16).
+  function testRowHtml() {
+    let nc = false; try { nc = localStorage.getItem('rp_new_castle') === '1'; } catch (_) {}
+    const am = window.DIR8?.astra | 0;
+    return '<small class="hq-test-lb">시험 기능</small><div class="hq-pick hq-test"><button type="button" data-new-castle aria-pressed="' + nc + '">새 성 <span>' + (nc ? '켬' : '끔') + '</span></button>' +
+      '<button type="button" data-hq-astra aria-pressed="' + (am > 0) + '">새 화풍 ' + (am > 0 ? '켬' : '끔') + '</button>' +
+      '<button type="button" data-castle-lab>성문 방어전</button></div>';
+  }
+  document.addEventListener('click', e => {
+    const b = e.target?.closest?.('[data-hq-astra]'); if (!b || !window.DIR8?.setAstra) return;
+    const on = window.DIR8.setAstra(window.DIR8.astra > 0 ? 0 : 1) > 0;
+    b.setAttribute('aria-pressed', on); b.textContent = '새 화풍 ' + (on ? '켬' : '끔');
+  });
   function renderBoardHQ() {
     const L = leadersOf(), run = L.filter(runningLead), idle = L.filter(a => !runningLead(a));
     const people = run.reduce((n, a) => n + crewOf(a).length, 0);
@@ -1733,7 +1746,7 @@
         '<div class="hqb-crew">' + crewOf(a).map(m => '<span data-m="' + m.id + '">' + m.name + '<u><b></b></u></span>').join('') + '</div></section>').join('')
         : '<p class="hqb-empty">돌고 있는 파티가 없어요 · 관리에서 모험가를 보내 주세요</p>') +
       (idle.length ? '<div class="hqb-idle"><small>쉬는 중</small>' + idle.map(a => '<button type="button" data-act="send" data-id="' + a.id + '">' + a.name + (membersOf(a.id).length ? ' +' + membersOf(a.id).length : '') + '</button>').join('') + '</div>' : '') +
-      '<p id="hq-toast" hidden></p>' + roomsHtml() + '</div>';
+      testRowHtml() + '<p id="hq-toast" hidden></p>' + roomsHtml() + '</div>';
     if (setBox(html)) window.HQLive?.mount(box);
     boardTick();
   }
