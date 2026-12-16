@@ -783,6 +783,7 @@ window.DIR8 = (() => {
   function astraWarmAll() { for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act); }   // 검사·도구용: 전부 미리 부르기(게임은 안 쓴다)
   function setAstra(mode) {
     ASTRA.mode = Math.max(0, Math.min(2, mode | 0));
+    window.PIXEL_ENV?.astraProps?.(ASTRA.mode > 0);   // v2.40a 들판 소품(나무·꽃)도 같이 바꾼다
     try { localStorage.setItem(astraKey, String(ASTRA.mode)); } catch (_) {}
     if (ASTRA.mode) astraPreload();
     repaintPortraits();

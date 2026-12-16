@@ -32,7 +32,7 @@ def build(G, OUT):
     os.makedirs(OUT + '/js'); os.makedirs(OUT + '/css')
     for f in glob.glob(G + '/js/*.js'): shutil.copy(f, OUT + '/js/')
     shutil.copy(G + '/css/style.css', OUT + '/css/')
-    PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles', 'art/px/entrances', 'art/px/siege']   # entrances: 48KB짜리 8장 — 파일 자리 8개를 내려고 묶음 안으로(v2.38s)
+    PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/props_astra', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles', 'art/px/entrances', 'art/px/siege']   # entrances: 48KB짜리 8장 — 파일 자리 8개를 내려고 묶음 안으로(v2.38s)
     FILE_DIRS = ['art/px/dir_astra', 'art/px/fx', 'art/atlas', 'art/room']   # art/atlas_clean(옛 청소 그림)은 웹판에서 뺌(v2.39)
     # 옛 영상 기사·고블린 그림(🎚 '옛 그림'에서만 쓰는 약 47MB)은 웹판에 싣지 않는다 — 한 판 256MB 한도(v2.39, 주인 확인 12-16). 지금 쓰는 픽셀 그림(meta.px)만 싣는다.
     _anim = open(G + '/js/art_anim.js', encoding='utf8').read(); _m0 = _anim.index('meta: {') + 6

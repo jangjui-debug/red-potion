@@ -244,7 +244,28 @@ window.PIXEL_ENV = (() => {
       homeArt('npc/'+race+'_villager_'+sex+'_talk',[32,60],'npc/'+base+'_talk');
     }
   }
+  // v2.40a 새 화풍 들판 소품(나무·덤불·꽃·바위): 새 화풍이 켜져 있고 새 그림이 있으면 그것을 쓴다(tools/astra_props_build.py).
+  //   옛 그림보다 2~3배 커서 기준점과 화면 걸러내기 상자(hw·topH)를 그림마다 따로 갖는다.
+  const astraMeta = window.PROPS_ASTRA || {}, astraProps = {};
+  let astraPropsOn = false;
+  try { astraPropsOn = Number(localStorage.getItem('rp_astra_knight')) > 0; } catch (_) {}
+  function astraProp(key) {
+    if (!astraPropsOn || typeof key !== 'string' || !key.startsWith('props/')) return null;
+    const name = key.slice(6), m = astraMeta[name];
+    if (!m) return null;
+    let s = astraProps[name];
+    if (!s) {
+      s = astraProps[name] = { image: new Image(), ax: m[0], ay: m[1], hw: m[2], topH: m[3], ready: false, astra: true };
+      s.image.onload = () => { s.ready = true; };
+      s.image.src = 'art/px/props_astra/' + name + '.png';
+    }
+    return s.ready ? s : null;
+  }
+  const warmAstraProps = () => { if (astraPropsOn) for (const name of Object.keys(astraMeta)) astraProp('props/' + name); };   // 26장 0.8MB: 켜져 있으면 미리 불러 둔다(나무가 옛 그림에서 새 그림으로 바뀌어 보이지 않게)
+  warmAstraProps();
   function lookup(key) {
+    const own = astraProp(key);
+    if (own) return own;
     if (sprites[key] || !optional.has(key) || requested.has(key)) return sprites[key] || (fallback.has(key) && lookup(fallback.get(key)));
     const retry=retryAt.get(key);
     if (retry && Date.now()<retry) return;
@@ -524,5 +545,5 @@ window.PIXEL_ENV = (() => {
     return image.naturalWidth ? image : null;
   }
 
-  return { lookup, hit, sheet, draw, tile, fieldTile, castleKey, wallHeight, preciseGateSlope: false, has: key => !!lookup(key), loaded: Promise.all(loads), whenReady: () => Promise.all(loads) };
+  return { astraProps: on => { if (on !== undefined) { astraPropsOn = !!on; warmAstraProps(); } return astraPropsOn; }, astraBox: key => astraPropsOn && astraMeta[String(key).slice(6)] || null, lookup, hit, sheet, draw, tile, fieldTile, castleKey, wallHeight, preciseGateSlope: false, has: key => !!lookup(key), loaded: Promise.all(loads), whenReady: () => Promise.all(loads) };
 })();

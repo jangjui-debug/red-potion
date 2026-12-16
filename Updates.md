@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40a | 2026-12-17 | Realistic field props (trees, bushes, flowers, rocks — Codex 70) in the new style; new-castle invasion logic part 1–2 (gate threat gauges, not yet live) | `game/v2.30_변경내역.md` |
 | v2.39v | 2026-12-17 | Steppe art: bison, mounted raider, hound (Codex 64–66); web build drops old colour-variant sheets (250→193 MB) | `game/v2.30_변경내역.md` |
 | v2.39u | 2026-12-17 | Other-land monsters use tinted new-style base art (no new files); auto-hunt stall/escape fixes from Codex review | `game/v2.30_변경내역.md` |
 | v2.39t | 2026-12-17 | Auto-hunt no longer chases monsters across a river (melee picks only walk-reachable goals) | `game/v2.30_변경내역.md` |
