@@ -123,9 +123,24 @@
       else cx.drawImage(img, m[0], m[1], m[2], m[3], x0, y0, it.w, it.h);
       cx.globalAlpha = 1;
     }
+    // 건물 앞 자리: 옛 마을의 자리 이름(id)과 여는 창(opens)을 그대로 쓰고 위치만 새 성의 문 앞으로 옮긴다.
+    const nearOpen = (x, y) => { for (let r = 0; r < 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && open[gi(x + dx, y + dy)] === 1) return [x + dx + .5, y + dy + .5]; return [x + .5, y + .5]; };
+    const bld = id => L.buildings.find(b => b.id === id), door = id => bld(id).door, mid = r => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+    const priv = bld('depot_priv').rect, gE = gateOf('east'), gN = gateOf('north'), gS = gateOf('south'), gW = gateOf('west');
+    const SPOT_AT = { depot: [priv[2] + 1, priv[3] - 1], spareChest: door('armory'), treasury: door('trade'), guard: door('command'), towerDoor: [gN[0], gN[3] + 2], guild: door('guild'),
+      training: door('barracks'), board: [door('command')[0] - 3, door('command')[1] + 1], potion: door('shop'), coach: [gS[0], gS[1] - 2], smith: door('forge'), shopFront: [door('shop')[0], door('shop')[1] + 1],
+      alch: door('alchemy'), eastWellTap: [gE[0] - 2, gE[1]], inn: door('homes'), passGate: [gW[2] + 2, gW[1]] };
+    const SPOT_NAME = { depot: '개인 물약 야적장', spareChest: '무기 적재함', treasury: '종족 교역소 · 금고', guard: '방어 지휘소', guild: '길드 본부', training: '수비대 병영 · 훈련', potion: '물약 상점', smith: '대장간', alch: '연금술 가마방', inn: '구출 주민 숙소', eastWellTap: '동문 급수전', coach: '남문 마차 자리', towerDoor: '북문 · 지역 탑 길' };
+    let spotList = null;
+    function spots() {
+      return spotList ||= [...D.TOWNMAP.spots, D.TOWNMAP.passage].map(s => { const c = nearOpen(...(SPOT_AT[s.id] || [K.x + K.w + 1, K.gate[1]])); return { ...s, name: SPOT_NAME[s.id] || s.name, npc: false, at: c, x: BX + c[0], y: BY + c[1] }; });
+    }
+    const BLOCK_OF = { well: 'well', shop: 'shop', stall: 'shop', smithy: 'forge', bench: 'alchemy', tower: 'command', depot: 'depot_priv', guild: 'guild', inn: 'homes', treasury: 'trade', vault: 'trade' };
+    function blockCenter(key) { const b = bld(BLOCK_OF[key]), c = b ? mid(b.rect) : [B.w / 2 - .5, B.h / 2 - .5]; return { x: BX + c[0] + .5, y: BY + c[1] + .5 }; }
+    { const link = D.HOMELANDS.spring_hollow?.parentLink?.parentAt; if (link) { link[0] = GX0 + GW + 2.5; link[1] = F1.center - 3.5; } }   // 샘골 마을 가는 돌계단: 성 외곽 밖 동쪽으로
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
     function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 2, y + uy * 2]; }
-    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
+    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
   })();
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
@@ -18011,6 +18026,7 @@
   // 지역 1 성 안 마을 상호작용과 지역 2의 기존 포탈
   // ---------------------------------------------------------------------
   function townSpots() {
+    if (NC.on) return NC.spots().slice();
     const r = villageRect();
     return [...D.TOWNMAP.spots,D.TOWNMAP.passage].map(spot => {
       const [lx, ly] = spot.at;
@@ -25146,11 +25162,12 @@
   // v0.21a 마을 맵 시각 전용 호버 대상 & 좌표 헬퍼 (로직·판정 무변경)
   let townHoverId = null;
   function townBlockCenter(key) {
+    if (NC.on) return NC.blockCenter(key);
     const r = villageRect(), [x, y, w, h] = D.TOWNMAP.blocks[D.TOWNMAP.aliases[key] || key];
     return { x: r.x0 + x + w / 2, y: r.y0 + y + h / 2 };
   }
   function townBuildingCenter(kind) {
-    if (kind!=='depot') return townBlockCenter(kind);
+    if (kind!=='depot' || NC.on) return townBlockCenter(kind);
     const r=villageRect();
     if (PX.has('town/grand_depot_9_big')) return {x:r.x0+17.5,y:r.y0+18.25};
     if (PX.has('town/grand_depot_9')) return {x:r.x0+15.5+92/32-41/64,y:r.y0+15+92/32+41/64};
@@ -34542,7 +34559,7 @@
         if (n.kind==='homeChest' && dist(p,n)<=2.2) label(n.x,n.y,38,'개인 금고함 · [E/클릭]','#c8a668');
         if ((n.kind==='homeNpc' || n.kind==='campProp' && n.name) && dist(p,n)<=3) label(n.x,n.y,n.topH+4,n.name+' · [E/클릭]','#ffe5a2');
       }
-      if (hasVillage() && !NC.on) drawTownSpotOverlays(tt, p);
+      if (hasVillage()) drawTownSpotOverlays(tt, p);
     } else if (S.pass) {
       const [psx, psy] = toScreen(p.x, p.y);
       const pL = psx - 16, pR = psx + 16, pT = psy - 56, pB = psy + 2;
@@ -35772,7 +35789,7 @@
     const center=townBlockCenter('well'), [wx,wy]=toScreen(center.x,center.y);
     if (Math.abs(sx-wx)<=34 && sy>=wy-72 && sy<=wy+6) return wellDoor();
     const spots = townSpots().sort((a, b) => b.x + b.y - a.x - a.y);
-    for (const [key,id,art] of TOWN_POINTER_BUILDINGS) {
+    for (const [key,id,art] of NC.on ? [] : TOWN_POINTER_BUILDINGS) {
       if (art==='town/grand_depot_9' && PX.has('town/grand_depot_9_big')) continue;
       const pos=townBuildingCenter(key), [x,y]=toScreen(pos.x,pos.y);
       if (PX.hit(art,sx-Math.round(x),sy-Math.round(y))) return spots.find(s=>s.id===id);
