@@ -77,6 +77,15 @@
         { id: 'baffle_w', type: 'stone', rect: [4, 15, 5, 20] },                                                                   // 서문 안쪽 격벽
       ],
       // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
+      // 물약 야적장(3부 보충): 내성 안마당 북쪽 = 개인, 남쪽 = 공용. 받침대 32칸에 상자가 0~4단, 뒷줄부터 물결처럼 찬다(96단 = 만재)
+      potionDepots: [
+        { id: 'priv', name: '개인 물약 야적장', palletRect: [9, 12, 16, 15], dockRect: [17, 12, 18, 15], rowOrder: [12, 13, 14, 15], rowTierCaps: [4, 3, 3, 2], colOrder: [16, 15, 14, 13, 12, 11, 10, 9],
+          visualCap: 9600, hardCap: 12000, stageAt: [0, 1, 801, 2401, 4801, 9601], lootTarget: [17, 15], unlockLv: 1 },
+        { id: 'pub', name: '공용 물약 야적장', palletRect: [9, 20, 16, 23], dockRect: [17, 20, 18, 23], rowOrder: [21, 22, 23, 20], rowTierCaps: [4, 3, 3, 2], colOrder: [16, 15, 14, 13, 12, 11, 10, 9],
+          visualCap: 4800, hardCap: 6000, stageAt: [0, 1, 401, 1201, 2401, 4801], lootTarget: [17, 20], unlockLv: 3 },
+      ],
+      depotStages: ['빈 마당', '초도 비축', '야적 성황', '군수 집결', '만재 요새', '과적 넘침'],
+      rationLink: 1000,   // 두 야적장 합이 이보다 적으면 배급통 공짜 물약이 절반(3병에 1병 → 6병에 1병)
       // 성 안 3걸음: 수비대·기사, 내성 앞 최후 결전, 비상 물약 배급통, 건물 '그을림'(전부 첫 값)
       allies: { guards: [6, 8, 10, 12, 14], guardHp: 140, guardDmg: 10, guardEvery: .8, guardEngage: 3,
         hero: { hp: 420, dmg: 24, every: .45, reach: 1.6, cleave: 6, engage: 8, speed: 4.5, leash: 4.5, potions: 300, heal: 6, sip: 8, home: [23, 16.6] } },   // sip: 초당 마시는 병 수(연타)

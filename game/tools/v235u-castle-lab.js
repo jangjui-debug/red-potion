@@ -128,6 +128,24 @@ const roofIn = b => sc.towers.filter(t => t.slot.kind === 'roof_perch' && t.slot
 check(sc.blocks.every(b => roofIn(b).every(t => !!t.smoke === b.scorched)), '그을린 블록의 지붕 자리만 느려짐');
 { const labSrc = read(root + '/js/castle_lab.js'); check(/아군 켬/.test(labSrc) && /최후 결전/.test(labSrc), '시험판 단추·정보 줄'); }
 
+// 3-7. 물약 야적장(3부 보충 1걸음): 적재량 → 칸별 단수, 받침대 칸은 늘 막힘
+const DP = L.potionDepots[0], DS = L.potionDepots[1], tiersOf = (d, n) => CastleLab.depotTiers(d, n), sumT = t => t.tiers.flat().reduce((a, b) => a + b, 0);
+check(L.potionDepots.length === 2 && DP.visualCap === 9600 && DS.visualCap === 4800 && DP.rowOrder.join() === '12,13,14,15' && DS.rowOrder.join() === '21,22,23,20', '야적장 2곳 · 만재 9,600 / 4,800병 · 줄 순서');
+check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1).U === 1 && tiersOf(DP, 100).tiers[0][0] === 1 && sumT(tiersOf(DP, 100)) === 1, '0병은 빈 받침 · 1병부터 뒷줄 동쪽 칸에 1단 · 100병 = 1단');
+{ const full = tiersOf(DP, 9600), over = tiersOf(DP, 12000);
+  check(full.U === 96 && full.tiers.every((row, r) => row.every(v => v === DP.rowTierCaps[r])) && over.U === 96 && over.stage === 5 && full.stage === 4, '9,600병 = 96단 만재(줄별 4·3·3·2단) · 그 위는 과적 단계');
+  let okSlope = true, okMono = true, prev = 0;
+  for (let n = 0; n <= 9600; n += 150) { const t = tiersOf(DP, n); if (t.U < prev) okMono = false; prev = t.U; for (let c = 0; c < 8; c++) for (let r = 0; r < 3; r++) if (t.tiers[r][c] < t.tiers[r + 1][c]) okSlope = false; }
+  check(okSlope && okMono, '어느 적재량에서도 뒷줄이 앞줄보다 낮지 않음 · 병이 늘면 단수도 늘거나 같음');
+  check(tiersOf(DS, 4800).U === 96 && tiersOf(DS, 2400).U === 48 && tiersOf(DP, 2400).U === 24 && tiersOf(DP, 2000).stage === 2, '공용은 절반 기준 · 2,000병 = 야적 성황'); }
+{ const ys = CastleLab.createSim(L, { lv: 3, count: 5, sides: ['east'], seed: 1, potions: { priv: 9600, pub: 600 } }), tl = (x, y) => ys.G.tile[(y + OY) * GW + x + OX];
+  check(tl(9, 12) === T.PALLET && tl(16, 23) === T.PALLET && tl(17, 12) !== T.PALLET && tl(13, 17) !== T.PALLET && tl(12, 16) !== T.PALLET && isFinite(ys.dist[(17 + OY) * GW + 12 + OX]), '받침대 64칸만 막힘 · 하역 마당·우물 통로는 열림');
+  check(ys.tierMap[(12 + OY) * GW + 16 + OX] === 4 && ys.tierMap[(15 + OY) * GW + 9 + OX] === 2 && ys.depots[1].U === 12 && ys.setPotions('priv', 0) && ys.tierMap[(12 + OY) * GW + 16 + OX] === 0 && ys.setPotions('priv', 99999) && ys.depots[0].bottles === 12000, '시험판에서 적재량을 바꾸면 칸 그림이 바로 바뀜 · 상한 12,000병');
+  check(CastleLab.createSim(L, { lv: 1, count: 5, potions: { priv: 100, pub: 3000 } }).depots[1].bottles === 0, '공용 야적장은 성벽 3단계부터');
+  check(CastleLab.createSim(L, { lv: 1, count: 5, inner: false }).depots.length === 0, '1부 조건(inner:false)에는 야적장 없음'); }
+{ const low = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, potions: { priv: 300, pub: 0 } }, 400);
+  check(low.stats.potionsFree > 0 && low.stats.potionsFree < al1.stats.potionsFree, '야적장이 1,000병 미만이면 배급통 공짜 물약이 줄어듦(' + al1.stats.potionsFree + ' → ' + low.stats.potionsFree + ')'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

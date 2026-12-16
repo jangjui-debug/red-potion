@@ -4,8 +4,18 @@
 (() => {
   'use strict';
   const OX = 10, OY = 10, GW = 68, GH = 56;                    // 로컬 칸 -10..57 × -10..45 를 격자 0..67 × 0..55 로
-  const T = { GRASS: 0, STAKE: 1, MOAT: 2, BRIDGE: 3, FLOOR: 4, YARD: 5, KEEP: 6, WALL: 7, ROAD: 8, BLOCK: 9, STONE: 10 };   // BLOCK = 건물 블록(가건물), STONE = 성 안 돌 받침·격벽
-  const solid = t => t === T.WALL || t === T.BLOCK || t === T.STONE;
+  const T = { GRASS: 0, STAKE: 1, MOAT: 2, BRIDGE: 3, FLOOR: 4, YARD: 5, KEEP: 6, WALL: 7, ROAD: 8, BLOCK: 9, STONE: 10, PALLET: 11 };   // BLOCK = 건물 블록(가건물), STONE = 성 안 돌 받침·격벽
+  const solid = t => t === T.WALL || t === T.BLOCK || t === T.STONE || t === T.PALLET;   // PALLET = 야적장 받침대(쌓인 양과 상관없이 늘 못 지나감)
+  // 적재량(병) → 받침대 칸별 단수. 줄 r, 높이 h 의 차례 = r + h - 1 (낮은 것부터, 같은 차례면 동쪽 칸부터)
+  function depotTiers(dep, bottles) {
+    const B = Math.max(0, Math.min(bottles, dep.visualCap)), rows = dep.rowOrder.length, cols = dep.colOrder.length, total = dep.rowTierCaps.reduce((a, b) => a + b, 0) * cols;
+    const U = B === 0 ? 0 : Math.max(1, Math.min(total, Math.ceil(total * B / dep.visualCap))), list = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) for (let h = 1; h <= dep.rowTierCaps[r]; h++) list.push([r + h - 1, c, r]);
+    list.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+    const tiers = dep.rowOrder.map(() => dep.colOrder.map(() => 0));
+    for (let k = 0; k < U; k++) tiers[list[k][2]][list[k][1]]++;
+    return { U, total, tiers, stage: dep.stageAt.reduce((s, at, k) => bottles >= at ? k : s, 0) };
+  }
   const kindOf = (L, s) => L.slotKinds[s.kind] || L.innerKinds[s.kind];
   const allSlots = L => L.defenseSlots.concat(L.innerSlots || []);
   const slotById = (L, id) => allSlots(L).find(s => s.id === id);
@@ -83,6 +93,7 @@
       if (b.cut && b.cut.some(c => inRect(c, x, y))) continue;
       const i = idx(x + OX, y + OY); tile[i] = b.type === 'block' ? T.BLOCK : T.STONE; height[i] = b.type === 'block' ? 1.1 : .8;
     }
+    if ((opts || {}).inner !== false) for (const d of L.potionDepots || []) for (let y = d.palletRect[1]; y <= d.palletRect[3]; y++) for (let x = d.palletRect[0]; x <= d.palletRect[2]; x++) { const i = idx(x + OX, y + OY); tile[i] = T.PALLET; height[i] = .12; }
     // 목책(칸마다 따로 부서짐)
     if (pal) for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const x = gx - OX, y = gy - OY;
@@ -202,6 +213,17 @@
     if (opts.inner !== false && L.scorch) for (const b of L.innerBlocks || []) { if (b.type !== 'block') continue;
       const k = blocks.length; blocks.push({ id: b.id, rect: b.rect, hp: L.scorch.hp[lv - 1], max: L.scorch.hp[lv - 1], scorched: false });
       for (let y = b.rect[1]; y <= b.rect[3]; y++) for (let x = b.rect[0]; x <= b.rect[2]; x++) { const i = idx(x + OX, y + OY); if (G.tile[i] === T.BLOCK) blockOf[i] = k; } }
+    // 물약 야적장: 병 수에 따라 칸별 단수를 다시 센다(받침대 칸 자체는 늘 막힌 칸이라 길찾기는 그대로)
+    const tierMap = new Int8Array(GW * GH), depots = (opts.inner !== false ? L.potionDepots || [] : []).map(d => ({ def: d, id: d.id, bottles: 0, U: 0, stage: 0, open: lv >= d.unlockLv }));
+    function setPotions(id, n) {
+      const d = depots.find(x => x.id === id); if (!d) return false;
+      d.bottles = d.open ? Math.max(0, Math.min(d.def.hardCap, Math.round(n))) : 0;
+      const t = depotTiers(d.def, d.bottles); d.U = t.U; d.stage = t.stage;
+      d.def.rowOrder.forEach((y, r) => d.def.colOrder.forEach((x, c) => { tierMap[idx(x + OX, y + OY)] = t.tiers[r][c]; }));
+      return true;
+    }
+    { const p = opts.potions || {}; setPotions('priv', p.priv ?? 2000); setPotions('pub', p.pub ?? 1000); }
+    const stock = () => depots.reduce((n, d) => n + d.bottles, 0);
     function hitUnit(u, dmg) {
       if (stats.lastStand != null) dmg *= 1 - LS.dmgReduce;
       u.hp -= dmg; if (u.hp <= 0) { u.hp = 0; u.dead = true; if (u.hero) stats.heroDown = stats.time; else stats.guardsLost++; }
@@ -312,7 +334,7 @@
         }
         if (u.hero) { const h = AL.hero, B = LS.barrel; u.sipAcc = Math.min(2, u.sipAcc + h.sip * dt);
           while (u.sipAcc >= 1 && u.hp <= u.max - h.heal && u.potions > 0) { u.sipAcc--; u.hp += h.heal; u.sips++; stats.potions++;
-            if (Math.hypot(u.x - B.at[0], u.y - B.at[1]) <= B.radius && u.sips % B.freeEvery === 0) stats.potionsFree++; else u.potions--; } }
+            if (Math.hypot(u.x - B.at[0], u.y - B.at[1]) <= B.radius && u.sips % (stock() >= (L.rationLink || 0) ? B.freeEvery : B.freeEvery * 2) === 0) stats.potionsFree++; else u.potions--; } }
       }
       // 내리닫이: 문 앞 2칸에 15마리 이상이면 떨어진다
       for (const p of portcullis) {
@@ -353,13 +375,14 @@
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
       if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
   let ui = null;
-  const COLORS = { [T.GRASS]: '#52683f', [T.STAKE]: '#8a6f3f', [T.MOAT]: '#4a3a29', [T.BRIDGE]: '#b09a6a', [T.FLOOR]: '#77705f', [T.YARD]: '#8c8470', [T.KEEP]: '#6a5f7a', [T.ROAD]: '#a39672', [T.WALL]: '#3c4250', [T.BLOCK]: '#5b5247', [T.STONE]: '#77705f' };
+  const COLORS = { [T.GRASS]: '#52683f', [T.STAKE]: '#8a6f3f', [T.MOAT]: '#4a3a29', [T.BRIDGE]: '#b09a6a', [T.FLOOR]: '#77705f', [T.YARD]: '#8c8470', [T.KEEP]: '#6a5f7a', [T.ROAD]: '#a39672', [T.WALL]: '#3c4250', [T.BLOCK]: '#5b5247', [T.STONE]: '#77705f', [T.PALLET]: '#6a5f7a' };
   const VIEWS = { all: { name: '전체', at: [22.5, 17.5], span: 78 }, east: { name: '문 앞', span: 30 }, close: { name: '가까이', span: 16 } };
+  const POTION_SETS = [['0', 0], ['500', 500], ['2천', 2000], ['4천', 4000], ['9.6천', 9600], ['과적', 12000]];   // 시험판 야적장 적재량(개인 기준, 공용은 절반)
   function open() {
     if (ui) return;
     const L = window.CASTLE_LAYOUTS.rect46x36;
@@ -371,7 +394,7 @@
     const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
     info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
     root.append(canvas, top, bottom); document.body.appendChild(root);
-    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true };
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true, potions: 2 };
     const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
       b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
     const marks = [];
@@ -381,6 +404,7 @@
     btn(top, '▶ 다시', restart);
     loadArt();
     { const b = btn(top, '사슬문', () => { state.sim.toggleChains(); }); state.chainBtn = b; }
+    { const b = btn(top, '', () => { state.potions = (state.potions + 1) % POTION_SETS.length; const n = POTION_SETS[state.potions][1]; state.sim.setPotions('priv', n); state.sim.setPotions('pub', n / 2); }); marks.push(() => { b.textContent = '야적장 ' + POTION_SETS[state.potions][0]; }); }
     { const b = btn(top, '아군', () => { state.allies = !state.allies; restart(); }); marks.push(() => { b.textContent = state.allies ? '아군 켬' : '아군 끔'; }); }
     { const b = btn(top, '그림', () => { ART.on = !ART.on; }); marks.push(() => { b.textContent = ART.on ? '그림 켬' : '그림 끔'; }); }
     radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
@@ -417,7 +441,7 @@
       for (const s of allSlots(L)) { const [sx, sy] = slotPos(state.sim.G, s, c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = s.id; } }
       return best;
     }
-    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies }); state.cam = null; if (state.sel) select(state.sel); }
+    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies, potions: { priv: POTION_SETS[state.potions][1], pub: POTION_SETS[state.potions][1] / 2 } }); state.cam = null; if (state.sel) select(state.sel); }
     function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
     function camera() {
       if (state.cam) return state.cam;
@@ -441,6 +465,7 @@
       + (s.lastStand != null ? ' · ⚔ 최후 결전' : '')
       + (state.sim.units.length ? '\n수비대 ' + state.sim.units.filter(u => !u.hero && !u.dead).length + '/' + state.sim.units.filter(u => !u.hero).length + ' · 기사 ' + (hero => hero.dead ? '쓰러짐' : Math.round(hero.hp / hero.max * 100) + '%')(state.sim.units.find(u => u.hero)) + ' · 물약 ' + s.potions + '병(공짜 ' + s.potionsFree + ')' : '')
       + (s.scorched.length ? ' · 그을림 ' + s.scorched.join('·') : '')
+      + (state.sim.depots.length ? '\n' + state.sim.depots.map(d => (d.id === 'priv' ? '개인 ' : '공용 ') + (d.open ? d.bottles.toLocaleString() + '병 · ' + L.depotStages[d.stage] + ' (' + d.U + '/96단)' : '3단계부터')).join(' | ') : '')
     + '\n' + gate + ' · 다리로 ' + (total ? Math.round(s.viaBridge / total * 100) : 0) + '% · 쏘는 포대 ' + state.sim.towers.filter(t => t.active).length + '/' + state.sim.towers.length + ' · ' + Math.round(state.fps) + 'fps';
     }
     function frame(now) {
@@ -586,6 +611,7 @@
     const items = [];
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy), x = gx - OX, y = gy - OY, sid = G.struct[i], s = sid >= 0 ? G.structs[sid] : null;
+      if (G.tile[i] === T.PALLET) { items.push([x + y + 1, 6, x, y, sim.tierMap[i]]); continue; }
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
       if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : [x + y + 1, 0, x, y, G.height[i], '#8a7a62', '#6b5d4a', '#54493a']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
@@ -614,6 +640,15 @@
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else if (it[1] === 6) {   // 야적장 받침대 한 칸: 나무 받침 위에 상자 0~4단(4단은 남색 방수포), 빨강은 윗면 병 마개에만
+        const [, , x, y, tier] = it, h = .12 + tier * .3, lift = h * th * 2, [ax, ay] = P(x, y + 1), [bx, by] = P(x + 1, y + 1), [c1, c2] = P(x + 1, y);
+        if (bx < -tw * 2 || by - lift > canvas.height + th * 2 || ax > canvas.width + tw * 2 || by < -th * 8) continue;
+        const tarp = tier >= 4, top = tier ? (tarp ? '#2c3f66' : '#a98658') : '#6b5a44', left = tier ? (tarp ? '#22314f' : '#8a6a42') : '#54463a', right = tier ? (tarp ? '#192540' : '#6d5334') : '#40362c';
+        g.fillStyle = left; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - lift); g.lineTo(ax, ay - lift); g.closePath(); g.fill();
+        g.fillStyle = right; g.beginPath(); g.moveTo(bx, by); g.lineTo(c1, c2); g.lineTo(c1, c2 - lift); g.lineTo(bx, by - lift); g.closePath(); g.fill();
+        g.fillStyle = top; diamond(x, y, lift); g.fill();
+        if (tier && tw >= 10) { g.strokeStyle = 'rgba(30,20,10,.45)'; g.lineWidth = 1; for (let k = 1; k < tier; k++) { const o = k * .3 * th * 2 + .12 * th * 2; g.beginPath(); g.moveTo(ax, ay - o); g.lineTo(bx, by - o); g.lineTo(c1, c2 - o); g.stroke(); }
+          g.fillStyle = '#d43a30'; const pts = tarp ? [[.5, .5]] : [[.3, .35], [.65, .3], [.35, .7], [.7, .65]]; for (const [ox, oy] of pts) { const [px, py] = P(x + ox, y + oy); g.beginPath(); g.arc(px, py - lift, Math.max(1.5, tw * (tarp ? .09 : .06)), 0, 7); g.fill(); } }
       } else if (it[1] === 5) {   // 아군: 수비대는 남색, 기사는 은색 갑옷에 빨간 망토(빨강은 주인공 전용)
         const u = it[2], [px, py] = P(u.x, u.y), r = (u.hero ? .42 : .3) * tw / 2, h = r * 2.6;
         if (u.hero) { g.fillStyle = '#c8322b'; g.beginPath(); g.ellipse(px - r * .25, py - h * .42, r * 1.05, h * .44, 0, 0, 7); g.fill(); }
@@ -654,6 +689,6 @@
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, get ui() { return ui; } };
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();

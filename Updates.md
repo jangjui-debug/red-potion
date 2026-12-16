@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36c | 2026-12-16 | New-castle test: potion stockyards in the keep that fill up tier by tier with the amount stored | `game/v2.30_변경내역.md` |
 | v2.36b | 2026-12-16 | New-castle test: guards and the knight hold the keep gate, last stand, free-potion barrel, buildings get scorched | `game/v2.30_변경내역.md` |
 | v2.36a | 2026-12-16 | New-castle test: chain gates open and close from one button, plus spike traps and lure bells in the alleys | `game/v2.30_변경내역.md` |
 | v2.35z | 2026-12-16 | New-castle test: streets inside the walls (building blocks, chicane avenue, alleys) and road chokes that reroute the horde | `game/v2.30_변경내역.md` |
