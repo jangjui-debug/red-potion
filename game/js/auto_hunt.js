@@ -155,7 +155,7 @@
     if (s.aim === 'mats') { s.side ||= matSide(p); const mine = list.filter(m => m.side === s.side); if (mine.length) list = mine; }
     if (AIM.bossLv) {   // 정예·보스: 넉넉하면 땅 보스 관문으로(가까이 가면 보스전이 열린다)
       const b = api.boss?.();
-      if (b && !api.bossOpen?.() && p.lv >= Math.min(DATA.MAX_LV, b.level + AIM.bossLv) && !(s.bossCool > w.t) && (p.inv?.red || 0) >= (s.bossTrip ? 20 : 40)) {   // 한 번 나서면 가는 길 싸움으로 피가 줄어도 계속 간다
+      if (b && !api.bossOpen?.() && (b.required!=null ? p.lv >= b.required : p.lv >= Math.min(DATA.MAX_LV, b.level + AIM.bossLv)) && !(s.bossCool > w.t) && (p.inv?.red || 0) >= (s.bossTrip ? 20 : 40)) {   // 한 번 나서면 가는 길 싸움으로 피가 줄어도 계속 간다
         s.bossTrip = true;
         return { x: b.gate[0], y: b.gate[1], id: null, boss: true };
       }
@@ -279,6 +279,7 @@
       if (s.goal?.id != null) s.skip[s.goal.id] = w.t + 600;
       s.goal = null; p.moveTo = null; return;
     }
+    if (land?.id==='basin' && !s.inBoss && s.phase==='hunt' && s.goal?.boss && s.aim==='boss' && !api.busy(p)) api.enterBasin(p);
     if (api.bossFight?.(p)) { s.inBoss = true; return; }
     if (s.inBoss) { s.inBoss = false; s.bossTrip = false; const A2 = D().aims[s.aim] || {}; s.bossCool = w.t + (A2.bossCool || 90); s.stats.bosses = (s.stats.bosses || 0) + 1; s.goal = null; }
     if (api.busy(p)) return;   // 보스전·습격 따위는 자동 전투만 이어 간다

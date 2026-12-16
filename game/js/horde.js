@@ -879,7 +879,7 @@ window.HordeTrial = (() => {
           if(options.length){p[route]=s.autoStep=options[0];return;}
         }
       }
-      if(!goal && h.groups && !(s.searchAt>w.t)){
+      if(!goal && !h.bossBattle && h.groups && !(s.searchAt>w.t)){
         s.searchAt=w.t+T.gap;
         let best=T.seek;
         for(const m of h.byId.values())if(!m.dead && m.asleep){
@@ -1176,7 +1176,7 @@ window.HordeTrial = (() => {
   }
   function nearby(h,x,y,r,found=[]) {
     found.length=0;
-    for(let i=Math.floor(x-r);i<=x+r;i++) for(let j=Math.floor(y-r);j<=y+r;j++) {
+    if(!h.bossBattle) for(let i=Math.floor(x-r);i<=x+r;i++) for(let j=Math.floor(y-r);j<=y+r;j++) {
       const bucket=h.grid.get(i*128+j);
       if (bucket) for(const m of bucket) if ((m.x-x)**2+(m.y-y)**2<=r*r) found.push(m);
     }
@@ -2400,9 +2400,9 @@ window.HordeTrial = (() => {
       }
     }
     // 넓은 사거리 안에 빈 칸이 많으면 몹이 선 칸만 본다. 거리·동점 순서는 아래에서 정한다.
-    if(window.SIM_WORKER && h.grid.size<r*r){
+    if(!h.bossBattle && window.SIM_WORKER && h.grid.size<r*r){
       for(const bucket of h.grid.values())scan(bucket);
-    }else{
+    }else if(!h.bossBattle){
       for(let x=Math.floor(at.x-r);x<=at.x+r;x++)for(let y=Math.floor(at.y-r);y<=at.y+r;y++){
         const bucket=h.grid.get(x*128+y);
         if(bucket)scan(bucket);

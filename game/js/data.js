@@ -1562,6 +1562,7 @@ window.DATA = (() => {
   // v2.22v 채널 몹 채우기(안티 설계_채널균형): 배경 채널에서 '화면 밖' 거리(칸). 첫 값, 밸런스 나중
   const CHANNEL_SHARE = { unseenR: 8 };
   const AUTO_HUNT = {
+    basinGateR: 1,
     reward: .5, homeRed: [5, 10, 20, 3], stock: 150, full: 1, think: .25,
     followR: 10, followFight: 9, rangedStand: 4.5, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
    
@@ -1591,7 +1592,7 @@ window.DATA = (() => {
       wide: { ops: 2, name: '광역 소탕', hint: '대초원·고원 넓은 대군락 순환 토벌(게이지 100%면 보스문) · 잿가루·땅 재료·주문서', cave: true, wide: true, sell: true, elite: 2.5 },   // v2.27c D2
       mats: { ops: 1, name: '재료 모으기', hint: '분지 들판 · 가장 모자란 방향 재료 무리만(정예 먼저) · 점액·송곳니도', basin: true, elite: 2.5 },
       hq: { ops: 1, name: '본거지·보스 재료', hint: '바깥 땅 본거지 세 곳을 제압해 정예 호위대 사냥(보스 재료·주문서)', forceRoute: 'hq', elite: 2.5, guardBonus: 4 },
-      boss: { ops: 3, name: '정예·보스', hint: '정예 있는 무리만 · 보스보다 3레벨 이상(만렙이면 바로)이면 땅 보스도(주문서·땅 재료)', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
+      boss: { ops: 3, name: '정예·보스', hint: '정예 위주 · 분지는 권장 레벨과 도전 조건 충족 시, 다른 땅은 보스보다 3레벨 이상이거나 만렙이면 도전', eliteOnly: true, elite: 3, bossLv: 3, bossCool: 90, bossLoseCool: 600 },
       defend: { name: '성 방어', hint: '분지 · 쳐들어오는 무리부터 · 꽉 찬 거점 정리', basin: true },
       raid: { ops: 2, name: '레이드', hint: '용광로·칼데라·밀림 제단 8~12인 · 사방봉인 환초 8~16인 · 한 번 돌고 원래 일로', cave: true, raid: true, sell: true, elite: 2.5 },   // v2.30a D4a (본부 레이드 소집 전용)
     },
@@ -3916,7 +3917,8 @@ window.KnightGear=(()=>{
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.
-DATA.VIEW={siegeNear:10,town:1,field:.625,steps:[1,.875,.75,.625,.5],phoneBase:2,transition:.9,crowdCache:60};
+// 세로 화면 HUD 여백은 CSS 픽셀, 입구 윗선은 월드 캔버스 좌표.
+DATA.VIEW={portrait:{eliteTop:108,siteTop:196,blessingTop:210},siteHeight:70,siegeNear:10,town:1,field:.625,steps:[1,.875,.75,.625,.5],phoneBase:2,transition:.9,crowdCache:60};
 DATA.TWO_BUTTON={
   swipe:28,holdRadius:1.5,orbPadding:14,orbSize:44,vibration:[18,28,40],afterglow:4,notchPause:4,
   basic:{damage:{red:1.1,blue:.55},maxFx:6,life:.22,strikeDelay:.045,push:.18,slow:.7,slowTime:1,

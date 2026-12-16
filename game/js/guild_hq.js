@@ -1158,7 +1158,10 @@
   function raidBanner() {   // 본부 위 한 줄(새 단추 없음)
     const R = st.raid; if (!R) return '';
     const cfg = raidCfg(R.key), r = adv(R.lead)?.sum?.raid;
-    return '<p class="hq-help" style="color:#ffd166">🛡 레이드 진행 중 · ' + (cfg?.name || '') + ' · ' + R.size + '명 · ' + (r?.inside ? raidFight(r) || '전투 중' : '입구 집결 ' + (r?.here || 1) + '/' + R.size) + ' · ' + mins(Date.now() - R.at) + ' 지남</p>';
+    const status = r?.inside ? raidFight(r) || '전투 중' : '입구 집결 ' + (r?.here || 1) + '/' + R.size;
+    const parts = ['🛡 레이드 진행 중', cfg?.name || '', R.size + '명', ...status.split(' · '), mins(Date.now() - R.at) + ' 지남'];
+    return '<p class="hq-help hq-raid-banner" style="color:#ffd166">' +
+      parts.map(part => '<span>' + part + '</span>').join(' · ') + '</p>';
   }
   const OUT_NAME = { clear: '성공', fallen: '전멸', cancel: '해산' };
   function renderRaidSend(a) {

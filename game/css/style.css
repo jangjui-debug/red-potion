@@ -2476,7 +2476,15 @@ h4 { font: bold 11px var(--font); }
 .world-sheet h2 { color: var(--gold-hi); font-size: 18px; font-family: var(--font-small); }
 .world-sheet button, .world-sheet select, #world-open { border: 1px solid #967a55; border-radius: 1px;
   padding: 5px 10px; background: var(--ink3); color: #fff1d2; font: inherit; }
-.world-sheet button, .world-sheet select { min-height: 36px; cursor: pointer; }
+.world-sheet button, .world-sheet select { min-height: 44px; cursor: pointer; }
+.world-sheet select { -webkit-appearance: none; appearance: none; height: 44px; padding-right: 30px;
+  background: linear-gradient(45deg,transparent 50%,#ffd166 50%) right 16px center/6px 6px no-repeat,
+              linear-gradient(135deg,#ffd166 50%,transparent 50%) right 10px center/6px 6px no-repeat var(--ink3); }
+#world-names { display:none; }
+@media(max-width: 760px) {
+  #world-names:not([hidden]) { display:grid; grid-column:1/-1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; font-size:13px; }
+  #world-names span { white-space:nowrap; }
+}
 #world-canvas { display: block; width: 100%; height: auto; cursor: pointer; }
 .world-info { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px 16px; font-size: 11px; }
 #world-races { grid-column:1 / -1; grid-row:2; }
@@ -3336,6 +3344,10 @@ body:has(#dev-panel:not([style*="display: none"])):is(.horde-cave,.prison-escape
 @media (orientation:landscape) and (max-height:520px){
   #cave-rest:not([hidden]) {top:35%;display:flex;width:auto;white-space:nowrap}
   #cave-hud:not([hidden]) {top:4px}
+}
+@media (orientation:portrait) and (max-width:499px) {
+  /* 마나 줄 아래, 자동 단추 왼쪽까지. */
+  #cave-hud:not([hidden]) { top:calc(env(safe-area-inset-top) + 80px); left:calc(50% - 30px); max-width:calc(100vw - 82px); flex-wrap:wrap; justify-content:center; }
 }
 @media (max-width:499px) {
   .horde-cave #field-skills:not([hidden]) {left:6px;right:6px;justify-content:flex-end}
@@ -6719,6 +6731,10 @@ body:has(#shop:not(.hidden),dialog[open],#select:not(.hidden)) #party-order-btn{
 #basin-stones { position:fixed; z-index:12; top:24%; right:8px; display:grid; gap:3px; }
 #basin-stones[hidden] { display:none }
 #basin-stones button { min-height:44px; min-width:88px; color:#e3fff5; background:#203b36; border:1px solid #82b7a7; border-radius:6px; }
+@media (max-width:400px) {
+  body.two-combo:has(#view.boss-visible) #two-auto { top:calc(env(safe-area-inset-top) + 130px); }
+  body.two-combo:has(#view.boss-visible) :is(#party-order-btn,#auto-hunt) { top:calc(env(safe-area-inset-top) + 180px); }
+}
 /* v2.21 자동 사냥 단추·창 */
 #auto-hunt{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 146px);right:8px;min-height:44px;padding:0 10px;border:1px solid #aa9e81;background:#232629ed;color:var(--paper);border-radius:14px;font-size:12px;white-space:nowrap}
 #auto-hunt.on{color:#9be37a;border-color:#7fcf5f;box-shadow:0 0 6px #7fcf5f88}
@@ -6740,7 +6756,8 @@ body.hq-mode #select{display:none!important}
 #hq .hq-box{max-width:440px;max-height:92vh;overflow:auto}
 #hq header{display:flex;align-items:center;gap:8px}
 #hq header h2{flex:1;margin:0;white-space:nowrap;font-size:20px}
-#hq header button{flex:none;width:auto;min-width:64px;min-height:40px;padding:0 12px}
+#hq header button{flex:none;width:auto;min-width:64px;min-height:44px;padding:0 12px}
+#hq .hq-raid-banner span{display:inline-block;white-space:nowrap}
 #hq header .hq-gold{white-space:nowrap}
 #hq .hq-gold{color:#ffd266;font-size:13px}
 #hq .hq-help{font-size:11px;opacity:.75;margin:6px 0}
@@ -6916,7 +6933,7 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 /* ===== v2.33a 현황판: 파티마다 옆으로 흐르는 요약 화면 한 줄 ===== */
 #hq .hq-board-room { padding-bottom: 0; }
 #hq .hqb-sum { margin: 2px 0 6px; font-size: 11px; color: #cfc4ad; text-align: left; }
-#hq .hqb-alert { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin: 0 0 6px; padding: 6px 8px; text-align: left;
+#hq .hqb-alert { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 6px; padding: 6px 8px; text-align: left;
   background: #2e2414; border: 2px solid #000; box-shadow: inset 0 0 0 1px #c9a14a; color: #ffd98c; font-size: 12px; }
 #hq .hqb-alert[hidden] { display: none; }
 #hq .hqb-alert i { flex: none; width: 8px; height: 8px; background: #ffd98c; border: 1px solid #000; }
@@ -6938,7 +6955,7 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 #hq .hqb-crew u b.low { background: #e0bf7a; } #hq .hqb-crew u b.dead { width: 0; }
 #hq .hqb-idle { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 4px 0 8px; }
 #hq .hqb-idle small { color: #9a9283; font-size: 11px; margin-right: 2px; }
-#hq .hqb-idle button { width: auto; min-height: 40px; padding: 0 10px; font-size: 12px; }
+#hq .hqb-idle button { width: auto; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 12px; }
 #hq .hqb-empty { color: #9a9283; font-size: 12px; margin: 18px 0; }
 #hq .hq-rooms { position: sticky; bottom: 0; z-index: 3; display: flex; margin: 10px -12px 0; background: #1a120c; border-top: 3px solid #000; }
 #hq .hq-rooms button { flex: 1; min-height: 54px; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;

@@ -270,6 +270,10 @@ window.UI = (() => {
     const island = DATA.WORLD_REGIONS.lost;
     $('world-select').querySelector('[value="lost"]').textContent = p.regions.lost.open ? island.name : island.hiddenName;
     $('world-select').value = mapSelection;
+    const names=$('world-names');
+    names.hidden=!!r;
+    if(!r) names.innerHTML=Object.values(DATA.WORLD_REGIONS).map(region=>
+      '<span>'+(p.regions[region.id]?.open ? region.name : '🔒 '+(region.hiddenName || region.name))+'</span>').join('');
     if (!r) return;
     $('world-name').textContent = state.open ? r.name : r.hiddenName || r.name;
     $('world-desc').textContent = r.description;
@@ -3748,7 +3752,7 @@ window.UI = (() => {
         const i=+btn.dataset.seat;defensePostPick=defensePostPick===i?null:i;
         renderDefenseSheet(p,true); return;
       }
-      if (act==='postPut' && defensePostPick!=null && D.WALL_POSTS[defensePostPick]?.side===defenseSide) {   // v2.34s 지금 보는 문의 자리만
+      if (act==='postPut' && defensePostPick!=null && DATA.WALL_POSTS[defensePostPick]?.side===defenseSide) {   // v2.34s 지금 보는 문의 자리만
         const id=btn.dataset.id===''?null:+btn.dataset.id, ok=G.guildPost(defensePostPick,id);
         defenseNote=ok?(id==null?'↩ 성벽 자리에서 내렸습니다.':'🏹 성벽 자리에 배치했습니다.'):(id!=null && G.guildPostReason(defensePostPick,id) || '배치할 수 없어요');
         if (ok) defensePostPick=null;

@@ -4532,6 +4532,11 @@
     // v2.22f 넘침(둥지 홍수) 무리도 두 단추로 칠 수 있게: 전에는 침공(invasion)만 대상이라 성 앞 넘침 몹을 두 단추로 못 때렸다.
     // v2.22g 들판 땅 보스(족장·전갈왕 따위)와 그 졸개도 두 단추 대상: 전에는 대상 목록에 없어 보스가 피해를 전혀 안 받았다.
     h.invasionTargets=()=>{
+      if(h.bossBattle && S.boss) {
+        // 분열 중 본체는 무적이다. 살아 있는 분열체부터 전부 처리한다.
+        const adds=S.mons.filter(m=>m.minion && !m.dead && m.hp>0);
+        return adds.length || S.boss.m.dead ? adds : [S.boss.m];
+      }
       const out=world.sieges.flatMap(sg=>sg.mons.filter(m=>!m.dead && m.hp>0)), f=S.steppeFight;
       if(f && world===S.world) for(const m of [f.m,...(f.adds||[])]) if(m && !m.dead && m.hp>0) out.push(m);
       return out;
@@ -4677,7 +4682,7 @@
     h.level=currentWorld()?.levels?.entry || config.level || 1;   // v2.22o 물기 레벨 차이: 땅 입장 권장 레벨(분지 1·초원 12…)
     h.open=(x,y)=>walkable(x,y) && !inTown(x,y);
     // v2.08a: 침공 적이 성안 가까이 오면 성안에서도 두 단추로 싸운다(옛 조작으로 돌아가지 않게).
-    h.available=(a,world)=>!a.caveId && liveFieldHorde()===h && world.fieldHorde===h && !a.interior && (!inTown(a.x,a.y) || h.layoutVersion===200 && townThreat(a));
+    h.available=(a,world)=>!a.caveId && (liveFieldHorde()===h || h.bossBattle && basinFighter(a)) && world.fieldHorde===h && !a.interior && (!inTown(a.x,a.y) || h.layoutVersion===200 && townThreat(a));
     h.hurt=fieldHurt;h.members=[];h.groups=[];
     const gates=[D.BOSS1.arena,F1.link.gate,...F1.entrances.map(e=>e.at),
       ...currentWorld().links.map(l=>l.at),...Object.values(D.HOMELANDS).flatMap(home=>
@@ -17746,6 +17751,9 @@
   // v0.15 보스전: 늪의 왕 슬라임
   // ---------------------------------------------------------------------
   const curBoss = () => (S.boss && S.boss.B) || curReg().boss.def || D.BOSS1;
+  function basinFighter(a) {
+    return S.boss?.B===D.BOSS1 && (a.id===S.boss.owner || a.autoHunt?.on && a.autoHunt.follow===S.boss.owner);
+  }
   function startBoss() {
     if (S.interior) return false;
     if (demo) return demoLocked();
@@ -17765,7 +17773,7 @@
     const m = spawnMon(B.kind || 'slime', A.x, A.y);
     m.d = Object.assign({}, m.d, { name: B.name, hp: B.hp, atk: B.atk, def: B.def, spd: B.spd, range: B.range, aspd: 1 / B.every, wind: B.wind, xp: 0, gold: 0, lootP: 0 });
     m.max = Math.round(B.hp * hardMul().hp); m.hp = m.max; m.d.atk = Math.round(B.atk * hardMul().atk); m.boss = true; m.bossId = B.id || 1; m.state = 'chase'; m.target = p; m.atkCd = 1.5;
-    S.boss = { m, B, t: 0, next: B[B.order[0]].first || 5, oi: 0, nextKind: B.order[0], sp: null, split: 0, rest: 0 };
+    S.boss = { owner:p.id, m, B, t: 0, next: B[B.order[0]].first || 5, oi: 0, nextKind: B.order[0], sp: null, split: 0, rest: 0 };
     packBossBrew();
     say(`👑 ${B.name}이(가) ${B.id === 2 ? '잿빛 먼지 속에서 걸어 나온다' : '늪에서 솟아오른다'}!`, 'bad');
     floatText(A.x, A.y, B.name, '#ffd860', true);
@@ -21693,7 +21701,12 @@
       if (!combatStep(p, slide.dx * slide.speed * elapsed, slide.dy * slide.speed * elapsed) ||
           slide.left <= 1e-9) p.hitSlide = null;
     }
+    // 분지 보스전에는 fieldTick(무리 갱신)을 멈추되 파티원의 타격·주문은 계속 처리한다.
     const two=HordeTrial.twoActive(p,S.world);
+    const basinCombat=two && !field && basinFighter(p);
+    if(basinCombat){
+      if(p.hordeSwing && S.t>=p.hordeSwing.at){HordeTrial.impact(p,S.world,p.hordeSwing,fieldApi);p.hordeSwing=null;}
+    }
     if(two) HordeTrial.twoTick(p,S.world,fieldApi);
     else {if(p.twoFight)delete p.twoFight;tickHeldPotion(p,dt);}
 
@@ -21803,8 +21816,8 @@
         if (dist(p, p.moveTo) < 0.08 || stepToward(p, p.moveTo.x, p.moveTo.y, spd, dt) === 0) p.moveTo = null;
         else p.moving = true;
       }
-      if(field && HordeTrial.spellActor(p) && HordeTrial.fieldKnight(p,S.world))
-        HordeTrial.tickSpell(p,S.world,field,dt,fieldApi,!!(kx || ky || p.moving || p.moveTo));
+      if((field || basinCombat) && HordeTrial.spellActor(p) && HordeTrial.fieldKnight(p,S.world))
+        HordeTrial.tickSpell(p,S.world,field || S.world.fieldHorde,dt,fieldApi,!!(kx || ky || p.moving || p.moveTo));
       if(!two && field && HordeTrial.bowActor(p) && HordeTrial.fieldKnight(p,S.world))
         HordeTrial.tickBow(p,S.world,field,dt,fieldApi,!!(kx || ky || p.moving || p.moveTo));
       if ((p.target && p.target.dead) || (!p.target && p._chainNext)) {
@@ -22076,6 +22089,7 @@
     if (curMapRegion===2 && S.ashShocks?.length) tickAshShocks();
     if (S.steppePacks && !S.homeBoss && (curMapRegion===S.region || activeHome()) && !S.steppeFight) for (const pack of S.steppePacks) signalSteppeCharges(pack,p);
     if(field && field===liveFieldHorde()) HordeTrial.fieldTick(S.world,field,dt,fieldApi);
+    else if(S.boss?.B===D.BOSS1 && packs?.bossBattle) HordeTrial.bonesTick(S.world,dt,fieldApi);
     for (const m of S.mons) {
       if(m.packId!=null) {
         if(m.mireVenom && field) tickMireVenom(m);
@@ -22385,7 +22399,7 @@
       m.target=p.dead?null:p;
       if (m.state==='windup') m.state='chase';
     }
-    const validFieldAlly=t=>!!(t?.hordeParty && liveFieldHorde()?.party.includes(t) && !(t.restUntil>S.t) && !inTown(t.x,t.y));
+    const validFieldAlly=t=>!!(t?.hordeParty && liveFieldHorde()?.party?.includes(t) && !(t.restUntil>S.t) && !inTown(t.x,t.y));
     if (!m.siege && m.target && !m.target.isWall && (m.target === p ? p.dead :
         !validFieldAlly(m.target) && m.target.escortRed==null && !S.skels.includes(m.target))) {
       m.target = !p.dead && (m.raid || dist(m, p) < 6) ? p : null;
@@ -24204,6 +24218,20 @@
 
   // v2.19 맵 점검: 같은 화면의 이름표끼리 겹치면 나중 것을 한 줄씩 위로 올린다(야영지·길목·사람 이름표가 겹쳐 읽기 어렵던 것).
   let labelFrame = 0, labelBoxes = [], labelBoxFrame = -1, labelLate = null, labelLateList = [];
+  // 입구는 구조물·거리 안내까지 그린 뒤, 화면에 걸친 입구만 안쪽에 표시한다.
+  function drawSiteLabel(site,raid) {
+    const [x,y]=toScreen(...site.at);
+    if(x<0 || x>VW || y<0 || y>VH)return;
+    const g=readoutContext(),lines=raid?[site.name,site.label+' · 본부 소집']:[site.name+' · '+site.label];
+    g.save();g.font=canvasFont(9,textScale);g.textAlign='center';g.textBaseline='middle';
+    const pad=3*textScale,lh=12*textScale,width=Math.min(VW-2*pad,Math.max(...lines.map(t=>g.measureText(t).width))+2*pad);
+    const mid=Math.max(width/2+pad,Math.min(VW-width/2-pad,x));
+    const top=Math.max((cssH>cssW?D.VIEW.portrait.siteTop:0)/ZOOM, y-D.VIEW.siteHeight-lh*lines.length);
+    g.fillStyle='rgba(20,15,28,.9)';g.fillRect(mid-width/2,top,width,lh*lines.length);
+    g.fillStyle=site.color;
+    lines.forEach((t,i)=>g.fillText(t,mid,top+(i+.5)*lh,width-2*pad));
+    g.restore();
+  }
   function label(x, y, h, text, col) {
     if (labelLate) { labelLateList.push([x, y, h, text, col]); return; }   // 야영지·길목 이름표는 천막·집보다 위에 보이게 나중에 그린다
     const g = readoutContext();
@@ -26466,7 +26494,7 @@
   function withSiteGate(list) {
     const sites = [currentWorld().dungeonSite, currentWorld().raidSite, currentWorld().altarSite].filter(Boolean);   // v2.30b 레이드 입구 문도
     if (!sites.length) return list;
-    if (!SITE_GATES.has(curMapRegion)) SITE_GATES.set(curMapRegion, [...list, ...sites.map(site => ({kind:'campProp',asset:site.prop,x:site.at[0],y:site.at[1],depth:site.at[0]+site.at[1],hw:50,topH:70}))].sort((a,b)=>a.depth-b.depth));
+    if (!SITE_GATES.has(curMapRegion)) SITE_GATES.set(curMapRegion, [...list, ...sites.map(site => ({kind:'campProp',asset:site.prop,x:site.at[0],y:site.at[1],depth:site.at[0]+site.at[1],hw:50,topH:D.VIEW.siteHeight}))].sort((a,b)=>a.depth-b.depth));
     return SITE_GATES.get(curMapRegion);
   }
   function visibleWideProps() {
@@ -32659,10 +32687,12 @@
     if(h.cave?.altar && h.cave.phase==='fight'){
       const A=h.cave.altar,F=D.FIELD_RAID,active=F.order.filter(k=>A.blessings[k]);
       cx.save();cx.font=canvasFont(11);cx.textAlign='center';
+      const rowY=cssH>cssW ? Math.max(VH*.17,D.VIEW.portrait.blessingTop/ZOOM+11) : VH*.17;
+      const gap=Math.min(51,VW/F.order.length);
       active.forEach((k,i)=>{
-        const side=F.sides[k],x=VW/2+(i-(active.length-1)/2)*51;
-        dropLabel('◆'+side.blessing.name.split(' ')[0],x,VH*.17,side.color);
-        if(A.cores[k] || A.reclaimed[k])dropLabel(A.cores[k]?'핵 '+Math.max(0,Math.ceil(A.deadline-w.t))+'초':'권능',x,VH*.17+14,side.color);
+        const side=F.sides[k],x=VW/2+(i-(active.length-1)/2)*gap;
+        dropLabel('◆'+side.blessing.name.split(' ')[0],x,rowY,side.color);
+        if(A.cores[k] || A.reclaimed[k])dropLabel(A.cores[k]?'핵 '+Math.max(0,Math.ceil(A.deadline-w.t))+'초':'권능',x,rowY+14,side.color);
       });
       cx.restore();
     }
@@ -32688,6 +32718,7 @@
     if(inst && inst!==S.world.activeInstance)return withInstance(inst,draw);
     if(!inst && S.world.instances.size && !S.world.fieldView)return withFieldPlayers(S.world,draw);
     labelFrame++; labelLateList.length = 0;
+    const siteLabels=[];
     for (const event of viewer.brewEvents?.splice(0) || []) {
       if(event.special){viewer.brewCall={key:event.special,until:S.t+1,text:event.text};continue;}
       if (event.complete) viewer.brewNotice={text:event.notice || event.text,raid:event.raid};
@@ -32958,9 +32989,9 @@
       if (currentWorld().quarry) label(...currentWorld().quarry.at,26,fieldHordeEnabled() && HordeTrial.twoEnabled(S.p)?'옛 난쟁이 대채석장 · 광역 2층':'옛 난쟁이 채석장 · 입구','#8be9fd');
       if (currentWorld().wideCamp && fieldHordeEnabled()) label(...currentWorld().wideCamp.at,26,currentWorld().wideCamp.name+' · 광역 1층','#9be37a');
       const dsite=currentWorld().dungeonSite;   // v2.29a D3a 던전 입구 이름표
-      if (dsite && fieldHordeEnabled()) label(...dsite.at,26,dsite.name+' · '+dsite.label,dsite.color);
+      if (dsite && fieldHordeEnabled()) siteLabels.push([dsite,false]);
       const rsite=currentWorld().raidSite || currentWorld().altarSite;   // v2.30b 레이드 입구(본부 소집 전용 — 손으로는 못 들어감)
-      if (rsite && fieldHordeEnabled()) label(...rsite.at,26,rsite.name+' · '+rsite.label+' · 본부 소집',rsite.color);
+      if (rsite && fieldHordeEnabled()) siteLabels.push([rsite,true]);
       const hunt=currentWorld().partyHunt;
       if (hunt) label(...hunt.at,26,hunt.name+' · 선택 · 권장 '+zoneParty(hunt)+'인','#ffe5a2');
       for (const c of S.bloomClouds || []) dungeonRing(c.x,c.y,D.JUNGLE_BLOOM.radius,'#b48cff2e','#9be37a');   // v2.20 독구름
@@ -34879,7 +34910,7 @@
     if (aliveElite) {
       const bw = Math.min(180, VW - 32), bh = 8;
       const bx = Math.round(VW / 2 - bw / 2);
-      const by = VW < 260 ? 86 : 62;
+      const by = cssH>cssW ? Math.ceil(D.VIEW.portrait.eliteTop/ZOOM)+13 : VW < 260 ? 86 : 62;
       const frac = Math.max(0, Math.min(1, aliveElite.hp / aliveElite.max));
       cx.save();
       cx.fillStyle = 'rgba(20, 10, 18, 0.88)'; cx.fillRect(bx - 4, by - 13, bw + 8, bh + 18);
@@ -34963,6 +34994,7 @@
       }
       cx.restore();
     }
+    for(const args of siteLabels) drawSiteLabel(...args);
     cx = worldContext; sharpContext = null;
     syncDungeonFloor(S.cave);
   }
@@ -35898,7 +35930,8 @@
     const pos=inst?.entryPos.get(p.id) || p;
     const at={x:Math.round(pos.x*10)/10,y:Math.round(pos.y*10)/10};   // v2.22p 채널 지도 점
     if (p.dead) return {act:'dead',cave,land,...at};
-    if (!cave && S.steppeFight) { const m=S.steppeFight.m; return {act:'boss',foes:[[m.kind,m.d?.sprite]],n:1,cave:false,land,boss:{r:Math.round(100*Math.max(0,m.hp)/(m.max||1))/100},...at}; }
+    const fieldFight=basinFighter(p) ? S.boss : S.steppeFight;
+    if (!cave && fieldFight) { const m=fieldFight.m; return {act:'boss',foes:[[m.kind,m.d?.sprite]],n:1,cave:false,land,boss:{r:Math.round(100*Math.max(0,m.hp)/(m.max||1))/100},...at}; }
     if (cave) {   // v2.33a 현황판: 던전 보스전이면 진짜 보스 그림과 체력
       const h=hordeOf(p,w), c=h?.cave, bm=c?.fight && c.bossId!=null && h.byId?.get(c.bossId);
       if (bm && bm.hp>0 && !bm.dead) return {act:'boss',foes:[[bm.kind,bm.d?.sprite]],n:1,cave:true,land,boss:{r:Math.round(100*bm.hp/(bm.max||1))/100,enrage:!!(c.fight.age>D.RAID_RULES.enrageSec && CaveRooms.config[c.dungeon]?.kind==='raid')},...at};
@@ -35962,8 +35995,16 @@
     goldShort: p=>p.gold<potPrice('red',1,p,S.world),
     // v2.22f 목적별 자동 사냥
     caveOk: p=>KnightGear.supported(p),
-    boss: ()=>{ if(!currentWorld().meadow) return null; try { const b=fieldBoss(); return b?.gate ? {gate:b.gate,level:b.level||0,name:b.name} : null; } catch { return null; } },
-    bossFight: p=>steppeMine(p),
+    boss: ()=>{
+      // 분지는 startBoss/endBoss가 주인공에게 귀속된다. 별도 손님은 파티장 전투에만 참가한다.
+      if(currentWorld().id==='basin' && !S.p.sim && !S.p.autoHunt?.follow && bossReady() &&
+          liveFieldHorde()?.layoutVersion===200 && S.stage>=2 && HordeTrial.twoEnabled(S.p))
+        return {gate:D.BOSS1.enter,required:currentWorld().levels.boss};
+      if(!currentWorld().meadow) return null;
+      try { const b=fieldBoss(); return b?.gate ? {gate:b.gate,level:b.level||0,name:b.name} : null; } catch { return null; }
+    },
+    enterBasin: p=>!p.sim && !S.boss && nearPoint(D.BOSS1.enter,D.AUTO_HUNT.basinGateR) && startBoss(),
+    bossFight: p=>basinFighter(p) || steppeMine(p),
     bossOpen: ()=>!!S.steppeFight,
     actor: id=>S.players.get(id),
     partyEntry: leader=>instOf(leader)?.entryPos.get(leader.id),

@@ -100,7 +100,7 @@ window.WORLD_MAP = (() => {
       rock(x, y) { g.fillStyle = '#5d4d3f'; g.beginPath(); g.moveTo(x - 6, y + 3); g.lineTo(x - 2, y - 5); g.lineTo(x + 3, y - 2); g.lineTo(x + 6, y + 3); g.fill(); },
       reed(x, y) { g.fillStyle = 'rgba(60,110,130,.75)'; g.beginPath(); g.ellipse(x, y, 8, 3, 0, 0, 7); g.fill(); g.strokeStyle = '#3d5f45'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x - 3, y); g.lineTo(x - 3, y - 6); g.moveTo(x + 2, y); g.lineTo(x + 2, y - 7); g.stroke(); },
       ice(x, y) { g.fillStyle = '#b9d3e6'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 6, y + 3); g.lineTo(x - 6, y + 3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 2.5, y - 3); g.lineTo(x - 2.5, y - 3); g.fill(); },
-      volcano(x, y) { g.fillStyle = '#3d2c2c'; g.beginPath(); g.moveTo(x - 10, y + 4); g.lineTo(x - 3, y - 7); g.lineTo(x + 3, y - 7); g.lineTo(x + 10, y + 4); g.fill(); g.fillStyle = '#ff7a2e'; g.fillRect(x - 3, y - 8, 6, 3); },
+      volcano(x, y) { g.fillStyle = '#3d2c2c'; g.beginPath(); g.moveTo(x - 10, y + 4); g.lineTo(x - 3, y - 7); g.lineTo(x + 3, y - 7); g.lineTo(x + 10, y + 4); g.fill(); g.fillStyle = '#c09aff'; g.fillRect(x - 3, y - 8, 6, 3); },
       mount(x, y, s = 1) { g.fillStyle = '#6b6258'; g.beginPath(); g.moveTo(x, y - 13 * s); g.lineTo(x + 11 * s, y + 5 * s); g.lineTo(x - 11 * s, y + 5 * s); g.fill();
         g.fillStyle = '#f4f4f0'; g.beginPath(); g.moveTo(x, y - 13 * s); g.lineTo(x + 4 * s, y - 6 * s); g.lineTo(x, y - 4 * s); g.lineTo(x - 4 * s, y - 6 * s); g.fill();
         g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.moveTo(x, y - 13 * s); g.lineTo(x + 11 * s, y + 5 * s); g.lineTo(x + 2 * s, y + 5 * s); g.fill(); },
@@ -140,7 +140,7 @@ window.WORLD_MAP = (() => {
     // 지금 만든 곳
     { const [x, y] = REGIONS[0].at;
       g.fillStyle = '#7a5a48'; g.fillRect(x - 13, y - 9, 26, 18); g.fillStyle = '#c9b9a0'; g.fillRect(x - 10, y - 6, 20, 12);
-      g.fillStyle = '#b3272d'; g.fillRect(x - 15, y - 14, 7, 8); g.fillRect(x + 8, y - 14, 7, 8); g.fillRect(x - 3, y - 17, 6, 9);
+      g.fillStyle = '#39b7ac'; g.fillRect(x - 15, y - 14, 7, 8); g.fillRect(x + 8, y - 14, 7, 8); g.fillRect(x - 3, y - 17, 6, 9);
       label(REGIONS[0].name, x, y - 80, 22, '#fff3c4'); label('Lv 1~12', x, y - 57, 11, '#ffe08a', true);
       label('표석 '+Object.keys(DATA.FIELD1.stones).length+' · 거점 '+DATA.WORLD_REGIONS.basin.wideHorde.sectors.reduce((n,s)=>n+s.strongholds.length,0),x,y+36,10,'#c7eee1');
       label('붉은샘 성', x, y + 20, 11, '#fff', true);
@@ -152,7 +152,7 @@ window.WORLD_MAP = (() => {
 
     { const x = 1500, y = 880; g.strokeStyle = '#e8d9b0'; g.fillStyle = '#e8d9b0'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 38, 0, 7); g.stroke();
       g.beginPath(); g.moveTo(x, y - 50); g.lineTo(x + 8, y); g.lineTo(x, y + 50); g.lineTo(x - 8, y); g.fill(); g.beginPath(); g.moveTo(x - 50, y); g.lineTo(x, y - 8); g.lineTo(x + 50, y); g.lineTo(x, y + 8); g.fill();
-      g.fillStyle = '#b3272d'; g.beginPath(); g.moveTo(x, y - 50); g.lineTo(x + 8, y); g.lineTo(x - 8, y); g.fill(); label('북', x, y - 64, 11, '#fff'); }
+      g.fillStyle = '#39b7ac'; g.beginPath(); g.moveTo(x, y - 50); g.lineTo(x + 8, y); g.lineTo(x - 8, y); g.fill(); label('북', x, y - 64, 11, '#fff'); }
   }
 
   let lastCanvas, lastSignature;
