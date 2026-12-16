@@ -823,6 +823,94 @@
   "ox": 2048,
   "oy": 0
  },
+ "sentry": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "folk2.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "villagerm": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "folk2.png",
+  "ox": 1280,
+  "oy": 0
+ },
+ "villagerf": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "folk2.png",
+  "ox": 0,
+  "oy": 1600
+ },
+ "adventurer": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "folk2.png",
+  "ox": 1280,
+  "oy": 1600
+ },
  "merchant": {
   "cell": 160,
   "ax": 80,

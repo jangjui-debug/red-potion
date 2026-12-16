@@ -141,9 +141,9 @@
     function blockCenter(key) { const b = bld(BLOCK_OF[key]), c = b ? mid(b.rect) : [B.w / 2 - .5, B.h / 2 - .5]; return { x: BX + c[0] + .5, y: BY + c[1] + .5 }; }
     { const link = D.HOMELANDS.spring_hollow?.parentLink?.parentAt; if (link) { link[0] = GX0 + GW + 2.5; link[1] = F1.center - 3.5; } }   // 샘골 마을 가는 돌계단: 성 외곽 밖 동쪽으로
     // 15부 1절의 나머지 일곱 명: 전용 그림이 없어 옛 인물 그림을 빌려 문 옆에 세워만 둔다(말 걸기는 바로 옆 문 앞 자리가 받는다).
-    const EXTRA_NPC = [['nc_trader', 'potion', 42, 7, 1], ['nc_adjutant', 'guard', 30, 16, -1], ['nc_keeper', 'alch', 20, 27, 1], ['nc_yard', 'guard', 18, 16, 1], ['nc_vault', 'coach', 18, 19, 1], ['nc_trainer', 'guard', 42, 25, 1], ['nc_quarter', 'smith', 42, 31, -1]];
+    const EXTRA_NPC = [['nc_trader', 'potion', 42, 7, 1, 'villagerf'], ['nc_adjutant', 'guard', 30, 16, -1, 'adventurer'], ['nc_keeper', 'alch', 20, 27, 1], ['nc_yard', 'guard', 18, 16, 1, 'sentry'], ['nc_vault', 'coach', 18, 19, 1, 'villagerm'], ['nc_trainer', 'guard', 42, 25, 1, 'sentry'], ['nc_quarter', 'smith', 42, 31, -1]];   // 여섯째 값: 새 화풍 전용 그림(v2.38u) — 새 화풍이 꺼져 있으면 둘째 값의 옛 그림
     let npcList = null;
-    const npcItems = () => npcList ||= [...spots().filter(s => s.npc), ...EXTRA_NPC.map(([id, look, x, y, face]) => { const c = nearOpen(x, y); return { id, look, face, at: c, x: BX + c[0], y: BY + c[1] }; })].map(s => ({ kind: 'npc', spot: s, x: s.x, y: s.y, depth: s.x + s.y, hw: 12, topH: 46, village: true }));
+    const npcItems = () => npcList ||= [...spots().filter(s => s.npc), ...EXTRA_NPC.map(([id, look, x, y, face, folk]) => { const c = nearOpen(x, y); return { id, look, folk, face, at: c, x: BX + c[0], y: BY + c[1] }; })].map(s => ({ kind: 'npc', spot: s, x: s.x, y: s.y, depth: s.x + s.y, hw: 12, topH: 46, village: true }));
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
     function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 7, y + uy * 7]; }   // 성문 앞 길목과 돌계단에서 떨어지게 넉넉히
     return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
@@ -27301,7 +27301,8 @@
     }
     if ((pixelField() || own3d(PX_NPC[look])) && PX_NPC[look]) {
       const [sx, sy] = toScreen(spot.x, spot.y);
-      if (drawPxNpc(PX_NPC[look], sx, sy, alpha, face, tt, isFocused, spot.at[0] * 0.7, npcSector(p,spot.x,spot.y),evacuating)) return;
+      const folk = spot.folk && window.DIR8?.astraHas?.(spot.folk) ? spot.folk : PX_NPC[look];   // 새 성의 임시 인물 가운데 새 화풍 전용 그림이 있는 사람
+      if (drawPxNpc(folk, sx, sy, alpha, face, tt, isFocused, spot.at[0] * 0.7, npcSector(p,spot.x,spot.y),evacuating)) return;
     }
     if (frames) blit(frames[phase], 19, 48, spot.x, spot.y, face, alpha);
   }

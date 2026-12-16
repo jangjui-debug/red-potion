@@ -51,6 +51,11 @@ UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, gro
 UNITS['ogreboss'] = dict(cell=256, ax=128, ay=244, stand=132, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',), ref={'spec': (0, 1.75)})   # 서문 대장 무쇠파괴자 오우거 군주(걷는 자세 머리까지 132 — 머리 위로 치켜든 파성추가 칸 256에 들어가게 작게 굽고 화면에서 키운다)
 # 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
 FOLK_IDLE = {'idle': (4, 260, None)}; FOLK_WALK = {'idle': (4, 260, None), 'walk': (8, 110, None)}
+# 성 안 사람 둘째 묶음(주인 12-16): 경비병·주민 남녀·길드 모험가. 넷 다 서서 하는 동작 + 걷기 3방향. 원본: codex46_townfolk2 → codex46a_<유닛>
+UNITS['sentry'] = dict(cell=160, ax=80, ay=152, stand=122, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 창끝까지 122 → 몸 키는 약 109(기사의 0.97배)
+UNITS['villagerm'] = dict(cell=160, ax=80, ay=152, stand=105, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)
+UNITS['villagerf'] = dict(cell=160, ax=80, ay=152, stand=101, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)
+UNITS['adventurer'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)
 UNITS['merchant'] = dict(cell=160, ax=80, ay=152, stand=103, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200, ref={'idle': 0})
 UNITS['smith'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200, ref={'idle': 3})   # 망치를 든 장은 키가 크게 재진다 → 내린 장으로 잰다
 UNITS['coachman'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200)   # 모자 포함
@@ -63,6 +68,7 @@ PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동
 # 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
 PACKS = {
     'mobs': dict(cols=[[['goblin', 'slime']], [['alchemist'], ['captain']], [['merchant'], ['smith'], ['coachman']]], acts=None, rows3=False),   # + 성 안 사람 다섯(파일 자리가 없어 여기에 같이)   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
+    'folk2': dict(cols=[[['sentry', 'villagerm'], ['villagerf', 'adventurer']]], acts=None, rows3=False),   # 성 안 사람 둘째 묶음(2560×3200). 본편이 5줄 그대로 읽어서 줄을 줄이지 않는다
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크

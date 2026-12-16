@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38u | 2026-12-16 | New castle: four more townsfolk in the new style (sentry, villagers m/f, guild adventurer) | `game/v2.30_변경내역.md` |
 | v2.38t | 2026-12-16 | New-style test: archer hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
 | v2.38s | 2026-12-16 | Web bundle: dungeon entrance sprites moved into art_pack.js, freeing 8 file slots (511 → 503) | `game/v2.30_변경내역.md` |
 | v2.38r | 2026-12-16 | Castle lab (test): west-gate boss (ogre lord) art — all four gate bosses now have their own sprites | `game/v2.30_변경내역.md` |

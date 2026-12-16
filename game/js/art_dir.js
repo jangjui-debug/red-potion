@@ -684,7 +684,7 @@ window.DIR8 = (() => {
   try { ASTRA.mode = Math.max(0, Math.min(2, Number(localStorage.getItem(astraKey)) || 0)); } catch (_) {}
   const ASTRA_FALLBACK = {run:['walk'], atkB:['atkA'], atkC:['atkA'], atkD:['atkB','atkA'], atkH:['atkB','atkA'], hit:['hitM'], hitL:['hitM'], hitH:['hitM'],
     down:['die'], fly:['die'], guard:['idle'], rage:['idle'], work:['idle'], talk:['idle']};
-  const ASTRA_FOLK = new Set(['merchant', 'smith', 'alchemist', 'captain', 'coachman']);   // 성 안 사람(15부): 서 있는 그림만, 연금술사·경비대장은 걷기도
+  const ASTRA_FOLK = new Set(['merchant', 'smith', 'alchemist', 'captain', 'coachman', 'sentry', 'villagerm', 'villagerf', 'adventurer']);   // 성 안 사람(15부): 서 있는 그림만, 연금술사·경비대장은 걷기도
   function astraMeta(unit) {
     if (unit in ASTRA.meta) return ASTRA.meta[unit];
     const u = window.DIR_ASTRA_META?.[unit];
