@@ -199,7 +199,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   const ER = L.enemyRoles, FP = L.flowProfiles;
   check(ER.breacher.structMul === 3.5 && ER.ranged.range === 5.5 && ER.raider.bldgDps === 25 && FP.breach.chainLocked < FP.main.chainLocked && FP.breach.barricade < FP.main.barricade, '역할·흐름장 표');
   const a = run({ lv: 3 }, 500), b = run({ lv: 3, roles: false }, 500), r = a.stats.roles;
-  check(r.breacher > 10 && r.ranged > 20 && r.raider > 10 && r.swarm > 200 && a.stats.spawned === 360 && !b.stats.roles.breacher && !b.stats.roles.ranged && b.stats.spawned === 360, '3단계 침공에 역할이 섞여 나옴(파쇄 ' + r.breacher + ' · 원거리 ' + r.ranged + ' · 약탈 ' + r.raider + ' · 거구 ' + r.brute + ') · roles:false 면 무리와 거구만');
+  check(r.breacher > 10 && r.ranged > 20 && r.raider > 10 && r.swarm > 200 && r.boss === 1 && a.stats.spawned === 360 && !b.stats.boss && !b.stats.roles.breacher && !b.stats.roles.ranged && b.stats.spawned === 360, '3단계 침공에 역할이 섞여 나옴(파쇄 ' + r.breacher + ' · 원거리 ' + r.ranged + ' · 약탈 ' + r.raider + ' · 거구 ' + r.brute + ') · roles:false 면 무리와 거구만');
   check(a.stats.breachHits > 0, '파쇄병이 구조물을 침(' + a.stats.breachHits + '번)');
   // 파쇄 흐름장: 사슬문을 잠그면 본대는 돌아가고(값이 크게 뜀) 파쇄병 값은 조금만 오른다
   const G3 = CastleLab.buildGrid(L, 3, {}), I = (x, y) => (y + OY) * GW + x + OX, s32 = L.innerSlots.find(s => s.id === 32);
@@ -214,6 +214,20 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(rd.stats.raided > 0 && rd.stats.scorched.length > sw.stats.scorched.length, '약탈병 60마리는 건물 ' + rd.stats.scorched.length + '블록을 그을림(무리 60마리는 ' + sw.stats.scorched.length + '블록)');
   const rg = only({ ranged: 1 }); const rgA = (() => { const L2 = Object.assign({}, L, { raids: Object.assign({}, L.raids, { 3: { reward: L.raids[3].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 60, mix: { ranged: 1 } }] }] } }) }); const s = CastleLab.createSim(L2, { raid: true, lv: 3, seed: 7, towers: false, allies: true }); for (let t = 0; t < 20 * 90 && !s.stats.result; t++) s.step(.05); return s; })();
   check(rg.stats.rangedShots === 0 && rgA.stats.rangedShots > 0, '원거리병은 쏠 상대가 보일 때만 멈춰 쏨(아군 없음 0발 · 있음 ' + rgA.stats.rangedShots + '발)'); }
+
+// 3-12. 대장과 집결 호각(4부 3걸음 앞부분)
+{ const mk = o => CastleLab.createSim(L, Object.assign({ raid: true, seed: 7 }, o)), go = (s, secs) => { for (let t = 0; t < secs * 20 && !s.stats.result; t++) s.step(.05); return s; };
+  const bossOnly = lv => Object.assign({}, L, { raids: Object.assign({}, L.raids, { [lv]: { reward: L.raids[lv].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 20, mix: { swarm: 1 }, boss: lv >= 5 ? 'high' : 'mid' }] }] } }) });
+  const n1 = go(mk({ lv: 1, allies: true }), 300), a3 = go(CastleLab.createSim(bossOnly(3), { raid: true, lv: 3, seed: 7, towers: false }), 400), a5 = CastleLab.createSim(bossOnly(5), { raid: true, lv: 5, seed: 7 }); for (let t = 0; t < 20 * 400 && !a5.stats.boss && !a5.stats.result; t++) a5.step(.05);
+  check(!n1.stats.boss && a3.stats.boss && a3.stats.boss.tier === 'mid' && a3.stats.boss.hp === 1600 && a5.stats.boss && a5.stats.boss.tier === 'high' && a5.stats.boss.hp === 3200, '대장: 1단계 없음, 3단계 중형 1,600, 5단계 대형 3,200');
+  check(a3.stats.boss.slams >= 2 && a3.stats.result.type === 'breach', '막는 이가 없으면 대장이 문 앞에서 1.8초 예고 뒤 내려찍어 뚫음(강타 ' + a3.stats.boss.slams + '번)');
+  const d3 = go(mk({ lv: 3, allies: true }), 500), bs = d3.stats.boss;
+  check(bs.downAt != null && bs.shocked >= 0 && d3.stats.killed <= 360, '아군이 있으면 대장을 쓰러뜨림(' + (bs.downAt || 0).toFixed(0) + '초, 충격으로 휘청인 적 ' + bs.shocked + ', 기사 쪽 강타 ' + bs.heroSlams + '번) · 결과 ' + d3.stats.result.type);
+  const h = mk({ lv: 3, allies: true }); go(h, 1); const hero = h.units.find(u => u.hero), guards = h.units.filter(u => !u.hero);
+  const called = h.rally(), again = h.rally(), picked = guards.filter(u => u.rally);
+  for (let t = 0; t < 20 * 6; t++) h.step(.05);
+  check(called === 5 && again === 0 && picked.length === 5 && h.rallyCool > 0 && h.rallyCool <= 8 && picked.every(u => Math.hypot(u.x - hero.x, u.y - hero.y) < 3.2), '[집결 호각]: 수비대 10명 중 5명이 기사 곁으로 옴 · 8초 동안 다시 못 붐');
+  const plain = CastleLab.createSim(L, { lv: 3, count: 100, seed: 7 }); check(plain.rally() === 0, '아군이 없으면 호각은 아무 일도 없음'); }
 
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
