@@ -36,7 +36,7 @@
   function recruit() { const cls = pick(CLASSES); return { cls, gender: rnd() < .5 ? 'male' : 'female', name: freshName(), look: { cloth: Math.floor(rnd() * 6), shape: Math.floor(rnd() * 3) } }; }
   function hireCost() { return 500 + 250 * Math.max(0, st.advs.length - 3); }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
-  function save() { try { st.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { console.warn('본부 저장 실패', e); } }
+  function save() { try { st.lastSeen = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); return true; } catch (e) { console.warn('본부 저장 실패', e); } }
   function newAdv(r) { return { id: 'a' + (st.nextId++), name: r.name, cls: r.cls, gender: r.gender, look: r.look, blob: null, task: null, sum: { lv: 1 } }; }
   function create() {
     st = { v: 1, gold: 1000, nextId: 1, viewing: null, advs: [], board: [], fac: {} };
@@ -125,7 +125,9 @@
   // v2.22m 본부 목록: 파티가 클수록 위로(4명→3명→2명→혼자), 파티원은 파티장 바로 밑에
   function ordered() { const out = []; for (const l of st.advs.filter(a => !a.partyOf || !adv(a.partyOf)).sort((x, y) => membersOf(y.id).length - membersOf(x.id).length)) { out.push(l); out.push(...membersOf(l.id)); } return out; }
   // v2.22m 진짜 파티: 파티장과 같은 채널(한 세계)에 직접 들어가 도는 파티원은 그림 동료 목록에서 뺀다
-  const liveWith = (m, id) => workers.has(m.id) && workers.get(m.id) === workers.get(id);
+  // blob은 실행 중에는 복구용 체크포인트다. 장비·자재는 반드시 현재 주인에게서 읽고 쓴다.
+  const guests = new Map(), reserved = new Set();
+  const liveWith = (m, id) => st.viewing === id && guests.has(m.id) || workers.has(m.id) && workers.get(m.id) === workers.get(id);
   const partyList = id => membersOf(id).filter(m => !liveWith(m, id)).map(m => ({ id: m.id, name: m.name, cls: m.cls, gender: m.gender, look: m.look, lv: m.sum?.lv || 1 }));
   // 파티원 경험치: 파티장 엔진이 보낸 몫을 쌓아 두고(엔진이 안 도니) 레벨은 본부가 바로 계산, 다음에 그 모험가 엔진이 켜질 때 넘겨준다.
   function partyXp(map) {
@@ -142,13 +144,32 @@
     for (const l of changed) pushParty(l);
   }
   function takeXp(a) { const n = Math.round(a.pendingXp || 0); a.pendingXp = 0; return n; }
+  // 작업자가 지급받은 경험치는 첫 저장본까지 복구용으로 따로 둔다.
+  // 같은 채널에 재가입할 수도 있으므로 채널 객체와 가입 번호를 함께 대조한다.
+  let nextSession = 0;
+  function workerStart(a, rec) {
+    const session = ++nextSession;
+    rec.sessions.set(a.id, session);
+    a.workerXp = takeXp(a);
+    return { session, grantXp: a.workerXp };
+  }
+  function rollbackGrant(a) { if (a.workerXp) a.pendingXp = (a.pendingXp || 0) + a.workerXp; delete a.workerXp; }
   function pushParty(leaderId) {
     if (!leaderId) return;
-    if (st.viewing === leaderId) { try { G().setGuildParty?.(partyList(leaderId)); } catch (e) { console.warn(e); } }
+    if (st.viewing === leaderId) { try { G().setGuildParty?.([]); } catch (e) { console.warn(e); } }
     workers.get(leaderId)?.w.postMessage({ type: 'party', id: leaderId, party: partyList(leaderId) });
   }
-  async function joinParty(id, leaderId) {
+  // 보기·이적·재파견이 서로의 작업자 종료를 기다리는 동안 다른 이동이 끼어들지 않는다.
+  let transfer;
+  function enqueue(fn) {
+    const run = transfer ? transfer.then(fn) : fn();
+    const tail = transfer = run.catch(e => console.warn(e)).finally(() => { if (transfer === tail) transfer = null; });
+    return run;
+  }
+  function joinParty(id, leaderId) { return enqueue(() => joinNow(id, leaderId)); }
+  async function joinNow(id, leaderId) {
     const a = adv(id), old = a.partyOf;
+    if (old === leaderId || inRaid(a) || leaderId && (!adv(leaderId) || inRaid(adv(leaderId)))) return;
     if (leaderId && (leaderId === id || adv(leaderId)?.partyOf || membersOf(id).length)) return toast('파티장은 다른 파티에 못 들어가요');
     if (leaderId && membersOf(leaderId).length >= 3) return toast('파티는 4명까지');
     if (leaderId) {
@@ -168,12 +189,14 @@
         toast(a.name + ' → ' + L.name + ' 파티');
         partyPick = null; return render();
       }
-      if (workers.has(id)) await stopWorker(id, true);
+      if (workers.has(id) && !await stopWorker(id, true)) return;
       a.task = null;
     }
-    if (!leaderId && workers.has(id)) await stopWorker(id, true);
+    if (!leaderId && workers.has(id) && !await stopWorker(id, true)) return;
+    if (guests.has(id) && (!syncViewed() || !releaseGuest(id))) return toast('저장 실패 · 파티를 유지해요');
     a.partyOf = leaderId || null; save();
-    if (leaderId) startWorker(a);
+    if (leaderId && leaderId === st.viewing) { attachParty(adv(leaderId)); syncViewed(); }
+    else if (leaderId) startWorker(a);
     fillWaiting();
     pushParty(old); pushParty(leaderId);
     toast(leaderId ? a.name + ' → ' + adv(leaderId).name + ' 파티' : a.name + ' 파티에서 나옴');
@@ -196,7 +219,7 @@
     for (const rec of new Set(workers.values())) rec.w.postMessage({ type: 'rack', rack: st.rack || [] });
   }
   function pushGuild() {   // 보는 모험가 화면 엔진 + 백그라운드 엔진 모두에
-    try { if (st.viewing) G().applyGuild?.(guild()); } catch (e) { console.warn(e); }
+    try { if (st.viewing) { G().applyGuild?.(guild()); for (const id of guests.keys()) G().withActor(id, () => G().applyGuild(guild())); } } catch (e) { console.warn(e); }
     for (const rec of new Set(workers.values())) rec.w.postMessage({ type: 'guild', guild: guild() });
   }
   const landName = id => D().WORLD_REGIONS[id]?.name || id;
@@ -219,7 +242,7 @@
     for (const a of st.advs) if ((a.task || a.partyOf) && !workers.has(a.id)) startWorker(a);
   }
   function startWorker(a) {
-    if (workerBroken || workers.has(a.id) || stopping.has(a.id) || stopping.has(a.partyOf) || st.viewing === a.id || a.engineHalt > Date.now()) return;
+    if (reserved.has(a.id) || guests.has(a.id) || workerBroken || workers.has(a.id) || stopping.has(a.id) || stopping.has(a.partyOf) || st.viewing === a.id || a.engineHalt > Date.now()) return;
     if (a.partyOf) {   // v2.22m 파티원: 파티장이 채널에서 돌고 있고 저장본이 있으면 그 세계에 직접 들어가 따라다닌다
       const L = adv(a.partyOf), lrec = workers.get(a.partyOf);
       if (!L?.task || !lrec) return;
@@ -229,7 +252,7 @@
       if (!dungeonTask(L.task)) lrec.fieldMembers.add(a.id);
       firstSave(a);
       lrec.members.add(a.id); workers.set(a.id, lrec);
-      lrec.w.postMessage({ type: 'join', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: { ...L.task, aim: 'xp', follow: L.id }, guild: guild(), party: [], grantXp: takeXp(a) });
+      lrec.w.postMessage({ type: 'join', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: { ...L.task, aim: 'xp', follow: L.id }, guild: guild(), party: [], ...workerStart(a, lrec) });
       pushParty(L.id);
       return;
     }
@@ -249,7 +272,7 @@
       if (!A.cave) rec.fieldMembers.add(a.id);
       firstSave(a);
       rec.members.add(a.id); workers.set(a.id, rec);
-      rec.w.postMessage({ type: 'join', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), grantXp: takeXp(a) });
+      rec.w.postMessage({ type: 'join', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), ...workerStart(a, rec) });
       for (const m of membersOf(a.id)) startWorker(m);
       return;
     }
@@ -275,13 +298,13 @@
     }
     let w;
     try { w = new Worker('js/sim_worker.js'); } catch (e) { workerBroken = true; a.sum.note = '백그라운드 엔진을 못 띄움'; return; }
-    const rec = { w, waits: [], members: new Set([a.id]), land, fieldMembers: new Set(A.cave ? [] : [a.id]), ready: false };
+    const rec = { w, waits: [], sessions: new Map(), members: new Set([a.id]), land, fieldMembers: new Set(A.cave ? [] : [a.id]), ready: false };
     firstSave(a);
     workers.set(a.id, rec);
     rec.born = Date.now(); rec.lastMsg = 0;
     w.onmessage = e => { rec.ready = true; rec.lastMsg = Date.now(); onWorker(e.data.id || a.id, e.data, rec); };
     w.onerror = e => { for (const id of rec.members) { const b = adv(id); if (b) b.sum.err = '엔진 오류: ' + (e.message || ''); } recover(rec); };
-    w.postMessage({ type: 'init', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), rack: st.rack || [], grantXp: takeXp(a), scripts: SCRIPTS, base: new URL('js/', document.baseURI).href });
+    w.postMessage({ type: 'init', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), rack: st.rack || [], ...workerStart(a, rec), scripts: SCRIPTS, base: new URL('js/', document.baseURI).href });
     for (const m of membersOf(a.id)) startWorker(m);
   }
   // ---- v2.22g 결과판: 자동 사냥 누계를 모험가별·목적별로 쌓는다(엔진이 새로 시작하면 처음부터 다시 센다) ----
@@ -387,17 +410,23 @@
   }
   function onWorker(id, m, from) {
     const a = adv(id), rec = workers.get(id);
-    if (!rec || rec !== from) return;
+    if (!rec || rec !== from || m.session != null && rec.sessions.get(id) !== m.session) return;
+    if (m.ticket && !rec.waits.some(q => q.id === id && q.ticket === m.ticket)) return;
     if (m.type === 'joinFail') {
-      rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id); dropEquipWaits(id, rec);   // v2.34f 코덱스 3
+      for (const q of rec.waits.filter(q => q.id === id)) rec.waits.splice(rec.waits.indexOf(q), 1)[0](null);
+      rec.sessions.delete(id); rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id); dropEquipWaits(id, rec);   // v2.34f 코덱스 3
       if (a) {
-        a.pendingXp = (a.pendingXp || 0) + (m.grantXp || 0);
+        rollbackGrant(a);
         a.sum.note = '대기(작업자 합류 실패)';
         pushParty(a.partyOf); save(); render();
       }
       return;
     }
     if (!a) return;
+    // 입금이 있는 상태 응답은 금고를 비운 개인 저장본과 함께 반영한다.
+    if (m.blob && (m.type === 'saved' || m.type === 'status' || m.type === 'collected')) {
+      a.blob = m.blob; delete a.workerXp;
+    }
     if (m.status?.ah) tally(a, m.status.ah);
     if (m.status?.lifts) {   // v2.26d 심층 던전 승강기: 한 모험가가 뚫으면 길드 전체가 같이 쓴다
       let up = false; const L = st.lifts ||= {};
@@ -415,9 +444,13 @@
     if (m.rack?.length) rackEvents(m.rack);
     if (m.pxp) partyXp(m.pxp);
     if (m.type === 'equipped') equipReply(a, m);   // v2.31b
-    if (m.type === 'saved' && m.blob) { a.blob = m.blob; finishUnsaved(a); save(); }
+    if (m.type === 'saved' && m.blob) { finishUnsaved(a); save(); }
     if (m.type === 'collected') { st.gold += m.n; save(); toast(a.name + '에게서 회비 ' + m.n + '골드'); }
-    if ((m.type === 'saved' || m.type === 'collected') && !m.retry && rec?.waits.length) rec.waits.shift()(m);   // v2.34h 코덱스 2: 장착 재저장 응답은 대기 줄을 소비하지 않는다
+    if ((m.type === 'saved' || m.type === 'collected') && !m.retry) {
+      const op = m.type === 'collected' ? 'collect' : m.final ? 'stop' : 'save';
+      const i = rec.waits.findIndex(q => !q.id || q.id === id && q.op === op && (!m.ticket || m.ticket === q.ticket));
+      if (i >= 0) rec.waits.splice(i, 1)[0](m);
+    }
     if (m.type === 'status') retryUnsaved(a, rec);
     // 여러 명의 상태가 한꺼번에 도착해도 화면은 한 번만 그린다.
     if (!workerRenderPending) {
@@ -426,25 +459,38 @@
     }
   }
   let workerRenderPending = false;
+  let ticket = 0;
   function ask(id, msg) {
     const rec = workers.get(id);
     if (!rec) return Promise.resolve(null);
-    return new Promise(res => { rec.waits.push(res); rec.w.postMessage({ ...msg, id }); setTimeout(() => res(null), 8000); });
+    return new Promise(res => {
+      Object.assign(res, { id, op: msg.type, ticket: ++ticket });
+      rec.waits.push(res);
+      rec.w.postMessage({ ...msg, id, ticket: res.ticket });
+      // 종료는 최종 응답 또는 recover의 실제 작업자 종료까지 소유권을 유지한다.
+      if (msg.type !== 'stop') setTimeout(() => res(null), 8000);
+    });
   }
   function stopWorker(id, noRefill) {
     if (stopping.has(id)) return stopping.get(id);
     const rec = workers.get(id);
-    if (!rec) return Promise.resolve();
+    if (!rec) return Promise.resolve(true);
     // 여러 파티를 한꺼번에 옮길 때, 먼저 빠진 대원이 옛 작업자에 다시 타지 않게 한다.
     const done = Promise.resolve().then(async () => {
-      await Promise.all(membersOf(id).filter(m => workers.has(m.id)).map(m => stopWorker(m.id, true)));
-      await ask(id, {type: 'stop'});
+      const results = await Promise.all(membersOf(id).filter(m => workers.has(m.id)).map(m => stopWorker(m.id, true)));
+      if (results.includes(false)) return false;
+      if (workers.get(id) !== rec) return true;
+      const reply = await ask(id, {type: 'stop'});
+      if (reply?.blob === null && workers.get(id) === rec) {
+        toast('작업자 저장 실패 · 다시 시도해 주세요'); return false;
+      }
       dropEquipWaits(id, rec);   // v2.34c 'stop' 답이 왔으면 그 앞의 'equip' 답도 이미 왔다(작업자는 순서대로 답함)
-      if (workers.get(id) !== rec) return;
-      rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id);
+      if (workers.get(id) !== rec) return true;
+      rec.sessions.delete(id); rec.members.delete(id); rec.fieldMembers.delete(id); workers.delete(id);
       if (!rec.members.size) rec.w.terminate();
       const a = adv(id);
       if (a) a.sum.note = '대기';
+      return true;
     }).finally(() => {
       stopping.delete(id);
       if (!noRefill) fillWaiting();
@@ -452,7 +498,7 @@
     stopping.set(id, done);
     return done;
   }
-  setInterval(() => { for (const id of workers.keys()) ask(id, { type: 'save' }); syncViewed(); save(); }, 60000);
+  setInterval(() => { for (const id of workers.keys()) ask(id, { type: 'save' }); if (st.viewing) syncViewed(); else save(); }, 60000);
   setInterval(() => { try { raidTick(); } catch (e) { console.warn(e); } }, 5000);   // v2.30a
   // v2.22o 작업자 사고 대비: 멈췄거나(오류로 루프 정지) 15초 넘게 소식이 없으면(먹통) 끄고 마지막 저장본으로 다시 띄운다.
   //   10분에 3번 넘게 다시 켜면 그 모험가는 10분 쉬게 한다(계속 터지는 걸 무한 반복하지 않게).
@@ -464,6 +510,7 @@
     for (const id of ids) {
       workers.delete(id); dropEquipWaits(id, rec);
       const a = adv(id); if (!a) continue;
+      rollbackGrant(a);
       a.restarts = (a.restarts || []).filter(t => now - t < 600000); a.restarts.push(now);
       if (a.restarts.length > 3) { a.engineHalt = now + 600000; a.sum.note = '⚠ 엔진이 자꾸 멈춰 10분 쉬는 중'; }
       else a.sum.note = '🔧 엔진이 멈춰 마지막 저장으로 다시 켜는 중';
@@ -488,9 +535,9 @@
     }
   }
   function counts(slots) { const o = {}; for (const e of slots) if (e.k === 'item') o[e.id] = (o[e.id] || 0) + e.n; return o; }
-  // v2.34c 코덱스 검토 5: 보기 전환 중(옛 모험가가 아직 전경)엔 전경 창고·저장을 건드리지 않는다
+  // 전환 중 장비·자재 편집은 잠그되, 기존 전경은 마지막 순간까지 저장할 수 있다.
   let viewBusy = false;
-  const fgActor = () => !viewBusy && st?.viewing ? G()?.S?.world?.localActor : null;
+  const fgActor = () => st?.viewing ? G()?.S?.world?.localActor : null;
   // v2.34c 코덱스 검토 6: 본부가 쓰는 중인 장비(작업자 장착 대기·재련 선택 대기)는 마을 금고에서 못 꺼내게 표시
   const hqLocked = uid => pendingEq.has(uid) || st.hqTemper?.uid === uid;
   function markLocks() {
@@ -533,45 +580,135 @@
     vaultSeen = vaultSeen || {};
     vaultPush();
   }
-  function syncViewed() {
-    const a = st?.viewing && adv(st.viewing), g = G(), p = fgActor();
-    if (!a || !p) return;
-    vaultSync();
-    const vg = p.vault ? p.vault.gold : 0, vs = p.vault?.slots;
-    if (p.vault) { p.vault.gold = 0; p.vault.slots = []; }   // 저장본엔 길드 창고를 넣지 않는다(백그라운드로 가서 또 넣으면 두 번 셈)
-    try { g.saveGame(); } catch {}
-    if (p.vault) { p.vault.gold = vg; p.vault.slots = vs; }
-    const blob = localStorage.getItem(SAVE_KEY);
-    if (blob) a.blob = blob;
-    Object.assign(a.sum, { lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, phase: p.autoHunt?.on ? p.autoHunt.phase : 'manual', region: g.S.region,
-      lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), seal: p.res?.dungeonSeal | 0 });
+  function foreground(id) { return id === st?.viewing ? fgActor() : guests.get(id); }
+  function grantPending(a, p) {
+    if (!(a.pendingXp > 0) || !G().withActor(p.id, () => G().grantXp(a.pendingXp))) return false;
+    a.pendingXp = 0;
+    return true;
   }
-  // v2.34f 코덱스 2: 보기 전환은 한 번에 하나씩(연달아 눌러도 차례대로)
-  let viewQueue = Promise.resolve();
-  function view(id) { const run = viewQueue.then(() => viewNow(id)); viewQueue = run.catch(() => {}); return run; }
-  async function viewNow(id) {
-    const a = adv(id);
-    if (!a) return;
-    if (inRaid(a)) return toast('🛡 레이드 중엔 보기로 못 옮겨요 — 끝나면 원래 일로 돌아와요');   // v2.30a 보기 화면은 혼자 쓰는 던전
-    if (st.viewing && st.viewing !== id) {   // 지금 보던 모험가는 백그라운드로
-      const prev = adv(st.viewing);
-      syncViewed();
-      st.viewing = null;
-      if (prev?.task) startWorker(prev);
+  function attachParty(leader, restart = false) {
+    const g = G(), w = g.S.world, head = w.localActor, party = membersOf(leader.id);
+    if (!party.length) { delete w.waitingParty; return; }
+    if (g.S.cave || w.horde?.cave) { w.waitingParty = true; return; }
+    delete w.waitingParty;
+    w.viewParty = true;
+    partyXp(g.partyXp());
+    g.setGuildParty([]);
+    for (const a of party) {
+      if (workers.has(a.id)) continue;
+      let p = guests.get(a.id);
+      if (p && !restart && (p.caveId || p.autoHunt?.on)) continue;
+      if (!p) {
+        try { p = g.addGuestBlob(a.blob, a.id, a.blob ? undefined : { cls: a.cls, gender: a.gender, look: a.look }); }
+        catch (e) { console.warn(e); }
+        if (!p) { a.sum.note = '저장 복원 실패 · 합류 대기'; continue; }
+        guests.set(a.id, p);
+        w.fieldRosterTick = -1;
+      }
+      g.withActor(p.id, () => {
+        g.applyGuild(guild()); g.setGuildParty([]);
+        grantPending(a, p);
+        if (p.twoOptions) p.twoOptions.enabled = true;
+        if (p.autoHunt?.on) g.dispatch({ type: 'autoHunt', op: 'stop' });
+        const ok = g.dispatch({ type: 'autoHunt', op: 'start', aim: 'xp', follow: head.id,
+          route: leader.task?.route, homeRed: leader.task?.homeRed });
+        a.sum.note = ok ? '' : '합류 대기';
+      });
     }
-    vaultSeen = null;
-    st.viewing = id;   // 먼저 정해 둬야 빈자리 채우기가 이 모험가를 다시 띄우지 않는다
-    viewBusy = true;
-    try { if (workers.has(id)) { toast(a.name + ' 불러오는 중…'); await stopWorker(id); } }
-    finally { viewBusy = false; }
-    save();
-    const g = G();
-    if (a.blob) { localStorage.setItem(SAVE_KEY, a.blob); UI.start(null, true); }
-    else { g.newGame(a.cls, a.gender, { look: a.look, race: 'human', twoPrologue: true, skipPrologue: true }); UI.showPlayer(a.cls); g.saveGame(); a.blob = localStorage.getItem(SAVE_KEY); }
-    try { g.applyGuild?.(guild()); g.setGuildParty?.(partyList(a.id)); g.setRack?.(st.rack || []); const x = takeXp(a); if (x) g.grantXp?.(x); } catch (e) { console.warn(e); }
-    applyTaskHere(a);
-    close();
-    toast('👁 ' + a.name + ' 시점');
+  }
+  function refreshViewed() {
+    const g = G(), head = fgActor();
+    if (!head) return;
+    vaultSync();
+    if (g.S.world.waitingParty && !g.S.cave && !g.S.world.horde?.cave) attachParty(adv(st.viewing));
+    rackEvents(g.rackEvents?.()); partyXp(g.partyXp?.());
+    let changed = false;
+    for (const [id, p] of [[st.viewing, head], ...guests]) {
+      const a = adv(id);
+      if (grantPending(a, p)) changed = true;
+      if (p !== head && p.vault) {
+        const gold = Math.floor(p.vault.gold || 0);
+        if (gold > 0) { p.vault.gold -= gold; st.gold += gold; changed = true; }
+        if (p.vault.slots?.length) {
+          const items = p.vault.slots.splice(0);
+          noteDeposit(a, items); stashAdd(items); changed = true;
+        }
+      }
+      const r = g.autoHuntSummary?.(p);
+      if (r) tally(a, { min: r.min, kills: r.kills, gold: Math.round(r.gold), scrolls: r.scrolls, bossMats: r.bossMats,
+        good: r.good, deaths: r.deaths, fallback: r.fallback, land: r.land, route: r.route, aim: r.aim });
+      for (const [key, n] of Object.entries(p.deepReach || {})) {
+        const lifts = st.lifts ||= {};
+        if (n > (lifts[key] || 0)) { lifts[key] = n; pushGuild(); }
+      }
+      Object.assign(a.sum, { lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold),
+        red: p.inv?.red || 0, dead: !!p.dead, kills: p.kills, cave: !!p.caveId, region: g.S.region,
+        phase: p.autoHunt?.on ? p.autoHunt.phase : 'manual', seal: p.res?.dungeonSeal | 0,
+        lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k) });
+    }
+    if (changed) vaultPush();
+    return changed;
+  }
+  function syncViewed(refreshed = false) {
+    const g = G(), p = fgActor();
+    if (!p) return true;
+    if (!refreshed) refreshViewed();
+    // 전원 직렬화가 끝나기 전에는 아무도 빼지 않는다. 개인 저장에 공용 창고 사본은 남기지 않는다.
+    const vault = p.vault, snapshots = new Map();
+    try {
+      if (vault) p.vault = { ...vault, gold: 0, slots: [] };
+      if (!g.saveGame()) return false;
+      snapshots.set(st.viewing, localStorage.getItem(SAVE_KEY));
+      for (const id of guests.keys()) snapshots.set(id, g.guestBlob(id));
+      if ([...snapshots.values()].some(b => !b)) return false;
+      for (const [id, blob] of snapshots) adv(id).blob = blob;
+      return save();
+    } catch (e) { console.warn(e); return false; }
+    finally { p.vault = vault; }
+  }
+  function releaseGuest(id) {
+    const blob = G().removeGuest(id);
+    if (!blob) return false;
+    adv(id).blob = blob;
+    guests.delete(id);
+    return true;
+  }
+  function view(id) { return enqueue(() => viewNow(id)); }
+  async function viewNow(id) {
+    const a = adv(id), g = G();
+    if (!a || a.partyOf) return;
+    if (inRaid(a)) return toast('🛡 레이드 중엔 보기로 못 옮겨요 — 끝나면 원래 일로 돌아와요');
+    if (st.viewing === id) { attachParty(a); syncViewed(); return close(); }
+    const prev = adv(st.viewing), team = [a, ...membersOf(id)];
+    for (const m of team) reserved.add(m.id);
+    try {
+      // 기다리는 동안에는 이전 세계가 계속 주인이다. 마지막 응답 뒤 동기적으로 교체한다.
+      if (workers.has(id)) toast(a.name + ' 불러오는 중…');
+      viewBusy = true;
+      try {
+        for (const m of team) if (workers.has(m.id) && !await stopWorker(m.id, true)) return;
+      } finally { viewBusy = false; }
+      if (team.some(m => workers.has(m.id)) || inRaid(a)) return;
+      if (!syncViewed()) return toast('저장 실패 · 보기를 유지해요');
+      if (a.blob) {
+        localStorage.setItem(SAVE_KEY, a.blob);
+        if (!g.loadGame()) {
+          if (prev?.blob) localStorage.setItem(SAVE_KEY, prev.blob);
+          return toast('저장 복원 실패 · 보기를 유지해요');
+        }
+      } else g.newGame(a.cls, a.gender, { look: a.look, race: 'human', twoPrologue: true, skipPrologue: true });
+      // 이전 세계 전체가 교체됐다. 보따리는 이미 저장 사본에만 정산됐다.
+      guests.clear(); vaultSeen = null; st.viewing = id;
+      UI.showPlayer(g.S.p.cls);
+      g.applyGuild(guild()); g.setGuildParty([]); g.setRack(st.rack || []);
+      grantPending(a, g.S.world.localActor);
+      applyTaskHere(a); attachParty(a); syncViewed();
+      close(); toast('👁 ' + a.name + ' 시점');
+    } finally {
+      for (const m of team) reserved.delete(m.id);
+      if (prev?.task && prev.id !== st.viewing) startWorker(prev);
+      fillWaiting();
+    }
   }
   function applyTaskHere(a) {
     const g = G(), p = g.S.world.localActor;
@@ -583,20 +720,27 @@
     if (p.twoOptions) p.twoOptions.enabled = true;
     g.dispatch({ type: 'autoHunt', op: 'start', route: a.task.route, homeRed: a.task.homeRed, aim: a.task.aim, dungeon: a.task.dungeon || null });
   }
-  async function setTask(id, task) {
+  function setTask(id, task) { return enqueue(() => setTaskNow(id, task)); }
+  async function setTaskNow(id, task) {
     const a = adv(id);
+    if (!a || a.partyOf) return;
+    if (st.viewing === id) {
+      if (!syncViewed()) return toast('저장 실패 · 파견을 유지해요');
+      const g = G();
+      for (const p of g.S.players.values()) if (p.caveId) g.leaveActorFromCave(p, g.S.world);
+    }
     a.task = task; if (a.sum) delete a.sum.redirect; save();
-    if (st.viewing === id) { applyTaskHere(a); if (dungeonTask(task) && membersOf(id).length) toast('보기 중인 파티장은 던전에 혼자 들어가요 · 파티원과 같이 보내려면 다른 모험가를 보기로 바꿔 주세요'); return render(); }
-    if (workers.has(id)) { await stopWorker(id, true); if (task) startWorker(a); }   // v2.22l 땅·목적이 바뀌면 맞는 채널로 다시
+    if (st.viewing === id) { applyTaskHere(a); attachParty(a, true); syncViewed(); return render(); }
+    if (workers.has(id)) { if (!await stopWorker(id, true)) return; if (task) startWorker(a); }   // v2.22l 땅·목적이 바뀌면 맞는 채널로 다시
     else if (task) startWorker(a);
     fillWaiting();
     render();
   }
   async function collect(id) {
     const a = adv(id);
-    if (st.viewing === id) {
-      const p = G().S.world.localActor, n = Math.floor(p.gold / 2);
-      p.gold -= n; st.gold += n; save(); toast(a.name + '에게서 회비 ' + n + '골드');
+    if (foreground(id)) {
+      const p = foreground(id), n = Math.floor(p.gold / 2);
+      p.gold -= n; st.gold += n; syncViewed(); save(); toast(a.name + '에게서 회비 ' + n + '골드');
     } else if (workers.has(id)) await ask(id, { type: 'collect', n: Math.floor((a.sum.gold || 0) / 2) });
     else toast('쉬는 모험가는 보기로 불러온 뒤 받을 수 있다');
     render();
@@ -614,7 +758,7 @@
     st.workerLimit = n; save();
     while (realWorkers().size > n) {
       const all = [...realWorkers()], last = all.reverse().find(r => all.some(o => o !== r && o.land === r.land)) || all[0];   // v2.30a 코덱스 1-3: 같은 땅 두 번째 채널부터 닫는다(다른 땅이 굶지 않게)
-      for (const id of [...last.members]) await stopWorker(id, true);
+      for (const id of [...last.members]) if (!await stopWorker(id, true)) return;
     }
     for (const a of st.advs) if (a.task && !a.partyOf) a.sum.note = '';
     fillWaiting();
@@ -665,7 +809,7 @@
   }
   // ---- v2.30a D4a 레이드 소집(안티 D4 지시서, 주인 '추천대로' 12-15) ----
   // 파티 여럿(8~12명)을 레이드 땅 작업자 하나에 태운다. 대장은 입구에서 모으고 들어가고, 나머지 파티장은 대장 지원으로 붙는다.
-  // 한 번 돌면(성공·전멸) 원래 하던 일로. 보기 화면은 혼자 쓰는 던전이라 레이드에 낄 수 없다 → 보기를 다른 모험가로 옮긴다.
+  // 한 번 돌면 원래 하던 일로. 레이드는 작업자 전용이라 보기를 다른 모험가로 옮긴다.
   // v2.30b D4b: 레이드 3종(용광로 Lv22 · 칼데라 Lv30 · 제단 Lv38). 키를 안 주면 용광로(v2.30a 호환)
   const RAID_KEY = 'waste_smelter';
   const RAIDS = () => Object.entries(window.CaveRooms?.config || {}).filter(([, c]) => c.kind === 'raid').sort((x, y) => x[1].level - y[1].level).map(([k]) => k);
@@ -744,6 +888,7 @@
       const alt = st.advs.find(x => !x.partyOf && !set.has(x.id));
       toast('🛡 ' + adv(st.viewing).name + ' 레이드 합류 · 보기는 ' + alt.name + '(으)로');
       await view(alt.id);
+      if (st.viewing !== alt.id) return false;
     }
     const id = 'r' + Date.now().toString(36);
     st.raid = { id, key, lead: leadId, parties: ids, size, prev: Object.fromEntries(ids.map(x => [x, adv(x).task || null])), at: Date.now() };
@@ -912,9 +1057,9 @@
     vaultSync();
     st.stash = (st.stash || []).filter(e => { if (e.k === 'item' && keys.includes(e.id)) { e.n -= take(e.id, e.n); return e.n > 0; } return true; });
     const p = fgActor();
-    if (p) { p.gearAsh = (p.gearAsh | 0) - take('ash', p.gearAsh); for (const k of keys) if (p.res) p.res[k] = (p.res[k] | 0) - take(k, p.res[k]); }
+    for (const p of [fgActor(), ...guests.values()]) if (p) { p.gearAsh = (p.gearAsh | 0) - take('ash', p.gearAsh); for (const k of keys) if (p.res) p.res[k] = (p.res[k] | 0) - take(k, p.res[k]); }
     for (const a of st.advs) {
-      if (a.id === st.viewing || workers.has(a.id) || !a.blob) continue;
+      if (foreground(a.id) || workers.has(a.id) || !a.blob) continue;
       try {
         const d = JSON.parse(a.blob); let changed = false;
         if (d.gearAsh > 0) { const n = take('ash', d.gearAsh); if (n) { d.gearAsh -= n; changed = true; } }
@@ -949,7 +1094,7 @@
   const pendingEq = new Set(), eqWaits = new Map(), gearCache = new Map();
   let eqSeq = 0, equipPick = null, bulkArm = false;
   function gearOf(a) {   // 지금 낀 장비(읽기만)
-    if (st.viewing === a.id) return fgActor()?.gear || null;
+    if (foreground(a.id)) return foreground(a.id).gear || null;
     if (workers.has(a.id)) return a.sum?.gear || null;
     if (!a.blob) return null;
     const c = gearCache.get(a.id); if (c?.blob === a.blob) return c.gear;
@@ -1023,7 +1168,7 @@
     }
     eqWaits.delete(m.reqId);
     for (const u of q.uids) pendingEq.delete(u);
-    if (m.blob) a.blob = m.blob;   // 저장본을 먼저 맞춘 뒤 창고를 정산하고 한 번에 저장
+    if (m.blob) { a.blob = m.blob; delete a.workerXp; }   // 저장본을 먼저 맞춘 뒤 창고를 정산하고 한 번에 저장
     if (m.gear) a.sum.gear = m.gear;
     if (m.applied?.length) settleEquip(a, m.applied.filter(u => q.uids.includes(u)), m.returned || []);
     else { markLocks(); save(); }
@@ -1050,8 +1195,8 @@
     if (!sim.applied.length) return { n: 0, text: sim.skipped[0] || '낄 수 없는 장비' };
     if (sim.returned.length - sim.applied.length > guild().vaultSlots - (st.stash || []).length) return { n: 0, text: '길드 창고에 빈 칸이 필요해요' };
     let n;
-    if (st.viewing === id) {
-      const r = equipLocal(fgActor(), ops); settleEquip(a, r.applied, r.returned); syncViewed(); save(); n = r.applied.length;
+    if (foreground(id)) {
+      const r = equipLocal(foreground(id), ops); settleEquip(a, r.applied, r.returned); syncViewed(); save(); n = r.applied.length;
     } else if (workers.has(id)) {
       const m = await askEquip(id, ops, better);
       if (!m) return { n: 0, text: '작업자 응답 없음 — 잠시 뒤 다시' };
@@ -1088,7 +1233,7 @@
   function renderEquip() {
     const a = adv(equipPick), g = gearOf(a) || {}, SL = { weapon: '무기', shield: '방패', armor: '갑옷', belt: '허리띠' };
     const lock = inRaid(a) ? '🛡 레이드 중엔 장비 교체 불가' : !gearOf(a) ? (workers.has(a.id) ? '장비 정보를 받는 중' : '한 번 보내거나 본 뒤 장착할 수 있어요') : '';
-    const where = st.viewing === a.id ? '보는 중' : workers.has(a.id) ? '사냥 중 · 그 자리에서 갈아입음' : '쉬는 중';
+    const where = st.viewing === a.id ? '보는 중' : foreground(a.id) || workers.has(a.id) ? '사냥 중 · 그 자리에서 갈아입음' : '쉬는 중';
     const tag = it => (it.tier > 1 ? it.tier + 'T ' : '') + (it.lv ? '+' + it.lv + ' ' : '');
     const cand = (st.stash || []).filter(e => fitsAdv(a, e)).map(e => ({ e, d: gsc(e.item) - gsc(g[KG().slotOf(e.item.kind)]) })).sort((x, y) => y.d - x.d);
     const ups = lock ? 0 : autoPick(a, g, st.stash || []).length;
@@ -1223,7 +1368,12 @@
   }
   function statusLine(a) {
     const s = a.sum || {};
-    if (a.partyOf && st.viewing === a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (dungeonTask(adv(a.partyOf)?.task) ? '파티장을 보기 중이라 던전엔 못 따라감(파티장 혼자) — 다른 모험가를 보면 같이 들어가요' : '들판 동료로 같이 싸우는 중');   // v2.29g 보기 화면은 혼자 쓰는 던전이라 파티원이 못 들어간다
+    if (a.partyOf && st.viewing === a.partyOf) {
+      const p = guests.get(a.id), lead = fgActor();
+      return '🤝 ' + adv(a.partyOf).name + ' 파티 · ' + (!p ? s.note || '합류 대기' : p.dead || p.hp <= 0 ? '쓰러짐' :
+        p.caveId && p.caveId === lead?.caveId ? '같은 던전에서 전투 중' : !p.autoHunt?.on ? '합류 대기' :
+        p.autoHunt.phase === 'town' ? '채비 중' : p.autoHunt.phase === 'recall' ? '귀환 중' : lead?.caveId || p.autoHunt.phase === 'toCave' ? '입구로 이동 중' : '들판 동행 중');
+    }
     if (a.partyOf) return '🤝 ' + (adv(a.partyOf)?.name || '') + ' 파티 · ' + (workers.has(a.id) ? '같은 세계에서 따라다니며 사냥 · 체력 ' + Math.round(100 * (a.sum.hp || 0) / (a.sum.maxhp || 1)) + '%' : s.note || adv(a.partyOf)?.sum?.note || '동료로 같이 싸우는 중');
     if (st.viewing === a.id) return '👁 보는 중 · ' + (phaseName[s.phase] || '') ;
     if (!a.task) return '쉬는 중';
@@ -1301,7 +1451,7 @@
     return (dm?.name && (a.sum?.cave || a.task.aim === 'raid') ? dm.name : landName(a.task.land)) + (A.name ? ' · ' + A.name : '');
   }
   function crewOf(a) { return [a, ...membersOf(a.id)]; }
-  function vitals(m) { const p = st.viewing === m.id && G()?.S?.p, q = m.sum || {}; return p ? { hp: p.hp, maxhp: p.maxhp, dead: !!p.dead, red: p.inv?.red || 0 } : { hp: q.hp, maxhp: q.maxhp, dead: !!q.dead, red: q.red }; }
+  function vitals(m) { const p = foreground(m.id), q = m.sum || {}; return p ? { hp: p.hp, maxhp: p.maxhp, dead: !!p.dead, red: p.inv?.red || 0 } : { hp: q.hp, maxhp: q.maxhp, dead: !!q.dead, red: q.red }; }
   function rowState(a) {   // 태그 · 위험도(높을수록 급함) · 알림 글
     const s = a.sum || {}, live = st.viewing === a.id ? G()?.liveState?.(G().S.p) : s.live;
     let worst = null, risk = 0;
@@ -1348,7 +1498,7 @@
       (a.log?.min ? '<small>' + logLine(a.log) + '</small>' : '') + '</div>' : '';
     return '<div class="hq-lrow' + (a.partyOf ? ' member' : '') + (open ? ' open' : '') + (st.viewing === a.id ? ' viewing' : '') + '"><button type="button" class="hq-lmain" data-act="rexp" data-id="' + a.id + '" aria-expanded="' + open + '">' +
       '<i class="hq-face" style="background-image:url(art/room/cls_' + (LEDGER_FACE.includes(a.cls) ? a.cls : 'knight') + '.png)"></i><span class="hq-ltxt"><b>' + a.name + '</b><em>' + (D().CLASSES[a.cls]?.name || a.cls) + ' Lv' + (a.sum?.lv || 1) + (n ? ' · <span class="up">장비 ↑' + n + '</span>' : '') + '</em>' +
-      '<small><i class="hq-dot ' + dot + '"></i>' + (a.partyOf ? (adv(a.partyOf)?.name || '') + ' 파티 · ' + (v.dead ? '쓰러짐' : '체력 ' + pct + '%') : statusLine(a)) + '</small><u><b class="' + dot + '" style="width:' + pct + '%"></b></u></span></button>' + main + '</div>' + tools;
+      '<small><i class="hq-dot ' + dot + '"></i>' + (a.partyOf && a.partyOf !== st.viewing ? (adv(a.partyOf)?.name || '') + ' 파티 · ' + (v.dead ? '쓰러짐' : '체력 ' + pct + '%') : statusLine(a)) + '</small><u><b class="' + dot + '" style="width:' + pct + '%"></b></u></span></button>' + main + '</div>' + tools;
   }
   let boardSig = '';
   function boardTick() {   // 0.5초마다: 이미 있는 칸의 글·막대만 고친다(innerHTML 다시 쓰기 없음)
@@ -1503,7 +1653,7 @@
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }
       if (b.dataset.act === 'back') { sending = null; return render(); }
       if (b.dataset.act === 'go' && sending.aim === 'raid') { const { id, homeRed, raidWith, raidKey } = sending; startRaid(id, raidWith || [], homeRed, raidKey).then(ok => { if (ok) { sending = null; render(); } }); return; }
-      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); const solo = st.viewing === id && A.cave && membersOf(id).length; if (!solo) toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); return; }   // v2.30a 코덱스 1-6: 혼자 입장 안내가 묻히지 않게
+      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); return; }
       return;
     }
     const id = b.dataset.id, act = b.dataset.act;
@@ -1590,7 +1740,7 @@
     const running = st.viewing === id || workers.has(id);
     const mode = dead ? 'dead' : (!running || phase === 'off' || !phase) ? 'rest' : (phase === 'recall' || phase === 'town') ? 'town' : 'hunt';
     const label = { dead: '쓰러짐', rest: phase === 'off' ? '멈춤' : a.task ? '대기' : '쉬는 중', town: phase === 'recall' ? '귀환 중' : '채비 중', hunt: st.viewing === id && phase === 'manual' ? '직접 조작' : '' }[mode];
-    const vit = m => { const p = st.viewing === m.id && g?.S?.p; const q = m.sum || {};   // v2.33a 현황판: 대원마다 실제 체력·물약·레벨·드랍
+    const vit = m => { const p = foreground(m.id); const q = m.sum || {};   // v2.33a 현황판: 대원마다 실제 체력·물약·레벨·드랍
       return p ? { hp: p.hp, maxhp: p.maxhp, dead: !!p.dead, red: p.inv?.red || 0, lv: p.lv, dropSeq: p.hqDropSeq || 0, dropGrade: p.hqDropGrade } : { hp: q.hp, maxhp: q.maxhp, dead: !!q.dead, red: q.red, lv: q.lv, dropSeq: q.dropSeq || 0, dropGrade: q.dropGrade }; };
     const me = vit(a);
     return { cls: a.cls, gender: a.gender, look: a.look, land: live?.land || a.task?.land || 'basin', mode, live: running && !dead ? live : null, kills, hp, maxhp, label, dropSeq, dropGrade, red: me.red, lv: me.lv,
@@ -1601,8 +1751,7 @@
     const g = G();
     btn.hidden = !ready || !st?.viewing || !box.classList.contains('hidden') || !g?.S;
     if (!box.classList.contains('hidden') && !sending && !partyPick) render();
-    if (st?.viewing) try { vaultSync(); } catch (e) { console.warn(e); }
-    if (st?.viewing) { try { rackEvents(g?.rackEvents?.()); partyXp(g?.partyXp?.()); const p = g?.S?.world?.localActor, r = p && g.autoHuntSummary?.(p); if (r) tally(adv(st.viewing), { min: r.min, kills: r.kills, gold: Math.round(r.gold), scrolls: r.scrolls, good: r.good, deaths: r.deaths, fallback: r.fallback, land: r.land, route: r.route, aim: r.aim }); } catch {} }
+    if (fgActor()) try { if (refreshViewed()) syncViewed(true); } catch (e) { console.warn(e); }
   }, 1000);
 
   function boot() {
@@ -1613,6 +1762,7 @@
     document.body.appendChild(box); document.body.appendChild(btn);
     st = load();
     if (!st?.advs?.length) create();
+    for (const a of st.advs) rollbackGrant(a);
     const migrating = !st.fieldRaidMoved;
     if (migrating) migrateFieldRaid();
     st.viewing = null;   // 켜면 본부부터
@@ -1624,9 +1774,12 @@
     box.classList.remove('hidden'); render();
     fillWaiting();
     if (DESK) { document.body.classList.add('desk'); openStrip(); }
-    addEventListener('beforeunload', () => { syncViewed(); save(); });
+    const checkpoint = () => st.viewing ? syncViewed() : save();
+    addEventListener('beforeunload', checkpoint);
+    addEventListener('pagehide', checkpoint);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { checkpoint(); for (const id of workers.keys()) if (!stopping.has(id)) ask(id, { type: 'save' }); } });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // v2.22w covering: 맥 작은 줄 창(desk)에선 안 보이는 게임 화면을 안 그린다
-  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid }, temper: { roll: hqTemperRoll, apply: hqTemperApply, keep: hqTemperKeep, price: temperPrice, open: () => { temperOpen = true; render(); } }, equip: { equipTo, autoEquip, autoEquipAll, autoPick, salvageBulk, gearOf, upCount, open: id => { equipPick = id; render(); } },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
+  window.GuildHQ = { covering: () => ready && (!box.classList.contains('hidden') || document.body.classList.contains('desk') && document.body.classList.contains('strip-on')), open, close, view, setTask, joinParty, facUp, state: () => st, workers: () => workers, openStrip, alerts: () => alerts, settleAway: () => { settleAway(); render(); }, saveAll: async () => { syncViewed(); for (const id of [...workers.keys()]) await ask(id, { type: 'save' }); save(); }, raid: { startRaid, finishRaid, raidCheck, raidPick, raidTick, raidLine, raidFor, RAIDS }, workshop: { craft, salvage, collectRes, hqRes, recipeOpen, salvageValue, deliverRaid }, temper: { roll: hqTemperRoll, apply: hqTemperApply, keep: hqTemperKeep, price: temperPrice, open: () => { temperOpen = true; render(); } }, equip: { equipTo, autoEquip, autoEquipAll, autoPick, salvageBulk, gearOf, upCount, open: id => { equipPick = id; render(); } },  d3c: { bestDungeonFor, planPolicy, applyPolicy, dungeonMeta, statusLine, landPill, dungeonCard, maxWorkers } };   // v2.29e d3c: 검사용
 })();

@@ -171,11 +171,11 @@
     // v2.22o 채널 나눠 쓰기: 같은 세계의 다른 자동 사냥 모험가(내 파티는 빼고)가 붙어 있는 거점·무리는 덜 고른다
     const rivals = L ? [] : (w.players || []).filter(o => o !== p && !o.dead && o.autoHunt?.on && o.autoHunt.phase === 'hunt' && o.autoHunt.follow !== p.id && o.id !== s.follow);
     const taken = c => rivals.some(o => dist(o, c) <= A.holdRadius || (o.autoHunt.goal && dist(o.autoHunt.goal, c) <= A.holdRadius));
-    if (L && !L.dead && L.autoHunt?.on && L.autoHunt.phase === 'hunt' && !L.caveInput) {   // v2.22m 파티원: 파티장 곁에서 싸운다
+    if (L && !L.dead && ((w.viewParty && !L.autoHunt?.on) || L.autoHunt?.on && L.autoHunt.phase === 'hunt') && !L.caveInput) {   // v2.22m 파티원: 파티장 곁에서 싸운다
       if (dist(L, p) > A.followR) return { x: L.x, y: L.y, id: null, follow: true };
       center = { x: L.x, y: L.y }; radius = A.followFight;
       // v2.34n 원거리 파티장은 멀리서 쏜다: 파티장이 노리는 무리 쪽까지 범위를 넓혀 파티원도 같은 무리를 친다
-      const lg = rangedCls(L) && L.autoHunt.goal;
+      const lg = rangedCls(L) && L.autoHunt?.goal;
       // v2.34q 실제 쏘는 거리 안의 목표만(먼 목표로 파티원이 흩어지지 않게 — 코덱스 13-8)
       if (lg && lg.id != null && dist(lg, L) > 3 && dist(lg, L) <= A.followR) { center = { x: (L.x + lg.x) / 2, y: (L.y + lg.y) / 2 }; radius = A.followFight + dist(lg, L) / 2; }
     }
@@ -202,7 +202,7 @@
     for (const m of list) {
       const nearGuard = m.guard && dist(m,p) <= window.DATA.HQ_GUARD.claimRadius;
       if (center && !nearGuard && (dist(m, center) > radius || s.aim === 'hq' && !L && !m.holdId)) continue;
-      if (L && radius > A.followFight && m.id !== L.autoHunt.goal?.id && dist(m, L) > A.followFight) continue;   // v2.34s 넓힌 범위는 파티장 목표에만(코덱스 14-11)
+      if (L?.autoHunt && radius > A.followFight && m.id !== L.autoHunt.goal?.id && dist(m, L) > A.followFight) continue;   // v2.34s 넓힌 범위는 파티장 목표에만(코덱스 14-11)
       let d = dist(m, p) / (m.guard ? A.aims.hq.guardBonus : m.elite && AIM.elite ? AIM.elite : 1);
       for (const o of rivals) if (dist(o, m) <= A.crowdR || (o.autoHunt.goal && (o.autoHunt.goal.id === m.id || dist(o.autoHunt.goal, m) <= A.crowdR))) d += A.crowdCost;   // 이미 가는 중인 무리도   // 희귀템·주문서: 정예 있는 무리를 더 멀리서도 고른다
       if (d < bd) { bd = d; best = m; }
@@ -248,7 +248,7 @@
     if (s.cave && s.cave.floors > 1) { s.cave.floors--; s.floors = s.cave.floors; s.route = 'cave' + Math.min(3, s.cave.floors);   /* v2.26h 안티 검토 5: 심층(10층)에서 cave9 같은 없는 동선이 되면 저장 왕복에서 자동 사냥이 사라졌다 */ return say('던전 ' + s.cave.floors + '층까지만'); }
     const easier = Object.values(R).filter(r => r.camp && r.levels && r.levels.entry < (cur?.levels?.entry ?? 0) && (r.id === 'basin' || p.regions?.[r.id]?.campFound))
       .sort((a, b) => b.levels.entry - a.levels.entry)[0];
-    if (easier && !s.cave && !window.SIM_WORKER) { s.land = easier.id; s.route = 'sweep'; return say(easier.name + '(으)로 옮김'); }
+    if (easier && !s.cave && !window.SIM_WORKER && !p.sim) { s.land = easier.id; s.route = 'sweep'; return say(easier.name + '(으)로 옮김'); }
     const red = [...D().homeRed].sort((a, b) => a - b).find(n => n > s.homeRed);
     if (red) { s.homeRed = red; return say('물약 ' + red + '병 남으면 귀환'); }
   }
@@ -293,7 +293,7 @@
     }
     const leader = s.follow && api.actor(s.follow) || s.helping && api.actor(s.helping.id);
     const helpEntry = L => L?.autoHunt?.helping && api.actor(L.autoHunt.helping.id)?.autoHunt?.cave?.entry;
-    if (leader?.autoHunt?.on && (leader.caveId || leader.autoHunt.cave || leader.autoHunt.helping) &&
+    if ((w.viewParty && leader?.caveId || leader?.autoHunt?.on && (leader.caveId || leader.autoHunt.cave || leader.autoHunt.helping)) &&
         (s.phase === 'hunt' || s.phase === 'toCave')) {
       const entry = api.partyEntry(leader) || leader.autoHunt.cave?.entry || helpEntry(leader);
       if (entry) {

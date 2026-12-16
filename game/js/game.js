@@ -2209,8 +2209,8 @@
     const d=readSave(),rule=D.RACES[id]?.unlock;
     return !!(d && (d.origin?.race===id || rule?.flag && regionProgress(d)[rule.region]?.[rule.flag]));
   }
-  function saveGame(guestSave=false) {
-    if(S?.world.activeInstance)return withInstance(null,()=>saveGame(guestSave));
+  function saveGame(guestSave=false, snapshot=false) {
+    if(S?.world.activeInstance)return withInstance(null,()=>saveGame(guestSave,snapshot));
     // Horde rooms keep the outdoor entry checkpoint. Only advance the outdoor front in it.
     if(S?.world.horde?.cave && !S.bowPreview && !window.gfxPreview && !restoringSave){
       const data=readSave();
@@ -2278,6 +2278,11 @@
       HordeCave.payShare(bag,c.shares[p.id],false,S.t);
       for(const k of ['gold','inv','mats','res','gearBag','gearSerial','gearAsh'])data[k]=bag[k];
       if(c.cargo[p.id])data.cauldron={...p.cauldron,cartReserve:c.cargo[p.id]};
+    }
+    if(snapshot){
+      // 들판의 미수거 물건은 세계 주인만 보관한다. 손님은 주인 저장 키도 건드리지 않는다.
+      data.drops=[];
+      return JSON.stringify(data);
     }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); dungeonSavePending = false; return true; }
     catch (e) { saveAcc = 9; dungeonSavePending = false; } // Keep the in-memory state and retry at the next autosave.
@@ -5451,9 +5456,12 @@
   function enterHordeCave(p,w,options={}) {
     if(!KnightGear.supported(p) || options.dungeon && !Object.hasOwn(CaveRooms.config,options.dungeon)) return false;
     if(w.nextCaveSeed!=null){options={...options,seed:options.seed??w.nextCaveSeed};delete w.nextCaveSeed;}
-    if(window.SIM_WORKER && !w.horde){
+    if((window.SIM_WORKER || w.viewParty) && !w.horde){
       if(!inUpd)return enterCaveInstance(p,w,options);
+      const hunt=p.autoHunt, wasHunting=!!hunt?.on;
       autoHuntQueue.push(()=>{
+        // 입장 예약과 다음 틱 사이의 쉬기·재파견은 옛 입장 지시를 취소한다.
+        if(w.viewParty && (p.autoHunt!==hunt || wasHunting && !hunt.on))return;
         if(S.world===w && S.players.get(p.id)===p && !p.caveId)
           withActor(p.id,()=>enterCaveInstance(p,w,options));
       });
@@ -6186,7 +6194,7 @@
         if(!HordeTrial.summon(ew,h,{x:ep.x+3.5*dx/len,y:ep.y+3.5*dy/len},kinds,.65,1,true))return false;
         counts[op]=i+1;return D.MONSTERS[kind].name+(op==='monster'?' · '+notes[i%7]:'');
       }
-      if(window.SIM_WORKER && !ew.horde && ['caveFloor','caveFork','caveTrap','caveShape'].includes(action?.type)){
+      if((window.SIM_WORKER || ew.viewParty) && !ew.horde && ['caveFloor','caveFork','caveTrap','caveShape'].includes(action?.type)){
         if(!enterHordeCave(ep,ew,action.type==='caveShape' ? {forceShape:action.shape} : {}))return false;
         return withInstance(instOf(ep,ew),()=>{
           if(action.type==='caveFloor'){HordeCave.resetFloor(ew,1,true);return true;}
@@ -6970,6 +6978,7 @@
   function moveRegion(region, hard, quiet, arrival, firstField=false) {
     if (demo && (D.worldRegion(region)?.id !== 'basin' || hard)) return demoLocked();
     const p = S.p, dest = D.worldRegion(region);
+    if(S.world.viewParty && (p.sim || S.world.instances.size))return false;
     S.world.mireHazards=[]; p.mistUntil=0; p.mireDot=null;
     if (activeHome()) { if(!restoringSave && p.prologue?.twoLesson)delete p.prologue.twoLesson; if(!restoringSave && p.prologue?.townLesson) delete p.prologue.townLesson; S.mireHazards=[]; p.mireDot=null; S.homeland.active=false; S.homeland=null; S.homeBoss=null; }
     if(S.world.fieldHorde?.layoutVersion===200)S.world.basinRecord={at:S.world.t,data:fieldRecord(S.world)};
@@ -7002,6 +7011,10 @@
     if (S.region === 1) restoreFieldEvent(S.parkedFieldEvent);
     fenceFallT = 9; zoomFrom = 0;
     [p.x, p.y] = arrival || dest.meadow?.entry || fieldSpawn();lastViewWorld=null;zoomFrom=0;
+    if(S.world.viewParty)for(const a of simGuests()){
+      calmActor(a);a.x=p.x;a.y=p.y;
+      dispatch({type:'autoHunt',actorId:a.id,op:'start',aim:'xp',follow:p.id,route:p.autoHunt?.route,homeRed:p.autoHunt?.homeRed});
+    }
     if(!S.world.fieldHorde?.paused) S.world.fieldHorde?.refreshGroups?.();
     if(!restoringSave && S.world.fieldHorde?.layoutVersion===200 && p.fieldParty?.enabled!==false && fieldPartyOf(p).slots.length)
       HordeTrial.party(p,S.world,0,fieldApi);
@@ -14971,7 +14984,7 @@
   }
   function enterCave(k) {
     // 옛 동굴은 세계 지도를 통째로 바꾼다. 여러 명이 쓰는 채널에서는 입장할 수 없다.
-    if(window.SIM_WORKER && S.players.size>1)return false;
+    if((window.SIM_WORKER || S.world.viewParty) && S.players.size>1)return false;
     if (S.interior) return false;
     if (demo && !D.DEMO.allowedDungeons.includes(k)) return demoLocked();
     if (demo && !nestReady(k)) { say('고블린 굴을 먼저 돌파하자.', 'dim'); return false; }
@@ -18316,7 +18329,7 @@
     for (const k in D.NESTS) {
       const [dx, dy] = nestDoor(k), d = Math.hypot(p.x - dx, p.y - dy);
       // 입구에 서서 곧장 다시 들어가는 것을 막는다. 작업자에서는 사람마다 따로 기억한다.
-      const door=window.SIM_WORKER && Object.hasOwn(CaveRooms.config,k) ? p : S;
+      const door=(window.SIM_WORKER || S.world.viewParty) && Object.hasOwn(CaveRooms.config,k) ? p : S;
       if (door.caveLock === k) { if (d > 2.4) door.caveLock = false; continue; }
       if (p.autoHunt?.on && p.autoHunt.cave) continue;   // v2.29g 자동 사냥 던전 목적은 toCave가 직접 들어간다(입구 지나가다 빨려 들지 않게)
       if (d < 1.0 && !p.dead && !S.raid && !S.boss) { door.caveLock = k;
@@ -19008,12 +19021,14 @@
   // 잡은 모험가가 keep 몫, 나머지(+파티원당 bonus)를 가까이(같은 던전 방 또는 near칸) 살아 있는 파티원이 레벨 비율로 나눈다.
   function partyXpSplit(p,n) {
     const s=p.autoHunt;
-    if(!s?.on || !(n>0) || !S?.players)return n;
-    const headId=s.follow || s.helping?.id || p.id,X=D.GUILD_PARTY_XP;
+    if(!(n>0) || !S?.players)return n;
+    const manual=a=>S.world.viewParty && !a.sim && !a.autoHunt?.on;
+    if(!s?.on && !manual(p))return n;
+    const headId=manual(p) ? p.id : s.follow || s.helping?.id || p.id,X=D.GUILD_PARTY_XP;
     const mates=[];
     for(const a of S.players.values()){
-      if(a===p || a.dead || a.hp<=0 || !a.autoHunt?.on)continue;
-      const h=a.autoHunt.follow || a.autoHunt.helping?.id || a.id;
+      if(a===p || a.dead || a.hp<=0 || !a.autoHunt?.on && !manual(a))continue;
+      const h=manual(a) ? a.id : a.autoHunt.follow || a.autoHunt.helping?.id || a.id;
       if(h!==headId)continue;
       if(p.caveId ? a.caveId!==p.caveId : a.caveId || Math.hypot(a.x-p.x,a.y-p.y)>X.near)continue;
       mates.push(a);
@@ -21161,7 +21176,7 @@
       if (e.t >= e.life) {
         fx.splice(i,1);
         if(e.fire){
-          if(!window.SIM_WORKER || !e.owner)e.fire();
+          if(!(window.SIM_WORKER || S.world.viewParty) || !e.owner)e.fire();
           else if(actorInScene(e.owner))withActor(e.owner.id,()=>e.fire());
         }
       }
@@ -21270,8 +21285,8 @@
     // A killing projectile can clear the whole volley as the dungeon fight ends.
     for (let i = projs.length - 1; i >= 0 && projs.length; i--) {
       const pr=projs[i],owner=pr.owner;
-      if(window.SIM_WORKER && owner && !actorInScene(owner)){projs.splice(i,1);continue;}
-      if(window.SIM_WORKER && owner && owner!==p)
+      if((window.SIM_WORKER || S.world.viewParty) && owner && !actorInScene(owner)){projs.splice(i,1);continue;}
+      if((window.SIM_WORKER || S.world.viewParty) && owner && owner!==p)
         withActor(owner.id,()=>advanceProjectile(owner,dt,i,pr));
       else advanceProjectile(p,dt,i,pr);
     }
@@ -21730,6 +21745,7 @@
   const TRANSIENT=['target','moveTo','path','destination','talkTo','hordeSwing','focusId','queuePath','hitSlide'];
   function calmActor(a){ for(const k of TRANSIENT) a[k]=null; if(a.tech) a.tech.pending=null; if(a.autoHunt){ a.autoHunt.goal=null; a.autoHunt.next=0; } }
   function guestBlob(id){
+    if(S.world.viewParty)return S.players.has(id) ? withActor(id,()=>saveGame(true,true)) : null;
     const keep=localStorage.getItem(SAVE_KEY);
     try { return S.players.has(id) && withActor(id,()=>saveGame(true)) ? localStorage.getItem(SAVE_KEY) : null; }
     finally { if(keep!=null) localStorage.setItem(SAVE_KEY,keep); else localStorage.removeItem(SAVE_KEY); }
@@ -21738,7 +21754,7 @@
     const a=S.players.get(id);
     if(!a?.sim)return null;
     const blob=guestBlob(id);
-    if(blob){leaveActorFromCave(a,S.world);S.players.delete(id);}
+    if(blob){leaveActorFromCave(a,S.world);S.players.delete(id);S.world.fieldRosterTick=-1;}
     return blob;
   }
   // 사냥 지시와 성과만 챙긴다. 목표 몹, 떨어진 물건, 길은 새 땅에서 찾는다.
@@ -21805,6 +21821,10 @@
         [g.x,g.y]=d.pos;
       else [g.x,g.y]=fieldSpawn(g);
       restoreGuestHunt(g,world,d.autoHunt);
+    }
+    if(world.viewParty && d?.regionId!==currentWorld().id && currentWorld().camp){
+      const [x,y]=currentWorld().camp;
+      g.x=x+.5;g.y=y+.5;
     }
     if(d?.playStats || demo) {
       g.playStart=world.t;
@@ -21983,7 +22003,7 @@
 
     advanceProjectiles(p,dt);
     updateSceneEffects(dt);
-    saveAcc += dt; if ((dungeonSavePending || saveAcc > 10 && !p.dead) && (!window.SIM_WORKER || !p.sim)) { saveAcc = 0; saveGame(); }
+    saveAcc += dt; if ((dungeonSavePending || saveAcc > 10 && !p.dead) && !p.sim) { saveAcc = 0; saveGame(); }
     // 모바일 성능 보호: 파티클 과밀 시 오래된 단순 입자만 정리 (delay 스킬은 절대 제거 안 함)
     if (fx.length > 260) {
       for (let i = 0; i < fx.length && fx.length > 220; i++) {
@@ -35772,7 +35792,7 @@
     say: (t,c)=>say(t,c),
     land: ()=>currentWorld(),
     fieldLand: (p=S.p)=>!S.cave && !hordeOf(p)?.on && curMapRegion!=='interior' && typeof S.region==='number',
-    campFound: p=>!!p.regions?.[currentWorld().id]?.campFound,
+    campFound: p=>!!p.regions?.[currentWorld().id]?.campFound || !!(S.world.viewParty && p.sim),   // 동행 중에만 야영지 이용
     camp: ()=>currentWorld().meadow ? currentWorld().camp : fieldSpawn(),
     insideCamp: (x,y)=>currentWorld().meadow ? insideCamp(x,y) : inTown(x,y),
     inTown: p=>inTown(p.x,p.y),

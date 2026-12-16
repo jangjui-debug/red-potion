@@ -41,6 +41,13 @@ let G = null, hostId = null, timer = null, last = 0, err = '', maskKey = '';
 const members = new Map();   // 모험가 id → { actor(세계 속 플레이어 id), task, dropSeq, dropGrade, best }
 const SAVE_KEY = 'red-potion-save-v1';
 const RANK = { forged: 2, radiant: 3 };
+function report(msg, session = members.get(msg.id)?.session) {
+  // 입금만 본부에 남고 개인 저장이 입금 이전으로 돌아가는 일을 막는다.
+  if ((msg.type === 'status' || msg.type === 'collected') && (msg.n || msg.status?.deposit || msg.status?.stash)) {
+    try { msg.blob = blobOf(msg.id); } catch (e) { err = String(e); }
+  }
+  postMessage({ ...msg, session });
+}
 function asMember(mid, fn) { const m = members.get(mid); if (!m) return null; return G.withActor ? G.withActor(m.actor, fn) : fn(); }
 function status(mid) {
   const mem = members.get(mid);
@@ -120,7 +127,7 @@ function loop() {
   const now = performance.now();
   let left = Math.min(.5, (now - last) / 1000); last = now;
   try { while (left > 1e-4) { const dt = Math.min(1 / 30, left); G.update(dt); left -= dt; } }
-  catch (e) { err = String(e && e.message || e); for (const k of members.keys()) postMessage({ type: 'status', id: k, status: status(k) }); clearInterval(timer); timer = null; }
+  catch (e) { err = String(e && e.message || e); for (const k of members.keys()) report({ type: 'status', id: k, status: status(k) }); clearInterval(timer); timer = null; }
 }
 function setup(mid, m) {
   asMember(mid, () => {
@@ -132,7 +139,7 @@ function setup(mid, m) {
 self.onmessage = e => {
   const m = e.data, mid = m.id;
   if (m.type === 'init') {
-    hostId = mid; members.set(mid, { actor: 'local', task: m.task });
+    hostId = mid; members.set(mid, { session: m.session, actor: 'local', task: m.task });
     try {
       self.HDART ||= { on: false, ready: false, scale: .25, img: {}, anc: {}, meta: {} };   // 화면용 큰 그림은 안 불러옴
       self.HDANIM ||= { on: false, ready: false, scale: .25, meta: {} };
@@ -146,7 +153,7 @@ self.onmessage = e => {
       if (m.rack) G.setRack?.(m.rack);
       setup(mid, m);
       applyTask(mid, true);
-    } catch (x) { err = String(x && x.message || x); postMessage({ type: 'status', id: mid, status: status(mid) }); return; }
+    } catch (x) { err = String(x && x.message || x); report({ type: 'status', id: mid, status: status(mid) }); return; }
     last = performance.now();
     timer = setInterval(loop, 50);
     setInterval(() => {   // v2.22h 작은 화면이 실제 모습을 따라가게 1초마다 · 장비대·파티 경험치 알림은 한 번만
@@ -154,40 +161,40 @@ self.onmessage = e => {
       try { linkRaids(); } catch (x) { err = String(x); }
       const mk = G.S ? String(G.S.region) : '', mask = mk !== maskKey && G.mapMask ? G.mapMask(48) : null;   // v2.22p 채널 지도: 땅이 바뀔 때만 지도 모양을 보냄
       if (mask) maskKey = mk;
-      for (const k of members.keys()) { postMessage({ type: 'status', id: k, status: status(k), ...(first ? { rack: G.rackEvents?.() || [], pxp: G.partyXp?.() || {}, mask } : {}) }); first = false; }
+      for (const k of members.keys()) { report({ type: 'status', id: k, status: status(k), ...(first ? { rack: G.rackEvents?.() || [], pxp: G.partyXp?.() || {}, mask } : {}) }); first = false; }
     }, 1000);
-    postMessage({ type: 'status', id: mid, status: status(mid) });
+    report({ type: 'status', id: mid, status: status(mid) });
   } else if (m.type === 'join') {
     // 파티장 저장을 못 읽었으면 뒤에 온 대원도 들판에 혼자 남기지 않는다.
     const targetLeader=members.get(m.task?.follow);
     if(m.task?.follow && !targetLeader){
-      postMessage({type:'joinFail',id:mid,grantXp:m.grantXp});return;
+      report({type:'joinFail',id:mid,grantXp:m.grantXp},m.session);return;
     }
     let g = null;
     try { g = G?.addGuestBlob ? (m.blob ? G.addGuestBlob(m.blob, mid) : G.addGuestBlob(null, mid, { cls: m.cls, gender: m.gender, look: m.look })) : null; } catch (x) { err = String(x); }
-    if (!g) { postMessage({ type: 'joinFail', id: mid, grantXp: m.grantXp }); return; }
+    if (!g) { report({ type: 'joinFail', id: mid, grantXp: m.grantXp }, m.session); return; }
     const R = self.DATA.WORLD_REGIONS[m.task?.land];
     const leader=targetLeader && G.S.players.get(targetLeader.actor);
     const resume=(m.task?.follow ? leader?.autoHunt?.cave : !g.autoHunt?.follow) && g.autoHunt?.on && g.autoHunt.phase==='toCave' && g.autoHunt.cave?.entry &&
       g.autoHunt.land===m.task?.land && g.autoHunt.aim===m.task?.aim && !m.task?.raid && (!m.task?.dungeon || g.autoHunt.cave.dungeon===m.task.dungeon);   // v2.30a 코덱스 검토 1-1: 던전을 바꿨으면 새 임무로
     if (!resume && R?.camp) { g.x = R.camp[0] + .5; g.y = R.camp[1] + .5; }   // 채널 땅 야영지(마을)에서 시작
-    members.set(mid, { actor: mid, task: m.task });
+    members.set(mid, { session: m.session, actor: mid, task: m.task });
     setup(mid, m);
     if(resume)g.autoHunt.follow=members.get(m.task.follow)?.actor || null;
     else applyTask(mid, false);
-    postMessage({ type: 'status', id: mid, status: status(mid) });
+    report({ type: 'status', id: mid, status: status(mid) });
   } else if (m.type === 'save') {
     const st = status(mid);   // v2.34f 코덱스 12: 금고를 본부로 비운 뒤에 저장본을 만든다(복구 때 금고가 다시 들어오지 않게)
     let blob = null; try { blob = blobOf(mid); } catch (x) { err = String(x); }
-    postMessage({ type: 'saved', id: mid, blob, status: st, final: false, retry: !!m.retry });   // v2.34h retry: 장착 저장 재요청(대기 줄과 무관)
+    report({ type: 'saved', id: mid, ticket: m.ticket, blob, status: st, final: false, retry: !!m.retry });   // v2.34h retry: 장착 저장 재요청(대기 줄과 무관)
   } else if (m.type === 'stop') {
-    const st = status(mid);
+    const session = members.get(mid)?.session, st = status(mid);
     let blob = null; try { blob = leave(mid); } catch (x) { err = String(x); }
-    postMessage({ type: 'saved', id: mid, blob, status: st, final: true, empty: !members.size });
+    report({ type: 'saved', id: mid, ticket: m.ticket, blob, status: st, final: true, rack: G.rackEvents?.(), pxp: G.partyXp?.(), empty: !members.size }, session);
     if (!members.size) { clearInterval(timer); close(); }
   } else if (m.type === 'collect') {
     const n = asMember(mid, () => { const p = G?.S?.world?.localActor; const k = p ? Math.min(Math.floor(p.gold), m.n) : 0; if (p) p.gold -= k; return k; }) || 0;
-    postMessage({ type: 'collected', id: mid, n, status: status(mid) });
+    report({ type: 'collected', id: mid, ticket: m.ticket, n, status: status(mid) });
   } else if (m.type === 'equip') {   // v2.31b 본부 장비 배분: 작업자 안에서 갈아입힌다(사냥·던전은 그대로). better면 지금 낀 것보다 강할 때만
     const out = { applied: [], returned: [], skipped: [] }; let blob = null, gear = null, eqStatus = null;
     try {
@@ -207,7 +214,7 @@ self.onmessage = e => {
       });
       if (out.applied.length) { eqStatus = status(mid); blob = blobOf(mid); }   // v2.34f 금고를 먼저 비우고 저장
     } catch (x) { err = String(x); }
-    postMessage({ type: 'equipped', id: mid, reqId: m.reqId, ...out, uids: (m.ops || []).map(o => o.uid), blob, gear, ...(eqStatus ? { status: eqStatus } : {}) });
+    report({ type: 'equipped', id: mid, reqId: m.reqId, ...out, uids: (m.ops || []).map(o => o.uid), blob, gear, ...(eqStatus ? { status: eqStatus } : {}) });
   } else if (m.type === 'devCrash') { if (m.hang) { for (;;) {} } G.update = () => { throw Error('시험용 멈춤'); };   // 사고 대비 시험용
   } else if (m.type === 'rack') { try { G.setRack?.(m.rack); } catch (x) { err = String(x); }
   } else if (m.type === 'party') { try { asMember(mid, () => G.setGuildParty?.(m.party)); } catch (x) { err = String(x); }
