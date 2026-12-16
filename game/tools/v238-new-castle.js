@@ -45,5 +45,7 @@ check(new Set(spots.map(s => s.id)).size === spots.length, '자리 이름이 겹
 check(GAME.startSiege([['goblin', F.center + 40, F.center]], { side: 'east' }) === false, '옛 습격은 뜨지 않는다');
 for (let i = 0; i < 60 * 30; i++) GAME.update(1 / 30);
 check(GAME.S.sieges.length === 0, '30초 돌려도 습격 0');
+// v2.39f 이미 떠 있던 옛 방식 침공(저장·시험 종)도 새 성에서는 거둔다(파티가 옛 성문으로 끌려 들어가 갇혔다)
+if (GAME.defenseTrial) { const r = GAME.defenseTrial('bell', p, GAME.S.world); for (let i = 0; i < 30; i++) GAME.update(1 / 30); check(GAME.S.sieges.length === 0 && !GAME.S.mons.some(m => m.siege && !m.dead), '떠 있던 옛 침공은 거둔다: ' + r + ' / ' + GAME.S.sieges.length); }
 check(T.walkable(p.x, p.y), '30초 뒤에도 주인공이 걸을 수 있는 칸에 있다');
 print(fails ? 'FAIL ' + fails + '건' : 'v238-new-castle 통과 · 자리 ' + spots.length + '곳 · 성문 4곳 통행');

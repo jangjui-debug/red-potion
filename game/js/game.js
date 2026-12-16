@@ -4210,6 +4210,7 @@
   }
   function deployInvasion(w,c,sg){
     const order=sg?.invasion || c.queuedInvasion;
+    if(NC.on)return;   // v2.39f 새 성(시험): 옛 성문으로 오는 거점 침공도 쉰다
     if(!order || sg?.sanctumFallen || w.sieges.some(other=>other.side===c.side && other!==sg))return;
     const {coalition,revenge,overflow}=frontRules.triggers;
     const count=order.remaining ?? order.count;
@@ -10176,6 +10177,7 @@
       const oldKey = record.from?.startsWith('nest:') ? record.from.slice(5) : null;
       const side = record.side || siegeSide(record.from, record.mons?.[0]?.x ?? TOWN.x1, record.mons?.[0]?.y ?? TOWN.y0);
       if (!SIDES.includes(side) || S.sieges.some(sg => sg.side === side)) continue;
+      if (NC.on) continue;   // v2.39f 새 성(시험): 저장돼 있던 옛 방식 침공은 되살리지 않는다
       if (oldKey && (!D.NESTS[oldKey] || S.region !== 1 || S.hard || S.stage < 2)) continue;
       const sg = makeFront(side);
       if (record.invaded) S.townInvaded = true;
@@ -14639,6 +14641,8 @@
       next: nextSortie(key, 0, 2, invasionStrength()), rebuild: 0 });
   }
   function updateCave(dt) {
+    // v2.39f 새 성(시험): 옛 성문 기준 침공이 남아 있으면 거둔다(옛 성문 자리는 새 성벽 사이라 자동 사냥 파티가 막으러 들어가 못 나왔다)
+    if (NC.on && S.sieges.length) { for (const sg of [...S.sieges]) endSiege('guide', sg, false); S.townInvaded = false; }
     const ready = NEST_ORDER.filter(nestReady);
     const counts = {}, peaks = {};
     for (const k of ready) {
@@ -14665,6 +14669,7 @@
       st.next = Math.max(0, st.next - dt);
       const populationFront=S.world.fieldHorde?.layoutVersion===200 && S.world.invasionFront;
       if(populationFront && (populationFront.inside || populationFront.returnAt>S.world.t || invasionReserved(S.world,N.side)))continue;
+      if (NC.on) continue;   // v2.39f 새 성(시험): 둥지 출격·넘침도 옛 성문 기준이라 쉰다(옛 성문 자리가 새 성벽 사이라 방어하러 간 파티가 갇혔다)
       if (gateState(N.side).peace > 0 || st.next > 0) continue;
       const flood = st.pressure >= FRONT.maximum;
       if (flood ? beginOutbreak(k, sg) : sendSortie(k, sg)) {
