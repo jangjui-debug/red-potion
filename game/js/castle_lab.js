@@ -212,6 +212,44 @@
       mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
       stats.spawned++; toSpawn--;
     }
+    // 침공 물결(4부 1걸음): 물결마다 문 방향이 다르고, 앞 물결이 다 죽기를 기다리지 않고 겹쳐 온다
+    const RD = opts.raid && L.raids ? L.raids[lv] : null, RT = L.raids ? L.raids.timing : null;
+    const raid = RD ? { wave: -1, waves: RD.waves.length, groups: [], spawning: false, waveTotal: 0, lastSpawnAt: 0, countdown: null, lead: 3, total: RD.waves.reduce((n, w) => n + w.groups.reduce((a, g) => a + g.count, 0), 0), calls: 0, bonus: 0, side1: rand() < .5 ? 'north' : 'south', peak: 0 } : null;
+    const gateSide = g => g === 'SIDE1' ? raid.side1 : g === 'SIDE2' ? (raid.side1 === 'north' ? 'south' : 'north') : ({ E: 'east', N: 'north', S: 'south', W: 'west' })[g];
+    const forecast = k => raid && RD.waves[k] ? RD.waves[k].groups.map(g => ({ side: gateSide(g.gate), count: g.count, boss: !!g.boss, delay: g.delay || 0 })) : null;
+    function spawnAt(side, big) {
+      const [x, y] = SPAWN[side]();
+      mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
+      stats.spawned++;
+    }
+    function startWave() {
+      raid.wave++; const w = RD.waves[raid.wave];
+      raid.groups = w.groups.map(g => ({ side: gateSide(g.gate), total: g.count, out: 0, delay: g.delay || 0, t: 0, dur: w.dur, brute: g.mix.brute || 0 }));
+      raid.waveTotal = raid.groups.reduce((n, g) => n + g.total, 0); raid.countdown = null; raid.spawning = true;
+    }
+    function callNow() {   // [바로 부르기]: 남은 대기를 건너뛰고, 앞당긴 1초마다 골드 +1%(물결당 최대 +10%)
+      if (!raid || stats.result || raid.spawning || raid.wave >= raid.waves - 1) return false;
+      const saved = raid.wave < 0 ? raid.lead : raid.countdown != null ? raid.countdown : Math.max(0, RT.overlapSec - (stats.time - raid.lastSpawnAt)) + RT.clearRestSec;
+      if (raid.wave >= 0) { raid.bonus += Math.min(10, Math.round(saved)); raid.calls++; }
+      startWave(); return true;
+    }
+    function raidStep(dt) {
+      let aliveN = 0; for (const m of mobs) if (!m.dead) aliveN++;
+      if (aliveN > raid.peak) raid.peak = aliveN;
+      if (raid.wave < 0) { raid.lead -= dt; if (raid.lead <= 0) startWave(); return; }
+      if (raid.spawning) {
+        for (const g of raid.groups) { if (g.out >= g.total) continue; g.t += dt; const t = g.t - g.delay; if (t < 0) continue;
+          const frac = t < RT.burstSec ? RT.burstRatio * t / RT.burstSec : RT.burstRatio + (1 - RT.burstRatio) * Math.min(1, (t - RT.burstSec) / Math.max(.1, g.dur - RT.burstSec));
+          const want = Math.min(g.total, Math.ceil(frac * g.total));
+          while (g.out < want && aliveN < RT.maxActiveEnemies) { spawnAt(g.side, rand() < g.brute); g.out++; aliveN++; } }
+        if (raid.groups.every(g => g.out >= g.total)) { raid.spawning = false; raid.lastSpawnAt = stats.time; }
+      } else if (raid.wave < raid.waves - 1) {
+        if (raid.countdown == null && (stats.time - raid.lastSpawnAt >= RT.overlapSec || aliveN <= raid.waveTotal * RT.overlapAliveRatio)) raid.countdown = RT.clearRestSec;
+        if (raid.countdown != null) { raid.countdown -= dt; if (raid.countdown <= 0) startWave(); }
+      }
+    }
+    const pending = () => raid ? raid.wave < raid.waves - 1 || raid.spawning : toSpawn > 0;
+    const raidInfo = () => raid ? { wave: raid.wave + 1, waves: raid.waves, spawning: raid.spawning, countdown: raid.wave < 0 ? raid.lead : raid.countdown, now: forecast(raid.wave), next: forecast(raid.wave + 1), total: raid.total, calls: raid.calls, bonus: raid.bonus, side1: raid.side1, peak: raid.peak, reward: RD.reward } : null;
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
     // 무기 적재함: 위 6개 장비 등급만큼 수비대 무장이 좋아진다(블록 B가 그을리면 그 판 동안 꺼짐)
     const armory = { racks: [], bonus: 0, beams: 0, lit: true };
@@ -271,7 +309,8 @@
       if (stats.result) return;
       stats.time += dt;
       // 등장: spawnOver 초에 걸쳐 흘러 들어온다
-      if (toSpawn > 0) { spawnAcc += dt * count / Math.max(.1, spawnOver); while (spawnAcc >= 1 && toSpawn > 0) { spawn(); spawnAcc--; } }
+      if (raid) raidStep(dt);
+      else if (toSpawn > 0) { spawnAcc += dt * count / Math.max(.1, spawnOver); while (spawnAcc >= 1 && toSpawn > 0) { spawn(); spawnAcc--; } }
       if (dirty) { dist = flow(G, L, trapMap); dirty = false; }
       occ.fill(0);
       let inside = 0;
@@ -395,9 +434,9 @@
       for (let k = shots.length - 1; k >= 0; k--) if (shots[k].life <= 0) shots.splice(k, 1);
       // 살상 구역에 몇 마리가 뭉쳤나
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
-      if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
+      if (!stats.result && !pending() && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
@@ -418,7 +457,7 @@
     const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
     info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
     root.append(canvas, top, bottom); document.body.appendChild(root);
-    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true, potions: 2, gear: 1 };
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true, potions: 2, gear: 1, raid: true };
     const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
       b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
     const marks = [];
@@ -430,6 +469,8 @@
     { const b = btn(top, '사슬문', () => { state.sim.toggleChains(); }); state.chainBtn = b; }
     { const b = btn(top, '', () => { state.potions = (state.potions + 1) % POTION_SETS.length; const n = POTION_SETS[state.potions][1]; state.sim.setPotions('priv', n); state.sim.setPotions('pub', n / 2); }); marks.push(() => { b.textContent = '야적장 ' + POTION_SETS[state.potions][0]; }); }
     { const b = btn(top, '', () => { state.gear = (state.gear + 1) % GEAR_SETS.length; state.sim.setGear(GEAR_SETS[state.gear][1]); }); marks.push(() => { b.textContent = '무기고 ' + GEAR_SETS[state.gear][0]; }); }
+    { const b = btn(top, '', () => { state.raid = !state.raid; restart(); }); marks.push(() => { b.textContent = state.raid ? '침공: 물결' : '침공: 한 번에'; }); }
+    { const b = btn(top, '다음 물결 ⏩', () => { state.sim.callNow(); }); state.callBtn = b; }
     { const b = btn(top, '아군', () => { state.allies = !state.allies; restart(); }); marks.push(() => { b.textContent = state.allies ? '아군 켬' : '아군 끔'; }); }
     { const b = btn(top, '그림', () => { ART.on = !ART.on; }); marks.push(() => { b.textContent = ART.on ? '그림 켬' : '그림 끔'; }); }
     radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
@@ -466,7 +507,7 @@
       for (const s of allSlots(L)) { const [sx, sy] = slotPos(state.sim.G, s, c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = s.id; } }
       return best;
     }
-    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies, potions: { priv: POTION_SETS[state.potions][1], pub: POTION_SETS[state.potions][1] / 2 }, gear: GEAR_SETS[state.gear][1] }); state.cam = null; if (state.sel) select(state.sel); }
+    function restart() { state.sim = createSim(L, { raid: state.raid, lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies, potions: { priv: POTION_SETS[state.potions][1], pub: POTION_SETS[state.potions][1] / 2 }, gear: GEAR_SETS[state.gear][1] }); state.cam = null; if (state.sel) select(state.sel); }
     function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
     function camera() {
       if (state.cam) return state.cam;
@@ -484,8 +525,11 @@
     draw(canvas, state.sim, camera(), state.sel);
     { const ch = [...state.sim.chokes.values()].filter(d => d.device === 'chain' && d.hp > 0), cd = state.sim.chainCool, b = state.chainBtn;
       b.style.display = ch.length ? '' : 'none'; b.textContent = cd > 0 ? '사슬문 ' + Math.ceil(cd) + '초' : ch.some(d => !d.open) ? '사슬문 열기' : '사슬문 잠그기'; b.style.opacity = cd > 0 ? .5 : 1; }
-    const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && state.sides.includes(x.gate)).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
-    info.textContent = (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + state.count
+    const ri = state.sim.raidInfo(), SIDE_KO = { east: '동', north: '북', south: '남', west: '서' }, arrows = n => n >= 80 ? '▶▶▶' : n >= 50 ? '▶▶' : '▶';
+    { const b = state.callBtn, can = ri && !state.sim.stats.result && !ri.spawning && ri.wave < ri.waves; b.style.display = ri ? '' : 'none'; b.style.opacity = can ? 1 : .4; }
+    const waveLine = !ri ? '' : '물결 ' + Math.min(ri.wave, ri.waves) + '/' + ri.waves + (ri.next ? ' · 다음 ' + ri.next.map(g => SIDE_KO[g.side] + ' ' + arrows(g.count) + ' ' + g.count + (g.boss ? '+대장' : '')).join(' / ') + (ri.countdown != null ? ' · ' + Math.ceil(ri.countdown) + '초 뒤' : ri.spawning ? ' · 앞 물결 들어오는 중' : ' · 대기') : ' · 마지막 물결') + (ri.calls ? ' · 바로 부르기 ' + ri.calls + '번(골드 +' + ri.bonus + '%)' : '') + '\n';
+    const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && (ri || state.sides.includes(x.gate))).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
+    info.textContent = waveLine + (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + (ri ? ri.total : state.count)
       + (s.firstBreach != null ? ' · 문 뚫린 뒤 +' + ((s.result ? s.result.time : s.time) - s.firstBreach).toFixed(0) + '초' : '')
       + (s.lastStand != null ? ' · ⚔ 최후 결전' : '')
       + (state.sim.units.length ? '\n수비대 ' + state.sim.units.filter(u => !u.hero && !u.dead).length + '/' + state.sim.units.filter(u => !u.hero).length + ' · 기사 ' + (hero => hero.dead ? '쓰러짐' : Math.round(hero.hp / hero.max * 100) + '%')(state.sim.units.find(u => u.hero)) + ' · 물약 ' + s.potions + '병(공짜 ' + s.potionsFree + ')' : '')
@@ -755,6 +799,12 @@
       }
     }
     drawBeams(g, sim, P, tw, th);
+    { const ri = sim.raidInfo && sim.raidInfo(), list = ri && !sim.stats.result ? (ri.spawning ? ri.now : ri.next) : null;
+      if (list) { const B = sim.L.bounds, OUT = { east: [B.w + 9, B.h / 2, -1, 0], west: [-9, B.h / 2, 1, 0], north: [B.w / 2, -9, 0, 1], south: [B.w / 2, B.h + 9, 0, -1] }, beat = ri.spawning ? 1 : .55 + .45 * Math.abs(Math.sin(sim.stats.time * 4));
+        for (const f of list) { const o = OUT[f.side], n = f.count >= 80 ? 3 : f.count >= 50 ? 2 : 1; g.globalAlpha = beat; g.fillStyle = f.boss ? '#B040FF' : '#FFA000'; g.strokeStyle = '#1a1410'; g.lineWidth = Math.max(1, tw * .06);
+          for (let k = 0; k < n; k++) { const bx = o[0] + o[2] * k * 1.6, by = o[1] + o[3] * k * 1.6, [ax, ay] = P(bx + o[2] * 1.4, by + o[3] * 1.4), [l1, l2] = P(bx - o[3] * 1.3, by - o[2] * 1.3), [r1, r2] = P(bx + o[3] * 1.3, by + o[2] * 1.3);
+            g.beginPath(); g.moveTo(ax, ay); g.lineTo(l1, l2); g.lineTo(r1, r2); g.closePath(); g.fill(); g.stroke(); }
+          g.globalAlpha = 1; } } }
     if (sim.depots.length && tw >= 11) {   // 건물 이름표(시험판용): 세운 건물은 이름, 아직 터인 곳은 흐리게
       g.font = 'bold ' + Math.max(10, Math.round(tw * .42)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const b of sim.L.buildings) { if (b.id === 'well' && tw < 20) continue; if (art && b.art && meta.parts[b.art] && sim.lv >= b.unlockLv) continue; const built = sim.lv >= b.unlockLv, [px, py] = P((b.rect[0] + b.rect[2] + 1) / 2, (b.rect[1] + b.rect[3] + 1) / 2), y = py - (b.yard || !built ? sim.L.yardH : b.h) * th * 2 - (b.yard ? tw * .9 : 0);

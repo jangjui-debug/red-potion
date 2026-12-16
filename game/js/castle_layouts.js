@@ -94,7 +94,86 @@
         { id: 'depot_pub', name: '공용 물약 야적장', block: 'keep', rect: [9, 20, 18, 23], unlockLv: 3, yard: true },
         { id: 'armory', name: '무기 적재함', block: 'B', rect: [34, 25, 41, 28], door: [41, 27], unlockLv: 1, yard: true },
       ],
-      yardH: .45,   // 본채가 아닌 블록 칸(부속 마당·쪽문 통로·아직 안 세운 터)의 돌담 높이
+      yardH: .45,
+      // ── 침공 물결(4부, 안티 설계 그대로 · 전부 첫 값). 주인 12-16 '추천대로': 돌아와서 [방어전 시작]을 눌러야 시작, 도발 호출은 ±1단계, 약탈 20%·상한, 3단계부터 대장, 던전 과포화도 같은 위협도 게이지에.
+      // 시험판 1걸음은 raids 의 물결·방향·마릿수와 거구 비율만 쓴다(파쇄·원거리·약탈·대장은 아직 무리로 나옴)
+      // 1. 흐름장 가중치 프로필 (딱 2개만 유지)
+      flowProfiles: {
+        main:   { road: 1.0, trap: 1.8, barricade: 22.0, chainLocked: 35.0, gateMul: 1.0 },
+        breach: { road: 1.0, trap: 1.4, barricade:  4.0, chainLocked:  6.0, gateMul: 0.5 }
+      },
+      
+      // 2. 적 역할 6종 정의 (기준: baseHp=40, baseSpd=3.5)
+      enemyRoles: {
+        swarm:    { hpMul: 1.0,  spdMul: 1.00, slots: 1, flow: 'main',   ai: 'melee',        sprites: { E:'goblin', W:'orc_warrior', N:'skeleton', S:'wolf' } },
+        brute:    { hpMul: 10.0, spdMul: 0.63, slots: 2, flow: 'main',   ai: 'melee',        slowRes: 0.5, sprites: { E:'ogre', W:'ogre', N:'ghoul_big', S:'bear' } },
+        breacher: { hpMul: 1.5,  spdMul: 1.20, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 180, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
+        ranged:   { hpMul: 0.8,  spdMul: 0.86, slots: 1, flow: 'main',   ai: 'stop_shoot',   range: 5.5, fireInterval: 1.4, checkTick: 15, sprites: { E:'sling_goblin', W:'orc_jav', N:'skel_archer', S:'sling_goblin' } },
+        raider:   { hpMul: 1.2,  spdMul: 1.40, slots: 1, flow: 'main',   ai: 'looter',       bldgDps: 25, bellPullMul: 1.5, sprites: { E:'wolf_rider', W:'wolf_rider', N:'wraith', S:'wild_dog' } },
+        boss:     { hpMul: 40.0, hpMul5: 80.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 400, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
+      },
+      
+      // 3. 단계별 침공 물결 표 (raids[1..5])
+      // gate: 'E'|'N'|'S'|'W' 또는 판 시작 시 N/S 중 대칭 치환되는 'SIDE1'|'SIDE2'
+      raids: {
+        timing: { burstSec: 3, burstRatio: 0.35, overlapSec: 20, overlapAliveRatio: 0.25, clearRestSec: 5, warnLeadSec: 12, maxActiveEnemies: 260 },
+        1: {
+          reward: { tokens: 3, gold: 300, raceMat: 4, scroll: 0, lootCap: 80 },
+          waves: [
+            { dur: 10, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 1.00 } }] },
+            { dur: 12, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.94, brute: 0.06 } }] }
+          ]
+        },
+        2: {
+          reward: { tokens: 5, gold: 600, raceMat: 6, scroll: 0, lootCap: 120 },
+          waves: [
+            { dur: 10, groups: [{ gate: 'E',     delay: 0, count: 70,  mix: { swarm: 0.86, ranged: 0.14 } }] },
+            { dur: 11, groups: [{ gate: 'SIDE1', delay: 0, count: 90,  mix: { swarm: 0.84, brute: 0.06, breacher: 0.10 } }] },
+            { dur: 13, groups: [{ gate: 'E',     delay: 0, count: 75,  mix: { swarm: 0.80, brute: 0.08, ranged: 0.12 } },
+                                { gate: 'SIDE1', delay: 0, count: 25,  mix: { swarm: 0.80, brute: 0.08, ranged: 0.12 } }] }
+          ]
+        },
+        3: {
+          reward: { tokens: 8, gold: 1000, raceMat: 9, scroll: 1, lootCap: 160 },
+          waves: [
+            { dur: 12, groups: [{ gate: 'E',     delay: 0, count: 100, mix: { swarm: 0.75, breacher: 0.10, ranged: 0.15 } }] },
+            { dur: 13, groups: [{ gate: 'N',     delay: 0, count: 60,  mix: { swarm: 0.70, brute: 0.06, ranged: 0.06, raider: 0.18 } },
+                                { gate: 'S',     delay: 0, count: 60,  mix: { swarm: 0.70, brute: 0.06, ranged: 0.06, raider: 0.18 } }] },
+            { dur: 15, groups: [{ gate: 'E',     delay: 0, count: 100, mix: { swarm: 0.68, brute: 0.08, breacher: 0.10, ranged: 0.14 }, boss: 'mid' },
+                                { gate: 'SIDE1', delay: 0, count: 40,  mix: { swarm: 0.68, brute: 0.08, breacher: 0.10, ranged: 0.14 } }] }
+          ]
+        },
+        4: {
+          reward: { tokens: 12, gold: 1600, raceMat: 13, scroll: 1, lootCap: 200 },
+          waves: [
+            { dur: 12, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 0.70, brute: 0.05, breacher: 0.10, ranged: 0.15 } },
+                                { gate: 'N', delay: 0, count: 30,  mix: { swarm: 0.70, brute: 0.05, breacher: 0.10, ranged: 0.15 } }] },
+            { dur: 13, groups: [{ gate: 'S', delay: 0, count: 85,  mix: { swarm: 0.65, brute: 0.05, breacher: 0.10, raider: 0.20 } },
+                                { gate: 'W', delay: 0, count: 35,  mix: { swarm: 0.55, breacher: 0.15, raider: 0.30 } }] },
+            { dur: 14, groups: [{ gate: 'W', delay: 0, count: 30,  mix: { swarm: 0.60, raider: 0.40 } },
+                                { gate: 'E', delay: 4, count: 100, mix: { swarm: 0.62, brute: 0.10, breacher: 0.18, ranged: 0.10 } }] },
+            { dur: 16, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 }, boss: 'mid' },
+                                { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 } },
+                                { gate: 'S', delay: 0, count: 40,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 } }] }
+          ]
+        },
+        5: {
+          reward: { tokens: 18, gold: 2500, raceMat: 18, scroll: 2, lootCap: 250 },
+          waves: [
+            { dur: 13, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } },
+                                { gate: 'N', delay: 0, count: 50,  mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } }] },
+            { dur: 14, groups: [{ gate: 'S', delay: 0, count: 90,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 } },
+                                { gate: 'W', delay: 0, count: 80,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 } }] },
+            { dur: 15, groups: [{ gate: 'N', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
+                                { gate: 'S', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
+                                { gate: 'E', delay: 4, count: 110, mix: { swarm: 0.60, brute: 0.12, breacher: 0.18, ranged: 0.10 } }] },
+            { dur: 18, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 }, boss: 'high' },
+                                { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } },
+                                { gate: 'S', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } },
+                                { gate: 'W', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } }] }
+          ]
+        }
+      },   // 본채가 아닌 블록 칸(부속 마당·쪽문 통로·아직 안 세운 터)의 돌담 높이
       // 무기 적재함(3부 보충 나 부): 블록 B 한가운데(대장간과 병영 사이) 노천 무기고. 거치대 18칸, 좋은 것부터 북동쪽 줄에. 위 6개만 빛기둥
       weaponDepot: { court: [34, 25, 41, 28], storageCap: 18, zeroWeight: true, maxBeams: 6,
         rackRows: [{ y: 25, cols: [40, 39, 38, 37, 36, 35] }, { y: 27, cols: [40, 39, 38, 37, 36, 35] }, { y: 28, cols: [40, 39, 38, 37, 36, 35] }],

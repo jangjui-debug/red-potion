@@ -176,6 +176,24 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(CastleLab.artPieces(L, g1).every(p => p.name !== 'b_guild' || p.bld === B('guild')) && !CastleLab.artPieces(L, g0).some(p => p.bld != null), '건물이 없는 조건(1부)에는 건물 그림도 없음');
   check(same && g1.tile[I(36, 5)] === T.BLOCK && g0.bld[I(36, 12)] === -1, '안 세운 터도 막힌 칸(길찾기는 성벽 단계와 무관) · 1부 조건에는 건물 없음'); }
 
+// 3-10. 침공 물결(4부 1걸음): 단계별 물결 표, 겹쳐 오기, 방향 예고, 바로 부르기
+{ const R5 = L.raids, sum = lv => R5[lv].waves.reduce((n, w) => n + w.groups.reduce((a, g) => a + g.count, 0), 0);
+  check([1, 2, 3, 4, 5].map(sum).join() === '180,260,360,520,720' && [1, 2, 3, 4, 5].map(l => R5[l].waves.length).join() === '2,3,3,4,4', '침공 표: 180·260·360·520·720마리, 물결 2·3·3·4·4개');
+  check([1, 2, 3, 4, 5].every(l => R5[l].waves.every(w => w.groups.every(g => Math.abs(Object.values(g.mix).reduce((a, b) => a + b, 0) - 1) < 1e-6 && /^(E|N|S|W|SIDE1|SIDE2)$/.test(g.gate)))) && R5.timing.maxActiveEnemies === 260, '물결 묶음마다 역할 비율 합 1, 문 이름이 맞음');
+  const run = (o, secs, each) => { const s = CastleLab.createSim(L, Object.assign({ raid: true, seed: 7, allies: true }, o)); for (let t = 0; t < secs * 20 && !s.stats.result; t++) { s.step(.05); if (each) each(s); } return s; };
+  const a1 = run({ lv: 1 }, 400), i1 = a1.raidInfo();
+  check(a1.stats.result && a1.stats.spawned === 180 && i1.wave === 2 && i1.next === null, '1단계 물결 침공이 끝까지 감(' + a1.stats.result.type + ' ' + a1.stats.result.time.toFixed(0) + '초, 처치 ' + a1.stats.killed + '/180)');
+  let firstAt = null, secondAt = null, aliveAtSecond = 0, peak = 0;
+  const a3 = run({ lv: 3 }, 500, s => { const r = s.raidInfo(); if (firstAt == null && r.wave === 1) firstAt = s.stats.time; if (secondAt == null && r.wave === 2) { secondAt = s.stats.time; aliveAtSecond = s.alive(); } peak = Math.max(peak, s.alive()); });
+  check(firstAt != null && firstAt < 3.2 && secondAt != null && aliveAtSecond > 0 && peak <= 260, '첫 물결은 3초 뒤, 다음 물결은 앞 무리가 남아 있을 때 겹쳐 옴(둘째 물결 ' + secondAt.toFixed(0) + '초, 그때 살아 있음 ' + aliveAtSecond + ', 최대 동시 ' + peak + ')');
+  const f3 = CastleLab.createSim(L, { raid: true, lv: 3, seed: 7 }).raidInfo(), f2 = CastleLab.createSim(L, { raid: true, lv: 2, seed: 7 }).raidInfo();
+  check(f3.next.length === 1 && f3.next[0].side === 'east' && f3.next[0].count === 100 && /^(north|south)$/.test(f2.side1), '시작 전부터 첫 물결 방향을 알려 줌 · 측문은 판마다 북/남 중 하나');
+  const c = CastleLab.createSim(L, { raid: true, lv: 2, seed: 7, allies: true }); for (let t = 0; t < 20 * 3.5; t++) c.step(.05);
+  const early = c.callNow(); for (let t = 0; t < 20 * 12 && c.raidInfo().spawning; t++) c.step(.05);
+  const ok2 = c.callNow(), ri2 = c.raidInfo();
+  check(early === false && ok2 === true && ri2.wave === 2 && ri2.calls === 1 && ri2.bonus > 0 && ri2.bonus <= 10, '[바로 부르기]: 물결이 들어오는 중에는 안 되고, 다 들어온 뒤 누르면 다음 물결이 즉시 옴(골드 +' + ri2.bonus + '%)');
+  const plain = CastleLab.createSim(L, { lv: 1, count: 100, seed: 7 }); check(plain.raidInfo() === null && plain.callNow() === false, '한 번에 붓는 옛 방식은 그대로'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');
