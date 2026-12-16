@@ -99,7 +99,9 @@ for (const unit of ['goblin', 'slime']) {
   check(DIR8.frameInfo(unit + 'C', 'idle', 2, 0)?.astra && DIR8.unitActs(unit + 'B').atkA.n === u.acts.atkA.n && DIR8.unitActs(unit).run.ms < DIR8.unitActs(unit).walk.ms, unit + ': 차림 B·C·D도 같은 그림, 달리기는 걷기를 빠르게');
   for (const act of ['idle', 'walk', 'run', 'atkA', 'atkB', 'hitL', 'hitM', 'hitH', 'die', 'down', 'fly']) check(!!DIR8.unitActs(unit)[act] && DIR8.has(unit, act), unit + ' ' + act + ' 동작 정보');
 }
-check(!DIR8.frameInfo('iceSlime', 'idle', 2, 0)?.astra, '얼음 슬라임은 그대로');
+// v2.39u 다른 땅 종은 기본 종의 새 그림을 물들여 쓴다(전용 그림이 오기 전까지)
+  for (const k of ['iceSlime', 'bison', 'raider', 'hound', 'ironOrc', 'mummy', 'frostBear']) check(DIR8.frameInfo(k, 'idle', 2, 0)?.astra === true, k + ' 새 그림(물들임)');
+  check(!DIR8.frameInfo('notAKind', 'idle', 2, 0)?.astra, '없는 종은 그대로');
 // v2.39i 들판 둘째 무리 아홉 종: 다섯 동작 × 네 방향이 새 그림(검사 뒤쪽 astraWarmAll 이후에 다시 본다)
 // 같은 크기
 check(DIR8.setAstra(2) === 2, '같은 크기');

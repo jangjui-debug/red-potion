@@ -378,7 +378,13 @@
       }
       if (memo.size > 40) memo.clear();
     }
-    if (kills !== s.fightKills || p.hp !== s.fightHp) { s.fightKills = kills; s.fightHp = p.hp; s.fightAt = w.t; }
+    // v2.39u 코덱스 검토 1·2: 싸움이 '진행 중'인지는 내 체력이 아니라 처치 수와 둘레 적 체력 합이 줄었는지로 본다(맞기만 해도 체력이 변해 정체 12초가 영영 안 걸렸다).
+    //  빠져나오는 중(escapeUntil)이면 아래 '붙었으면 맡긴다'보다 먼저 돌아 나간다(전엔 다음 판단에서 이동이 바로 취소됐다).
+    let foeHp = 0;
+    if (near) for (const m of api.monsters()) if (!m.dead && m.hp > 0 && !m.ally && dist(m, p) <= A.engage) foeHp += m.hp;
+    if (kills !== s.fightKills || foeHp < (s.fightFoeHp ?? Infinity) - .5 || !near) { s.fightKills = kills; s.fightAt = w.t; }
+    s.fightFoeHp = foeHp;
+    if (s.escapeUntil > w.t) return;
     if (near && w.t - (s.fightAt || 0) < A.stall) {   // 붙었으면 자동 전투에 맡긴다(아무 일 없이 오래 멈춰 있으면 다른 곳으로)
       if (s.goal) { p.moveTo = null; s.goal = null; }
       s.lastPos = { x: p.x, y: p.y, t: w.t };

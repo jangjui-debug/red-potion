@@ -701,7 +701,14 @@ window.DIR8 = (() => {
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
+    if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && !steppeColors[base]) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
+  }
+  // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.
+  const ASTRA_OWN_OLD = new Set();
+  function astraTint(kind) {
+    if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
+    return steppeColors[kind] || fallbackTints[kind] || null;
   }
   function astraSheet(unit, act) {
     // 시트 한 장에 동작 여러 개가 세로로 쌓여 있다(acts[동작].sheet = 파일, .at = 몇 번째 5줄 묶음).
@@ -717,7 +724,7 @@ window.DIR8 = (() => {
     }
     return im.naturalWidth ? im : undefined;
   }
-  function astraFrame(unit, act, sec, frame) {
+  function astraFrame(unit, act, sec, frame, tintKind) {
     const im = astraSheet(unit, act);
     if (!im) return;
     const meta = astraMeta(unit), c = meta.cell, src = meta.source(act), spec = meta.acts[src], n = Math.max(1, spec.n | 0);
@@ -729,18 +736,19 @@ window.DIR8 = (() => {
     }
     const [row, flip] = ROWS[sec];
     const sx = meta.ox + (spec.ox | 0) + f*c, sy = meta.oy + (meta.rows ? (spec.at | 0) * 3 + meta.rows[row] : (spec.at | 0) * 5 + row) * c;   // rows: 3방향만 그린 유닛은 줄 3개로 실려 있다
-    const cut = astraSlice(im, sx, sy, c);
+    const pal = tintKind && astraTint(tintKind);
+    const cut = astraSlice(im, sx, sy, c, pal ? tintKind : null, pal);
     return {image:cut || im, newArt:true, astra:true, sx:cut ? 0 : sx, sy:cut ? 0 : sy,
        w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   // v2.39n 폰 렉(주인 폰 12-17: 한 장 그리기 20~27ms인데 초당 3~7장): 큰 그림(한 장 30~56MB로 풀림) 여러 장에서 매번 직접 그리면
   //   폰이 메모리가 모자라 풀어 둔 그림을 버렸다가 다시 푸는 일을 장마다 되풀이한다. 쓰는 칸만 작은 그림으로 잘라 두고 그걸 그린다.
   const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 72 : 192) * 1048576 };
-  function astraSlice(im, sx, sy, c) {
+  function astraSlice(im, sx, sy, c, tintKind, pal) {
     if (typeof HTMLImageElement === 'undefined' || !(im instanceof HTMLImageElement)) return null;   // 검사용 가짜 그림은 자르지 않는다
     let per = SLICES.map.get(im);
     if (!per) SLICES.map.set(im, per = new Map());
-    const key = sx * 8192 + sy;
+    const key = tintKind ? sx * 8192 + sy + '|' + tintKind : sx * 8192 + sy;
     let cv = per.get(key);
     if (cv) { cv.rpUse = ++SLICES.cuts; return cv; }
     try {
@@ -748,6 +756,12 @@ window.DIR8 = (() => {
       const g = cv.getContext && cv.getContext('2d');
       if (!g || !g.drawImage) return null;
       g.drawImage(im, sx, sy, c, c, 0, 0, c, c);
+      if (pal) {   // steppePose와 같은 물들이기(색 → 그늘 → 원래 모양으로 오려내기)
+        const [, color, alpha, shade] = pal, bright = ['hound'].includes(tintKind) || optionalUnits.has(tintKind);
+        g.globalCompositeOperation = 'color'; g.fillStyle = color; g.globalAlpha = alpha; g.fillRect(0, 0, c, c);
+        if (shade) { g.globalCompositeOperation = bright ? 'screen' : 'multiply'; g.globalAlpha = bright ? .24 : .75; g.fillStyle = shade; g.fillRect(0, 0, c, c); }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(im, sx, sy, c, c, 0, 0, c, c); g.globalCompositeOperation = 'source-over';
+      }
     } catch (_) { return null; }
     cv.rpUse = ++SLICES.cuts; cv.rpBytes = c * c * 4;
     per.set(key, cv); SLICES.bytes += cv.rpBytes;
@@ -784,7 +798,7 @@ window.DIR8 = (() => {
     return !!(im && (im.naturalWidth || im.width));
   }
   function frameInfo(kind, act, sec, frame) {
-    const au = astraUnit(kind), astra = au && astraFrame(au, act, sec, frame);
+    const au = astraUnit(kind), astra = au && astraFrame(au, act, sec, frame, kind);
     if (astra) return astra;
     const U = UNITS[kind];
     const selected = newSheet(kind,act), im = selected || oldSheet(kind,act);
