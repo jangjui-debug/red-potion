@@ -119,15 +119,10 @@ def build(G, OUT):
     for script in scripts3d:
         if Path(script).stem[len('dir3d_'):] in held:
             os.remove(os.path.join(OUT, script))
-    os.makedirs(os.path.dirname(os.path.join(OUT, meta3)), exist_ok=True)
-    shutil.copy(os.path.join(G, meta3), os.path.join(OUT, meta3))
-    files.append(meta3)
+    # v2.38h units.json 두 개는 웹에 싣지 않는다(파일 수 한도). 게임은 같은 내용의 js 사본(art_dir*_file_meta.js)으로 읽는다.
     with open(os.path.join(G, meta3), encoding='utf8') as src, open(OUT + '/js/art_dir3d_file_meta.js', 'w') as out:
         out.write('window.DIR_3D_FILE_META = ' + json.dumps(json.load(src)) + ';\n')
     meta = 'art/px/dir_new/units.json'
-    os.makedirs(os.path.dirname(os.path.join(OUT, meta)), exist_ok=True)
-    shutil.copy(os.path.join(G, meta), os.path.join(OUT, meta))
-    files.append(meta)
     with open(os.path.join(G, meta), encoding='utf8') as src, open(OUT + '/js/art_dir_file_meta.js', 'w') as out:
         out.write('window.DIR_NEW_FILE_META = ' + json.dumps(json.load(src)) + ';\n')
     s = open(G + '/index.html', encoding='utf8').read()

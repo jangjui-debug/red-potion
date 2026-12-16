@@ -180,8 +180,7 @@ window.DIR8 = (() => {
       if (!response.ok) throw Error(response.status);
       return response.json();
     }).then(ready, () => {
-      // 일부 브라우저는 index.html을 직접 열면 이웃 JSON 읽기를 막는다.
-      if (location.protocol !== 'file:') return ready({});
+      // 일부 브라우저는 index.html을 직접 열면 이웃 JSON 읽기를 막는다. 웹 묶음에는 units.json을 싣지 않는다(v2.38h 파일 수 한도 512) — 둘 다 같은 내용의 js 사본으로 읽는다.
       const script = document.createElement('script');
       script.src = set.metaJs;
       script.onload = () => ready(window[set.metaVar]);

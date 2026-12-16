@@ -50,11 +50,12 @@ CUT = 128
 PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
 # 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
 PACKS = {
-    'mobs': dict(cols=[[['goblin', 'slime']], [['skelboss']]], acts=None, rows3=False, rows3u=('skelboss',)),   # + 북문 대장(파일 수 한도 512에 걸려 새 파일을 못 만든다 — 대장만 3줄로 줄여 옆 기둥에)   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
+    'mobs': dict(cols=[[['goblin', 'slime']]], acts=None, rows3=False),   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
-    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 남문 야수 + 동문 대장
+    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
+    'raid_boss': dict(cols=[[['skelboss', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 성문 대장들(북문 해골 군주 + 동문 화약 두목). v2.38h: 웹 묶음에서 units.json 둘을 빼 파일 자리 2개를 냄 — 이 파일이 1개, 남은 1개는 다음 대장용
 }
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
 REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96), 'spec': (0, 1.1)}
