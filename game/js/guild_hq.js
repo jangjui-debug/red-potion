@@ -1726,12 +1726,19 @@
     const am = window.DIR8?.astra | 0;
     return '<small class="hq-test-lb">시험 기능</small><div class="hq-pick hq-test"><button type="button" data-new-castle aria-pressed="' + nc + '">새 성 <span>' + (nc ? '켬' : '끔') + '</span></button>' +
       '<button type="button" data-hq-astra aria-pressed="' + (am > 0) + '">새 화풍 ' + (am > 0 ? '켬' : '끔') + '</button>' +
-      '<button type="button" data-castle-lab>성문 방어전</button></div>';
+      '<button type="button" data-castle-lab>성문 방어전</button></div>' +
+      '<div class="hq-pick hq-test"><button type="button" data-hq-lite="light" aria-pressed="' + !!window.RP_LITE?.on + '">가볍게(폰) ' + (window.RP_LITE?.on ? '켬' : '끔') + '</button>' +
+      '<button type="button" data-hq-lite="perf" aria-pressed="' + !!window.RP_LITE?.perf + '">속도 표시 ' + (window.RP_LITE?.perf ? '켬' : '끔') + '</button></div>';   // v2.39m
   }
   document.addEventListener('click', e => {
     const b = e.target?.closest?.('[data-hq-astra]'); if (!b || !window.DIR8?.setAstra) return;
     const on = window.DIR8.setAstra(window.DIR8.astra > 0 ? 0 : 1) > 0;
     b.setAttribute('aria-pressed', on); b.textContent = '새 화풍 ' + (on ? '켬' : '끔');
+  });
+  document.addEventListener('click', e => {   // v2.39m 가볍게·속도 표시
+    const b = e.target?.closest?.('[data-hq-lite]'); if (!b || !window.RP_LITE) return;
+    const k = b.dataset.hqLite, on = window.RP_LITE.toggle(k);
+    b.setAttribute('aria-pressed', on); b.textContent = (k === 'perf' ? '속도 표시 ' : '가볍게(폰) ') + (on ? '켬' : '끔');
   });
   function renderBoardHQ() {
     const L = leadersOf(), run = L.filter(runningLead), idle = L.filter(a => !runningLead(a));

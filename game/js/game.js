@@ -22773,7 +22773,7 @@
     baseZoom = distZoom(naturalZoom);
     baseTextScale = Math.min(1.5, naturalZoom / baseZoom);
     snapStageZoom();
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(window.RP_LITE?.on ? 1.5 : 2, window.devicePixelRatio || 1);   // v2.39m 가볍게: 배율 1.5
     cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);   // 글자는 고해상도로, 도트는 확대
     cx.imageSmoothingEnabled = false;
   }
@@ -37063,8 +37063,36 @@
     window.addEventListener('error', ev => showError(ev.error || ev.message + ' ' + String(ev.filename || '').split('/').pop() + ':' + ev.lineno, '오류'));
     window.addEventListener('unhandledrejection', ev => showError(ev.reason, '약속'));
   }
+  // v2.39m 폰용 가볍게(rp_light): 초당 30장 제한 + 해상도 배율 1.5. 속도 표시(rp_perf): 초당 장 수·한 장 걸린 시간을 화면 구석에.
+  const LITE = { on: false, perf: false, last: 0, n: 0, sum: 0, max: 0, since: 0, box: null };
+  try { LITE.on = localStorage.getItem('rp_light') === '1'; LITE.perf = localStorage.getItem('rp_perf') === '1'; } catch (_) {}
+  function perfShow(now, cost) {
+    LITE.n++; LITE.sum += cost; if (cost > LITE.max) LITE.max = cost;
+    if (!LITE.since) LITE.since = now;
+    if (now - LITE.since < 500) return;
+    if (!LITE.box) {
+      const box = LITE.box = document.createElement('div'); box.id = 'perf-box';
+      box.style.cssText = 'position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom, 0px) + 4px);z-index:99998;background:rgba(0,0,0,.72);color:#c8ffd2;font:10px/1.3 monospace;padding:3px 6px;border-radius:4px;pointer-events:none;white-space:pre';
+      document.body.appendChild(box);
+    }
+    const fps = LITE.n * 1000 / (now - LITE.since), avg = LITE.sum / LITE.n;
+    LITE.box.textContent = fps.toFixed(0) + '장/초 · 한 장 ' + avg.toFixed(1) + 'ms(최대 ' + LITE.max.toFixed(0) + ') · 몹 ' + (S?.mons?.length | 0) + ' · ' + cv.width + '×' + cv.height + (LITE.on ? ' · 가볍게' : '');
+    LITE.n = 0; LITE.sum = 0; LITE.max = 0; LITE.since = now;
+  }
+  if (typeof window !== 'undefined' && !window.SIM_WORKER) window.RP_LITE = {
+    get on() { return LITE.on; }, get perf() { return LITE.perf; },
+    toggle(key) {
+      if (key === 'perf') { LITE.perf = !LITE.perf; try { localStorage.setItem('rp_perf', LITE.perf ? '1' : '0'); } catch (_) {} if (!LITE.perf && LITE.box) { LITE.box.remove(); LITE.box = null; } LITE.since = 0; LITE.n = 0; LITE.sum = 0; LITE.max = 0; return LITE.perf; }
+      LITE.on = !LITE.on; try { localStorage.setItem('rp_light', LITE.on ? '1' : '0'); } catch (_) {}
+      try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+      return LITE.on;
+    },
+  };
   function frame(now) {
+    if (LITE.on) { if (now - LITE.last < 1000 / 30 - 3) { requestAnimationFrame(frame); return; } LITE.last = now; }
+    const t0 = LITE.perf ? performance.now() : 0;
     try { frameBody(now); } catch (e) { showError(e, '그리기'); requestAnimationFrame(frame); }
+    if (LITE.perf) perfShow(now, performance.now() - t0);
   }
   function frameBody(now) {
     const elapsed = Math.max(0, (now - last) / 1000 || 0);
