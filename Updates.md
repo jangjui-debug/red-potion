@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38e | 2026-12-16 | New castle (test): old-style sieges paused; north boss motions ordered | `game/v2.30_변경내역.md` |
 | v2.38d | 2026-12-16 | New castle (test): field packs kept away from the stair; windows open check | `game/v2.30_변경내역.md` |
 | v2.38c | 2026-12-16 | East boss shown 1.3× in the lab; north boss design ordered | `game/v2.30_변경내역.md` |
 | v2.38b | 2026-12-16 | New castle (test): building-door spots moved to the new castle | `game/v2.30_변경내역.md` |

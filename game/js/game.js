@@ -4263,7 +4263,7 @@
   }
   function tickInvasions(w,dt){
     const h=w.fieldHorde;
-    const available=h?.layoutVersion===200 && !h.disabled && w.basinStage>=2;
+    const available=!NC.on && h?.layoutVersion===200 && !h.disabled && w.basinStage>=2;   // 새 성(시험): 옛 방식 침공은 쉬고 거점 인구만 돈다(새 침공은 2걸음)
     if(!available){
       const live=(w.instances.size ? Array.from(S.players.values()) : w.players).filter(p=>!p.dead && p.hp>0);
       if(live.length)populationTick(w,dt,live.every(p=>p.caveInput || p.id===w.localId && (w.cave || w.tower)),false);
@@ -10090,6 +10090,7 @@
     return sg;
   }
   function startSiege(list, opts = {}) {
+    if (NC.on) return false;   // 새 성(시험): 옛 성벽 기준의 습격은 띄우지 않는다
     if (curMapRegion==='interior') return withOutdoorMap(S.interior,()=>startSiege(list,opts));
     if (!list.length || S.townScreen || S.raid || S.boss || S.tower || S.cave || S.pass ||
         siegeAlive().length + list.length > FRONT.globalCap - FRONT.floodHeadroom) return false;
