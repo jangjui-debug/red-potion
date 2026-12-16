@@ -198,14 +198,25 @@
         radius = A.holdRadius;
       }
     }
-    let best = null, bd = Infinity;
+    let best = null; const scored = [];
     for (const m of list) {
       const nearGuard = m.guard && dist(m,p) <= window.DATA.HQ_GUARD.claimRadius;
       if (center && !nearGuard && (dist(m, center) > radius || s.aim === 'hq' && !L && !m.holdId)) continue;
       if (L?.autoHunt && radius > A.followFight && m.id !== L.autoHunt.goal?.id && dist(m, L) > A.followFight) continue;   // v2.34s 넓힌 범위는 파티장 목표에만(코덱스 14-11)
       let d = dist(m, p) / (m.guard ? A.aims.hq.guardBonus : m.elite && AIM.elite ? AIM.elite : 1);
       for (const o of rivals) if (dist(o, m) <= A.crowdR || (o.autoHunt.goal && (o.autoHunt.goal.id === m.id || dist(o.autoHunt.goal, m) <= A.crowdR))) d += A.crowdCost;   // 이미 가는 중인 무리도   // 희귀템·주문서: 정예 있는 무리를 더 멀리서도 고른다
-      if (d < bd) { bd = d; best = m; }
+      scored.push([d, m]);
+    }
+    // v2.39t 강·해자 건너편 몹: 걸어서 닿는 길이 없으면 그 목표는 잠시 빼고 다음으로 가까운 것을 본다(강가 벽타기 방지). 활·주문은 건너편도 쏠 수 있어 그대로.
+    scored.sort((a, b) => a[0] - b[0]);
+    const check = api.reach && !rangedCls(p);
+    for (let k = 0; k < scored.length && k < 4; k++) {
+      const m = scored[k][1];
+      if (check && !(s.okId === m.id && s.okUntil > w.t) && dist(m, p) > 2.5) {
+        if (!api.reach(p, m.x, m.y)) { s.skip[m.id] = w.t + A.skip; s.stats.blocked = (s.stats.blocked || 0) + 1; continue; }
+        s.okId = m.id; s.okUntil = w.t + 2;
+      }
+      best = m; break;
     }
     if (best) {
       // v2.34n 원거리 파티원(활·주문은 서 있어야 쏜다): 적 발밑까지 걷지 않고 쏠 거리에서 멈춘다
@@ -753,5 +764,5 @@
     if (s.path?.length) { const n = s.path[Math.min(1, s.path.length - 1)]; p.destination = { x: n.x, y: n.y }; }
   }
 
-  window.AutoHunt = { routes, canStart, start, stop, tick, caveTick, caveFollowerTick, summary, raidSetup, raidLink, raidHead };
+  window.AutoHunt = { routes, canStart, start, stop, tick, pickGoal, caveTick, caveFollowerTick, summary, raidSetup, raidLink, raidHead };
 })();
