@@ -176,7 +176,7 @@
       if (type !== 'none') towers.push(makeTower(s, type));
       return true;
     }
-    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0 };
+    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [] };
     const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
     const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
     let toSpawn = count, spawnAcc = 0;
@@ -186,6 +186,26 @@
       stats.spawned++; toSpawn--;
     }
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
+    // 아군(수비대·기사)과 건물 블록 방호
+    const AL = opts.allies && opts.inner !== false ? L.allies : null, LS = L.lastStand, units = [];
+    if (AL) {
+      const n = AL.guards[lv - 1], half = Math.ceil(n / 2);
+      for (let k = 0; k < n; k++) {   // 내성문 앞 반달 두 줄
+        const a = (-72 + 144 * ((k >> 1) + .5) / half) * Math.PI / 180, r = k % 2 ? 2.4 : 3.5, x = 20.6 + r * Math.cos(a), y = 18 + r * Math.sin(a) * 1.1, i = tileAt(x, y);
+        if (i < 0 || solid(G.tile[i])) continue;
+        units.push({ x, y, hx: x, hy: y, hp: AL.guardHp, max: AL.guardHp, dmg: AL.guardDmg, every: AL.guardEvery, cool: rand() * AL.guardEvery, engage: AL.guardEngage, reach: 1.5, cleave: 1, hero: false, foes: 0, dead: false, kills: 0, swing: 0, fx: 1, fy: 0 });
+      }
+      const h = AL.hero;
+      units.push({ x: h.home[0], y: h.home[1], hx: h.home[0], hy: h.home[1], hp: h.hp, max: h.hp, dmg: h.dmg, every: h.every, cool: 0, engage: h.engage, reach: h.reach, cleave: h.cleave, hero: true, foes: 0, dead: false, kills: 0, swing: 0, fx: 1, fy: 0, potions: h.potions, sipAcc: 0, sips: 0 });
+    }
+    const blockOf = new Int8Array(GW * GH).fill(-1), blocks = [];
+    if (opts.inner !== false && L.scorch) for (const b of L.innerBlocks || []) { if (b.type !== 'block') continue;
+      const k = blocks.length; blocks.push({ id: b.id, rect: b.rect, hp: L.scorch.hp[lv - 1], max: L.scorch.hp[lv - 1], scorched: false });
+      for (let y = b.rect[1]; y <= b.rect[3]; y++) for (let x = b.rect[0]; x <= b.rect[2]; x++) { const i = idx(x + OX, y + OY); if (G.tile[i] === T.BLOCK) blockOf[i] = k; } }
+    function hitUnit(u, dmg) {
+      if (stats.lastStand != null) dmg *= 1 - LS.dmgReduce;
+      u.hp -= dmg; if (u.hp <= 0) { u.hp = 0; u.dead = true; if (u.hero) stats.heroDown = stats.time; else stats.guardsLost++; }
+    }
     function hurt(m, dmg, by) {
       if (m.dead) return;
       const i = tileAt(m.x, m.y);
@@ -211,7 +231,10 @@
       if (toSpawn > 0) { spawnAcc += dt * count / Math.max(.1, spawnOver); while (spawnAcc >= 1 && toSpawn > 0) { spawn(); spawnAcc--; } }
       if (dirty) { dist = flow(G, L, trapMap); dirty = false; }
       occ.fill(0);
-      for (const m of mobs) if (!m.dead) { const i = tileAt(m.x, m.y); if (i >= 0) occ[i]++; }
+      let inside = 0;
+      for (const m of mobs) if (!m.dead) { const i = tileAt(m.x, m.y); if (i >= 0) occ[i]++; if (m.x <= LS.line && m.x >= 2 && m.y >= 2 && m.y < 34) inside++; }
+      if (AL && stats.lastStand == null && (inside >= LS.need || Object.keys(stats.gateDown).length >= LS.gatesDown)) stats.lastStand = stats.time;
+      for (const u of units) u.foes = 0;
       chainCool = Math.max(0, chainCool - dt);
       const ringing = [], bellR = devices.bell ? devices.bell.radius : 0;
       for (const b of bells.values()) {   // 미끼 종: 가까이 몇 마리 오면 울리고, 다 울리면 충격파
@@ -234,6 +257,16 @@
         if (m.dead) continue;
         if (trapMap[i]) hurt(m, (devices.trap.dps + (m.big ? m.max * devices.trap.bigPct : 0)) * dt);
         if (m.dead) continue;
+        if (blocks.length) {   // 건물 블록 옆을 지나며 약탈(그을림)
+          const k = Math.max(blockOf[i + 1], blockOf[i - 1], blockOf[i + GW] ?? -1, blockOf[i - GW] ?? -1), b = k >= 0 ? blocks[k] : null;
+          if (b && !b.scorched) { b.hp -= L.scorch.perMob * dt; if (b.hp <= 0) { b.hp = 0; b.scorched = true; stats.scorched.push(b.id);
+            for (const t of towers) if (t.slot.kind === 'roof_perch' && inRect(b.rect, t.slot.rect[0], t.slot.rect[1])) { t.every /= 1 - L.scorch.roofSlow; t.smoke = true; } } }
+        }
+        if (units.length) {   // 가까운 아군과 붙어 싸운다(아군 하나에 붙는 수는 정해져 있고, 나머지는 지나간다)
+          let u = null, ud = 1.25; for (const a of units) { if (a.dead || a.foes >= a.engage) continue; const d = Math.hypot(a.x - m.x, a.y - m.y); if (d < ud) { ud = d; u = a; } }
+          if (u) { u.foes++; m.attacking = true; m.moving = false; m.fx = u.x - m.x; m.fy = u.y - m.y; m.hitCool -= dt;
+            if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitUnit(u, MOB.hit * (m.big ? 4 : 1)); } continue; }
+        }
         if (D === dist && here < .5) { m.dead = true; stats.leaked++; continue; }   // 내성 한가운데 도착(내성문이 뚫린 뒤)
         // 다음 칸: 목표에 더 가까운 이웃 가운데 자리가 남은 가장 좋은 칸
         let best = -1, bestD = here, alt = -1, altD = here;
@@ -264,6 +297,22 @@
         const vx = nx - m.x, vy = ny - m.y, len = Math.hypot(vx, vy) || 1, mv = Math.min(len, sp * dt);
         m.x += vx / len * mv; m.y += vy / len * mv; m.moved += mv; m.moving = true; if (len > .05) { m.fx = vx; m.fy = vy; }
         const j = tileAt(m.x, m.y); if (j !== i && j >= 0) { occ[i]--; occ[j]++; }
+      }
+      // 아군: 닿는 적을 친다. 기사는 가까운 무리로 나가 싸우고 물약을 연타로 마신다(배급통 옆이면 3병에 1병은 공짜)
+      for (const u of units) {
+        if (u.dead) continue;
+        u.cool -= dt * (stats.lastStand != null ? 1 + LS.atkSpeed : 1); if (u.swing > 0) u.swing -= dt;
+        const near = []; let seek = null, sd = 1e9;
+        for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - u.x, m.y - u.y); if (d <= u.reach) near.push([d, m]); else if (u.hero && d < sd && Math.hypot(m.x - u.hx, m.y - u.hy) <= AL.hero.leash) { sd = d; seek = m; } }
+        if (near.length) { near.sort((a, b) => a[0] - b[0]); u.fx = near[0][1].x - u.x; u.fy = near[0][1].y - u.y;
+          if (u.cool <= 0) { u.cool = u.every; u.swing = .15; for (let k = 0; k < Math.min(u.cleave, near.length); k++) hurt(near[k][1], u.dmg, u); } }
+        else if (u.hero) {
+          const tx = seek ? seek.x : u.hx, ty = seek ? seek.y : u.hy, vx = tx - u.x, vy = ty - u.y, len = Math.hypot(vx, vy);
+          if (len > .3) { const mv = Math.min(len, AL.hero.speed * dt), nx = u.x + vx / len * mv, ny = u.y + vy / len * mv, j = tileAt(nx, ny); if (j >= 0 && !solid(G.tile[j])) { u.x = nx; u.y = ny; u.fx = vx; u.fy = vy; } }
+        }
+        if (u.hero) { const h = AL.hero, B = LS.barrel; u.sipAcc = Math.min(2, u.sipAcc + h.sip * dt);
+          while (u.sipAcc >= 1 && u.hp <= u.max - h.heal && u.potions > 0) { u.sipAcc--; u.hp += h.heal; u.sips++; stats.potions++;
+            if (Math.hypot(u.x - B.at[0], u.y - B.at[1]) <= B.radius && u.sips % B.freeEvery === 0) stats.potionsFree++; else u.potions--; } }
       }
       // 내리닫이: 문 앞 2칸에 15마리 이상이면 떨어진다
       for (const p of portcullis) {
@@ -304,7 +353,7 @@
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
       if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
@@ -322,7 +371,7 @@
     const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
     info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
     root.append(canvas, top, bottom); document.body.appendChild(root);
-    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0 };
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true };
     const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
       b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
     const marks = [];
@@ -332,6 +381,7 @@
     btn(top, '▶ 다시', restart);
     loadArt();
     { const b = btn(top, '사슬문', () => { state.sim.toggleChains(); }); state.chainBtn = b; }
+    { const b = btn(top, '아군', () => { state.allies = !state.allies; restart(); }); marks.push(() => { b.textContent = state.allies ? '아군 켬' : '아군 끔'; }); }
     { const b = btn(top, '그림', () => { ART.on = !ART.on; }); marks.push(() => { b.textContent = ART.on ? '그림 켬' : '그림 끔'; }); }
     radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
     radio(bottom, 'side', [['동', ['east']], ['북', ['north']], ['남', ['south']], ['서', ['west']], ['사방', ['east', 'north', 'south', 'west']]], () => state.sides, v => { state.sides = v; restart(); });
@@ -367,7 +417,7 @@
       for (const s of allSlots(L)) { const [sx, sy] = slotPos(state.sim.G, s, c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = s.id; } }
       return best;
     }
-    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick }); state.cam = null; if (state.sel) select(state.sel); }
+    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies }); state.cam = null; if (state.sel) select(state.sel); }
     function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
     function camera() {
       if (state.cam) return state.cam;
@@ -388,6 +438,9 @@
     const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && state.sides.includes(x.gate)).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
     info.textContent = (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + state.count
       + (s.firstBreach != null ? ' · 문 뚫린 뒤 +' + ((s.result ? s.result.time : s.time) - s.firstBreach).toFixed(0) + '초' : '')
+      + (s.lastStand != null ? ' · ⚔ 최후 결전' : '')
+      + (state.sim.units.length ? '\n수비대 ' + state.sim.units.filter(u => !u.hero && !u.dead).length + '/' + state.sim.units.filter(u => !u.hero).length + ' · 기사 ' + (hero => hero.dead ? '쓰러짐' : Math.round(hero.hp / hero.max * 100) + '%')(state.sim.units.find(u => u.hero)) + ' · 물약 ' + s.potions + '병(공짜 ' + s.potionsFree + ')' : '')
+      + (s.scorched.length ? ' · 그을림 ' + s.scorched.join('·') : '')
     + '\n' + gate + ' · 다리로 ' + (total ? Math.round(s.viaBridge / total * 100) : 0) + '% · 쏘는 포대 ' + state.sim.towers.filter(t => t.active).length + '/' + state.sim.towers.length + ' · ' + Math.round(state.fps) + 'fps';
     }
     function frame(now) {
@@ -522,19 +575,26 @@
       if (R) { g.strokeStyle = b.ring > 0 ? 'rgba(240,200,90,' + (.35 + .3 * Math.sin(sim.stats.time * 10)) + ')' : 'rgba(255,255,255,.9)'; g.lineWidth = b.ring > 0 ? 2 : 4; g.beginPath(); g.ellipse(px, py, R * tw / 2 * 1.414, R * th / 2 * 1.414, 0, 0, 7); g.stroke(); }
       g.fillStyle = b.ring > 0 ? '#ffd76a' : b.cool > 0 ? '#7d6a3a' : '#c9a24a'; g.strokeStyle = '#2a2010'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(px, py - th * .5, tw * .22, tw * .26, 0, 0, 7); g.fill(); g.stroke();
     }
+    if (sim.units.length) {   // 비상 물약 배급통과 공짜 범위
+      const B = sim.L.lastStand.barrel, [px, py] = P(B.at[0], B.at[1]);
+      if (sim.stats.lastStand != null) { g.strokeStyle = 'rgba(224,72,60,.45)'; g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.ellipse(px, py, B.radius * tw / 2 * 1.414, B.radius * th / 2 * 1.414, 0, 0, 7); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = '#6b4a2a'; g.strokeStyle = '#20160c'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(px, py - th * .45, tw * .3, th * .75, 0, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#d43a30'; g.beginPath(); g.ellipse(px, py - th * 1.05, tw * .24, th * .22, 0, 0, 7); g.fill();
+    }
     for (const p of sim.pools) { const [px, py] = P(p.x, p.y); g.fillStyle = 'rgba(255,211,106,.35)'; g.beginPath(); g.ellipse(px, py, p.r * tw / 2 * 1.41, p.r * th / 2 * 1.41, 0, 0, 7); g.fill(); }
     // 세울 것들을 깊이 순서로: 벽·구조물·몹·포대
     const items = [];
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy), x = gx - OX, y = gy - OY, sid = G.struct[i], s = sid >= 0 ? G.structs[sid] : null;
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
-      if (G.tile[i] === T.BLOCK) items.push([x + y + 1, 0, x, y, G.height[i], '#8a7a62', '#6b5d4a', '#54493a']);   // 가건물(3부에서 실제 건물로)
+      if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : [x + y + 1, 0, x, y, G.height[i], '#8a7a62', '#6b5d4a', '#54493a']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
       else if (s && s.hp > 0) items.push(s.type === 'device' ? [x + y + 1, 0, x, y, s.device === 'chain' ? (s.open ? .12 : .9) : .6, s.device === 'chain' ? '#3d4654' : '#6a5a40', s.device === 'chain' ? '#2c333f' : '#4f432f', s.device === 'chain' ? '#20262f' : '#3a3122', s]
         : [x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
     }
     if (art) for (const p of art.pieces) items.push([p.key, 4, p]);
     for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
+    for (const u of sim.units) if (!u.dead) items.push([u.x + u.y, 5, u]);
     for (const t of sim.towers) items.push([t.x + t.y + .6, 2, t]);
     const used = new Set(sim.towers.map(t => t.slot.id)); for (const d of sim.chokes.values()) if (d.hp > 0) used.add(d.slot); for (const id of sim.traps.keys()) used.add(id); for (const id of sim.bells.keys()) used.add(id);
     for (const s of sim.slots) if (!used.has(s.id)) items.push([(s.rect[0] + s.rect[2] + 1) / 2 + (s.rect[1] + s.rect[3] + 1) / 2 + .6, 3, s]);
@@ -554,6 +614,14 @@
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else if (it[1] === 5) {   // 아군: 수비대는 남색, 기사는 은색 갑옷에 빨간 망토(빨강은 주인공 전용)
+        const u = it[2], [px, py] = P(u.x, u.y), r = (u.hero ? .42 : .3) * tw / 2, h = r * 2.6;
+        if (u.hero) { g.fillStyle = '#c8322b'; g.beginPath(); g.ellipse(px - r * .25, py - h * .42, r * 1.05, h * .44, 0, 0, 7); g.fill(); }
+        g.fillStyle = u.hero ? '#cfd6de' : '#2f4a7a'; g.strokeStyle = '#141a24'; g.lineWidth = Math.max(1, tw / 40);
+        g.beginPath(); g.ellipse(px, py - h * .45, r * .8, h * .45, 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = u.hero ? '#eef2f6' : '#9fb2c8'; g.beginPath(); g.arc(px, py - h * .95, r * .55, 0, 7); g.fill(); g.stroke();
+        if (u.swing > 0) { g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(2, tw / 16); g.beginPath(); g.arc(px, py - h * .5, r * (u.hero ? 2.6 : 1.8), -1, 1); g.stroke(); }
+        if (u.hp < u.max) { const w = tw * (u.hero ? .9 : .6); g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, py - h * 1.35, w, 3); g.fillStyle = u.hero ? '#e0483c' : '#7fd08a'; g.fillRect(px - w / 2, py - h * 1.35, w * u.hp / u.max, 3); }
       } else if (it[1] === 4) {   // 그림 조각(문·목책은 상태에 따라 다른 그림)
         const p = it[2]; let name = p.name;
         if (p.struct && p.struct.hp <= 0) name += '_broken';

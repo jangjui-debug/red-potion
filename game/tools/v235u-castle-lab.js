@@ -113,6 +113,21 @@ for (let k = 0; k < 30 * 9; k++) cg.step(1 / 30);
 check(cg.toggleChains() && cg.chokes.get(32).open === false, '쿨이 지나면 다시 잠금');
 check(cg.setTower(40, 'bell') && cg.bells.has(40) && cg.setTower(40, 'trap') && !cg.bells.has(40) && cg.traps.has(40) && cg.setTower(40, 'none') && !cg.traps.has(40) && CastleLab.createSim(L, { lv: 1, count: 5 }).setTower(39, 'bell') === false, '골목 바닥: 종↔덫판 바꾸기 · 종은 2단계부터');
 
+// 3-6. 성 안(2부 3걸음): 수비대·기사 · 최후 결전 · 물약 배급통 · 그을림
+check(plain3.units.length === 0 && plain3.stats.lastStand === null, '아군은 따로 켤 때만 나옴(앞 항목들은 예전 조건 그대로)');
+const al1 = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true }, 400), hero1 = al1.units.find(u => u.hero);
+check(al1.units.length === 7 && hero1 && al1.stats.killed > one1.stats.killed + 60, '1단계 수비대 6 + 기사: 처치 ' + one1.stats.killed + ' → ' + al1.stats.killed);
+check(al1.stats.lastStand != null && al1.stats.lastStand > al1.stats.firstBreach, '성 안에 15마리가 들어오면 최후 결전(' + al1.stats.lastStand.toFixed(0) + '초, 문 뚫림 ' + al1.stats.firstBreach.toFixed(0) + '초)');
+check(al1.stats.potions > 20 && al1.stats.potionsFree > 0 && al1.stats.potionsFree <= al1.stats.potions / 3 + 1 && hero1.potions === L.allies.hero.potions - (al1.stats.potions - al1.stats.potionsFree), '기사가 물약을 연타로 마심 · 배급통 옆에서는 3병에 1병 공짜(' + al1.stats.potions + '병 중 ' + al1.stats.potionsFree + ')');
+check(hero1.kills > 20 && al1.units.some(u => !u.hero && u.kills > 0), '기사와 수비대가 실제로 잡음(기사 ' + hero1.kills + ')');
+const four5 = { lv: 5, count: 600, sides: ['east', 'north', 'south', 'west'], seed: 5 }, f0 = runIn(four5, 400), f1 = runIn(Object.assign({ allies: true }, four5), 400);
+check(f0.stats.result.type === 'breach' && f1.stats.result.type === 'held', '5단계 사방 600마리: 포대만으로는 뚫리고 아군과 함께면 막아냄');
+const sc = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, pick: { 33: 'barricade', 31: 'barricade', 39: 'trap' } }, 400);
+check(sc.stats.scorched.length >= 1 && sc.blocks.filter(b => b.scorched).length === sc.stats.scorched.length && sc.blocks.every(b => b.max === 300), '무리가 옆을 지나간 건물 블록은 그을림(' + sc.stats.scorched.join('·') + ') · 1단계 방호 300');
+const roofIn = b => sc.towers.filter(t => t.slot.kind === 'roof_perch' && t.slot.rect[0] >= b.rect[0] && t.slot.rect[0] <= b.rect[2] && t.slot.rect[1] >= b.rect[1] && t.slot.rect[1] <= b.rect[3]);
+check(sc.blocks.every(b => roofIn(b).every(t => !!t.smoke === b.scorched)), '그을린 블록의 지붕 자리만 느려짐');
+{ const labSrc = read(root + '/js/castle_lab.js'); check(/아군 켬/.test(labSrc) && /최후 결전/.test(labSrc), '시험판 단추·정보 줄'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

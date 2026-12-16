@@ -77,6 +77,12 @@
         { id: 'baffle_w', type: 'stone', rect: [4, 15, 5, 20] },                                                                   // 서문 안쪽 격벽
       ],
       // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
+      // 성 안 3걸음: 수비대·기사, 내성 앞 최후 결전, 비상 물약 배급통, 건물 '그을림'(전부 첫 값)
+      allies: { guards: [6, 8, 10, 12, 14], guardHp: 140, guardDmg: 10, guardEvery: .8, guardEngage: 3,
+        hero: { hp: 420, dmg: 24, every: .45, reach: 1.6, cleave: 6, engage: 8, speed: 4.5, leash: 4.5, potions: 300, heal: 6, sip: 8, home: [23, 16.6] } },   // sip: 초당 마시는 병 수(연타)
+      lastStand: { line: 26, need: 15, gatesDown: 2, atkSpeed: .2, dmgReduce: .15, barrel: { at: [21.5, 15.5], radius: 4, freeEvery: 3 } },   // 성 안 x ≤ 26 에 15마리 또는 외성문 2곳 완파
+      scorch: { hp: [300, 400, 500, 600, 700], perMob: 1.5, roofSlow: .3 },   // 블록 옆을 지나는 몹 1마리당 초당 1.5. 0이 되면 그 판 동안 지붕 자리 공격 속도 -30%
+      backDoor: [7, 17, 7, 18],   // 내성 서쪽 아군 전용 뒷문(자리만 — 아군 이동은 다음에)
       innerDevices: {
         barricade: { name: '바리케이드', hp: [320, 320, 320, 480, 640], flowCost: 22, reflect: 10, unlockLv: 1 },
         chain: { name: '사슬문', hp: [540, 540, 540, 750, 960], flowCost: 35, reflect: 0, unlockLv: 3, toggleCool: [8, 8, 8, 8, 5] },   // 화면 단추로 여닫음(열면 그냥 지나감)
