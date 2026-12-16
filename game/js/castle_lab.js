@@ -685,8 +685,8 @@
       else add('pal', [x, y, x, y], false, { lift: .15, group: [s] });
     }
     // 건물 그림: 정면(남)·옆면(동)의 칸마다 세로 띠로 잘라 깊이 순서에 끼운다(통째로 그리면 건물 앞에 선 몹의 머리를 덮는다)
-    const parts = (window.CASTLE_PARTS || {}).parts || {};
-    (L.buildings || []).forEach((b, k) => { const m = parts[b.art]; if (!m || G.bld[idx(b.artRect[0] + OX, b.artRect[1] + OY)] !== k) return;
+    const parts = (window.CASTLE_PARTS || {}).parts || {}, hasInner = G.bld.some(v => v >= 0);
+    (L.buildings || []).forEach((b, k) => { const m = parts[b.art]; if (!m || (G.bld[idx(b.artRect[0] + OX, b.artRect[1] + OY)] !== k && !(b.block === 'keep' && hasInner))) return;   // 우물은 블록이 아니라 내성 마당에 선다(성 안을 안 세운 1부 조건에는 없음)
       const strips = (name, r) => { const m = parts[name], nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, f = m[5];
         for (let i = 0; i < nx; i++) add(name, r, false, { slice: [i * f / nx, (i + 1) * f / nx], key: r[0] + i + r[3] + 1.02, bld: k });
         for (let j = 0; j < ny; j++) add(name, r, false, { slice: [f + j * (1 - f) / ny, f + (j + 1) * (1 - f) / ny], key: r[2] + r[3] - j + 1.02, bld: k }); };
@@ -815,6 +815,13 @@
         : [x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
     }
     if (art) for (const p of art.pieces) items.push([p.key, 4, p]);
+    if (art && meta && meta.parts.dock_desk) for (const d of sim.depots) {   // 야적장 하역장 꾸밈: 적재 단계가 오를수록 손수레 → 기중기 → 차양 → 만재 깃대가 더해진다
+      if (!d.open) continue; const r = d.def.dockRect, st = d.stage, put = (name, rect) => items.push([(rect[0] + rect[2] + 1) / 2 + (rect[1] + rect[3] + 1) / 2, 4, { name, rect }]);
+      put('dock_desk', [r[0], r[3], r[0], r[3]]);
+      if (st >= 2) put('dock_crane', [r[0], r[1], r[2], r[1]]);
+      if (st >= 3) put('dock_awning', [r[0], r[1] + 1, r[2], r[1] + 2]);
+      if (st >= 4) { put('dock_flag', [r[2], r[3], r[2], r[3]]); put('dock_cart', [r[0], r[1] + 1, r[0], r[1] + 1]); }
+      else if (st >= 1) put('dock_cart', [r[2], r[3], r[2], r[3]]); }
     for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
     for (const u of sim.units) if (!u.dead) items.push([u.x + u.y, 5, u]);
     for (const r of sim.armory.racks) items.push([r.x + r.y + 1, 7, r]);

@@ -155,6 +155,18 @@ def main():
             w = round(1 / (2 * fit[2]), 3)
             print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 {fit[2]}, 너비 {w}칸')
             pieces.append((name, w, shrink(im, w), fit[2]))
+    # 우물과 야적장 하역장 꾸밈(codex16_dock): (이름, 왼쪽 아래 변 길이 = x 방향 칸 수)
+    for sheet, names in (('dock1', [('b_well', 2), ('dock_awning', 2), ('dock_crane', 2)]), ('dock2', [('dock_desk', 1), ('dock_cart', 1), ('dock_flag', 1)])):
+        path = os.path.join(BSRC, 'codex16_dock', sheet + '.png')
+        if not os.path.exists(path): print('  (없음)', sheet); continue
+        found = cut(path)
+        if len(found) != len(names): sys.exit(f'{sheet}: 조각 {len(found)}개(기대 {len(names)})')
+        for (name, nx), im in zip(names, found):
+            im, fit = square_up(im, name)
+            if not fit: sys.exit(f'{name}: 밑변을 못 쟀다')
+            w = round(nx / (2 * fit[2]), 3)
+            print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 {fit[2]}, 너비 {w}칸, 깊이 {nx * (1 - fit[2]) / fit[2]:.2f}칸')
+            pieces.append((name, w, shrink(im, w), fit[2]))
     pieces = [(n, w, shrink(lower_wall(mid_src[0]), w) if n == 'mid' else im, f) for n, w, im, f in pieces]
     ref_h = next(im.height for n, w, im, f in pieces if n == 'wall_back')
     def match(im):   # 같은 높이가 되게 옆면 가운데 띠를 덜어 낸다
