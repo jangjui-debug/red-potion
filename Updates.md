@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38c | 2026-12-16 | East boss shown 1.3× in the lab; north boss design ordered | `game/v2.30_변경내역.md` |
 | v2.38b | 2026-12-16 | New castle (test): building-door spots moved to the new castle | `game/v2.30_변경내역.md` |
 | v2.38a | 2026-12-16 | New castle in the live game, step 1 first slice (behind a test button): the castle stands and can be walked | `game/v2.30_변경내역.md` |
 | v2.37k | 2026-12-16 | New-castle lab: east-gate boss art; part 14 design (raid-time screen display) | `game/v2.30_변경내역.md` |

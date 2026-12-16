@@ -743,7 +743,7 @@
   function drawMob(g, m, px, py, tw, time) {
     const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, casting = m.boss && m.charge > 0 && meta.acts.spec, want = casting ? 'spec' : m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want] || casting;   // 대장이 기를 모으는 동안은 고유 동작 첫 장(예고 자세)   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
-    const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (m.tier === 'high' ? .72 : .6) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
+    const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (m.tier === 'high' ? .94 : .78) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
     const sx0 = meta.ox || 0, nr = meta.rows ? 3 : 5, rr = meta.rows ? meta.rows[row] : row, sy0 = (meta.oy || 0) + (act.at * nr + rr) * c;   // rows: 3줄만 실린 묶음(정면·옆·뒤)
     if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, sx0 + frame * c, sy0, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
     else g.drawImage(sheet, sx0 + frame * c, sy0, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);

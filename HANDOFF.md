@@ -1,7 +1,7 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-16, at **v2.38b**.
+Last updated: 2026-12-16, at **v2.38c**.
 
 **In progress (12-16): realistic-style ("Astra") art trial.** A realistic 7-head pixel style drawn by Codex image generation (one design image locked, then one generation per motion with all frames in a row; `tools/astra_knight_build.py` cuts and sizes them) is in the game behind the settings button '새 화풍 그림(시험)' (off / same size / big). As of v2.35t it swaps the knight (5 directions × 10 motions) plus goblin and slime (3 and 2 directions, 5 motions). Sheets are packed (`art/px/dir_astra/<unit>_<group>.png`) because the web bundle must stay under 512 files. Raws and prompts are in `art-source/astra_knight/codex*/` (local only). The owner likes the quality and chose "same size". Antigravity's conversion plan is `docs/design/설계_리얼화풍_전환계획_안티.md`; the owner accepted its four recommendations (only the controlled hero wears red; one armour look per class first; rank-and-file monsters get 3 directions and one outfit; ground colour tweak only, ~20 buildings later). Waiting for the owner's verdict on the goblin/slime horde screens before converting more units. Check: `game/tools/v235r-astra-knight.js`. Details: v2.35r–t in `game/v2.30_변경내역.md`. The live web build is still v2.35r.
 
