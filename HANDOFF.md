@@ -1,7 +1,9 @@
 # Red Potion (붉은 물약) — Handoff
 
 Read this first. It should get a new session (human or AI) working in about five minutes.
-Last updated: 2026-12-16, at **v2.35q**.
+Last updated: 2026-12-16, at **v2.35r**.
+
+**In progress (12-16): Astra knight art trial.** A realistic 7-head knight drawn by Codex image generation (one generation per motion, design locked with a reference image) is in the game behind the settings button '기사 새 그림(시험)' (off / big 192-px cell / same size). Front, side and back views are in (Codex raws in `art-source/astra_knight/codex/`, prompt in `prompt.txt`); diagonals borrow side/back. Owner chose "same size" (12-16) and likes the quality; next ideas are diagonal views and the missing motions (run, heavy attack, guard). Rebuild sheets with `python3 tools/astra_knight_build.py`, check with `game/tools/v235r-astra-knight.js`. Details: v2.35r in `game/v2.30_변경내역.md`. Telegram shows .gif as a still photo — send motion previews as .mp4.
 
 ## What the game is
 

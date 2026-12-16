@@ -156,6 +156,7 @@ window.DIR8 = (() => {
       ay:Math.round(u.ay*scale), acts:timings};
   }
   function unitActs(kind) {
+    if (astraKind(kind) && astraSheet('idle')) return astraMeta().timings;
     const specs = SETS[style]?.specs;
     return (specs?.[kind] || specs?.[steppeColors[kind]?.[0]])?.timings || UNITS[kind]?.acts;
   }
@@ -676,15 +677,70 @@ window.DIR8 = (() => {
     if (!fallback.has(source)) fallback.set(source, blueRobe(source, true));
     return touch(fallback.get(source),'wizard',() => fallback.delete(source));
   }
+  // 아스트라 기사 시험 그림(2026-12-16): 그림 묶음과 상관없이 기사만 큰 칸(192) 그림으로 바꿔 그린다.
+  // 0 끔 · 1 크게(칸 그대로) · 2 같은 크기(절반으로 줄여 그림). 그림 정보는 js/art_dir_astra_file_meta.js(tools/astra_knight_build.py).
+  const astraKey = 'rp_astra_knight', ASTRA = {mode:0, images:{}, meta:null};
+  try { ASTRA.mode = Math.max(0, Math.min(2, Number(localStorage.getItem(astraKey)) || 0)); } catch (_) {}
+  const ASTRA_FALLBACK = {run:['walk'], atkC:['atkA'], atkD:['atkB'], atkH:['atkB'], hit:['hitM'], hitL:['hitM'], hitH:['hitM'],
+    down:['die'], fly:['die'], guard:['idle'], rage:['idle'], work:['idle'], talk:['idle']};
+  function astraMeta() {
+    if (ASTRA.meta) return ASTRA.meta;
+    const u = window.DIR_ASTRA_META?.knight;
+    if (!u?.acts?.idle) return null;
+    const source = key => u.acts[key] ? key : (ASTRA_FALLBACK[key] || []).find(k => u.acts[k]);
+    const timings = {};
+    for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
+    if (timings.run && !u.acts.run) timings.run.ms = Math.round(timings.run.ms / 1.35);
+    return ASTRA.meta = {cell:u.cell, ax:u.ax, ay:u.ay, timings, source};
+  }
+  // 등급 문지기(knightS_g2 …)는 제 그림을 그대로 둔다.
+  const astraKind = kind => ASTRA.mode > 0 && typeof kind === 'string' && /^knight/.test(kind) && !/_g\d/.test(kind) && !!astraMeta();
+  function astraSheet(act) {
+    const src = astraMeta()?.source(act);
+    if (!src) return;
+    let im = ASTRA.images[src];
+    if (!im) {
+      im = ASTRA.images[src] = new Image();
+      im.rpAstra = src;
+      im.onload = () => repaintPortraits();
+      im.onerror = () => { im.rpFailed = true; };
+      im.src = 'art/px/dir_astra/knight_' + src + '.png';
+    }
+    return im.naturalWidth ? im : undefined;
+  }
+  function astraFrame(act, sec, frame) {
+    const im = astraSheet(act);
+    if (!im) return;
+    const meta = astraMeta(), c = meta.cell, src = im.rpAstra, n = Math.max(1, Math.round(im.naturalWidth / c));
+    let f = Math.max(0, Math.min(n - 1, frame | 0));
+    if (act !== src) {
+      if (act === 'guard') f = 0;
+      if (act === 'down') f = n - 1;
+      if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
+    }
+    const [row, flip] = ROWS[sec];
+    return {image:im, newArt:true, astra:true, sx:f*c, sy:row*c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+  }
+  function setAstra(mode) {
+    ASTRA.mode = Math.max(0, Math.min(2, mode | 0));
+    try { localStorage.setItem(astraKey, String(ASTRA.mode)); } catch (_) {}
+    if (ASTRA.mode) for (const act of Object.keys(astraMeta()?.timings || {})) astraSheet(act);
+    repaintPortraits();
+    return ASTRA.mode;
+  }
+  if (ASTRA.mode) for (const act of Object.keys(astraMeta()?.timings || {})) astraSheet(act);
   // 화면 방향(픽셀 벡터) → [줄, 좌우 반전]. 줄: 0 S(아래) · 1 SW · 2 W · 3 NW · 4 N(위)
   const ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // E, SE, S, SW, W, NW, N, NE
   function sector(sx, sy) { return ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8; }
   function has(kind, act) {
     act ||= 'idle';
+    if (astraKind(kind) && astraSheet(act)) return true;
     const im = newSheet(kind,act) || oldSheet(kind,act);
     return !!(im && (im.naturalWidth || im.width));
   }
   function frameInfo(kind, act, sec, frame) {
+    const astra = astraKind(kind) && astraFrame(act, sec, frame);
+    if (astra) return astra;
     const U = UNITS[kind];
     const selected = newSheet(kind,act), im = selected || oldSheet(kind,act);
     if (!U || !im || !(im.naturalWidth || im.width)) return false;
@@ -708,7 +764,7 @@ window.DIR8 = (() => {
     ctx.save(); ctx.translate(x, y); if (f.face < 0) ctx.scale(-1, 1);
     if (f.scale !== 1) ctx.scale(f.scale, f.scale);
     ctx.imageSmoothingEnabled = f.scale !== 1; if (f.scale !== 1) ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(coatImage(look,f.image), f.sx, f.sy, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
+    ctx.drawImage(f.astra ? f.image : coatImage(look,f.image), f.sx, f.sy, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
     if (tint) window.RedPotionGfx?.drawHitTint(ctx,f,-f.ax,-f.ay,tint);
     ctx.restore();
     return true;
@@ -792,5 +848,5 @@ window.DIR8 = (() => {
   if (style !== '3d') for (const kind of legacyKinds) {
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, setAstra, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

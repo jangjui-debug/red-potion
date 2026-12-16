@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35r | 2026-12-16 | Trial button for a new realistic knight (Codex "Astra" art, 192-px cells): off by default, front/side/back views | `game/v2.30_변경내역.md` |
 | v2.35q | 2026-12-16 | Phone layout fixes for the new lands, raid and world map; auto-battle can now beat the basin boss | `game/v2.30_변경내역.md` |
 | v2.35p | 2026-12-16 | Save and economy audit: closed gold, gear and material duplication and loss paths, old-save repairs, storage caps that keep overflow instead of deleting | `game/v2.30_변경내역.md` |
 | v2.35o | 2026-12-16 | Killing a flood captain makes all its grunts flee again, as before; the new commander morale rules stay for regular invasions | `game/v2.30_변경내역.md` |

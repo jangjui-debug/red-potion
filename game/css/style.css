@@ -2458,8 +2458,8 @@ h4 { font: bold 11px var(--font); }
 .gfx-options button { min-width: 44px; min-height: 44px; cursor: pointer; border: 1px solid #73624b;
   background: var(--ink3); color: #efe2cf; font: inherit; border-radius: 1px; }
 .gfx-options button[aria-pressed="true"] { border-color: #e2b96d; color: var(--gold-hi); background: #584430; }
-#monster-outfits { grid-column: 1 / -1; }
-.gfx-options :is(button[data-flag], #monster-outfits) { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+#monster-outfits, #astra-knight { grid-column: 1 / -1; }
+.gfx-options :is(button[data-flag], #monster-outfits, #astra-knight) { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
 .gfx-options button:disabled { opacity: .55; }
 @media (max-height: 640px) {
   .gfx-options { position: fixed; top: 8px; right: min(36vw, 175px); max-height: calc(100dvh - 16px); overflow-y: auto; }

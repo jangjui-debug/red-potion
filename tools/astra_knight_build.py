@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""아스트라 기사 시험 그림: 코덱스 생성 원본(한 줄 시트) → 게임 시트(192칸, 5줄 S·SW·W·NW·N).
+
+쓰기:  python3 tools/astra_knight_build.py
+원본:  art-source/astra_knight/raw_front/*.png, codex/raw_{front,side,back}_*.png
+결과:  game/art/px/dir_astra/knight_<동작>.png, units.json, game/js/art_dir_astra_file_meta.js
+방향 그림이 없으면 정면으로 채운다(SW는 옆→정면, NW는 뒤→옆→정면 순서로 빌림).
+"""
+import json, os, sys
+from collections import deque
+from PIL import Image
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'art-source', 'astra_knight')
+OUT = os.path.join(ROOT, 'game', 'art', 'px', 'dir_astra')
+CELL, AX, AY, STAND = 192, 96, 184, 112   # 칸, 발 기준점, 서 있는 키(픽셀)
+ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'atkA': (8, 55, 4), 'atkB': (8, 55, 3),
+        'hitM': (2, 90, None), 'die': (6, 125, None)}
+ALIAS = {'hit': 'hitM'}
+# 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
+REF = {'idle': 'mid', 'walk': 'mid', 'atkA': -1, 'atkB': -1, 'die': 0, 'hitM': (0, .96)}
+
+def components(band):
+    hh, ww = band.shape; lab = np.zeros((hh, ww), np.int32); k = 0; sizes = []; cxs = []
+    ys, xs = np.where(band)
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        if lab[y, x]: continue
+        k += 1; lab[y, x] = k; q = deque([(y, x)]); cnt = 0; sx = 0
+        while q:
+            a, b = q.popleft(); cnt += 1; sx += b
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy = a + dy; xx = b + dx
+                    if 0 <= yy < hh and 0 <= xx < ww and band[yy, xx] and not lab[yy, xx]:
+                        lab[yy, xx] = k; q.append((yy, xx))
+        sizes.append(cnt); cxs.append(sx / cnt)
+    return lab, sizes, cxs
+
+def load(path):
+    im = Image.open(path).convert('RGBA'); arr = np.array(im)
+    if (arr[:, :, 3] < 250).mean() < .05:      # 투명 배경이 아니면 검정을 지운다
+        dark = arr[:, :, :3].max(2) < 14
+        arr[dark, 3] = 0
+    arr[arr[:, :, 3] < 128] = 0
+    return arr
+
+def frames_of(arr, n):
+    """한 줄 시트에서 인물 n개를 덩어리로 떼어 [(조각, 칸 중심 기준 x0, 바닥 y)] 로 돌려준다."""
+    mask = arr[:, :, 3] > 0
+    ys = np.where(mask.any(1))[0]; y0, y1 = ys[0], ys[-1] + 1
+    band = mask[y0:y1]; lab, sizes, cxs = components(band)
+    if len(sizes) < n: raise SystemExit('인물 수가 모자람: %d < %d' % (len(sizes), n))
+    big = sorted(np.argsort(sizes)[-n:].tolist(), key=lambda l: cxs[l]); cen = [cxs[l] for l in big]
+    owner = np.zeros(len(sizes) + 1, int)
+    for l in range(1, len(sizes) + 1):
+        owner[l] = int(np.argmin([abs(cxs[l - 1] - c) for c in cen])) if sizes[l - 1] >= 12 else -1
+    own = owner[lab]; cw = arr.shape[1] / n; out = []
+    for i in range(n):
+        m = (lab > 0) & (own == i); xs = np.where(m.any(0))[0]; yy = np.where(m.any(1))[0]
+        x0, x1, t, b = xs[0], xs[-1] + 1, yy[0], yy[-1] + 1
+        sub = arr[y0:y1][t:b, x0:x1].copy(); sub[~m[t:b, x0:x1]] = 0
+        out.append((Image.fromarray(sub), x0 - (i + .5) * cw, b - t))
+    return out
+
+def build_row(path, n, act):
+    arr = load(path); fr = frames_of(arr, n)
+    ref = REF.get(act, 'mid')
+    if ref == 'mid': stand = float(np.median([f[2] for f in fr]))
+    elif isinstance(ref, tuple): stand = fr[ref[0]][2] / ref[1]
+    else: stand = fr[ref][2]
+    s = STAND / stand
+    cells = []; lo = 1e9; hi = -1e9
+    scaled = []
+    for im, offx, h in fr:
+        w2, h2 = max(1, round(im.width * s)), max(1, round(im.height * s))
+        sm = im.resize((w2, h2), Image.LANCZOS); a = np.array(sm); a[a[:, :, 3] < 128] = 0; a[a[:, :, 3] >= 128, 3] = 255
+        sm = Image.fromarray(a); x = offx * s
+        scaled.append((sm, x)); lo = min(lo, x); hi = max(hi, x + w2)
+    # 칸 밖으로 나가면 줄 전체를 같이 민다(프레임 사이 위치는 유지)
+    shift = 0
+    if lo < -AX + 1: shift = -AX + 1 - lo
+    if hi + shift > CELL - AX - 1: shift = CELL - AX - 1 - hi
+    row = Image.new('RGBA', (CELL * n, CELL))
+    for i, (sm, x) in enumerate(scaled):
+        cell = Image.new('RGBA', (CELL, CELL))
+        cell.alpha_composite(sm, (max(0, min(CELL - sm.width, round(AX + x + shift))), max(0, AY - sm.height)) if sm.width <= CELL and sm.height <= AY else (0, 0))
+        row.paste(cell, (i * CELL, 0))
+    return row, stand
+
+def source(direction, act):
+    names = [act] + [k for k, v in ALIAS.items() if v == act]
+    for nm in names:
+        for p in (os.path.join(SRC, 'codex', 'raw_%s_%s.png' % (direction, nm)), os.path.join(SRC, 'raw_%s' % direction, nm + '.png')):
+            if os.path.exists(p): return p
+
+def main():
+    os.makedirs(OUT, exist_ok=True); report = {}
+    for act, (n, ms, imp) in ACTS.items():
+        rows = {}
+        for d in ('front', 'side', 'back'):
+            p = source(d, act)
+            if not p: continue
+            try: rows[d], _ = build_row(p, n, act)
+            except SystemExit as e: print('건너뜀', d, act, e)
+        if 'front' not in rows:
+            print('정면 그림 없음:', act); continue
+        pick = lambda *order: next(rows[d] for d in order if d in rows)
+        five = [pick('front'), pick('side', 'front'), pick('side', 'front'), pick('back', 'side', 'front'), pick('back', 'front')]
+        sheet = Image.new('RGBA', (CELL * n, CELL * 5))
+        for r, im in enumerate(five): sheet.paste(im, (0, r * CELL))
+        sheet.save(os.path.join(OUT, 'knight_%s.png' % act), optimize=True)
+        report[act] = {'n': n, 'ms': ms, **({'imp': imp} if imp is not None else {}), 'dirs': sorted(rows)}
+    meta = {'knight': {'cell': CELL, 'ax': AX, 'ay': AY, 'acts': {k: {x: v[x] for x in v if x != 'dirs'} for k, v in report.items()}}}
+    json.dump(meta, open(os.path.join(OUT, 'units.json'), 'w'), ensure_ascii=False, indent=1)
+    open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 기사 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
+    for k, v in report.items(): print(k, v)
+
+if __name__ == '__main__': main()

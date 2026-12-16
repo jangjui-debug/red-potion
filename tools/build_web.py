@@ -33,7 +33,7 @@ def build(G, OUT):
     for f in glob.glob(G + '/js/*.js'): shutil.copy(f, OUT + '/js/')
     shutil.copy(G + '/css/style.css', OUT + '/css/')
     PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles']
-    FILE_DIRS = ['art/px/fx', 'art/px/entrances', 'art/atlas', 'art/atlas_clean', 'art/room']
+    FILE_DIRS = ['art/px/dir_astra', 'art/px/fx', 'art/px/entrances', 'art/atlas', 'art/atlas_clean', 'art/room']
     pack = {}
     for d in PACK_DIRS:
         for r, _, fs in os.walk(os.path.join(G, d)):
@@ -112,7 +112,13 @@ def build(G, OUT):
     pack_sheets('art/px/dir_new', 'dirnew_')
     meta3 = 'art/px/dir_3d/units.json'
     with open(os.path.join(G, meta3), encoding='utf8') as src:
-        pack_sheets('art/px/dir_3d', 'dir3d_', json.load(src))
+        scripts3d = pack_sheets('art/px/dir_3d', 'dir3d_', json.load(src))
+    # 보류한 3D 유닛(js/art_dir3d_hold.js)은 게임이 묶음을 부르지 않는다. 파일 수 한도(512)를 아끼려고 싣지 않는다.
+    hold_src = open(G + '/js/art_dir3d_hold.js', encoding='utf8').read()
+    held = set(json.loads(hold_src[hold_src.index('['):hold_src.rindex(']') + 1]))
+    for script in scripts3d:
+        if Path(script).stem[len('dir3d_'):] in held:
+            os.remove(os.path.join(OUT, script))
     os.makedirs(os.path.dirname(os.path.join(OUT, meta3)), exist_ok=True)
     shutil.copy(os.path.join(G, meta3), os.path.join(OUT, meta3))
     files.append(meta3)

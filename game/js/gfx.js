@@ -75,6 +75,11 @@ window.RedPotionGfx = (() => {
     for (const btn of panel?.querySelectorAll('button') || []) {
       const {quality, artStyle, flag=btn.dataset.outfitOption} = btn.dataset;
       if (artStyle) { btn.setAttribute('aria-pressed', String(artStyle === DIR8.style)); continue; }
+      if ('astraKnight' in btn.dataset) {   // 아스트라 기사 시험 그림: 끔 → 같은 크기 → 크게 (주인 12-16 '같은 크기로')
+        btn.setAttribute('aria-pressed', String(DIR8.astra > 0));
+        btn.querySelector('span').textContent = ['끔', '크게(2배 칸)', '같은 크기'][DIR8.astra] || '끔';
+        continue;
+      }
       if (!quality && !flag) continue; // v0.96 화면 거리 단추는 game.js가 맡는다
       const on = quality ? quality === options.quality : options[flag];
       btn.setAttribute('aria-pressed', String(on));
@@ -102,7 +107,8 @@ window.RedPotionGfx = (() => {
     const btn = ev.target.closest('button');
     if (!btn) return;
     const {quality, artStyle, flag=btn.dataset.outfitOption} = btn.dataset;
-    if (artStyle) { DIR8.setStyle(artStyle); sync(); }
+    if ('astraKnight' in btn.dataset) { DIR8.setAstra([2, 0, 1][DIR8.astra] ?? 0); sync(); }
+    else if (artStyle) { DIR8.setStyle(artStyle); sync(); }
     else if (quality) set({quality});
     else if (flag) set({[flag]: !options[flag]});
   });
