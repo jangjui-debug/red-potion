@@ -33500,10 +33500,22 @@
       if (it.k==='bone') return drawBone(it.e);
       if (it.k==='remotePlayer') {
         const actor=it.e, [x,y]=toScreen(actor.x,actor.y);
-        const act=actor.dead ? 'die' : actor.moving ? 'walk' : 'idle';
-        const cls=actor.cls || 'knight', unit=DIR8.heroUnit(cls,actor.gender,act);
+        const cls=actor.cls || 'knight';
+        // v2.39g 파티원도 보는 방향을 잡는다(전엔 _d8을 아무도 안 정해 늘 앞모습 — 위로 걸어도 앞, 몹을 등지고 쏨). 공격 동작도 그린다.
+        const swing=!actor.dead && actor.attackT>0 && !!DIR8.unitActs(DIR8.heroUnit(cls,actor.gender,'atkA'))?.atkA;
+        { const mvx=actor._d8Lx!=null ? actor.x-actor._d8Lx : 0, mvy=actor._d8Ly!=null ? actor.y-actor._d8Ly : 0;
+          actor._d8Lx=actor.x; actor._d8Ly=actor.y;
+          const t=actor.target && !actor.target.dead ? actor.target : null;
+          let dx=0,dy=0;
+          if (actor.attackT>0 && t) { dx=t.x-actor.x; dy=t.y-actor.y; }
+          else if (actor.attackT>0 && (actor.aimX || actor.aimY)) { dx=actor.aimX; dy=actor.aimY; }
+          else if (Math.hypot(mvx,mvy)>0.0005) { dx=mvx; dy=mvy; }
+          else if (t && Math.hypot(t.x-actor.x,t.y-actor.y)<8) { dx=t.x-actor.x; dy=t.y-actor.y; }
+          if ((dx || dy) && !actor.dead) actor._d8=DIR8.sector((dx-dy)*2,dx+dy); }
+        const act=actor.dead ? 'die' : swing ? 'atkA' : actor.moving ? 'walk' : 'idle';
+        const unit=DIR8.heroUnit(cls,actor.gender,act);
         const animation=DIR8.unitActs(unit)?.[act];
-        const frame=animation && (actor.dead ? animation.n-1 : Math.floor(S.world.t*1000/animation.ms)%animation.n);
+        const frame=animation && (actor.dead ? animation.n-1 : swing ? Math.min(animation.n-1,Math.floor((1-actor.attackT/(actor.attackDur || .4))*animation.n)) : Math.floor(S.world.t*1000/animation.ms)%animation.n);
         if (!animation || !DIR8.draw(cx,unit,act,actor._d8 ?? 1,frame,x,y,0,heroLook(actor))) {
           const kind=D.CLASSES[cls]?.sprite || 'knight';
           const image=SPRITES[kind]?.idle || SPRITES.knight.idle;

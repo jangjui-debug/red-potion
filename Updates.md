@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39g | 2026-12-16 | Party members now face where they move/attack and play the attack motion; heroes and castle folk rebuilt at 0.88× height | `game/v2.30_변경내역.md` |
 | v2.39f | 2026-12-16 | Fix: with the new castle on, old-gate invasions (nest sorties, overflow, saved fronts) are switched off and cleared — they pulled auto-hunt parties in between the new walls | `game/v2.30_변경내역.md` |
 | v2.39e | 2026-12-16 | Fix: siege commander ring called `ellipse` with too few arguments (real cause of the phone black screen) | `game/v2.30_변경내역.md` |
 | v2.39d | 2026-12-16 | Game loop survives errors and shows them in an on-screen box (phone debugging) | `game/v2.30_변경내역.md` |

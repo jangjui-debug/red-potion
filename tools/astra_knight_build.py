@@ -65,6 +65,9 @@ UNITS['smith'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups
 UNITS['coachman'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200)   # 모자 포함
 UNITS['alchemist'] = dict(cell=160, ax=80, ay=152, stand=102, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)
 UNITS['captain'] = dict(cell=160, ax=80, ay=152, stand=117, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 투구 볏 포함(볏 빼면 기사와 같은 키)
+# v2.39g 사람 키 0.88배(주인 12-16 "몬스터 대비 캐릭터가 크다, 조금만 작게"): 주인공 넷과 성 안 사람을 같이 줄여 서로 키는 그대로 맞는다
+HUMAN_K = .88
+for _u in ('knight', 'archer', 'crossbow', 'wizard', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
 ALIAS = {'hit': 'hitM', 'work': 'idle'}
 REFU = {}
 CUT = 128
