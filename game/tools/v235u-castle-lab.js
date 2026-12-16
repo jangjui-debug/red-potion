@@ -33,7 +33,8 @@ check(G1.structs.filter(s => s.type === 'palisade').length === 0 && G5.structs.f
 check(G5.structs.filter(s => s.type === 'gate').length === 4 && G5.structs.find(s => s.gate === 'west').max === Math.round(880 * 1.35) && G5.structs.find(s => s.gate === 'east').reduce === .25, '문 내구도: 서문 +35% · 동문 옹성 -25%');
 
 // 3. 굴려 보기(같은 씨앗 = 같은 결과)
-function run(opts, secs) { const sim = CastleLab.createSim(L, opts); for (let t = 0; t < secs && !sim.stats.result; t += 1 / 30) sim.step(1 / 30); return sim; }
+// 1부(외곽) 항목은 성 안 구조 없이 굴린다(inner:false) — 2부를 넣기 전과 같은 조건
+function run(opts, secs) { const sim = CastleLab.createSim(L, Object.assign({ inner: false }, opts)); for (let t = 0; t < secs && !sim.stats.result; t += 1 / 30) sim.step(1 / 30); return sim; }
 const a = run({ lv: 5, count: 300, sides: ['east'], seed: 3 }, 240), b = run({ lv: 5, count: 300, sides: ['east'], seed: 3 }, 240);
 check(a.stats.killed === b.stats.killed && a.stats.time === b.stats.time, '같은 씨앗이면 같은 결과');
 check(a.stats.spawned === 300 && a.stats.killed + a.stats.leaked + a.alive() === 300, '마릿수 보존');
@@ -51,7 +52,7 @@ check(four.stats.result && four.mobs.filter(m => !m.dead).every(m => four.dist[(
 check(four.stats.peakZone.slice(2).every(n => n >= 15), '북·남·서 다리에도 뭉침(' + four.stats.peakZone.slice(2).join('/') + ')');
 
 // 3-2. 자리마다 포대 고르기(2걸음): 놓을 수 있는 종류만, 비우기, 잠긴 자리는 안 됨
-const p = CastleLab.createSim(L, { lv: 3, count: 100, sides: ['east'], seed: 1, pick: { 9: 'catapult', 11: 'none' } });
+const p = CastleLab.createSim(L, { lv: 3, count: 100, sides: ['east'], seed: 1, inner: false, pick: { 9: 'catapult', 11: 'none' } });
 check(p.towers.length === 23 && p.towers.find(t => t.slot.id === 9).type === 'catapult' && !p.towers.find(t => t.slot.id === 11), '고른 포대로 시작 · 비운 자리는 없음');
 check(p.setTower(11, 'archer') && p.towers.length === 24 && p.setTower(11, 'none') && p.towers.length === 23, '굴리는 중에 놓기·비우기');
 check(p.setTower(5, 'catapult') === false && p.setTower(5, 'archer') === true, '문루에는 투석기 못 놓음(설계서 표)');
@@ -70,12 +71,31 @@ const pieces5 = CastleLab.artPieces(L, G5), pieces1 = CastleLab.artPieces(L, G1)
 check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');
 const cnt = (list, n) => list.filter(p => p.name === n).length;
 check(cnt(pieces5, 'tower') === 4 && cnt(pieces5, 'chi') === 16 && cnt(pieces5, 'gate_big') === 1 && cnt(pieces5, 'gate_small') === 3, '망루 4 · 치 16 · 큰 문 1 · 작은 문 3');
-check(cnt(pieces1, 'pal') === 0 && cnt(pieces5, 'pal') > 80 && cnt(pieces1, 'low') === 0 && cnt(pieces5, 'low') === 4, '목책·옹성 조각은 단계가 되어야 생김');
+check(cnt(pieces1, 'pal') === 0 && cnt(pieces5, 'pal') > 80 && cnt(pieces1, 'low') === 9 && cnt(pieces5, 'low') === 13, '목책·옹성 조각은 단계가 되어야 생김(낮은 돌 조각: 성 안 받침 9 + 옹성 날개 4)');
 check(cnt(pieces5, 'mid') > 30 && cnt(pieces5, 'wall') > 30 && CP.parts.mid[3] < CP.parts.wall[3] && CP.parts.mid[3] > CP.parts.low[3], '앞쪽(남·동) 벽은 중간 높이 조각');
 // 벽 칸이 빠짐없이 조각으로 덮인다(성벽 테두리 2칸 두께)
 const covered = new Set(); for (const p of pieces5) for (let y = p.rect[1]; y <= p.rect[3]; y++) for (let x = p.rect[0]; x <= p.rect[2]; x++) covered.add(x + ',' + y);
 let bare5 = 0; for (let y = -1; y <= 36; y++) for (let x = -1; x <= 49; x++) if (at(G5, x, y) === T.WALL && !covered.has(x + ',' + y)) bare5++;
 check(bare5 === 0, '그림 없는 벽 칸 없음(' + bare5 + ')');
+
+// 3-4. 성 안(2부 1걸음): 블록·돌 받침·자리 26곳, 길목 장치가 길을 돌린다
+check(L.innerSlots.length === 26 && L.innerSlots.every((s, k) => s.id === 31 + k) && L.innerSlots.every(s => L.innerKinds[s.kind]), '성 안 자리 31~56');
+const ik = {}; for (const s of L.innerSlots) ik[s.kind] = (ik[s.kind] || 0) + 1;
+check(JSON.stringify(ik) === JSON.stringify({ choke: 8, alley_trap: 6, plaza_plinth: 4, roof_perch: 4, keep_wall: 4 }), '성 안 자리 종류 8·6·4·4·4');
+check([1, 2, 3, 4, 5].map(lv => L.innerSlots.filter(s => s.unlockLv <= lv).length).join() === '7,14,20,24,26', '성 안 단계별 7/14/20/24/26');
+check(at(G5, 36, 10) === T.BLOCK && at(G5, 35, 14) !== T.BLOCK && at(G5, 40, 15) !== T.BLOCK && at(G5, 32, 10) === T.FLOOR && at(G5, 37, 16) === T.STONE && at(G5, 37, 18) === T.ROAD, '블록 A·주머니·안마당·사잇길·시케인');
+check(L.innerSlots.filter(s => s.kind === 'choke' || s.kind === 'alley_trap').every(s => !['WALL', 'BLOCK', 'STONE'].some(n => at(G5, s.rect[0], s.rect[1]) === T[n] || at(G5, s.rect[2], s.rect[3]) === T[n])), '길목·골목 자리는 지나갈 수 있는 칸');
+check(L.innerSlots.filter(s => s.kind === 'roof_perch').every(s => at(G5, s.rect[0], s.rect[1]) === T.BLOCK && at(G5, s.rect[2], s.rect[3]) === T.BLOCK), '지붕 자리는 블록 위(49·50 옮긴 것 포함)');
+function runIn(opts, secs) { const sim = CastleLab.createSim(L, opts); for (let t = 0; t < secs && !sim.stats.result; t += 1 / 30) sim.step(1 / 30); return sim; }
+const inside = s => s.stats.result.time - s.stats.firstBreach;
+const base3 = runIn({ lv: 3, count: 300, sides: ['east'], seed: 3, towers: false }, 400), one3 = runIn({ lv: 3, count: 300, sides: ['east'], seed: 3, towers: false, pick: { 32: 'chain' } }, 400);
+check(base3.stats.result && one3.stats.result && inside(one3) > inside(base3) + 3, '대로를 사슬문으로 막으면 문 뚫린 뒤 더 오래 걸림(' + inside(base3).toFixed(0) + ' → ' + inside(one3).toFixed(0) + '초)');
+const all4 = { 31: 'chain', 32: 'chain', 33: 'chain', 34: 'chain', 35: 'chain', 36: 'chain', 37: 'chain', 38: 'chain' };
+const free5 = runIn({ lv: 5, count: 600, sides: ['east', 'north', 'south', 'west'], seed: 5 }, 400), shut5 = runIn({ lv: 5, count: 600, sides: ['east', 'north', 'south', 'west'], seed: 5, pick: all4 }, 400);
+check(shut5.stats.result && shut5.stats.killed > free5.stats.killed && shut5.stats.result.time > free5.stats.result.time + 10, '사방 600마리: 길목을 다 막으면 더 버티고 더 잡음(' + free5.stats.killed + ' → ' + shut5.stats.killed + ')');
+check([base3, one3, free5, shut5].every(s => s.mobs.filter(m => !m.dead).every(m => s.dist[(Math.floor(m.y) + OY) * GW + Math.floor(m.x) + OX] < 1e8)), '다 막아도 갇히거나 멈춘 몹 없음(가장 약한 곳을 부수러 감)');
+const q = CastleLab.createSim(L, { lv: 2, count: 10, sides: ['east'], seed: 1 });
+check(q.setTower(32, 'barricade') && q.chokes.get(32).max === 320 && q.setTower(32, 'chain') === false && q.setTower(36, 'barricade') === false && q.setTower(45, 'catapult') === false && q.setTower(45, 'archer') && q.setTower(32, 'none') && !q.chokes.has(32), '길목 장치 규칙: 사슬문 3단계부터 · 잠긴 자리 · 성 안엔 투석기 없음');
 
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');

@@ -64,6 +64,46 @@
         slot(29, '북문 다리 전초보루', [24, -3, 25, -2], 'outer_ground', 3), slot(30, '남문 다리 전초보루', [24, 37, 25, 38], 'outer_ground', 3),
       ],
       maxActiveTowers: 14,   // 폰 성능: 동시에 쏘는 포대 상한
+      // ── 2부(성 안쪽 방어): docs/design/설계_새성_2부_성안_안티.md ──
+      // 건물이 들어갈 블록 A~F(3부 전에는 가건물 상자)와 고정 돌 받침. 전부 못 지나가는 칸. cut = 블록에서 파낸 마당·막다른 주머니.
+      innerBlocks: [
+        { id: 'A', type: 'block', rect: [34, 4, 41, 15], cut: [[39, 14, 41, 15], [35, 13, 36, 15]] },
+        { id: 'B', type: 'block', rect: [34, 20, 41, 31], cut: [[39, 20, 41, 21], [35, 20, 36, 22]] },
+        { id: 'C', type: 'block', rect: [25, 4, 31, 15] }, { id: 'D', type: 'block', rect: [25, 20, 31, 31] },
+        { id: 'E', type: 'block', rect: [7, 4, 20, 7] }, { id: 'F', type: 'block', rect: [7, 28, 20, 31] },
+        { id: 'chicane_e', type: 'stone', rect: [37, 16, 38, 17] }, { id: 'chicane_w', type: 'stone', rect: [28, 18, 29, 19] },   // 중앙 대로를 4칸 → 2칸 S자로
+        { id: 'cross_n', type: 'stone', rect: [23, 6, 24, 7] }, { id: 'cross_s', type: 'stone', rect: [23, 28, 24, 29] },         // 횡단 대로 받침(설계서에 좌표가 없어 길목 34·35 옆으로 잡음)
+        { id: 'plinth_n', type: 'stone', rect: [23, 13, 24, 14] }, { id: 'plinth_s', type: 'stone', rect: [23, 21, 24, 22] },     // 내성 광장 양날개 석대(자리 47·48)
+        { id: 'baffle_w', type: 'stone', rect: [4, 15, 5, 20] },                                                                   // 서문 안쪽 격벽
+      ],
+      // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
+      innerDevices: {
+        barricade: { name: '바리케이드', hp: [320, 320, 320, 480, 640], flowCost: 22, reflect: 10, unlockLv: 1 },
+        chain: { name: '사슬문', hp: [540, 540, 540, 750, 960], flowCost: 35, reflect: 0, unlockLv: 3 },
+      },
+      innerKinds: {
+        choke: { name: '대로 길목', allow: ['barricade', 'chain'], note: '길을 막아 무리를 돌린다' },
+        alley_trap: { name: '골목 바닥', allow: [], note: '덫판·미끼 종 — 다음 걸음' },
+        plaza_plinth: { name: '시가지 석대', allow: ['ballista', 'archer', 'magic', 'oil'], note: '눈높이 직사' },
+        roof_perch: { name: '건물 지붕', allow: ['archer', 'magic'], note: '안전한 고지대' },
+        keep_wall: { name: '내성 담장', allow: ['archer', 'ballista', 'magic', 'oil'], note: '최후 보루' },
+      },
+      // 성 안 자리 26곳(31~56). 49·50은 설계서 좌표(34..35)가 막다른 주머니와 겹쳐 37..38로 옮겼다.
+      innerSlots: [
+        slot(31, '동문 안마당 차단목', [37, 18, 38, 19], 'choke', 1), slot(32, '중앙 대로 서단목', [28, 16, 29, 17], 'choke', 1),
+        slot(33, '내성문 정면 방패목', [21, 17, 22, 18], 'choke', 1), slot(34, '북문 횡단로 차단목', [21, 6, 22, 7], 'choke', 2),
+        slot(35, '남문 횡단로 차단목', [21, 28, 22, 29], 'choke', 2), slot(36, '동문 남순찰 차단목', [42, 22, 43, 23], 'choke', 3),
+        slot(37, '북순찰 사잇길 유도목', [30, 2, 31, 3], 'choke', 3), slot(38, '서문 북협로 차단목', [4, 13, 5, 14], 'choke', 4),
+        slot(39, '동문 안마당 덫자리', [40, 17, 41, 18], 'alley_trap', 1), slot(40, '북측 막다른 유인포켓', [35, 13, 36, 14], 'alley_trap', 2),
+        slot(41, '남측 막다른 유인포켓', [35, 21, 36, 22], 'alley_trap', 2), slot(42, '북측 사잇길 함정판', [32, 9, 33, 10], 'alley_trap', 3),
+        slot(43, '남측 사잇길 함정판', [32, 25, 33, 26], 'alley_trap', 3), slot(44, '내성 남순환로 함정판', [13, 25, 14, 26], 'alley_trap', 4),
+        slot(45, '대로 동측 시케인 석대', [37, 16, 38, 17], 'plaza_plinth', 1), slot(46, '대로 서측 시케인 석대', [28, 18, 29, 19], 'plaza_plinth', 2),
+        slot(47, '내성 광장 북익 석대', [23, 13, 24, 14], 'plaza_plinth', 3), slot(48, '내성 광장 남익 석대', [23, 21, 24, 22], 'plaza_plinth', 3),
+        slot(49, '동북 앞블록 지붕', [37, 14, 38, 15], 'roof_perch', 2), slot(50, '동남 앞블록 지붕', [37, 20, 38, 21], 'roof_perch', 2),
+        slot(51, '동북 뒷블록 지붕', [25, 14, 26, 15], 'roof_perch', 4), slot(52, '동남 뒷블록 지붕', [25, 20, 26, 21], 'roof_perch', 4),
+        slot(53, '내성 동북 견갑 포대', [19, 11, 20, 12], 'keep_wall', 1), slot(54, '내성 동남 견갑 포대', [19, 23, 20, 24], 'keep_wall', 1),
+        slot(55, '내성 서북 후방 망대', [7, 11, 8, 12], 'keep_wall', 5), slot(56, '내성 서남 후방 망대', [7, 23, 8, 24], 'keep_wall', 5),
+      ],
     },
   };
 })();
