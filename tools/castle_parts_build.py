@@ -17,7 +17,7 @@ TW = 96   # 묶음 안에서 1칸 너비(픽셀)
 SHEETS = {
     'parts_wall': [('wall', 2.0), ('wall_crack', 2.0), ('wall_ruin', 2.0), ('low', 2.0), ('low_crack', 2.0), ('low_ruin', 2.0)],
     'parts_tower': [('tower', 2.7), ('tower_crack', 2.7), ('chi', 2.0), ('chi_crack', 2.0), ('mount', 1.0)],
-    'parts_gate': [('gate_big', 3.1), ('gate_big_broken', 3.1), ('gate_small', 2.0), ('gate_small_broken', 2.0), ('portcullis', 1.0)],
+    'parts_gate': [('gate_big', 2.9), ('gate_big_broken', 2.9), ('gate_small', 1.75), ('gate_small_broken', 1.75), ('portcullis', 1.0)],
     'parts_barbican': [('barb', 1.25), ('barb_corner', 1.6), ('barb_pillar', .6), ('barb_pillar2', .6), ('barb_crack', 1.25)],
     'parts_outer': [('pal', 1.2), ('pal_broken', 1.2), ('pal_corner', 1.35), ('stake', .8), ('stake_broken', .6), ('outpost', 2.0)],
     'parts_ground': [('g_moat', 1.0), ('g_moat_edge', 1.0), ('g_bridge', 1.0), ('g_floor', 1.0), ('g_road', 1.0), ('g_stake', 1.0)],
@@ -49,27 +49,61 @@ def cut(path):
         out.append(Image.fromarray(a[rows[0]:rows[-1] + 1, x0:x1].astype(np.uint8), 'RGBA'))
     return out
 
+def square_up(im, name, force=None):
+    """조각 밑변 두 줄(왼쪽 면·오른쪽 면의 바닥선)의 기울기를 재서 정확히 2:1(±0.5)이 되게 비스듬히 편다.
+    세로선은 그대로 세로. 생성 그림은 각도가 조금씩 달라(예: 큰 문 0.42) 칸 선과 어긋나 보였다(주인 12-16 '동문 각도가 살짝 안 맞는다')."""
+    a = np.array(im)[..., 3] > 0
+    h, w = a.shape
+    cols = np.where(a.any(axis=0))[0]
+    low = np.array([np.where(a[:, x])[0].max() for x in cols])
+    cx = int(np.argmax(low))                      # 앞 모서리(가장 아래)
+    def slope(i0, i1):
+        n = i1 - i0
+        if n < 12: return None
+        xs = cols[i0 + n // 8:i1 - n // 8]; ys = low[i0 + n // 8:i1 - n // 8]
+        return float(np.polyfit(xs, ys, 1)[0])
+    if force: kl, kr = force[0], force[1]   # 부서진 문은 밑변이 끊겨 못 재니 멀쩡한 문의 값을 쓴다
+    else:
+        kl, kr = slope(0, cx), slope(cx, len(cols))
+        if kl is None or kr is None or kl < .2 or -kr < .2: return im, None
+        kr = -kr
+    d = 1 / (kl + kr); b = (kr - kl) / (2 * (kl + kr))
+    # 새 좌표 (x, y') = (x, b*x + d*y) → 거꾸로: y = (y' - b*x) / d
+    ys = [b * x + d * y for x in (0, w) for y in (0, h)]
+    off = min(ys); nh = int(np.ceil(max(ys) - off)) + 1
+    out = im.transform((w, nh), Image.AFFINE, (1, 0, 0, -b / d, 1 / d, off / d), resample=Image.BICUBIC)
+    box = out.getbbox(); out = out.crop(box) if box else out
+    o = np.array(out)[..., 3] > 40; oc = np.where(o.any(axis=0))[0]; olow = np.array([np.where(o[:, x])[0].max() for x in oc])
+    front = force[2] if force else float(np.median(oc[olow >= olow.max() - 1])) / out.width   # 앞 모서리의 가로 위치(0~1)
+    return out, (kl, kr, round(front, 3))
+
+SQUARE = ('wall', 'low', 'tower', 'chi', 'gate_', 'outpost', 'mount', 'g_')
+
 def main():
-    pieces = []
+    pieces, fits = [], {}
     for sheet, names in SHEETS.items():
         found = cut(os.path.join(SRC, sheet + '.png'))
         if len(found) != len(names): sys.exit(f'{sheet}: 조각 {len(found)}개(기대 {len(names)})')
         for (name, w), im in zip(names, found):
+            fit = None
+            if name.startswith(SQUARE):
+                im, fit = square_up(im, name, fits.get(name.replace('_broken', '')) if name.endswith('_broken') else None)
+                if fit: fits[name] = fit; print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 위치 {fit[2]}')
             tw = max(8, round(w * TW)); th = max(4, round(im.height * tw / im.width))
             im = im.resize((tw, th), Image.LANCZOS)
             al = np.array(im); al[..., 3] = np.where(al[..., 3] > 110, 255, 0); im = Image.fromarray(al, 'RGBA')   # 반투명 테 없이 또렷하게
-            pieces.append((name, w, im))
+            pieces.append((name, w, im, fit[2] if fit else None))
     # 선반 채우기(너비 1024)
     W, x, y, rowh, meta = 1024, 0, 0, 0, {}
-    for name, w, im in sorted(pieces, key=lambda p: -p[2].height):
+    for name, w, im, front in sorted(pieces, key=lambda p: -p[2].height):
         if x + im.width + 2 > W: x, y, rowh = 0, y + rowh + 2, 0
-        meta[name] = [x, y, im.width, im.height, w]; x += im.width + 2; rowh = max(rowh, im.height)
+        meta[name] = [x, y, im.width, im.height, w] + ([front] if front is not None else []); x += im.width + 2; rowh = max(rowh, im.height)
     atlas = Image.new('RGBA', (W, y + rowh), (0, 0, 0, 0))
-    for name, w, im in pieces: atlas.paste(im, tuple(meta[name][:2]))
+    for name, w, im, front in pieces: atlas.paste(im, tuple(meta[name][:2]))
     atlas = atlas.quantize(colors=255, method=Image.FASTOCTREE, dither=Image.NONE)   # 도트 그림이라 255색이면 충분(1.8MB → 수백 KB)
     atlas.save(OUT_PNG, optimize=True)
     js = open(OUT_JS, encoding='utf-8').read()
-    block = '// <castle-parts-meta> tools/castle_parts_build.py 가 쓴다. 조각 이름 → [x, y, 너비, 높이, 그릴 너비(칸 배수)]\n' \
+    block = '// <castle-parts-meta> tools/castle_parts_build.py 가 쓴다. 조각 이름 → [x, y, 너비, 높이, 그릴 너비(칸 배수), 앞 모서리 가로 위치(덩어리 조각만)]\n' \
         + 'window.CASTLE_PARTS = ' + json.dumps({'file': 'art/px/dir_astra/castle_parts.png', 'tw': TW, 'parts': meta}, ensure_ascii=False, separators=(',', ':')) + ';\n// </castle-parts-meta>'
     if '<castle-parts-meta>' in js: js = re.sub(r'// <castle-parts-meta>.*?// </castle-parts-meta>', lambda m: block, js, flags=re.S)
     else: js = js.rstrip('\n') + '\n' + block + '\n'

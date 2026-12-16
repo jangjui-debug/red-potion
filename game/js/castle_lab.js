@@ -138,7 +138,7 @@
     let toSpawn = count, spawnAcc = 0, dirty = false;
     function spawn() {
       const side = sides[stats.spawned % sides.length], [x, y] = SPAWN[side](), big = rand() < MOB.bigShare;
-      mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
+      mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
       stats.spawned++; toSpawn--;
     }
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
@@ -192,18 +192,18 @@
         if (best < 0) continue;
         const sid = G.struct[best], s = sid >= 0 ? G.structs[sid] : null;
         if (s && s.hp > 0) {   // 앞이 막혀 있으면 부순다
-          m.attacking = true; m.hitCool -= dt;
+          m.attacking = true; m.moving = false; m.hitCool -= dt; m.fx = best % GW - OX + .5 - m.x; m.fy = ((best / GW) | 0) - OY + .5 - m.y;
           if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1)); }
           continue;
         }
         m.attacking = false;
         const next = occ[best] < MOB.perTile ? best : alt;
-        if (next < 0) { m.wait += dt; continue; }               // 앞이 꽉 찼다 — 기다린다(뒤에 쌓인다)
+        if (next < 0) { m.wait += dt; m.moving = false; continue; }               // 앞이 꽉 찼다 — 기다린다(뒤에 쌓인다)
         m.wait = 0;
         const nx = next % GW - OX + .5 + m.ox * .7, ny = ((next / GW) | 0) - OY + .5 + m.oy * .7;
         let sp = m.speed; if (t === T.MOAT) sp *= 1 - G.layers.moat.slow; else if (t === T.STAKE) sp *= 1 - G.layers.stakes.slow;
         const vx = nx - m.x, vy = ny - m.y, len = Math.hypot(vx, vy) || 1, mv = Math.min(len, sp * dt);
-        m.x += vx / len * mv; m.y += vy / len * mv; m.moved += mv;
+        m.x += vx / len * mv; m.y += vy / len * mv; m.moved += mv; m.moving = true; if (len > .05) { m.fx = vx; m.fy = vy; }
         const j = tileAt(m.x, m.y); if (j !== i && j >= 0) { occ[i]--; occ[j]++; }
       }
       // 내리닫이: 문 앞 2칸에 15마리 이상이면 떨어진다
@@ -341,6 +341,8 @@
   function loadArt() {
     const meta = window.CASTLE_PARTS; if (ART.img || !meta || typeof Image === 'undefined') return;
     ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file;
+    const gm = window.DIR_ASTRA_META && window.DIR_ASTRA_META.goblin;   // 몹은 새 화풍 고블린 그림(v2.35t)을 빌려 쓴다
+    if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/goblin_all.png'; }
   }
   function artPieces(L, G) {
     const B = L.bounds, K = B.keep, out = [];
@@ -379,13 +381,22 @@
   function drawPart(g, img, meta, cam, name, rect, flip, lift) {
     const m = meta.parts[name], w = m[4] * cam.tw, h = w * m[3] / m[2];
     const lx = (rect[0] - rect[3] - 1) * cam.tw / 2 + cam.cx, rx = (rect[2] + 1 - rect[1]) * cam.tw / 2 + cam.cx, by = (rect[2] + rect[3] + 2) * cam.th / 2 + cam.cy - (lift || 0) * cam.th;
-    const cx = (lx + rx) / 2;
+    let cx = (lx + rx) / 2;
+    if (m[5] != null) cx = (rect[2] - rect[3]) * cam.tw / 2 + cam.cx + ((flip ? m[5] : 1 - m[5]) - .5) * w;   // 덩어리 조각: 그림의 앞 모서리를 칸의 앞 모서리에 맞춘다
     if (cx + w < 0 || cx - w > g.canvas.width || by < 0 || by - h > g.canvas.height) return;
     if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(img, m[0], m[1], m[2], m[3], -w / 2, by - h, w, h); g.restore(); }
     else g.drawImage(img, m[0], m[1], m[2], m[3], cx - w / 2, by - h, w, h);
   }
   // 바닥은 한 번만 그려 두고 통째로 붙인다(칸 3,800개를 매 프레임 그리지 않게)
   const GTW = 48;
+  const MOB_ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // 화면 기준 동·남동·남·남서·서·북서·북·북동 → [줄, 반전] (art_dir.js 와 같음)
+  function drawMob(g, m, px, py, tw, time) {
+    const meta = ART.gobMeta, act = meta.acts[m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle'];
+    const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
+    const frame = Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.big ? .95 : .6) * tw / 76;
+    if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(ART.gob, frame * c, (act.at * 5 + row) * c, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
+    else g.drawImage(ART.gob, frame * c, (act.at * 5 + row) * c, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
+  }
   const ART_H = { tower: 6.3, munru: 4.6, wall_heavy: 4.4, wall_chi: 4.4, outer_ground: .6 };   // 그림 조각 꼭대기 높이(칸 높이 th 배수) — 포대 표시가 올라갈 곳
   function groundLayer(L, G) {
     const meta = window.CASTLE_PARTS, c = document.createElement('canvas'), tw = GTW, th = GTW / 2;
@@ -458,6 +469,7 @@
       } else if (it[1] === 1) {
         const m = it[2], [px, py] = P(m.x, m.y), r = (m.big ? .46 : .27) * tw / 2;
         if (px < -tw || py < -tw || px > canvas.width + tw || py > canvas.height + tw) continue;
+        if (art && ART.gobReady && tw >= 12) { drawMob(g, m, px, py, tw, sim.stats.time); continue; }
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
