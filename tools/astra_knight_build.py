@@ -44,16 +44,17 @@ UNITS = {
 }
 BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 'spec': (2, 600, 1)}   # 대장: 서기·죽음 없음(11부), spec = 고유 패턴 2장(① 예고 ② 터지는 순간)
 UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
+UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 북문 대장 청령 해골 군주(두개골 꼭대기까지 150 — 치켜든 대검이 칸에 들어가게 기사의 1.34배로 굽고 화면에서 키운다)
 ALIAS = {'hit': 'hitM'}
 CUT = 128
 PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
 # 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
 PACKS = {
-    'mobs': dict(cols=[[['goblin', 'slime']]], acts=None, rows3=False),   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
+    'mobs': dict(cols=[[['goblin', 'slime']], [['skelboss']]], acts=None, rows3=False, rows3u=('skelboss',)),   # + 북문 대장(파일 수 한도 512에 걸려 새 파일을 못 만든다 — 대장만 3줄로 줄여 옆 기둥에)   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
-    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
+    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 남문 야수 + 동문 대장
 }
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
 REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96), 'spec': (0, 1.1)}
@@ -183,7 +184,7 @@ def main():
             if u not in meta or not os.path.exists(p): continue
             c = meta[u]['cell']; a = np.array(Image.open(p).convert('RGBA')); acts = meta[u]['acts']
             order = sorted(acts, key=lambda k: acts[k]['at']); blocks = {k: a[acts[k]['at'] * 5 * c:(acts[k]['at'] + 1) * 5 * c] for k in order}
-            three = cfg['rows3'] and all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
+            three = (cfg['rows3'] or u in cfg.get('rows3u', ())) and all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
             keep = [k for k in order if cfg['acts'] is None or k in cfg['acts'] or k in UNITS[u].get('extra', ())]; out = []
             for i, k in enumerate(keep):
                 b = blocks[k]; out.append(np.concatenate([b[0:c], b[2 * c:3 * c], b[4 * c:5 * c]]) if three else b); acts[k]['at'] = i
