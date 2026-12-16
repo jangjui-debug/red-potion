@@ -55,6 +55,10 @@ UNITS['fwilddog'] = dict(cell=128, ax=64, ay=116, stand=46, acts=MOB_ACTS, group
 UNITS['fghoul'] = dict(cell=160, ax=80, ay=150, stand=84, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ghoul')
 UNITS['fgobChief'] = dict(cell=192, ax=96, ay=180, stand=100, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='gobChief')
 UNITS['fgobDrummer'] = dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='gobDrummer')
+# v2.39p 코덱스 54~56: 무쇠방패 오크 · 오크 뿔피리병 · 오크 늑대기병
+UNITS['forcShield'] = dict(cell=192, ax=96, ay=180, stand=118, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='orcShield')
+UNITS['forcHorn'] = dict(cell=192, ax=96, ay=180, stand=110, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='orcHorn')
+UNITS['forcrider'] = dict(cell=256, ax=128, ay=240, stand=132, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='orcrider')
 ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
 UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
 UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
@@ -89,6 +93,8 @@ PACKS = {
     'field5': dict(cols=[[['forcjav', 'fwraith', 'fwilddog']]], acts=None, rows3=True),   # 오크 투창병 + 망령 술사
     'field6': dict(cols=[[['fskelarcher', 'fbomber', 'fslinger']]], acts=None, rows3=True),   # 해골 궁수 + 자폭병 + 투석 고블린
     'field7': dict(cols=[[['fgobChief', 'fghoul', 'fgobDrummer']]], acts=None, rows3=True),   # 고블린 대장 + 구울 + 북잡이(3840×2880)
+    'field8': dict(cols=[[['forcrider']], [['forcShield']]], acts=None, rows3=True),   # 오크 늑대기병 + 무쇠방패 오크(3584×3840)
+    'field9': dict(cols=[[['forcHorn']]], acts=None, rows3=True),   # 오크 뿔피리병(다음 묶음과 같이 실을 자리)
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
