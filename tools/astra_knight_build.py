@@ -46,6 +46,8 @@ BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 
 UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
 UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 북문 대장 청령 해골 군주(두개골 꼭대기까지 150 — 치켜든 대검이 칸에 들어가게 기사의 1.34배로 굽고 화면에서 키운다)
 UNITS['bearboss'] = dict(cell=256, ax=128, ay=244, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 남문 대장 백은 송곳니 거대 곰(네 발로 선 키, 뿔 모양 뼈까지 150). 칸 256: 넷째 대장과 한 파일(4096×3072)에 들어가게 — 화면에서 키운다
+# 들판 몬스터(v2.38x): 침공용과 같은 원본으로 서기·쓰러짐까지 실은 본편용 사본. 본편(art_dir.js)이 줄 3개짜리(rows)도 읽는다.
+for _f, _s in (('fwolf', 'wolf'), ('fboar', 'boar'), ('fskeleton', 'skeleton')): UNITS[_f] = dict(UNITS[_s], src=_s)
 ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
 UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
 UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
@@ -71,6 +73,7 @@ PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동
 PACKS = {
     'mobs': dict(cols=[[['goblin', 'slime']], [['alchemist'], ['captain']], [['merchant'], ['smith'], ['coachman']]], acts=None, rows3=False),   # + 성 안 사람 다섯(파일 자리가 없어 여기에 같이)   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
     'folk2': dict(cols=[[['sentry', 'villagerm'], ['villagerf', 'adventurer']]], acts=None, rows3=False),   # 성 안 사람 둘째 묶음(2560×3200). 본편이 5줄 그대로 읽어서 줄을 줄이지 않는다
+    'field2': dict(cols=[[['fwolf', 'fboar', 'fskeleton']]], acts=None, rows3=True),   # 들판 몬스터 첫 묶음(늑대·멧돼지·해골 병사, 다섯 동작 전부)
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
@@ -150,7 +153,8 @@ def build_row(path, n, act):
 
 def source(direction, act):
     names = [act] + [k for k, v in ALIAS.items() if v == act]
-    mine = (lambda d: '_' not in d) if UNIT == 'knight' else (lambda d: d.endswith('_' + UNIT))   # codex6_goblin 처럼 밑줄 뒤가 유닛 이름
+    srcname = UNITS[UNIT].get('src', UNIT)   # src: 다른 유닛의 원본을 그대로 쓰는 유닛(들판용 fwolf 등)
+    mine = (lambda d: '_' not in d) if UNIT == 'knight' else (lambda d: d.endswith('_' + srcname))   # codex6_goblin 처럼 밑줄 뒤가 유닛 이름
     folders = sorted((d for d in os.listdir(SRC) if d.startswith('codex') and mine(d)), reverse=True)   # 나중 차수(codex5a …)가 먼저
     for nm in names:
         for p in [os.path.join(SRC, d, 'raw_%s_%s.png' % (direction, nm)) for d in folders] + ([os.path.join(SRC, 'raw_%s' % direction, nm + '.png')] if UNIT == 'knight' else []):

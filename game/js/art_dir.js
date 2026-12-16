@@ -693,12 +693,12 @@ window.DIR8 = (() => {
     const timings = {};
     for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
     if (timings.run && !u.acts.run) timings.run.ms = Math.round(timings.run.ms / 1.35);
-    return ASTRA.meta[unit] = {unit, cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts, file:u.file, ox:u.ox | 0, oy:u.oy | 0};   // file·ox·oy: 여러 유닛을 한 파일에 묶은 경우(tools/astra_knight_build.py PACKS)
+    return ASTRA.meta[unit] = {unit, cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts, file:u.file, ox:u.ox | 0, oy:u.oy | 0, rows:u.rows || null};   // file·ox·oy: 여러 유닛을 한 파일에 묶은 경우(tools/astra_knight_build.py PACKS)
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
-    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : ASTRA_FOLK.has(kind) ? kind : null;
+    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : ASTRA_FOLK.has(kind) ? kind : null;
     return unit && astraMeta(unit) ? unit : null;
   }
   function astraSheet(unit, act) {
@@ -726,7 +726,8 @@ window.DIR8 = (() => {
       if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
     }
     const [row, flip] = ROWS[sec];
-    return {image:im, newArt:true, astra:true, sx:meta.ox + (spec.ox | 0) + f*c, sy:meta.oy + ((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+    return {image:im, newArt:true, astra:true, sx:meta.ox + (spec.ox | 0) + f*c, sy:meta.oy + (meta.rows ? (spec.at | 0) * 3 + meta.rows[row] : (spec.at | 0) * 5 + row) * c,   // rows: 3방향만 그린 유닛은 줄 3개로 실려 있다
+       w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   function astraPreload() {
     for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act);
