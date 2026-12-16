@@ -42,7 +42,10 @@ UNITS = {
     'wraith': dict(cell=192, ax=96, ay=180, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 북문 망령(다리 없이 떠 있음 — 자락 끝이 발 기준점)
     'slinger': dict(cell=128, ax=64, ay=120, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 투석 고블린(올리브 두건): 무리보다 살짝 작게
 }
+BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 'spec': (2, 600, 1)}   # 대장: 서기·죽음 없음(11부), spec = 고유 패턴 2장(① 예고 ② 터지는 순간)
+UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
 ALIAS = {'hit': 'hitM'}
+CUT = 128
 PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
 # 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
 PACKS = {
@@ -50,10 +53,10 @@ PACKS = {
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
-    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
+    'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
 }
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
-REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96)}
+REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96), 'spec': (0, 1.1)}
 
 def components(band):
     hh, ww = band.shape; lab = np.zeros((hh, ww), np.int32); k = 0; sizes = []; cxs = []
@@ -76,7 +79,7 @@ def load(path):
     if (arr[:, :, 3] < 250).mean() < .05:      # 투명 배경이 아니면 검정을 지운다
         dark = arr[:, :, :3].max(2) < 14
         arr[dark, 3] = 0
-    arr[arr[:, :, 3] < 128] = 0
+    arr[arr[:, :, 3] < CUT] = 0
     return arr
 
 def frames_of(arr, n):
@@ -152,7 +155,7 @@ def build_unit(unit):
     # 게임용: 동작 여러 개를 세로로 쌓아 묶는다(웹 묶음 파일 수 한도 때문). 동작 하나 = 5줄, at = 몇 번째 묶음인지.
     for old in os.listdir(OUT):
         if old.endswith('.png') and old.startswith(unit + '_'): os.remove(os.path.join(OUT, old))
-    if 'idle' not in built: return None
+    if 'idle' not in built and not UNITS[unit].get('noidle'): return None
     for name, acts in GROUPS.items():
         acts = [a for a in acts if a in built]
         if not acts: continue
@@ -164,10 +167,11 @@ def build_unit(unit):
     return {'cell': CELL, 'ax': AX, 'ay': AY, 'acts': {k: {x: v[x] for x in v if x != 'dirs'} for k, v in report.items()}}
 
 def main():
-    global UNIT, CELL, AX, AY, STAND, ACTS, GROUPS
+    global UNIT, CELL, AX, AY, STAND, ACTS, GROUPS, CUT
     os.makedirs(OUT, exist_ok=True); os.makedirs(PREVIEW, exist_ok=True); meta = {}
     for unit, c in UNITS.items():
         UNIT, CELL, AX, AY, STAND, ACTS, GROUPS = unit, c['cell'], c['ax'], c['ay'], c['stand'], c['acts'], c['groups']
+        CUT = c.get('cut', 128)
         info = build_unit(unit)
         if info: meta[unit] = info
     # 종족 묶음: 웹 묶음 파일 수 한도(512 미만) 때문에 침공 역할 그림은 종족당 한 파일로 합친다.
@@ -180,7 +184,7 @@ def main():
             c = meta[u]['cell']; a = np.array(Image.open(p).convert('RGBA')); acts = meta[u]['acts']
             order = sorted(acts, key=lambda k: acts[k]['at']); blocks = {k: a[acts[k]['at'] * 5 * c:(acts[k]['at'] + 1) * 5 * c] for k in order}
             three = cfg['rows3'] and all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
-            keep = [k for k in order if cfg['acts'] is None or k in cfg['acts']]; out = []
+            keep = [k for k in order if cfg['acts'] is None or k in cfg['acts'] or k in UNITS[u].get('extra', ())]; out = []
             for i, k in enumerate(keep):
                 b = blocks[k]; out.append(np.concatenate([b[0:c], b[2 * c:3 * c], b[4 * c:5 * c]]) if three else b); acts[k]['at'] = i
             for k in order:

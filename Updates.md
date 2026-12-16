@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.37k | 2026-12-16 | New-castle lab: east-gate boss art; part 14 design (raid-time screen display) | `game/v2.30_변경내역.md` |
 | v2.37j | 2026-12-16 | New-castle lab: part-13 plan B balance for levels 4 and 5 | `game/v2.30_변경내역.md` |
 | v2.37i | 2026-12-16 | Part 13 design (why level 3 falls more than level 4); owner decisions recorded | `game/v2.30_변경내역.md` |
 | v2.37h | 2026-12-16 | Part 12 design (step 2 of moving the castle into the live game); note that step 1 is much bigger than estimated | `game/v2.30_변경내역.md` |

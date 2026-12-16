@@ -122,7 +122,7 @@
   // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
   const ROLE_COL = { breacher: '#ffd23f', ranged: '#6fd3ff', raider: '#c58bff', boss: '#B040FF' };
   const ROLE_UNIT = { breacher: 'bomber', ranged: 'slinger', brute: 'ogre', raider: 'wolfrider' };   // 역할 → 새 화풍 유닛 이름(tools/astra_knight_build.py 의 UNITS). 그림이 생기는 대로 켜진다
-  const SIDE_UNIT = { north: { swarm: 'skeleton', ranged: 'skelarcher', raider: 'wraith' }, south: { swarm: 'wolf', breacher: 'boar', brute: 'bear' }, west: { swarm: 'orc', ranged: 'orcjav' } };   // 문 방향 = 종족(주인 12-16): 그 문으로 온 역할의 그림. 없는 역할은 ROLE_UNIT(고블린 종족)으로   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
+  const SIDE_UNIT = { east: { boss: 'gobboss' }, north: { swarm: 'skeleton', ranged: 'skelarcher', raider: 'wraith' }, south: { swarm: 'wolf', breacher: 'boar', brute: 'bear' }, west: { swarm: 'orc', ranged: 'orcjav' } };   // 문 방향 = 종족(주인 12-16): 그 문으로 온 역할의 그림. 없는 역할은 ROLE_UNIT(고블린 종족)으로   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
   function flow(G, L, trapMap, P) {   // P = 가중치 묶음(없으면 기본). 파쇄병은 저지물 값을 낮춘 둘째 흐름장을 쓴다
     const { tile, struct, structs } = G, dist = new Float64Array(GW * GH).fill(1e9), K = L.bounds.keep;   // 64비트: 32비트로 두면 반올림 때문에 일부 칸이 펼쳐지지 않는다
     const moat = G.layers.moat, stakes = G.layers.stakes;
@@ -741,9 +741,9 @@
   const MOB_ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // 화면 기준 동·남동·남·남서·서·북서·북·북동 → [줄, 반전] (art_dir.js 와 같음)
   function ownArt(m) { const u = ART.units[(SIDE_UNIT[m.side] || {})[m.role] || ROLE_UNIT[m.role]]; return u && u.f.ready ? u : null; }   // 그 문 종족의 그림 → 없으면 고블린 종족 그림 → 없으면 null(고블린 + 마름모)
   function drawMob(g, m, px, py, tw, time) {
-    const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, want = m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want];   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
+    const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, casting = m.boss && m.charge > 0 && meta.acts.spec, want = casting ? 'spec' : m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want] || casting;   // 대장이 기를 모으는 동안은 고유 동작 첫 장(예고 자세)   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
-    const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
+    const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (m.tier === 'high' ? .72 : .6) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
     const sx0 = meta.ox || 0, nr = meta.rows ? 3 : 5, rr = meta.rows ? meta.rows[row] : row, sy0 = (meta.oy || 0) + (act.at * nr + rr) * c;   // rows: 3줄만 실린 묶음(정면·옆·뒤)
     if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, sx0 + frame * c, sy0, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
     else g.drawImage(sheet, sx0 + frame * c, sy0, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
