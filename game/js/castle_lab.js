@@ -857,6 +857,7 @@
         else if (t === 'armor') { g.fillRect(px - 7 * u, py - 26 * u, 14 * u, 14 * u); g.fillStyle = '#9aa6b4'; g.fillRect(px - 10 * u, py - 27 * u, 20 * u, 4 * u); }
         else { g.fillStyle = '#5a4630'; g.fillRect(px - 8 * u, py - 16 * u, 16 * u, 4 * u); g.fillStyle = '#d9b655'; g.fillRect(px - 2 * u, py - 17 * u, 4 * u, 6 * u); }
       } else if (it[1] === 6) {   // 야적장 받침대 한 칸: 나무 받침 위에 상자 0~4단(4단은 남색 방수포), 빨강은 윗면 병 마개에만
+        if (art && meta && meta.parts['yard' + it[4]]) { drawPart(g, art.img, meta, cam, 'yard' + it[4], [it[2], it[3], it[2], it[3]]); continue; }   // 그림이 있으면 그림으로(코덱스 받침대 5종)
         const [, , x, y, tier] = it, h = .12 + tier * .3, lift = h * th * 2, [ax, ay] = P(x, y + 1), [bx, by] = P(x + 1, y + 1), [c1, c2] = P(x + 1, y);
         if (bx < -tw * 2 || by - lift > canvas.height + th * 2 || ax > canvas.width + tw * 2 || by < -th * 8) continue;
         const tarp = tier >= 4, top = tier ? (tarp ? '#2c3f66' : '#a98658') : '#6b5a44', left = tier ? (tarp ? '#22314f' : '#8a6a42') : '#54463a', right = tier ? (tarp ? '#192540' : '#6d5334') : '#40362c';

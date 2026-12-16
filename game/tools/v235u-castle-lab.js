@@ -65,7 +65,7 @@ check(a.towers.reduce((n, t) => n + t.kills, 0) === a.stats.killed - 0 || a.towe
 // 3-3. 그림 조각(3걸음): 묶음 그림 정보와 실제 파일, 놓이는 조각 이름이 전부 있는지
 const CP = CASTLE_PARTS, png = readFile(root + '/' + CP.file, 'binary');
 const pw = (png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19]) >>> 0, ph = (png[20] << 24 | png[21] << 16 | png[22] << 8 | png[23]) >>> 0;
-check(Object.keys(CP.parts).length === 52 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 52개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
+check(Object.keys(CP.parts).length === 57 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 57개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
 check(png.length < 1500 * 1024, '묶음 그림 1.5MB 미만(' + Math.round(png.length / 1024) + 'KB) — 건물 8채와 노대·덧채가 들어와 900KB 한도를 올림(v2.36i)');
 const pieces5 = CastleLab.artPieces(L, G5), pieces1 = CastleLab.artPieces(L, G1);
 check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'gate_small_back_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');

@@ -134,6 +134,15 @@ def main():
         w = round(nx / (2 * fit[2]), 3)
         print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 {fit[2]}, 너비 {w}칸, 깊이 {nx * (1 - fit[2]) / fit[2]:.2f}칸')
         pieces.append((name, w, shrink(im, w), fit[2]))
+    # 물약 야적장 받침대 0~4단(codex14_yard, 1×1칸 틀 그림에 맞춰 한 장에 5개). 주인 12-16 '추천부터 순서대로 맡겨줘'
+    found = cut(os.path.join(BSRC, 'codex14_yard', 'parts_yard.png'))
+    if len(found) != 5: sys.exit(f'parts_yard: 조각 {len(found)}개(기대 5)')
+    for k, im in enumerate(found):
+        im, fit = square_up(im, f'yard{k}')
+        if not fit: sys.exit(f'yard{k}: 밑변을 못 쟀다')
+        w = round(1 / (2 * fit[2]), 3)
+        print(f'  yard{k}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 {fit[2]}, 너비 {w}칸')
+        pieces.append((f'yard{k}', w, shrink(im, w), fit[2]))
     pieces = [(n, w, shrink(lower_wall(mid_src[0]), w) if n == 'mid' else im, f) for n, w, im, f in pieces]
     ref_h = next(im.height for n, w, im, f in pieces if n == 'wall_back')
     def match(im):   # 같은 높이가 되게 옆면 가운데 띠를 덜어 낸다
