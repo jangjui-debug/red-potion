@@ -229,6 +229,18 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(called === 5 && again === 0 && picked.length === 5 && h.rallyCool > 0 && h.rallyCool <= 8 && picked.every(u => Math.hypot(u.x - hero.x, u.y - hero.y) < 3.2), '[집결 호각]: 수비대 10명 중 5명이 기사 곁으로 옴 · 8초 동안 다시 못 붐');
   const plain = CastleLab.createSim(L, { lv: 3, count: 100, seed: 7 }); check(plain.rally() === 0, '아군이 없으면 호각은 아무 일도 없음'); }
 
+// 3-13. 침공 결산: 보상과 야적장 약탈
+{ const go = (o, secs) => { const s = CastleLab.createSim(L, Object.assign({ raid: true, seed: 7 }, o)); for (let t = 0; t < secs * 20 && !s.stats.result; t++) s.step(.05); return s; };
+  const win = go({ lv: 1, allies: true }, 300), o1 = win.stats.outcome, rw1 = L.raids[1].reward;
+  check(win.stats.result.type === 'held' && o1 && o1.type === 'held' && o1.tokens === rw1.tokens && o1.raceMat === rw1.raceMat && o1.gold === Math.round(rw1.gold * Math.max(0, 1 - .15 * o1.scorched)) && o1.scroll === 0 && win.depots[0].bottles === 2000, '1단계 방어 성공: 증표 ' + o1.tokens + ' · 골드 ' + o1.gold + ' · 재료 ' + o1.raceMat + ' · 야적장 그대로');
+  const lose = go({ lv: 1, potions: { priv: 2000, pub: 0 } }, 300), o2 = lose.stats.outcome;
+  check(lose.stats.result.type === 'breach' && o2.type === 'breach' && o2.looted === 80 && lose.depots[0].bottles === 1920 && o2.left === 1920, '1단계 방어 실패: 2,000병의 20%는 400병이지만 상한 80병만 약탈');
+  const poor = go({ lv: 1, potions: { priv: 100, pub: 0 } }, 300), lose5 = go({ lv: 5, towers: false, potions: { priv: 9600, pub: 4800 } }, 400), o5 = lose5.stats.outcome;
+  check(poor.stats.outcome.looted === 30 && o5.type === 'breach' && o5.looted >= 249 && o5.looted <= 251 && lose5.depots[0].bottles + lose5.depots[1].bottles === 14400 - o5.looted, '100병뿐이면 30병(1단계 최소), 5단계는 14,400병이어도 250병까지(개인·공용에서 비율대로)');
+  const w3 = go({ lv: 3, allies: true }, 500), o3 = w3.stats.outcome, kg = w3.G.structs.find(s => s.type === 'keepGate');
+  check(o3 && (o3.type !== 'held' || o3.scroll === (kg.hp >= kg.max ? 1 : 0)), '3단계: 내성문이 멀쩡하게 막았을 때만 주문서 1장(' + (o3.type === 'held' ? '성공 · 주문서 ' + o3.scroll + ' · 골드 ' + o3.gold : '실패') + ')');
+  const plain = go({ raid: false, lv: 1, count: 50 }, 200); check(!plain.stats.outcome, '옛 방식에는 결산 없음'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

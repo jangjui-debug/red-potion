@@ -289,6 +289,15 @@
         if (raid.countdown != null) { raid.countdown -= dt; if (raid.countdown <= 0) startWave(); }
       }
     }
+    // 침공 결산(4부 6장): 막으면 보상(바로 부르기 가산, 그을린 블록마다 골드 -15%, 내성문이 멀쩡하면 주문서), 뚫리면 야적장 물약 20% 약탈(단계별 상한)
+    function settle() {
+      const rw = RD.reward, kg = G.structs.find(s => s.type === 'keepGate');
+      if (stats.result.type === 'held') { const sc = stats.scorched.length;
+        stats.outcome = { type: 'held', tokens: rw.tokens, gold: Math.round(rw.gold * (1 + raid.bonus / 100) * Math.max(0, 1 - .15 * sc)), raceMat: rw.raceMat, scroll: kg && kg.hp >= kg.max ? rw.scroll : 0, scorched: sc, bonus: raid.bonus };
+      } else { const total = stock(); let want = Math.min(rw.lootCap, Math.round(total * .2)); if (lv === 1) want = Math.min(total, Math.max(30, want));
+        let took = 0; for (const d of depots) { if (!d.bottles) continue; const t = Math.min(d.bottles, Math.round(want * d.bottles / total)); setPotions(d.id, d.bottles - t); took += t; }
+        stats.outcome = { type: 'breach', looted: took, left: stock(), cap: rw.lootCap }; }
+    }
     const pending = () => raid ? raid.wave < raid.waves - 1 || raid.spawning : toSpawn > 0;
     const raidInfo = () => raid ? { wave: raid.wave + 1, waves: raid.waves, spawning: raid.spawning, countdown: raid.wave < 0 ? raid.lead : raid.countdown, now: forecast(raid.wave), next: forecast(raid.wave + 1), total: raid.total, calls: raid.calls, bonus: raid.bonus, side1: raid.side1, peak: raid.peak, reward: RD.reward } : null;
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
@@ -510,6 +519,7 @@
       // 살상 구역에 몇 마리가 뭉쳤나
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
       if (!stats.result && !pending() && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
+      if (stats.result && raid && !stats.outcome) settle();
     }
     return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, rally, get rallyCool() { return rallyCool; }, get shock() { return shock; }, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
@@ -604,7 +614,8 @@
     const ri = state.sim.raidInfo(), SIDE_KO = { east: '동', north: '북', south: '남', west: '서' }, arrows = n => n >= 80 ? '▶▶▶' : n >= 50 ? '▶▶' : '▶';
     { const b = state.hornBtn, cd = state.sim.rallyCool; b.style.display = state.sim.units.length ? '' : 'none'; b.textContent = cd > 0 ? '호각 ' + Math.ceil(cd) + '초' : '집결 호각'; b.style.opacity = cd > 0 ? .5 : 1; }
     { const b = state.callBtn, can = ri && !state.sim.stats.result && !ri.spawning && ri.wave < ri.waves; b.style.display = ri ? '' : 'none'; b.style.opacity = can ? 1 : .4; }
-    const waveLine = !ri ? '' : '물결 ' + Math.min(ri.wave, ri.waves) + '/' + ri.waves + (ri.next ? ' · 다음 ' + ri.next.map(g => SIDE_KO[g.side] + ' ' + arrows(g.count) + ' ' + g.count + (g.boss ? '+대장' : '')).join(' / ') + (ri.countdown != null ? ' · ' + Math.ceil(ri.countdown) + '초 뒤' : ri.spawning ? ' · 앞 물결 들어오는 중' : ' · 대기') : ' · 마지막 물결') + (ri.calls ? ' · 바로 부르기 ' + ri.calls + '번(골드 +' + ri.bonus + '%)' : '') + (bs => bs ? '\n대장(' + (bs.tier === 'high' ? '대형' : '중형') + ') ' + (bs.downAt != null ? '쓰러뜨림 ' + bs.downAt.toFixed(0) + '초 · 휘청인 적 ' + bs.shocked : '문 강타 ' + bs.slams + '번') : '')(state.sim.stats.boss) + (r => r.breacher || r.ranged || r.raider ? '\n◆ 파쇄 ' + (r.breacher || 0) + ' · 원거리 ' + (r.ranged || 0) + ' · 약탈 ' + (r.raider || 0) + ' (나온 수)' : '')(state.sim.stats.roles) + '\n';
+    const oc = state.sim.stats.outcome, ocLine = !oc ? '' : oc.type === 'held' ? '🛡 방어 성공 | 증표 +' + oc.tokens + ' | 골드 +' + oc.gold.toLocaleString() + (oc.bonus ? '(바로 부르기 +' + oc.bonus + '%)' : '') + (oc.scorched ? '(그을림 ' + oc.scorched + '블록 -' + oc.scorched * 15 + '%)' : '') + ' | 재료 +' + oc.raceMat + (oc.scroll ? ' | 주문서 +' + oc.scroll : '') + '\n' : '💥 방어 실패 | 야적장 물약 ' + oc.looted.toLocaleString() + '병 약탈(상한 ' + oc.cap + ') | 남은 물약 ' + oc.left.toLocaleString() + '병\n';
+    const waveLine = !ri ? '' : ocLine + '물결 ' + Math.min(ri.wave, ri.waves) + '/' + ri.waves + (ri.next ? ' · 다음 ' + ri.next.map(g => SIDE_KO[g.side] + ' ' + arrows(g.count) + ' ' + g.count + (g.boss ? '+대장' : '')).join(' / ') + (ri.countdown != null ? ' · ' + Math.ceil(ri.countdown) + '초 뒤' : ri.spawning ? ' · 앞 물결 들어오는 중' : ' · 대기') : ' · 마지막 물결') + (ri.calls ? ' · 바로 부르기 ' + ri.calls + '번(골드 +' + ri.bonus + '%)' : '') + (bs => bs ? '\n대장(' + (bs.tier === 'high' ? '대형' : '중형') + ') ' + (bs.downAt != null ? '쓰러뜨림 ' + bs.downAt.toFixed(0) + '초 · 휘청인 적 ' + bs.shocked : '문 강타 ' + bs.slams + '번') : '')(state.sim.stats.boss) + (r => r.breacher || r.ranged || r.raider ? '\n◆ 파쇄 ' + (r.breacher || 0) + ' · 원거리 ' + (r.ranged || 0) + ' · 약탈 ' + (r.raider || 0) + ' (나온 수)' : '')(state.sim.stats.roles) + '\n';
     const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && (ri || state.sides.includes(x.gate))).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
     info.textContent = waveLine + (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + (ri ? ri.total : state.count)
       + (s.firstBreach != null ? ' · 문 뚫린 뒤 +' + ((s.result ? s.result.time : s.time) - s.firstBreach).toFixed(0) + '초' : '')
