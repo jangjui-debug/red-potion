@@ -193,6 +193,17 @@ def main():
         big = Image.new('RGBA', (x0, H))
         for u, im in parts.items(): big.paste(im, pos[u]); meta[u].update(file=pack + '.png', ox=pos[u][0], oy=pos[u][1])
         big.save(os.path.join(OUT, pack + '.png'), optimize=True); print('묶음', pack, big.size, '%.1fM 화소' % (big.width * big.height / 1e6), list(parts))
+    # 기사 두 장(move·atk)을 옆으로 붙여 한 파일로(웹 묶음 파일 수 한 자리). 높이는 그대로 4800, 넓이 3072×4800 = 1475만 화소(아이폰 한도 1677만 안). 동작마다 ox 로 제 기둥을 가리킨다.
+    ku = meta.get('knight'); ps = [(s, os.path.join(OUT, 'knight_%s.png' % s)) for s in ('move', 'atk')]
+    if ku and all(os.path.exists(p) for _, p in ps):
+        ims = [(s, p, Image.open(p).convert('RGBA')) for s, p in ps]
+        big = Image.new('RGBA', (sum(i.width for _, _, i in ims), max(i.height for _, _, i in ims))); x = 0
+        for s, p, im in ims:
+            big.paste(im, (x, 0))
+            for a in ku['acts'].values():
+                if a['sheet'] == s: a['ox'] = x
+            x += im.width; os.remove(p)
+        ku.update(file='knight.png', ox=0, oy=0); big.save(os.path.join(OUT, 'knight.png'), optimize=True); print('묶음 knight', big.size, '%.1fM 화소' % (big.width * big.height / 1e6))
     json.dump(meta, open(os.path.join(OUT, 'units.json'), 'w'), ensure_ascii=False, indent=1)
     open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
 

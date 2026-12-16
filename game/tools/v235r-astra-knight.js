@@ -16,10 +16,12 @@ function pngSize(name) {
 // 시험 몬스터(고블린·슬라임): 있으면 같은 규칙(묶음 시트, 5줄)인지 본다
 const allSheets = new Map();   // 파일 이름 → 가로 장 수
 for (const [unit, u] of Object.entries(DIR_ASTRA_META)) {
-  if (u.file) {   // 여러 유닛을 한 파일에 묶은 경우(v2.36x): 제 자리(ox, oy)에 동작 × 줄 수만큼 들어가 있는지
-    const pack = u.file.replace(/\.png$/, ''), [w, h] = pngSize(pack), list = Object.values(u.acts), n = Math.max(...list.map(s => s.n)), rows = u.rows ? 3 : 5;
-    check(u.ox + n * u.cell <= w && u.oy + list.length * rows * u.cell <= h && w * h <= 16777216 && w <= 4096 && h <= 4096, unit + ' 묶음 ' + u.file + ' ' + w + 'x' + h + ' 안의 제 자리');
-    check(list.map(s => s.at).sort().join() === list.map((_, i) => i).join() && (!u.rows || u.rows.join() === '0,1,1,2,2'), unit + ' 묶음 번호·줄 되짚기');
+  if (u.file) {   // 한 파일에 묶은 경우: 제 자리(ox, oy)에, 동작 기둥(동작별 ox)마다 동작 × 줄 수만큼 들어가 있는지
+    const pack = u.file.replace(/\.png$/, ''), [w, h] = pngSize(pack), rows = u.rows ? 3 : 5, cols = {};
+    for (const s of Object.values(u.acts)) (cols[s.ox | 0] ||= []).push(s);
+    let fits = w * h <= 16777216 && w <= 4096 && h <= 4800;
+    for (const [cx, list] of Object.entries(cols)) fits = fits && (u.ox | 0) + (+cx) + Math.max(...list.map(s => s.n)) * u.cell <= w && (u.oy | 0) + list.length * rows * u.cell <= h && list.map(s => s.at).sort().join() === list.map((_, i) => i).join();
+    check(fits && (!u.rows || u.rows.join() === '0,1,1,2,2'), unit + ' 묶음 ' + u.file + ' ' + w + 'x' + h + ' 안의 제 자리·묶음 번호');
     if (u.acts.idle) allSheets.set(pack, [w / u.cell, u.cell]);   // 서 있기가 없는 침공 묶음은 본편이 읽지 않는다(새 성 시험 화면 전용)
     check(u.acts.walk && u.acts.atkA && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
     continue;
@@ -33,15 +35,8 @@ for (const [unit, u] of Object.entries(DIR_ASTRA_META)) {
   }
   check(u.acts.idle && u.acts.walk && u.acts.atkA && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
 }
-const sheets = {};
-for (const [act, spec] of Object.entries(meta.acts)) (sheets[spec.sheet] ||= []).push([act, spec]);
-check(Object.keys(sheets).sort().join() === 'atk,move', '묶음 시트 두 장(atk, move)');
-for (const [name, list] of Object.entries(sheets)) {
-  const [w, h] = pngSize('knight_' + name);
-  check(w === Math.max(...list.map(([, s]) => s.n)) * 192 && h === list.length * 5 * 192, name + ' 시트 크기 ' + w + 'x' + h);
-  check(list.map(([, s]) => s.at).sort().join() === list.map((_, i) => i).join(), name + ' 묶음 번호가 겹치지 않음');
-  check(w * h <= 16777216, name + ' 아이폰 그림 크기 한도(1677만 화소) 안');
-}
+// 기사: 동작 두 기둥(move·atk)을 옆으로 붙인 한 파일(v2.37a). 동작의 ox 가 제 기둥
+{ const [w, h] = pngSize('knight'); check(meta.file === 'knight.png' && w === 2 * 8 * 192 && h === 5 * 5 * 192 && meta.acts.walk.ox === 0 && meta.acts.atkA.ox === 8 * 192, '기사 한 파일 ' + w + 'x' + h + ', 공격 기둥은 오른쪽'); }
 globalThis.fetch = async () => ({ok:false});
 globalThis.localStorage = { values:new Map(), getItem(k) { return this.values.get(k) ?? null; }, setItem(k, v) { this.values.set(k, String(v)); } };
 const requested = new Map();
@@ -69,11 +64,11 @@ check(DIR8.setAstra(1) === 1 && localStorage.getItem('rp_astra_knight') === '1',
 f = DIR8.frameInfo('knight', 'idle', 2, 0);
 check(f && f.w === 64, '읽는 동안에는 옛 그림');
 for (const name of allSheets.keys()) finish(name);
-check([...requested.keys()].filter(p => p.includes('dir_astra')).length === allSheets.size && [...allSheets.keys()].filter(k => k.startsWith('knight_')).length === 2, '시험 그림은 묶음 시트만 읽음(기사 두 장)');
+check([...requested.keys()].filter(p => p.includes('dir_astra')).length === allSheets.size && allSheets.has('knight'), '시험 그림은 묶음 파일만 읽음(기사 한 장)');
 f = DIR8.frameInfo('knight', 'atkA', 2, 3);
-check(f && f.astra && f.w === 192 && f.h === 192 && f.sx === 3 * 192 && f.sy === AT('atkA') && f.image.path.endsWith('knight_atk.png') && f.ax === 96 && f.ay === 184 && f.scale === 1 && f.face === 1, '크게: 192칸 정면 줄 3번 장');
+check(f && f.astra && f.w === 192 && f.h === 192 && f.sx === meta.acts.atkA.ox + 3 * 192 && f.sy === AT('atkA') && f.image.path.endsWith('knight.png') && f.ax === 96 && f.ay === 184 && f.scale === 1 && f.face === 1, '크게: 192칸 정면 줄 3번 장');
 f = DIR8.frameInfo('knight', 'walk', 0, 99);
-check(f && f.sx === 7 * 192 && f.sy === AT('walk') + 2 * 192 && f.image.path.endsWith('knight_move.png') && f.face === -1, '동쪽은 옆 줄 좌우 반전, 장 번호는 끝에서 멈춤');
+check(f && f.sx === 7 * 192 && f.sy === AT('walk') + 2 * 192 && f.image.path.endsWith('knight.png') && f.face === -1, '동쪽은 옆 줄 좌우 반전, 장 번호는 끝에서 멈춤');
 check(DIR8.unitActs('knightS').atkA.n === 8 && DIR8.unitActs('knight').atkA.imp === 4 && oldN === 12, '동작 장 수는 시험 그림 기준(8장)');
 check(DIR8.has('knightP', 'atkH') && DIR8.frameInfo('knightSW', 'atkC', 2, 0).sy === AT('atkC'), '무기·성별 기사도 같은 그림, 찌르기는 제 그림');
 f = DIR8.frameInfo('knight', 'hitH', 2, 9);
@@ -87,7 +82,7 @@ check(f.sy === AT('die') && f.sx === 5 * 192 && DIR8.frameInfo('knight', 'idle',
 check(!DIR8.frameInfo('knightS_g2', 'idle', 2, 0)?.astra && !DIR8.frameInfo('wolf', 'idle', 2, 0)?.astra && !DIR8.frameInfo('crossbow', 'idle', 2, 0)?.astra, '등급 문지기·몬스터·다른 직업은 그대로');
 const draws = [];
 DIR8.draw({ save() {}, restore() {}, translate() {}, scale(...v) { draws.push(['scale', ...v]); }, drawImage(...v) { draws.push(v); } }, 'knight', 'idle', 2, 0, 100, 100, 0, { dye:{ key:'1-1', hue:200 } });
-check(draws.length === 1 && draws[0][0].path.endsWith('knight_move.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');
+check(draws.length === 1 && draws[0][0].path.endsWith('knight.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');
 // 시험 몬스터: 고블린·슬라임과 그 차림만 바뀌고, 없는 동작은 가까운 동작으로
 for (const unit of ['goblin', 'slime']) {
   const u = DIR_ASTRA_META[unit];

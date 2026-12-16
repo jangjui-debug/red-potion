@@ -726,7 +726,7 @@ window.DIR8 = (() => {
       if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
     }
     const [row, flip] = ROWS[sec];
-    return {image:im, newArt:true, astra:true, sx:meta.ox + f*c, sy:meta.oy + ((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+    return {image:im, newArt:true, astra:true, sx:meta.ox + (spec.ox | 0) + f*c, sy:meta.oy + ((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   function astraPreload() {
     for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act);

@@ -8,68 +8,81 @@
     "n": 6,
     "ms": 150,
     "sheet": "move",
-    "at": 0
+    "at": 0,
+    "ox": 0
    },
    "walk": {
     "n": 8,
     "ms": 95,
     "sheet": "move",
-    "at": 1
+    "at": 1,
+    "ox": 0
    },
    "run": {
     "n": 8,
     "ms": 70,
     "sheet": "move",
-    "at": 2
+    "at": 2,
+    "ox": 0
    },
    "atkA": {
     "n": 8,
     "ms": 55,
     "imp": 4,
     "sheet": "atk",
-    "at": 0
+    "at": 0,
+    "ox": 1536
    },
    "atkB": {
     "n": 8,
     "ms": 55,
     "imp": 3,
     "sheet": "atk",
-    "at": 1
+    "at": 1,
+    "ox": 1536
    },
    "atkC": {
     "n": 8,
     "ms": 55,
     "imp": 3,
     "sheet": "atk",
-    "at": 2
+    "at": 2,
+    "ox": 1536
    },
    "atkD": {
     "n": 8,
     "ms": 55,
     "imp": 3,
     "sheet": "atk",
-    "at": 3
+    "at": 3,
+    "ox": 1536
    },
    "atkH": {
     "n": 8,
     "ms": 75,
     "imp": 4,
     "sheet": "atk",
-    "at": 4
+    "at": 4,
+    "ox": 1536
    },
    "hitM": {
     "n": 2,
     "ms": 90,
     "sheet": "move",
-    "at": 3
+    "at": 3,
+    "ox": 0
    },
    "die": {
     "n": 6,
     "ms": 125,
     "sheet": "move",
-    "at": 4
+    "at": 4,
+    "ox": 0
    }
-  }
+  },
+  "file": "knight.png",
+  "ox": 0,
+  "oy": 0
  },
  "goblin": {
   "cell": 128,
