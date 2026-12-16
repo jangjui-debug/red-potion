@@ -552,14 +552,21 @@
       else if (alongX) { if (!odd(x) && at(x + 1, y)) add('pal', [x, y, x + 1, y], true, { lift: .3, group: [s, at(x + 1, y)] }); else if (!(odd(x) && at(x - 1, y))) add('pal', [x, y, x, y], true, { lift: .15, group: [s] }); }
       else add('pal', [x, y, x, y], false, { lift: .15, group: [s] });
     }
+    // 건물 그림: 정면(남)·옆면(동)의 칸마다 세로 띠로 잘라 깊이 순서에 끼운다(통째로 그리면 건물 앞에 선 몹의 머리를 덮는다)
+    const parts = (window.CASTLE_PARTS || {}).parts || {};
+    (L.buildings || []).forEach((b, k) => { const m = parts[b.art]; if (!m || G.bld[idx(b.artRect[0] + OX, b.artRect[1] + OY)] !== k) return;
+      const r = b.artRect, nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, f = m[5];
+      for (let i = 0; i < nx; i++) add(b.art, r, false, { slice: [i * f / nx, (i + 1) * f / nx], key: r[0] + i + r[3] + 1.02, bld: k });
+      for (let j = 0; j < ny; j++) add(b.art, r, false, { slice: [f + j * (1 - f) / ny, f + (j + 1) * (1 - f) / ny], key: r[2] + r[3] - j + 1.02, bld: k }); });
     return out;
   }
-  function drawPart(g, img, meta, cam, name, rect, flip, lift) {
+  function drawPart(g, img, meta, cam, name, rect, flip, lift, slice) {
     const m = meta.parts[name], w = m[4] * cam.tw, h = w * m[3] / m[2];
     const lx = (rect[0] - rect[3] - 1) * cam.tw / 2 + cam.cx, rx = (rect[2] + 1 - rect[1]) * cam.tw / 2 + cam.cx, by = (rect[2] + rect[3] + 2) * cam.th / 2 + cam.cy - (lift || 0) * cam.th;
     let cx = (lx + rx) / 2;
     if (m[5] != null) cx = (rect[2] - rect[3]) * cam.tw / 2 + cam.cx + ((flip ? m[5] : 1 - m[5]) - .5) * w;   // 덩어리 조각: 그림의 앞 모서리를 칸의 앞 모서리에 맞춘다
     if (cx + w < 0 || cx - w > g.canvas.width || by < 0 || by - h > g.canvas.height) return;
+    if (slice) { const a = Math.floor(cx - w / 2 + slice[0] * w), b = Math.ceil(cx - w / 2 + slice[1] * w); g.drawImage(img, m[0] + slice[0] * m[2], m[1], (slice[1] - slice[0]) * m[2], m[3], a, by - h, b - a, h); return; }
     if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(img, m[0], m[1], m[2], m[3], -w / 2, by - h, w, h); g.restore(); }
     else g.drawImage(img, m[0], m[1], m[2], m[3], cx - w / 2, by - h, w, h);
   }
@@ -664,7 +671,9 @@
       if (G.tile[i] === T.PALLET) { items.push([x + y + 1, 6, x, y, sim.tierMap[i]]); continue; }
       if (G.tile[i] === T.COURT) continue;
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
-      if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : G.bld[i] >= 0 ? [x + y + 1, 0, x, y, G.height[i], sim.L.buildings[G.bld[i]].roof, '#7b766c', '#5f5a52'] : [x + y + 1, 0, x, y, G.height[i], '#8c8470', '#716a5a', '#585245']); }   // 가건물(3부에서 실제 건물로)
+      const bd = G.bld[i] >= 0 ? sim.L.buildings[G.bld[i]] : null, hasArt = art && bd && bd.art && meta.parts[bd.art];
+      if (hasArt && x >= bd.artRect[0] && x <= bd.artRect[2] && y >= bd.artRect[1] && y <= bd.artRect[3]) continue;   // 건물 그림이 대신 그린다
+      if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : G.bld[i] >= 0 ? [x + y + 1, 0, x, y, G.height[i], hasArt ? '#8f8d88' : bd.roof, '#7b766c', '#5f5a52'] : [x + y + 1, 0, x, y, G.height[i], '#8c8470', '#716a5a', '#585245']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
       else if (s && s.hp > 0) items.push(s.type === 'device' ? [x + y + 1, 0, x, y, s.device === 'chain' ? (s.open ? .12 : .9) : .6, s.device === 'chain' ? '#3d4654' : '#6a5a40', s.device === 'chain' ? '#2c333f' : '#4f432f', s.device === 'chain' ? '#20262f' : '#3a3122', s]
         : [x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
@@ -726,6 +735,7 @@
         const p = it[2]; let name = p.name;
         if (p.struct && p.struct.hp <= 0) name += '_broken';
         if (p.group) { const alive = p.group.reduce((n, s) => n + (s.hp > 0), 0); if (!alive) continue; if (alive < p.group.length || p.group.some(s => s.hp < s.max * .5)) name = 'pal_broken'; }
+        if (p.bld != null) { const bk = sim.blocks[sim.blockOf[idx(p.rect[0] + OX, p.rect[1] + OY)]]; if (bk && bk.scorched) g.filter = 'brightness(.42) saturate(.5)'; drawPart(g, art.img, meta, cam, name, p.rect, false, 0, p.slice); g.filter = 'none'; continue; }
         drawPart(g, art.img, meta, cam, name, p.rect, p.flip, p.lift);
         const s = p.struct; if (s && s.hp > 0 && s.hp < s.max) { const [px, py] = P((p.rect[0] + p.rect[2] + 1) / 2, (p.rect[1] + p.rect[3] + 1) / 2), w = tw * 1.8, top = py - th * 5; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, top, w, 4); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, top, w * s.hp / s.max, 4); }
       } else if (it[1] === 3) {   // 빈 자리: 잠긴 자리는 회색, 비워 둔 자리는 금색 테
@@ -743,7 +753,7 @@
     drawBeams(g, sim, P, tw, th);
     if (sim.depots.length && tw >= 11) {   // 건물 이름표(시험판용): 세운 건물은 이름, 아직 터인 곳은 흐리게
       g.font = 'bold ' + Math.max(10, Math.round(tw * .42)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (const b of sim.L.buildings) { if (b.id === 'well' && tw < 20) continue; const built = sim.lv >= b.unlockLv, [px, py] = P((b.rect[0] + b.rect[2] + 1) / 2, (b.rect[1] + b.rect[3] + 1) / 2), y = py - (b.yard || !built ? sim.L.yardH : b.h) * th * 2 - (b.yard ? tw * .9 : 0);
+      for (const b of sim.L.buildings) { if (b.id === 'well' && tw < 20) continue; if (art && b.art && meta.parts[b.art] && sim.lv >= b.unlockLv) continue; const built = sim.lv >= b.unlockLv, [px, py] = P((b.rect[0] + b.rect[2] + 1) / 2, (b.rect[1] + b.rect[3] + 1) / 2), y = py - (b.yard || !built ? sim.L.yardH : b.h) * th * 2 - (b.yard ? tw * .9 : 0);
         const text = built ? b.name : (b.lot || b.name) + ' (' + b.unlockLv + '단계)', w = g.measureText(text).width + 10, hh = Math.max(14, tw * .6);
         g.fillStyle = built ? 'rgba(18,16,14,.72)' : 'rgba(18,16,14,.4)'; g.fillRect(px - w / 2, y - hh / 2, w, hh); g.fillStyle = built ? '#f0e6d0' : '#b5ab98'; g.fillText(text, px, y); }
     }

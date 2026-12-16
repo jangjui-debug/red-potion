@@ -101,6 +101,10 @@ def lower_wall(im, keep=.62):
 
 SQUARE = ('wall', 'low', 'tower', 'chi', 'gate_', 'outpost', 'mount', 'g_')
 
+# 건물(한 장에 한 채, codex11_buildings): 이름과 정면(남쪽 면) 길이(칸). 그릴 너비는 정면 길이에 맞춰 정하고, 깊이는 그림이 나온 대로 둔다
+BUILDINGS = [('b_shop', 8), ('b_forge', 8), ('b_alchemy', 7), ('b_guild', 7)]
+BSRC = os.path.join(ROOT, 'art-source/astra_knight/codex12_buildings2')   # 틀 그림(guide_*.png, 1칸 144픽셀)에 맞춰 다시 그린 것. codex11 은 밑변이 0.22로 누워 못 씀
+
 def shrink(im, w):
     tw = max(8, round(w * TW)); th = max(4, round(im.height * tw / im.width))
     im = im.resize((tw, th), Image.LANCZOS)
@@ -121,6 +125,13 @@ def main():
             im = shrink(im, w)
             pieces.append((name, w, im, fit[2] if fit else None))
             if name == 'wall': pieces.append(('mid', w, None, fit[2] if fit else None)); mid_src = (im_full, w)
+    for name, nx in BUILDINGS:
+        im = max(cut(os.path.join(BSRC, name + '.png')), key=lambda i: i.width * i.height)
+        im, fit = square_up(im, name)
+        if not fit: sys.exit(f'{name}: 밑변을 못 쟀다')
+        w = round(nx / (2 * fit[2]), 3)
+        print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 {fit[2]}, 너비 {w}칸, 깊이 {nx * (1 - fit[2]) / fit[2]:.2f}칸')
+        pieces.append((name, w, shrink(im, w), fit[2]))
     pieces = [(n, w, shrink(lower_wall(mid_src[0]), w) if n == 'mid' else im, f) for n, w, im, f in pieces]
     ref_h = next(im.height for n, w, im, f in pieces if n == 'wall_back')
     def match(im):   # 같은 높이가 되게 옆면 가운데 띠를 덜어 낸다
