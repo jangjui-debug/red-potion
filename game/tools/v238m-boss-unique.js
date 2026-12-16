@@ -48,6 +48,26 @@ if (b) {
   go(e, 60, x => { for (const st of x.G.structs) st.hp = st.max; return b.dead || (b.uq.st === 'wind' && b.uq.t <= .4); });
   if (!b.dead) { b.uq.pts[1].back = true; const h0 = b.hp, g1 = gate.hp; go(e, 2, x => b.uq.st === 'rec');
     check(b.bstat.reflects === 1 && h0 - b.hp >= D * U.backBoss * (1 + U.vuln) - 1e-6, '쳐낸 통은 대장에게 돌아가 터짐(대장 -' + (h0 - b.hp).toFixed(0) + ')'); } }
+// 3-3. 북문 소환·한기, 남문 돌진, 서문 균열
+const only = (lv, gate) => Object.assign({}, L, { raids: Object.assign({}, L.raids, { [lv]: { reward: L.raids[lv].reward, waves: [{ dur: 10, groups: [{ gate, delay: 0, count: 20, mix: { swarm: 1 }, boss: 'mid' }] }] } }) });
+const heal = x => { for (const st of x.G.structs) st.hp = st.max; };
+{ const n = go(CastleLab.createSim(only(3, 'N'), { raid: true, lv: 3, seed: 7, towers: false }), 600, x => (heal(x), x.stats.boss && x.stats.boss.uniques >= 1)), b = bossOf(n);
+  const mine = n.mobs.filter(o => !o.dead && o.summon === b), sp0 = n.stats.spawned;
+  check(b && b.side === 'north' && mine.length === 4 && mine.filter(o => o.role === 'ranged').length === 2 && b.bstat.summoned === 4, '북문: 해골 병사 2 + 궁수 2 소환(' + mine.length + ')');
+  check(n.stats.spawned <= 20, '소환한 졸개는 마릿수에 안 셈(' + n.stats.spawned + ')');
+  go(n, 120, x => (heal(x), b.bstat.uniques >= 4)); check(n.mobs.filter(o => !o.dead && o.summon === b).length <= 8, '소환 해골은 8마리까지');
+  const k0 = n.stats.killed; n.hurt(b, 1e9, null); check(b.dead && n.mobs.every(o => o.summon !== b || o.dead) && n.stats.killed === k0, '군주가 쓰러지면 소환 해골도 사라지고 처치 수에 안 셈'); }
+{ const c = CastleLab.createSim(only(3, 'N'), { raid: true, lv: 3, seed: 7, allies: true }); go(c, 600, x => (heal(x), bossOf(x) && bossOf(x).uq.st === 'wind')); const b = bossOf(c), u = c.units.find(u => u.hero);
+  if (b && u) { b.uq.bar = 1e9; go(c, 3, x => { u.x = b.x + .5; u.y = b.y; u.hp = u.max; u.dead = false; return b.uq.st === 'rec'; }); }
+  check(!!b && !!u && u.chill > 0 && u.chillMove > 0 && u.chillAtk > 0, '한기 폭발: 맞은 기사가 느려짐(기절 아님)'); }
+{ const s2 = go(CastleLab.createSim(only(3, 'S'), { raid: true, lv: 3, seed: 7, towers: false }), 600, x => (heal(x), bossOf(x) && bossOf(x).uq.st === 'act')), b = bossOf(s2);
+  check(b && b.side === 'south' && b.uq.st === 'act', '남문: 예고 뒤 돌진 시작'); const x0 = b.x, y0 = b.y, U = s2.UQ.south;
+  go(s2, 3, x => b.uq.st === 'rec'); const moved = Math.hypot(b.x - x0, b.y - y0);
+  check(b.uq.st === 'rec' && moved <= U.len + .01 && (moved > .2 || b.bstat.crashes === 1), '돌진은 5.5칸 안에서 끝남(' + moved.toFixed(1) + '칸, 충돌 ' + b.bstat.crashes + ')');
+  check(b.bstat.crashes ? b.uq.vuln === U.vulnHit : b.uq.vuln === U.vuln, '문·벽에 부딪히면 뒤처리가 길고 더 아픔');
+  const j = s2.G.tile[(Math.floor(b.y) + CastleLab.OY) * CastleLab.GW + Math.floor(b.x) + CastleLab.OX]; check(!CastleLab.solid(j), '돌진 뒤 벽 안에 끼지 않음'); }
+{ const w = go(CastleLab.createSim(only(3, 'W'), { raid: true, lv: 3, seed: 7, towers: false }), 600, x => (heal(x), x.stats.boss && x.stats.boss.uniques >= 1)), b = bossOf(w);
+  check(b && b.side === 'west' && b.uq.st === 'rec', '서문: 띠 모양 강타 뒤 뒤처리'); }
 // 4. 수비대가 있어도 끝까지 돈다(다섯 단계)
 for (const lv of [3, 4, 5]) { const d = go(CastleLab.createSim(L, { raid: true, lv, seed: 11, allies: true }), 900); check(!!d.stats.result && d.stats.bosses.length >= 1, lv + '단계 방어전이 끝까지 돎'); }
 print(fails ? 'v238m 실패 ' + fails : 'v238m-boss-unique 통과 · 고유 공격 ' + a.stats.boss.uniques + '번');
