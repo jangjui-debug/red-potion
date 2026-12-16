@@ -730,8 +730,11 @@ window.DIR8 = (() => {
        w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   function astraPreload() {
-    for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act);
+    // v2.39b: 전부 미리 부르지 않는다. 그림 파일이 13개(한 장에 메모리 45~60MB)라 폰에서 한꺼번에 풀면 화면이 검게 멈춘다(주인 폰 12-16).
+    //   주인공 기사만 미리 부르고, 나머지는 처음 그릴 때 astraSheet가 부른다(그동안은 옛 그림).
+    for (const act of Object.keys(astraMeta('knight')?.timings || {})) astraSheet('knight', act);
   }
+  function astraWarmAll() { for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act); }   // 검사·도구용: 전부 미리 부르기(게임은 안 쓴다)
   function setAstra(mode) {
     ASTRA.mode = Math.max(0, Math.min(2, mode | 0));
     try { localStorage.setItem(astraKey, String(ASTRA.mode)); } catch (_) {}
@@ -860,5 +863,5 @@ window.DIR8 = (() => {
   if (style !== '3d') for (const kind of legacyKinds) {
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraHas: kind => !!astraUnit(kind), setAstra, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

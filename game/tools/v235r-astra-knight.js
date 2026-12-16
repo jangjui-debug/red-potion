@@ -62,6 +62,8 @@ check(![...requested.keys()].some(p => p.includes('dir_astra')), '끔: 시험 �
 const oldN = DIR8.unitActs('knight').atkA.n;
 // 켜기(크게)
 check(DIR8.setAstra(1) === 1 && localStorage.getItem('rp_astra_knight') === '1', '켬 저장');
+{ const pre = [...requested.keys()].filter(p => p.includes('dir_astra')); check(pre.length === 1 && pre[0].endsWith('knight.png'), '켤 때는 기사 그림만 미리 부른다(v2.39b, 폰 메모리): ' + pre.join()); }
+DIR8.astraWarmAll();   // 아래 확인들은 그림이 불려 있어야 한다
 f = DIR8.frameInfo('knight', 'idle', 2, 0);
 check(f && f.w === 64, '읽는 동안에는 옛 그림');
 for (const name of allSheets.keys()) finish(name);
