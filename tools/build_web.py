@@ -32,7 +32,7 @@ def build(G, OUT):
     os.makedirs(OUT + '/js'); os.makedirs(OUT + '/css')
     for f in glob.glob(G + '/js/*.js'): shutil.copy(f, OUT + '/js/')
     shutil.copy(G + '/css/style.css', OUT + '/css/')
-    PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles', 'art/px/entrances']   # entrances: 48KB짜리 8장 — 파일 자리 8개를 내려고 묶음 안으로(v2.38s)
+    PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles', 'art/px/entrances', 'art/px/siege']   # entrances: 48KB짜리 8장 — 파일 자리 8개를 내려고 묶음 안으로(v2.38s)
     FILE_DIRS = ['art/px/dir_astra', 'art/px/fx', 'art/atlas', 'art/atlas_clean', 'art/room']
     pack = {}
     for d in PACK_DIRS:
