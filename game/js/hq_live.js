@@ -44,7 +44,10 @@
   function drawUnit(ctx, kind, act, sec, t, x, y, look, once) {
     const D8 = window.DIR8; if (!D8 || !kind) return;
     const n = frames(kind, act), f = once ? Math.min(n - 1, Math.floor(t * FPS)) : Math.floor(t * FPS) % n;
-    D8.draw(ctx, kind, D8.has(kind, act) ? act : 'idle', sec, f, Math.round(x), Math.round(y), 0, look ? D8.heroDye(look.cloth | 0, look.metal | 0) : null);
+    const a2 = D8.has(kind, act) ? act : 'idle', dye = look ? D8.heroDye(look.cloth | 0, look.metal | 0) : null;
+    // v2.39h 새 화풍 그림은 옛 그림보다 2배쯤 커서 작은 현황판 칸에서 머리가 잘렸다 → 절반으로 줄여 그린다
+    if (D8.frameInfo(kind, a2, sec, f)?.astra) { ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(.5, .5); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; D8.draw(ctx, kind, a2, sec, f, 0, 0, 0, dye); ctx.restore(); return; }
+    D8.draw(ctx, kind, a2, sec, f, Math.round(x), Math.round(y), 0, dye);
   }
 
   function scene(id) {
