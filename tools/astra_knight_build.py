@@ -48,6 +48,7 @@ UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, gr
 UNITS['bearboss'] = dict(cell=256, ax=128, ay=244, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 남문 대장 백은 송곳니 거대 곰(네 발로 선 키, 뿔 모양 뼈까지 150). 칸 256: 넷째 대장과 한 파일(4096×3072)에 들어가게 — 화면에서 키운다
 ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
 UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
+UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
 UNITS['ogreboss'] = dict(cell=256, ax=128, ay=244, stand=132, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',), ref={'spec': (0, 1.75)})   # 서문 대장 무쇠파괴자 오우거 군주(걷는 자세 머리까지 132 — 머리 위로 치켜든 파성추가 칸 256에 들어가게 작게 굽고 화면에서 키운다)
 # 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
 FOLK_IDLE = {'idle': (4, 260, None)}; FOLK_WALK = {'idle': (4, 260, None), 'walk': (8, 110, None)}
