@@ -33,7 +33,11 @@ def build(G, OUT):
     for f in glob.glob(G + '/js/*.js'): shutil.copy(f, OUT + '/js/')
     shutil.copy(G + '/css/style.css', OUT + '/css/')
     PACK_DIRS = ['art/px/maze/common', 'art/px/maze/cave', 'art/px/maze/lookout', 'art/px/maze/den', 'art/px/maze/watch', 'art/px/maze/mine', 'art/px/maze/fort', 'art/px/maze/crypt', 'art/px/maze/spire', 'art/px/class', 'art/px/mob', 'art/px/tiles', 'art/px/props', 'art/px/dungeon', 'art/px/castle', 'art/px/npc', 'art/px/town', 'art/tiles', 'art/px/entrances', 'art/px/siege']   # entrances: 48KB짜리 8장 — 파일 자리 8개를 내려고 묶음 안으로(v2.38s)
-    FILE_DIRS = ['art/px/dir_astra', 'art/px/fx', 'art/atlas', 'art/atlas_clean', 'art/room']
+    FILE_DIRS = ['art/px/dir_astra', 'art/px/fx', 'art/atlas', 'art/room']   # art/atlas_clean(옛 청소 그림)은 웹판에서 뺌(v2.39)
+    # 옛 영상 기사·고블린 그림(🎚 '옛 그림'에서만 쓰는 약 47MB)은 웹판에 싣지 않는다 — 한 판 256MB 한도(v2.39, 주인 확인 12-16). 지금 쓰는 픽셀 그림(meta.px)만 싣는다.
+    _anim = open(G + '/js/art_anim.js', encoding='utf8').read(); _m0 = _anim.index('meta: {') + 6
+    ATLAS_PX = {k for k, v in json.JSONDecoder().raw_decode(_anim[_m0:])[0].items() if v.get('px')}
+    assert len(ATLAS_PX) > 50, 'art_anim.js meta 읽기 실패'
     pack = {}
     for d in PACK_DIRS:
         for r, _, fs in os.walk(os.path.join(G, d)):
@@ -44,7 +48,7 @@ def build(G, OUT):
     for d in FILE_DIRS:
         for r, _, fs in os.walk(os.path.join(G, d)):
             for n in sorted(fs):
-                if runtime_png(n):
+                if runtime_png(n) and not (d == 'art/atlas' and n[:-4] not in ATLAS_PX and not n.startswith('px')):   # px*: 투창 등 직접 쓰는 작은 그림
                     p = os.path.join(r, n); rel = os.path.relpath(p, G)
                     png_bytes(p)
                     os.makedirs(os.path.dirname(os.path.join(OUT, rel)), exist_ok=True); shutil.copy(p, os.path.join(OUT, rel)); files.append(rel)
