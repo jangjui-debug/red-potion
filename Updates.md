@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39r | 2026-12-17 | Grave giant, soul-jar skeleton, venom slime on new-style art (Codex 60–62); pale ghoul shares the ghoul art | `game/v2.30_변경내역.md` |
 | v2.39q | 2026-12-17 | Quillboar, silver alpha wolf, scrap-shield goblin on new-style art (Codex 57–59) | `game/v2.30_변경내역.md` |
 | v2.39p | 2026-12-17 | Orc shieldbearer, orc horn blower, orc wolf rider on new-style art (Codex 54–56) | `game/v2.30_변경내역.md` |
 | v2.39o | 2026-12-17 | New-castle map audit: low walls around four invisible blocked lots, trainer moved off a door spot; audit tool added | `game/v2.30_변경내역.md` |
