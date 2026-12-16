@@ -37076,7 +37076,7 @@
       document.body.appendChild(box);
     }
     const fps = LITE.n * 1000 / (now - LITE.since), avg = LITE.sum / LITE.n;
-    LITE.box.textContent = fps.toFixed(0) + '장/초 · 한 장 ' + avg.toFixed(1) + 'ms(최대 ' + LITE.max.toFixed(0) + ') · 몹 ' + (S?.mons?.length | 0) + ' · ' + cv.width + '×' + cv.height + (LITE.on ? ' · 가볍게' : '');
+    LITE.box.textContent = fps.toFixed(0) + '장/초 · 한 장 ' + avg.toFixed(1) + 'ms(최대 ' + LITE.max.toFixed(0) + ') · 몹 ' + (S?.mons?.length | 0) + ' · ' + cv.width + '×' + cv.height + (LITE.on ? ' · 가볍게' : '') + (window.DIR8?.astra ? (() => { const a = DIR8.astraSlices; return '\n새 그림 ' + a.sheets + '장 · 칸 ' + a.n + '개 ' + a.mb + 'MB'; })() : '');
     LITE.n = 0; LITE.sum = 0; LITE.max = 0; LITE.since = now;
   }
   if (typeof window !== 'undefined' && !window.SIM_WORKER) window.RP_LITE = {

@@ -728,8 +728,36 @@ window.DIR8 = (() => {
       if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
     }
     const [row, flip] = ROWS[sec];
-    return {image:im, newArt:true, astra:true, sx:meta.ox + (spec.ox | 0) + f*c, sy:meta.oy + (meta.rows ? (spec.at | 0) * 3 + meta.rows[row] : (spec.at | 0) * 5 + row) * c,   // rows: 3방향만 그린 유닛은 줄 3개로 실려 있다
+    const sx = meta.ox + (spec.ox | 0) + f*c, sy = meta.oy + (meta.rows ? (spec.at | 0) * 3 + meta.rows[row] : (spec.at | 0) * 5 + row) * c;   // rows: 3방향만 그린 유닛은 줄 3개로 실려 있다
+    const cut = astraSlice(im, sx, sy, c);
+    return {image:cut || im, newArt:true, astra:true, sx:cut ? 0 : sx, sy:cut ? 0 : sy,
        w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+  }
+  // v2.39n 폰 렉(주인 폰 12-17: 한 장 그리기 20~27ms인데 초당 3~7장): 큰 그림(한 장 30~56MB로 풀림) 여러 장에서 매번 직접 그리면
+  //   폰이 메모리가 모자라 풀어 둔 그림을 버렸다가 다시 푸는 일을 장마다 되풀이한다. 쓰는 칸만 작은 그림으로 잘라 두고 그걸 그린다.
+  const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 72 : 192) * 1048576 };
+  function astraSlice(im, sx, sy, c) {
+    if (typeof HTMLImageElement === 'undefined' || !(im instanceof HTMLImageElement)) return null;   // 검사용 가짜 그림은 자르지 않는다
+    let per = SLICES.map.get(im);
+    if (!per) SLICES.map.set(im, per = new Map());
+    const key = sx * 8192 + sy;
+    let cv = per.get(key);
+    if (cv) { cv.rpUse = ++SLICES.cuts; return cv; }
+    try {
+      cv = document.createElement('canvas'); cv.width = cv.height = c;
+      const g = cv.getContext && cv.getContext('2d');
+      if (!g || !g.drawImage) return null;
+      g.drawImage(im, sx, sy, c, c, 0, 0, c, c);
+    } catch (_) { return null; }
+    cv.rpUse = ++SLICES.cuts; cv.rpBytes = c * c * 4;
+    per.set(key, cv); SLICES.bytes += cv.rpBytes;
+    if (SLICES.bytes > SLICES.cap) {   // 오래 안 쓴 칸부터 4분의 1을 버린다
+      const all = [];
+      for (const [img, m] of SLICES.map) for (const [k, v] of m) all.push([v.rpUse, img, k, v]);
+      all.sort((a, b) => a[0] - b[0]);
+      for (const [, img, k, v] of all) { if (SLICES.bytes <= SLICES.cap * .75) break; SLICES.map.get(img).delete(k); SLICES.bytes -= v.rpBytes; v.width = v.height = 0; }
+    }
+    return cv;
   }
   function astraPreload() {
     // v2.39b: 전부 미리 부르지 않는다. 그림 파일이 13개(한 장에 메모리 45~60MB)라 폰에서 한꺼번에 풀면 화면이 검게 멈춘다(주인 폰 12-16).
@@ -865,5 +893,5 @@ window.DIR8 = (() => {
   if (style !== '3d') for (const kind of legacyKinds) {
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

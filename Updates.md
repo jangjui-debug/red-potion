@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39n | 2026-12-17 | New-style frames drawn from small per-cell cuts instead of 30–56 MB sheets (phone: 20 ms frames but 3–7 fps) | `game/v2.30_변경내역.md` |
 | v2.39m | 2026-12-17 | Phone 'light' toggle (30 fps cap, 1.5x pixel ratio) and on-screen speed readout, both on the HQ board test row | `game/v2.30_변경내역.md` |
 | v2.39l | 2026-12-17 | Ghoul, goblin chief, goblin drummer on new-style art (Codex 51–53, `field7.png`); not yet uploaded | `game/v2.30_변경내역.md` |
 | v2.39k | 2026-12-17 | Silhouette mask cache sized for new-style art (was re-baking every frame); phone lag cause not fully confirmed | `game/v2.30_변경내역.md` |
