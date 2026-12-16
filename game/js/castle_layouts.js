@@ -10,7 +10,7 @@
       // 내성은 서쪽 뒤로 물려 동문~내성 깊이 24칸(설계 질문 1의 추천 답). 한가운데로 바꾸려면 keep.x 만 16으로.
       bounds: { w: 46, h: 36, wallThick: 2, outerMargin: 8, keep: { x: 7, y: 11, w: 14, h: 14, gate: [20, 17, 20, 18] } },
       // 성벽 단계 1~5: 문·내성문 내구도, 목책·말뚝 내구도(0 = 아직 없음)
-      wall: { gateHp: [360, 490, 620, 750, 880], keepGateHp: [180, 245, 310, 375, 440], palisadeHp: [0, 0, 220, 380, 540], towerRange: [.10, .15, .20, .20, .30] },
+      wall: { gateHp: [360, 490, 650, 820, 1000], keepGateHp: [240, 330, 440, 560, 700], palisadeHp: [0, 0, 240, 440, 660], towerRange: [.10, .15, .20, .20, .30] },
       gates: [
         { id: 'east', name: '동문', rect: [44, 16, 45, 19], hpMul: 1, portcullis: true,
           // 옹성: 2단계에 생김. 안마당에 가두고 동문이 받는 피해 -25%. 입구는 정면 2칸.
@@ -107,7 +107,7 @@
       enemyRoles: {
         swarm:    { hpMul: 1.0,  spdMul: 1.00, slots: 1, flow: 'main',   ai: 'melee',        sprites: { E:'goblin', W:'orc_warrior', N:'skeleton', S:'wolf' } },
         brute:    { hpMul: 10.0, spdMul: 0.63, slots: 2, flow: 'main',   ai: 'melee',        slowRes: 0.5, sprites: { E:'ogre', W:'ogre', N:'ghoul_big', S:'bear' } },
-        breacher: { hpMul: 1.5,  spdMul: 1.20, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 180, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
+        breacher: { hpMul: 1.5,  spdMul: 1.20, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 120, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
         ranged:   { hpMul: 0.8,  spdMul: 0.86, slots: 1, flow: 'main',   ai: 'stop_shoot',   range: 5.5, fireInterval: 1.4, checkTick: 15, sprites: { E:'sling_goblin', W:'orc_jav', N:'skel_archer', S:'sling_goblin' } },
         raider:   { hpMul: 1.2,  spdMul: 1.40, slots: 1, flow: 'main',   ai: 'looter',       bldgDps: 25, bellPullMul: 1.5, sprites: { E:'wolf_rider', W:'wolf_rider', N:'wraith', S:'wild_dog' } },
         boss:     { hpMul: 40.0, hpMul5: 80.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 400, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
@@ -116,7 +116,8 @@
       // 3. 단계별 침공 물결 표 (raids[1..5])
       // gate: 'E'|'N'|'S'|'W' 또는 판 시작 시 N/S 중 대칭 치환되는 'SIDE1'|'SIDE2'
       raids: {
-        timing: { burstSec: 3, burstRatio: 0.35, overlapSec: 20, overlapAliveRatio: 0.25, clearRestSec: 5, warnLeadSec: 12, maxActiveEnemies: 260 },
+        timing: { burstSec: 3, burstRatio: 0.25, overlapSec: 20, overlapAliveRatio: 0.25, clearRestSec: 5, warnLeadSec: 12, maxActiveEnemies: 260 },
+        suicideSplash: .15, towerFirst: 'breacher',   // 10부 1차(주인 12-16 '추천대로'): 자폭이 옆 아군에게 주는 비율 .25 → .15, 포대는 사거리 안 폭탄병(파쇄병)을 먼저 쏜다(단추 없이 항상)
         suicideSides: ['east', 'north'],   // 이 문으로 온 파쇄병은 구조물에 닿으면 자폭(6부: 동 고블린 폭탄병·북 폭탄 해골). 서·남(오크 공성조·멧돼지)은 살아서 계속 부순다 — 주인 12-16 '추천대로'(6부 질문 3)
         1: {
           reward: { tokens: 3, gold: 300, raceMat: 4, scroll: 0, lootCap: 80 },
@@ -161,15 +162,15 @@
         5: {
           reward: { tokens: 18, gold: 2500, raceMat: 18, scroll: 2, lootCap: 250 },
           waves: [
-            { dur: 13, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } },
-                                { gate: 'N', delay: 0, count: 50,  mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } }] },
+            { dur: 13, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.68, brute: 0.08, breacher: 0.10, ranged: 0.14 } },
+                                { gate: 'N', delay: 0, count: 50,  mix: { swarm: 0.70, brute: 0.08, breacher: 0.08, ranged: 0.14 } }] },
             { dur: 14, groups: [{ gate: 'S', delay: 0, count: 90,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 }, boss: 'mid' },   // 주인 12-16(5부 질문 1): 5단계는 중간 물결에도 중형 대장 1기
                                 { gate: 'W', delay: 0, count: 80,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 } }] },
             { dur: 15, groups: [{ gate: 'N', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
                                 { gate: 'S', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
-                                { gate: 'E', delay: 4, count: 110, mix: { swarm: 0.60, brute: 0.12, breacher: 0.18, ranged: 0.10 } }] },
-            { dur: 18, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 }, boss: 'high' },
-                                { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } },
+                                { gate: 'E', delay: 4, count: 110, mix: { swarm: 0.68, brute: 0.12, breacher: 0.10, ranged: 0.10 } }] },
+            { dur: 18, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.63, brute: 0.08, breacher: 0.05, ranged: 0.12, raider: 0.12 }, boss: 'high' },
+                                { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.63, brute: 0.08, breacher: 0.05, ranged: 0.12, raider: 0.12 } },
                                 { gate: 'S', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } },
                                 { gate: 'W', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } }] }
           ]

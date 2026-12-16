@@ -30,7 +30,7 @@ check(at(G1, 49, 5) === T.MOAT && at(G1, 49, 17) !== T.YARD && at(G1, 47, 15) !=
 check(at(G5, 49, 17) === T.YARD && at(G5, 49, 15) === T.WALL && at(G5, 47, 17) === T.YARD, '2단계부터 옹성(입구 2칸)');
 check(at(G5, 22, -5) === T.BRIDGE && at(G5, 30, -5) === T.MOAT && at(G5, -5, 17) === T.BRIDGE, '다리는 문 앞에만');
 check(G1.structs.filter(s => s.type === 'palisade').length === 0 && G5.structs.filter(s => s.type === 'palisade').length > 150, '목책은 3단계부터');
-check(G5.structs.filter(s => s.type === 'gate').length === 4 && G5.structs.find(s => s.gate === 'west').max === Math.round(880 * 1.35) && G5.structs.find(s => s.gate === 'east').reduce === .25, '문 내구도: 서문 +35% · 동문 옹성 -25%');
+check(G5.structs.filter(s => s.type === 'gate').length === 4 && G5.structs.find(s => s.gate === 'west').max === Math.round(L.wall.gateHp[4] * 1.35) && G5.structs.find(s => s.gate === 'east').reduce === .25, '문 내구도: 서문 +35% · 동문 옹성 -25%');
 
 // 3. 굴려 보기(같은 씨앗 = 같은 결과)
 // 1부(외곽) 항목은 성 안 구조 없이 굴린다(inner:false) — 2부를 넣기 전과 같은 조건
@@ -243,7 +243,9 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(o3 && (o3.type !== 'held' || o3.scroll === (kg.hp >= kg.max ? 1 : 0)), '3단계: 내성문이 멀쩡하게 막았을 때만 주문서 1장(' + (o3.type === 'held' ? '성공 · 주문서 ' + o3.scroll + ' · 골드 ' + o3.gold : '실패') + ')');
   const plain = go({ raid: false, lv: 1, count: 50 }, 200); check(!plain.stats.outcome, '옛 방식에는 결산 없음'); }
 
-// 3-14. 폭탄병 자폭(동·북문 파쇄병): 구조물에 닿으면 180을 주고 사라짐
+// 3-14. 폭탄병 자폭(동·북문 파쇄병): 구조물에 닿으면 suicideDmg 를 주고 사라짐. 10부 1차 값(자폭 120, 옆 아군 15%, 포대는 폭탄병 먼저)
+check(L.enemyRoles.breacher.suicideDmg === 120 && L.raids.suicideSplash === .15 && L.raids.towerFirst === 'breacher' && L.raids.timing.burstRatio === .25 && L.wall.keepGateHp.join() === '240,330,440,560,700', '10부 1차 밸런스 값');
+for (const lv of [1, 2, 3, 4, 5]) for (const w of L.raids[lv].waves) for (const g of w.groups) check(Math.abs(Object.values(g.mix).reduce((a, b) => a + b, 0) - 1) < 1e-9, lv + '단계 물결 구성 합 1');
 { const one = (gate, extra) => Object.assign({}, L, { raids: Object.assign({}, L.raids, extra, { 1: { reward: L.raids[1].reward, waves: [{ dur: 6, groups: [{ gate, delay: 0, count: 30, mix: { breacher: 1 } }] }] } }) });
   const run = (LL, o) => { const s = CastleLab.createSim(LL, Object.assign({ raid: true, lv: 1, seed: 7, towers: false }, o)); for (let t = 0; t < 20 * 200 && !s.stats.result; t++) s.step(.05); return s; };
   const e = run(one('E')), w = run(one('W')), off = run(one('E', { suicideSides: [] })), plain = run(one('E'), { roles: false });

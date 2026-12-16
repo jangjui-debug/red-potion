@@ -449,7 +449,7 @@
           if (m.boss) { m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; m.bstat.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
           if (m.role === 'breacher' && SUICIDE.has(m.side)) {   // 폭탄병: 구조물에 닿는 순간 터진다(구조물 180, 곁의 아군은 그 1/4). 닿기 전에 잡으면 아무 일도 없다
             const B = ROLES.breacher; hitStruct(s, B.suicideDmg); stats.breachHits++; stats.suicides++; pops.push({ x: m.x, y: m.y, t: .35 });
-            for (const u of units) if (!u.dead && Math.hypot(u.x - m.x, u.y - m.y) <= 1.8) hitUnit(u, B.suicideDmg * .25);
+            for (const u of units) if (!u.dead && Math.hypot(u.x - m.x, u.y - m.y) <= 1.8) hitUnit(u, B.suicideDmg * (L.raids.suicideSplash != null ? L.raids.suicideSplash : .25));
             m.dead = true; stats.killed++; continue; }
           if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1) * (m.role === 'breacher' ? ROLES.breacher.structMul : 1)); if (m.role === 'breacher') stats.breachHits++; if (s.reflect) hurt(m, s.reflect); }
           continue;
@@ -497,11 +497,11 @@
         if (n >= 15) dropPortcullis(p);
       }
       // 포대: 사거리 안에 적이 있는 포대 가운데 '목표에 가장 가까운 적'을 노리는 순서로 최대 14개만 쏜다
-      const ready = [];
+      const ready = [], FIRST = useRoles && L.raids ? L.raids.towerFirst : null;
       for (const t of towers) {
         t.cool -= dt * (t.suppress > 0 ? .85 : 1); if (t.suppress > 0) t.suppress -= dt; t.active = false; if (t.fired > 0) t.fired -= dt;   // 원거리병에게 맞은 지붕 사수대는 2초간 15% 느리게 쏜다
         let target = null, td = 1e9; const r2 = t.range * t.range;
-        for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), d = i >= 0 ? dist[i] : 1e9; if (d < td) { td = d; target = m; } }
+        for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), d = (i >= 0 ? dist[i] : 1e9) - (FIRST && m.role === FIRST ? 1e6 : 0); if (d < td) { td = d; target = m; } }   // FIRST: 그 역할을 사거리 안에서 먼저 쏜다(10부: 폭탄병 먼저)
         if (target) ready.push([td, t, target]);
       }
       ready.sort((a, b) => a[0] - b[0]);
