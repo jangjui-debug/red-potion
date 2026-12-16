@@ -844,6 +844,8 @@
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
       } else if (it[1] === 7) {   // 무기 거치대 한 칸: 나무 받침 + 장비 모양(그림이 나오기 전의 도형)
+        { const r0 = it[2], t0 = r0.item && r0.item.type, nm = 'rack_' + (!t0 ? 'empty' : ['greatsword', 'sword', 'spear', 'shield', 'armor'].includes(t0) ? t0 : 'belt');
+          if (art && meta && meta.parts[nm]) { drawPart(g, art.img, meta, cam, nm, [r0.x, r0.y, r0.x, r0.y]); continue; } }   // 그림이 있으면 그림으로(코덱스 거치대)
         const r = it[2], [px, py] = P(r.x + .5, r.y + .5), u = tw / 48;
         if (px < -tw || px > canvas.width + tw || py < -tw || py > canvas.height + tw * 3) continue;
         g.fillStyle = '#4a3b2a'; g.beginPath(); g.ellipse(px, py, tw * .3, th * .3, 0, 0, 7); g.fill();
@@ -878,7 +880,7 @@
         const p = it[2]; let name = p.name;
         if (p.struct && p.struct.hp <= 0) name += '_broken';
         if (p.group) { const alive = p.group.reduce((n, s) => n + (s.hp > 0), 0); if (!alive) continue; if (alive < p.group.length || p.group.some(s => s.hp < s.max * .5)) name = 'pal_broken'; }
-        if (p.bld != null) { const bk = sim.blocks[sim.blockOf[idx(p.rect[0] + OX, p.rect[1] + OY)]]; if (bk && bk.scorched) g.filter = 'brightness(.42) saturate(.5)'; drawPart(g, art.img, meta, cam, name, p.rect, false, 0, p.slice); g.filter = 'none'; continue; }
+        if (p.bld != null) { const bk = sim.blocks[sim.blockOf[idx(p.rect[0] + OX, p.rect[1] + OY)]]; if (bk && bk.scorched) g.filter = 'brightness(.42) saturate(.5)'; const see = sim.L.buildings[p.bld] && sim.L.buildings[p.bld].seeThrough; if (see) g.globalAlpha = see; /* 앞을 가리는 건물은 비쳐 보이게(병영 뒤의 무기 적재함) */ drawPart(g, art.img, meta, cam, name, p.rect, false, 0, p.slice); g.globalAlpha = 1; g.filter = 'none'; continue; }
         drawPart(g, art.img, meta, cam, name, p.rect, p.flip, p.lift);
         const s = p.struct; if (s && s.hp > 0 && s.hp < s.max) { const [px, py] = P((p.rect[0] + p.rect[2] + 1) / 2, (p.rect[1] + p.rect[3] + 1) / 2), w = tw * 1.8, top = py - th * 5; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, top, w, 4); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, top, w * s.hp / s.max, 4); }
       } else if (it[1] === 3) {   // 빈 자리: 잠긴 자리는 회색, 비워 둔 자리는 금색 테

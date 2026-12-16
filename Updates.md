@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36o | 2026-12-16 | New-castle test: the weapon racks are painted art, and the barracks in front of them is drawn see-through | `game/v2.30_변경내역.md` |
 | v2.36n | 2026-12-16 | New-castle test: the potion yard pallets are now painted art (5 stack heights) instead of brown boxes | `game/v2.30_변경내역.md` |
 | v2.36m | 2026-12-16 | New-castle test: a raid now ends with rewards, or with potions looted from the yard on a loss | `game/v2.30_변경내역.md` |
 | v2.36l | 2026-12-16 | New-castle test: a boss leads the last wave from wall level 3, and a rally horn calls half the guards to the knight | `game/v2.30_변경내역.md` |
