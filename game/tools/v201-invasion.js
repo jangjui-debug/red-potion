@@ -62,7 +62,8 @@ check(w.sectorFront.north.neglectStage===1 && close(northern.pop-beforeNeglect,.
 cmd('neglect',camp('north'));advance(1);
 check(w.sectorFront.north.neglectStage===2,'방치 단계');
 northern.pop=40*.85;advance(1);
-check(w.sieges.some(s=>s.side==='north' && s.invasion.kind==='neglect' && s.mons.length===28),'방치 기습대');
+check(w.sieges.some(s=>s.side==='north' && s.invasion.kind==='neglect' && s.mons.length+s.invasion.remaining===28 &&
+  s.invasion.remaining===(s.invasion.wave2?.count || 0)),'방치 기습대 28기(2파 보류 포함)');
 cmd('clear');cmd('visit',camp('north'));advance(1);check(w.sectorFront.north.neglectStage===0,'방문 해제');
 cmd('full',camp('south'));
 check(G.dispatch({type:'caveEnter',dungeon:'cave'}),'실제 굴 진입');

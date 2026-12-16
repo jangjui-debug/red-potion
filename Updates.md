@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35m | 2026-12-16 | Siege AI part 5: enemy commanders lead big invasions with an aura and orders; killing one breaks morale, enemies retreat and regroup | `game/v2.30_변경내역.md` |
 | v2.35l | 2026-12-16 | Raid core duty passes on when a leader falls, HQ raid HP display fixed, late field bosses get more HP in 4-player fights | `game/v2.30_변경내역.md` |
 | v2.35k | 2026-12-16 | The four-guardian field raid now opens on a lost-island atoll after the monolith boss; old saves carry over | `game/v2.30_변경내역.md` |
 | v2.35j | 2026-12-16 | Fixed 14 bugs from Codex: ranged party freezing at a boss, dungeon auto-hunt stuck on a corner, monolith boss guards with wrong stats, summoner skill mismatches and more | `game/v2.30_변경내역.md` |

@@ -4007,16 +4007,19 @@
       const cell=mixCell(c.side,count);
       if(cell && w.rng()<cell.wave2.chance){hold=Math.round(count*cell.wave2.ratio);n=batch-hold;inv.wave2={delay:cell.wave2.delay,count:hold,said:false};}
     }
+    const B=SU().boss, lead=first && !inv.caveKey && count>=B.spawnAtCount ? Math.floor(n/2) : -1;
     for(let i=0;i<n;i++){
-      const kind=inv.kind==='revenge'?sector.rider:sector.front;
+      const kind=i===lead?B.kindBySide[c.side]:inv.kind==='revenge'?sector.rider:sector.front;
       const [x,y]=inv.path[0],sx=x+(w.rng()-.5)*2,sy=y+(w.rng()-.5)*2;
       const pos=!inv.caveKey && walkable(sx,sy) && !inTown(sx,sy)?[sx,sy]:[x,y];
       const m=siegeMonster(sg,kind,...pos);
+      if(i===lead)armCommander(m);
       m.siegePath=inv.path.slice();m.hordeOpen=w.fieldHorde.open;
       if(inv.drum)m.d={...m.d,gold:Math.round((m.d.gold||0)*(1+D.DEFENSE.scout.earlyBonus))};   // v2.34d 북 울려 부른 침공
       spawned.push(m);
     }
     if(first)mixSpecials(sg,spawned,count,w);   // v2.34e 특수병·미끼
+    for(const m of spawned)if(fieldTroop(m))squadOf(m,sg);
     if(!first && inv.wave2 && !inv.wave2.said){inv.wave2.said=true;say(`⚑ ${NEST_DIRECTIONS[c.side]}쪽 2파 도착! ${n}기`,'gold');}
     inv.remaining-=n;inv.waveWait=hold?inv.wave2.delay:coalition.waveGapSec;
     w.fieldHorde.refreshGroups(true);
@@ -9105,7 +9108,7 @@
   function hurtMon(m, amount, src, flash=src) {
     if (m.canyonPillar) return hitCanyonPillar(m,src);
     if(m.packId!=null && liveFieldHorde()?.byId?.get(m.id)!==m) return;
-    if (m.dead || !(amount > 0)) return;
+    if (m.dead || m.routed || !(amount > 0)) return;
     const source=src?.ref || src?.adventurer,sightSource=src?.sightFrom || source;
     if (sightSource && !src?.venom && !src?.backfire && !sightBetween(sightSource,m)) return;
     if (src?.swing && source===S.p && !src.swing.basic && !skillAllows(src.swing.volley || src.swing,m)) return;
@@ -9224,7 +9227,12 @@
       if (src?.ref && !m.bossProp) PROLOGUE.recoil(S.world.localActor,o,src.ref);
     }
     if(src?.brewCap!=null) amount=Math.min(amount,src.brewCap);
+    const shooter = src?.allyTarget || src?.adventurer || src?.ref;
+    if (m.siege && inCommand(m) && (shooter?.c?.range ?? guildClasses[shooter?.cls]?.range) >= 4)
+      amount = Math.max(1, Math.round(amount * SU().boss.aura.rangedTakenMul));
+    if ((m.heroFinish || m.floodRole === 'captain') && (src?.facility || src?.adventurer || src?.skel || src?.allyTarget)) amount = Math.min(amount, m.hp - 1);
     m.hp -= amount; m.hitT = 0.15;
+    if (m.siege?.commander === m && m.hp < 0) m.hp = 0;
     m.hitFlashT = m.hitFlashMax = src && src.heavy ? 0.068 : 0.052;
     const braced = m.mazeBear && !src?.heavy && amount < m.max*.15 && m.breakUntil <= S.t;
     if (braced) m.hitT = 0;
@@ -9692,7 +9700,7 @@
   const obsessedKind = m => FRONT.obsessed.includes(m.elite ? 'captain' : m.kind);
   // v0.41b 일반 졸병 중 일부(rusherShare)는 성문 돌격조 — 주인공이 있어도 성문을 친다
   const floodBattering = m => (m.floodRole === 'captain' || m.floodIndex != null && m.floodIndex % 6 === 0);
-  const floodBoss = m => m.floodRole === 'captain' || m.floodRole === 'subBoss';
+  const floodBoss = m => m.heroFinish || m.floodRole === 'captain' || m.floodRole === 'subBoss';
   const rangedFlood = m => m.siege?.outbreak?.reinforced && m.floodRole === 'grunt' && m.kind === FRONT.floodArchers[m.siege.side];
   function obsessed(m,world=S.world) {
     if (floodBattering(m) || obsessedKind(m)) return true;
@@ -9863,6 +9871,8 @@
       winLastStand(S.world);if(!S.sieges.includes(sg))return;
     }
     if(defenseFront(sg,S.world))finishInvasion(S.world,sg,how);
+    else if (how === 'win' && sg.stats?.chestId != null)
+      settleRoutRewards(sg.stats, wallOf().chests?.find(c => c.id === sg.stats.chestId), S.world);
     if(how==='win' || how==='lastStandWin') settleBrewFront(sg,S.world,true);
     if (how !== 'guide') resolveThreat(sg, how==='lastStandWin' || !!sg.outbreak?.captain);
     for (const key of sg.floods) if (sg.outbreak?.key !== key || !sg.outbreak.released) finishFlood(key);
@@ -9899,14 +9909,18 @@
     const mons = sg.mons.filter(m => !m.dead).map(m => {
       const { kind, x, y, hp, siegePath, elite, playerHit, structureCd, postVolley, burnTicks, burnCd,
         nest, flood, gathering, noReward, arrived, rusher, outerIntruder, sanctumIntruder, intruder, roamer, townStrike, floodIndex, captainStrike, barHalved, hordeId, hordeStep, hordeReady, floodRole, fleeLeft, withdrawAt } = m;
-      return { ...(sg.invasion && {id:m.id,serial:m.serial,defenderId:m.defenderId}),...(m.flankSide && {flankSide:m.flankSide}),...(m.oilStripUntil > S.t && {oilStripIn:m.oilStripUntil - S.t}),...(m.decoy && {decoy:true}),...(m.special && {special:m.special}),kind, x, y, hp, siegePath, elite, playerHit, structureCd, postVolley, burnTicks, burnCd, postHit:m.postHit,blockOrder:m.blockOrder,
+      return { commander: m === sg.commander || undefined, squadId: m.squad?.id, retreat: m.retreat, routed: m.routed,
+        shockIn: m.shockUntil > S.t ? m.shockUntil - S.t : undefined, chargeIn: m.chargeUntil > S.t ? m.chargeUntil - S.t : undefined,
+        ...(sg.invasion && {id:m.id,serial:m.serial,defenderId:m.defenderId}),...(m.flankSide && {flankSide:m.flankSide}),...(m.oilStripUntil > S.t && {oilStripIn:m.oilStripUntil - S.t}),...(m.decoy && {decoy:true}),...(m.special && {special:m.special}),kind, x, y, hp, siegePath, elite, playerHit, structureCd, postVolley, burnTicks, burnCd, postHit:m.postHit,blockOrder:m.blockOrder,
         ...(m.postHit || m.blockOrder!=null || m.scoutShotAt!=null ? {postTimers:Object.fromEntries(
           ['tarSlowUntil','tarTickAt','postStrikeAt','thornAt','scoutShotAt'].filter(key=>m[key]>S.t).map(key=>[key,m[key]-S.t]))} : {}),
         nest, flood, gathering, noReward, arrived, rusher, outerIntruder, sanctumIntruder, intruder, roamer, townStrike, floodIndex, captainStrike, barHalved, hordeId, hordeStep, hordeReady, floodRole, fleeLeft, outerLimitIn:m.outerLimitAt==null ? undefined : Math.max(0,m.outerLimitAt-S.t), innerStrikeIn:m.innerStrikeAt==null ? undefined : Math.max(0,m.innerStrikeAt-S.t), withdrawIn: withdrawAt == null ? undefined : Math.max(0, withdrawAt - S.t) };
     });
     const rel = (o, ks) => ({ ...o, ...Object.fromEntries(ks.filter(k => o[k] != null).map(k => [k, o[k] - S.t])) });   // v2.34h 코덱스 10: 진행 중 공성 효과는 남은 시간으로
     const kit = { tunnels: (sg.tunnels || []).map(t => rel(t, ['popAt'])), rocks: (sg.rocks || []).map(r => rel(r, ['at'])), chokes: (sg.chokes || []).map(z => rel(z, ['on', 'until'])), decoy: sg.decoy };
-    return { side, floods, rally, mons, stats:sg.stats, kit, invasion:sg.invasion, brewSettled:sg.brewSettled, guideWave:sg.guideWave, depotInitialPts:sg.depotInitialPts, depotLootedPts:sg.depotLootedPts, outbreak: sg.outbreak, invaded: sg.invaded, sanctumFallen:sg.sanctumFallen,cityHit:Math.max(0,(sg.cityHitAt||0)-S.t), townFocus: sg.townFocus, townHit: Math.max(0, (sg.townHitAt || 0) - S.t) };
+    return { side, floods, rally, mons, regroupCount:sg.regroupCount, rallies:sg.rallies, fullRout:sg.fullRout,
+      decreeIn:sg.decreeAt > S.t ? sg.decreeAt - S.t : 0,
+      squads:sg.squads?.map(({scores,path,pathTo,alive,...q}) => rel(q, ['next','lock','chokeAt'])), stats:sg.stats, kit, invasion:sg.invasion, brewSettled:sg.brewSettled, guideWave:sg.guideWave, depotInitialPts:sg.depotInitialPts, depotLootedPts:sg.depotLootedPts, outbreak: sg.outbreak, invaded: sg.invaded, sanctumFallen:sg.sanctumFallen,cityHit:Math.max(0,(sg.cityHitAt||0)-S.t), townFocus: sg.townFocus, townHit: Math.max(0, (sg.townHitAt || 0) - S.t) };
   }
   function restoreSieges(records) {
     let remaining = FRONT.globalCap - (records.some(r => r?.outbreak || r?.invasion || r?.mons?.some(m => m.flood)) ? 0 : FRONT.floodHeadroom);
@@ -9921,6 +9935,9 @@
       if (record.invaded) S.townInvaded = true;
       sg.floods = (record.floods || []).filter(k => D.NESTS[k]?.side === side);
       sg.rally = record.rally || 0;
+      sg.regroupCount = record.regroupCount || 0; sg.rallies = record.rallies; sg.fullRout = record.fullRout;
+      sg.decreeAt = S.t + (record.decreeIn || 0);
+      if (record.squads) sg.squads = record.squads.map(q => ({ ...q, next:S.t + q.next, lock:S.t + q.lock, chokeAt:q.chokeAt == null ? undefined : S.t + q.chokeAt }));
       sg.stats=record.stats;sg.invasion=record.invasion;
       if(!sg.stats && sg.invasion?.cut){
         const stats=defenseStats(sg);stats.roadCut=stats.killed=sg.invasion.cut;
@@ -9973,6 +9990,12 @@
         if (m.nest && D.NESTS[m.nest]) applySortieTier(m, D.NESTS[m.nest].side);
         if (m.nest && saved.floodIndex != null) applyFloodStats(m, saved.floodIndex, saved.hordeId == null);
         else if (m.nest && saved.elite) setSiegeCaptain(m, m.nest);
+        if (saved.commander || m.floodRole === 'captain' && sg.guideWave == null) armCommander(m, true);
+        if (saved.squadId != null) m.squad = sg.squads?.[saved.squadId];
+        if (saved.retreat && sg.rallies?.[saved.flankSide || side]) m.retreat = saved.retreat;
+        if (saved.routed) m.routed = true;
+        if (saved.shockIn) m.shockUntil = S.t + saved.shockIn;
+        if (saved.chargeIn) m.chargeUntil = S.t + saved.chargeIn;
         if (SIDES.includes(saved.flankSide)) m.flankSide = saved.flankSide;   // v2.34f 코덱스 8: 우회한 전선 유지
         if (saved.decoy) { m.decoy = true; m.d = {...m.d, spd: m.d.spd * SU().decoy.speed}; }
         if (saved.oilStripIn > 0) m.oilStripUntil = S.t + saved.oilStripIn;
@@ -10513,7 +10536,7 @@
     return k;
   }
   function facilityHit(m, damage, noFlash=false, src=null) {   // src: 포대 종류(상성표 줄)
-    const taken = rangedTaken(m, src) * matchMul(m, src); if (taken !== 1) damage = Math.max(1, Math.round(damage * taken));   // v2.34e 충차·방패깃발병·굴착 중 땅굴꾼
+    const taken = facilityTaken(m, src); if (taken !== 1) damage = Math.max(1, Math.round(damage * taken));   // v2.34e 충차·방패깃발병·굴착 중 땅굴꾼
     if (floodBoss(m)) damage = Math.min(damage, m.hp - 1);
     hurtMon(m, damage, { facility: true, noFlash });
   }
@@ -10573,7 +10596,7 @@
   }
   function areaFacilityHit(m, damage, flashGroup, src=null) {
     // Ground and blade share one visual per area, even in a full horde.
-    if (src) { const k = rangedTaken(m, src) * matchMul(m, src); if (k !== 1) damage = Math.max(1, Math.round(damage * k)); }   // v2.34g 상성(출처 있는 범위 공격만)
+    if (src) { const k = facilityTaken(m, src); if (k !== 1) damage = Math.max(1, Math.round(damage * k)); }   // v2.34g 상성(출처 있는 범위 공격만)
     if (floodBoss(m)) damage = Math.min(damage, m.hp - 1);
     hurtMon(m, damage, { facility: true, wave: { total: 0 }, flashGroup });
   }
@@ -11186,7 +11209,7 @@
     m.special = null; m.climb = { key, phase: 'queue' };
     return true;
   }
-  const climbable = m => !m.special && !m.elite && !floodBoss(m) && !structureRole(m).facility && !D.WALL.seg.breakers[m.kind] && m.kind !== 'ramcrew' && !m.decoy;
+  const climbable = m => !m.retreat && !m.routed && !m.special && !m.elite && !floodBoss(m) && !structureRole(m).facility && !D.WALL.seg.breakers[m.kind] && m.kind !== 'ramcrew' && !m.decoy;
   function climbStep(m, sg, dt, w) {
     const U = SU().ladder, L = w.ladders?.[m.climb.key];
     const side = sideOfSeg(m.climb.key);
@@ -11326,9 +11349,12 @@
     const U = SU(), mu = !!(src && MU().on && MU().rows[src]);
     let k = !mu && (m.special === 'ram' || m.kind === 'ramcrew') ? U.ram.rangedTaken : 1;   // v2.34g 출처가 있으면 충차 감쇄는 상성표 한 곳에서(중복 곱 금지)
     if (m.sapDig) k *= U.sapper.digTaken;
-    if (shieldStripped(m)) return k;   // 불붙은 기름: 깃발 보호막 해제
-    if (m.special === 'banner' || bannersOf(m.siege).some(o => !o.dead && o !== m && dist(o, m) <= U.banner.radius)) k *= U.banner.taken;
+    if (!shieldStripped(m) && (m.special === 'banner' || bannersOf(m.siege).some(o => !o.dead && o !== m && dist(o, m) <= U.banner.radius))) k *= U.banner.taken;
     return k;
+  }
+  function facilityTaken(m, src) {
+    const k = rangedTaken(m, src) * matchMul(m, src), A = SU().boss.aura;
+    return inCommand(m) ? Math.max(A.minTakenMul, k * A.rangedTakenMul) : k;
   }
   // v2.34j 성능 5: 전선별 살아 있는 깃발병 목록(틱마다 한 번)
   const bannerCache = new WeakMap();
@@ -11350,9 +11376,188 @@
     if (m.special === 'catapult') return catapultStep(m, sg, dt, w, fs);
     return false;
   }
+  // v2.35m 지휘·사기. 대장은 총원 한 자리를 쓰며 특수병과 분대 편성에서 빠진다.
+  function siegeNotice(key) {
+    const a = SU().alerts[key];
+    commanderNotice(S.world.siegeAlerts ||= {}, a.text, a.color);
+  }
+  function armCommander(m, restoring = false) {
+    const sg = m.siege, B = SU().boss;
+    sg.commander = m;
+    if (sg.invasion && m.floodRole !== 'captain') {
+      m.elite = true;
+      m.heroFinish = sg.invasion.count >= B.heroFinishAt || sg.invasion.kind === 'coalition';
+      if (!m.heroFinish) m.max = m.hp = Math.round(m.max * B.hpMulUnder70);
+      m.d = { ...m.d, hp: m.max, name: '선봉 대장 ' + m.d.name };
+    }
+    if (!restoring) siegeNotice('BOSS_APPEAR');
+  }
+  function inCommand(m) {
+    const b = m.siege?.commander;
+    return b && b !== m && !b.dead && !m.retreat && !m.decoy && dist(b, m) <= SU().boss.aura.radius;
+  }
+  function siegeSpeed(m) {
+    const R = D.SIEGE_PLANS.retreat;
+    if (m.retreat) return R.retreatSpeedMul;
+    return (inCommand(m) ? SU().boss.aura.moveMul : 1) * (m.chargeUntil > S.t ? R.chargeSpeedMul : 1);
+  }
+  function siegeCycle(m) {
+    const k = bannerHaste(m), A = SU().boss.aura;
+    return inCommand(m) ? Math.max(A.minCycleMul, k * A.cycleMul) : k;
+  }
+  const fieldTroop = m => !m.dead && !m.elite && !floodBoss(m) && !m.special && !m.decoy && !m.climb &&
+    !m.intruder && !m.outerIntruder && m.fleeLeft == null;
+  function decree(sg) {
+    const b = sg.commander, C = D.SIEGE_PLANS.commander, side = sg.side;
+    if (!b || b.dead || sg.decreeAt > S.t || dist(b, castle().gates[side]) > C.engageDist) return;
+    const squads = new Set();
+    for (const m of sg.mons) if (fieldTroop(m) && !m.retreat && frontSide(m) === side && dist(m, b) <= C.commandRadius)
+      squads.add(squadOf(m, sg));
+    if (!squads.size) return;
+    const w = wallOf(), gate = w.gates[side], segs = syncSegs(w);
+    const weak = side + (segs[side + '_L'] <= segs[side + '_R'] ? '_L' : '_R');
+    const guards = scoutGuards(side) + (gate.allies || []).filter(a => a.hp > 0).length;
+    const split = segs[weak] <= C.weakSegThreshold || (gate.outwork?.hp > 0 || gate.mod) && guards >= C.fortifiedGuardsAt;
+    for (const q of squads) {
+      q.plan = !split ? C.defaultPlan : q.cls === 'ranged' ? C.rangedSupportPlan : 'WALL_BREAKER';
+      q.side = side; q.target = q.plan === 'WALL_BREAKER' ? weak : side;
+      q.forced = true; q.next = q.lock = S.t + C.forceLockSec;
+    }
+    sg.decreeAt = S.t + C.everySec;
+    siegeNotice('BOSS_DECREE');
+  }
+  const pendingTroops = sg => sg.invasion?.remaining > 0 || sg.outbreak?.sent < sg.outbreak?.total;
+  function rout(sg, troops) {
+    if (!troops.length) return;
+    const R = D.SIEGE_PLANS.retreat, camp = !sg.invasion?.caveKey && S.world.strongholds?.[sg.invasion?.source];
+    const stats = defenseStats(sg);
+    for (const m of troops) {
+      if (m.dead || m.fleeLeft != null) continue;
+      m.retreat = null; m.routed = true;
+      beginFlight(m, R.fleeLifeSec);
+      if (!m.noReward) {
+        stats.routGold = (stats.routGold || 0) + (m.d.gold || 0);
+        stats.routXp = (stats.routXp || 0) + (m.d.xp || 0);
+      }
+      stats.routed = (stats.routed || 0) + 1;
+    }
+    if (camp) {
+      const returned = Math.min(R.routReturnPopCap, Math.floor(stats.routed * R.routReturnPopRatio));
+      camp.pop = Math.min(frontRules.tiers[camp.tier].cap, camp.pop + returned - (stats.returned || 0));
+      stats.returned = returned;
+    }
+  }
+  function settleRoutRewards(stats, chest, world) {
+    if (!stats?.routed || stats.routPaid) return;
+    stats.routPaid = true;
+    if (chest) {
+      chest.gold += stats.routGold || 0;
+      chest.routXp = (chest.routXp || 0) + (stats.routXp || 0);
+    } else {   // 이미 범람 상자를 열었다면 같은 금액을 직접 지급
+      world.localActor.gold += stats.routGold || 0;
+      if (stats.routXp) awardXp(world.localActor, stats.routXp);
+    }
+  }
+  function fallBack(sg, troops, reason) {
+    const R = D.SIEGE_PLANS.retreat;
+    if (sg.regroupCount >= R.maxRegroupsPerSiege) { rout(sg, troops); return; }
+    for (const m of troops) {
+      const side = frontSide(m), g = castle().gates[side], q = m.squad;
+      const rally = (sg.rallies ||= {})[side] ||= { x: g.x + g.dx * R.rallyDist, y: g.y + g.dy * R.rallyDist, n: 0, chased: 0 };
+      rally.n++;
+      if (q) { q.closed = true; q.n--; }
+      m.retreat = { reason, left: R.retreatMaxSec, failed: q && q.plan + ':' + q.target };
+      Object.assign(m, { state: 'retreat', structure: null, target: null, siegePath: null, wallSeg: null,
+        structureCd: null, defenderId: null, gathering: false, hordeReady: true, squad: null, castEnds: 0, windT: 0 });
+    }
+  }
+  function releaseDecrees(sg, fallen = false) {
+    for (const q of sg.squads || []) if (q.forced && (fallen || S.t >= q.lock)) {
+      q.forced = false; q.next = q.lock = 0; q.rethink = true;
+    }
+  }
+  function commanderFallen(sg, b) {
+    sg.commander = null;
+    releaseDecrees(sg, true);
+    if (S.world.lastStand?.active || sg.sanctumFallen) return;
+    const C = SU().boss.collapse, alive = sg.mons.filter(m => !m.dead && m.fleeLeft == null);
+    if (!frontAway()) { S.moraleDimUntil = S.t + .3; SFX.moraleDrop(); }
+    siegeNotice('BOSS_ROUT');
+    if (!pendingTroops(sg) && !sg.tunnels?.length && alive.length <= (sg.invasion?.count ?? sg.outbreak.total) * C.fullRoutBelowRatio) {
+      sg.fullRout = true; rout(sg, alive); return;
+    }
+    const eligible = [];
+    for (const m of alive) if (fieldTroop(m) && !m.retreat) {
+      const d = dist(m, b);
+      if (d <= C.shockRadius) m.shockUntil = S.t + C.shockStunSec;
+      if (d <= C.nearRadius || m.hp <= m.max * C.hurtHpRatio) eligible.push(m);
+    }
+    // 같은 분대부터 함께 물러난다. 남은 인원이 적어도 확률 추첨으로 전멸하지 않게 한다.
+    eligible.sort((a, b) => (a.squad?.id || 0) - (b.squad?.id || 0));
+    fallBack(sg, eligible.slice(0, Math.round(eligible.length * C.retreatShare)), 'BOSS_FALLEN');
+  }
+  function regroup(sg, troops) {
+    const R = D.SIEGE_PLANS.retreat, failed = [...new Set(troops.map(m => m.retreat?.failed).filter(Boolean))];
+    sg.regroupCount = (sg.regroupCount || 0) + 1;
+    for (const q of sg.squads || []) q.closed = true;
+    for (const m of troops) {
+      if (m.squad) m.squad.n--;
+      Object.assign(m, { squad: null, retreat: null, siegePath: null, gathering: false, hordeReady: true,
+        chargeUntil: S.t + R.chargeDurSec, state: 'siegeGo' });
+      const q = squadOf(m, sg);
+      q.failed = failed; q.plan = null;   // 새 분대는 기존 작전 유지 가점 없이 판단
+    }
+    for (const m of troops) squadThink(m, sg, S.world);
+    siegeNotice('ENEMY_REGROUP');
+  }
+  function updateMorale(sg, dt) {
+    if (sg.guideWave != null || (!sg.invasion && !sg.outbreak && !sg.rallies) || sg.fullRout) return;
+    if (sg.sanctumFallen) {
+      for (const m of sg.mons) m.retreat = null;
+      sg.rallies = null; return;
+    }
+    releaseDecrees(sg); decree(sg);
+    const R = D.SIEGE_PLANS.retreat, range = D.SIEGE_PLANS.commander.engageDist;
+    // 등반·성내 진입은 사상자가 아니다. 분대별 생존 수는 전선 한 번 순회로 센다.
+    const live = [], pending = pendingTroops(sg);
+    for (const q of sg.squads || []) q.alive = 0;
+    for (const m of sg.mons) if (!m.dead && !m.routed) {
+      if (m.squad) m.squad.alive++;
+      if (fieldTroop(m)) live.push(m);
+    }
+    let broken = false;
+    if (!S.world.lastStand?.active) for (const q of sg.squads || []) {
+      if (q.shattered || !q.alive || q.alive > q.n * R.shatterRatio) continue;
+      const members = live.filter(m => m.squad === q);
+      if (!members.some(m => m.arrived || m.structure)) continue;
+      if (!pending && !live.some(m => !m.retreat && !m.routed && m.squad !== q && frontSide(m) === q.side && dist(m, castle().gates[q.side]) > range)) continue;
+      q.shattered = true; broken = true;
+      fallBack(sg, members, 'SQUAD_SHATTER');
+    }
+    if (broken) siegeNotice('ENEMY_RETREAT');
+    for (const [side, point] of Object.entries(sg.rallies || {})) {
+      const back = live.filter(m => m.retreat && frontSide(m) === side);
+      const near = m => dist(m, point) <= R.rallyRadius;
+      const support = live.filter(m => !m.retreat && m.fleeLeft == null && frontSide(m) === side && (near(m) || dist(m, castle().gates[side]) > range));
+      const here = back.filter(near), joined = support.filter(near);
+      if (here.length) point.wait = (point.wait ?? R.rallyWaitSec) - dt;
+      if (!back.length || point.chased >= point.n * R.pursuitRatio || sg.regroupCount >= R.maxRegroupsPerSiege ||
+          point.wait <= 1e-8 || S.world.lastStand?.active) rout(sg, back);
+      else if (here.length && joined.length && here.length + joined.length >= R.minRegroupCount) {
+        regroup(sg, here.concat(joined));
+        rout(sg, back.filter(m => m.retreat));
+      } else {
+        rout(sg, back.filter(m => near(m) ? !pending && !support.length : m.retreat.left <= 1e-8));
+        if (back.some(m => m.retreat)) continue;
+      }
+      delete sg.rallies[side];
+    }
+    if (sg.rallies && !Object.keys(sg.rallies).length) sg.rallies = null;
+  }
   function updateSiegeKit(sg, dt) {   // 전선마다 한 번: 땅굴·투석·독안개·사다리·등반 모집
     if (S.region !== 1) return;
     const w = wallOf();
+    updateMorale(sg, dt);
     updateTunnels(sg, w); updateRocks(sg, w); updateChokes(sg, w, dt);
     if ((sg.kitAt = (sg.kitAt || 0) + dt) >= .5) { sg.kitAt = 0; recruitClimbers(sg, w); }
   }
@@ -11363,7 +11568,7 @@
     if (m.squad && sg.squads.includes(m.squad)) return m.squad;
     const cls = structureRole(m).facility ? 'ranged' : P.fast.includes(m.kind) ? 'fast' : 'heavy';
     const side = m.flankSide || sg.side;
-    let q = sg.squads.find(s => s.cls === cls && s.n < P.size && (s.home ?? s.side) === side);   // v2.34j 코덱스 성능 1: 편성 방면(home)으로 묶는다 — 우회로 side가 바뀐 분대에도 뒤따르는 같은 방면 병사가 합류
+    let q = sg.squads.find(s => !s.closed && s.cls === cls && s.n < P.size && (s.home ?? s.side) === side);   // v2.34j 코덱스 성능 1: 편성 방면(home)으로 묶는다 — 우회로 side가 바뀐 분대에도 뒤따르는 같은 방면 병사가 합류
     if (!q) { q = { id: sg.squads.length, cls, n: 0, plan: m.flankSide ? 'WEAK_FLANK' : 'GATE_RUSH', target: side, side, home: side, next: 0, lock: 0, flanks: m.flankSide ? 1 : 0, breaker: false }; sg.squads.push(q); }
     q.n++; if (D.WALL.seg.breakers[m.kind]) q.breaker = true;
     m.squad = q; return q;
@@ -11371,6 +11576,7 @@
   function squadScore(q, c, sg, world) {
     const P = D.SIEGE_PLANS, K = P.score, w = wallOf(), defs = defsOf(w);
     let v = (P.w[q.cls][c.plan] ?? -999) + (c.plan === q.plan && c.target === q.target ? P.keep : 0);
+    if (q.failed?.includes(c.plan + ':' + c.target)) v -= P.failedPlanPenalty;
     const mc = sg.invasion?.mix?.cell && D.SIEGE_MIX[sg.side]?.[sg.invasion.mix.threat];
     if (mc) v += Math.max(-18, Math.min(18, mc.bias[c.plan] || 0));   // v2.34i 방면 성향
     if (c.plan === 'WALL_BREAKER' && q.breaker) v += K.breaker;
@@ -11404,10 +11610,11 @@
   function squadThink(m, sg, world) {
     const P = D.SIEGE_PLANS, q = squadOf(m, sg), w = wallOf();
     if (S.t >= q.next) {
-      q.next = S.t + P.every;
+      const rethink = q.rethink || q.forced;
+      q.rethink = q.forced = false; q.next = S.t + P.every;
       const mates = sg.mons.filter(o => !o.dead && o.squad === q);
       const onIt = mates.filter(o => o.state === 'swall').length;
-      if (S.t >= q.lock && !(onIt >= mates.length * P.commit && onIt > 0)) {
+      if (S.t >= q.lock && (rethink || !(onIt >= mates.length * P.commit && onIt > 0))) {
         const cands = [{ plan: 'GATE_RUSH', target: q.side }];
         if (q.cls !== 'fast') cands.push({ plan: 'WALL_BREAKER', target: q.side + '_L' }, { plan: 'WALL_BREAKER', target: q.side + '_R' });
         if (q.cls === 'ranged') cands.push({ plan: 'TURRET_SNIPE', target: q.side }, { plan: 'SCORCH_CHOKE', target: q.side });
@@ -11439,7 +11646,7 @@
       m.siegePath = q.path.map(pt => [pt[0], pt[1]]);
     }
     if (q.plan === 'WALL_BREAKER' && !structureRole(m).facility && m.wallSeg !== q.target && !w.wallBreach) { m.wallSeg = q.target; m.wallSegBy = 'plan'; m.structure = null; }
-    if (q.plan !== 'WALL_BREAKER' && m.wallSegBy === 'plan') { m.wallSeg = null; m.wallSegBy = null; m.structure = null; }
+    if (q.plan !== 'WALL_BREAKER' && (m.wallSegBy === 'plan' || q.forced && m.wallSeg)) { m.wallSeg = null; m.wallSegBy = null; m.structure = null; }
     return q;
   }
   function siegeStep(m, dt, world = S.world) {
@@ -11461,7 +11668,7 @@
     if (m.roamer && walledFrontIntact(sg.side)) { roamPack(m, dt, m.homeX, m.homeY); return; }
     if (m.gathering) { m.state = 'siegeWait'; return; }
     if (m.decoy && m.siegePath?.length) decoyStep(m, sg, world);
-    const q = S.region === 1 && !floodBoss(m) && !m.outerIntruder && !m.intruder && !m.decoy && !m.special && !m.climb ? squadThink(m, sg, world) : null;
+    const q = S.region === 1 && m !== sg.commander && !floodBoss(m) && !m.outerIntruder && !m.intruder && !m.decoy && !m.special && !m.climb ? squadThink(m, sg, world) : null;
     if (m.siegePath?.length) return;
     const fs = m.flankSide || sg.side; g = castle().gates[fs];   // 우회한 분대는 새 문이 자기 전선
     if ((m.special || m.climb || m.decoy || m.fallUntil > S.t) && specialStep(m, sg, dt, world, fs)) return;   // v2.34e
@@ -11482,9 +11689,10 @@
         if (m.dead) return;
       }
     }
+    const forceGate = q?.forced && q.plan === 'GATE_RUSH';
     let aim = g, slot = -1;
     if (role.facility && q?.plan === 'WALL_BREAKER') aim = segPoint(q.target);   // v2.34b 원거리 분대가 성벽 구간을 정했으면 그 구간만
-    else if (role.facility) {
+    else if (role.facility && !forceGate) {
       const town = castle().town, snipe = q?.plan === 'TURRET_SNIPE';
       aim = { x: Math.max(town.x0, Math.min(town.x1 + 1, m.x)), y: Math.max(town.y0, Math.min(town.y1 + 1, m.y)) };
       const defs = defsOf(w);
@@ -11498,7 +11706,7 @@
     }
     // v2.34a 성벽 부수기: 문 앞이 붐비면 오우거·폭탄병이 문 옆 성벽 구간(약한 쪽, 같으면 포대 없는 쪽)으로 돌아간다.
     const breakMul = D.WALL.seg.breakers[m.kind];
-    if (S.region === 1 && breakMul && !role.facility && !floodBoss(m) && !m.wallSeg &&
+    if (S.region === 1 && !q?.forced && m !== sg.commander && breakMul && !role.facility && !floodBoss(m) && !m.wallSeg &&
         sg.mons.filter(o => o !== m && !o.dead && o.structure === 'gate').length >= D.WALL.seg.crowd) {
       const segs = syncSegs(w), defs = defsOf(w), armed = k => Object.entries(SEG_SLOT).some(([i, kk]) => kk === k && defs[i] && defs[i].hp !== 0);
       m.wallSeg = [fs + '_L', fs + '_R'].sort((a, b) => (segs[a] - segs[b]) || (armed(a) - armed(b)))[0];
@@ -11551,7 +11759,7 @@
     }
     m.structure = structure; m.structureSlot = slot; m.state = 'swall';
     m.target = { x: aim.x, y: aim.y, isWall: true };
-    if (m.structureCd == null && m.kind === 'ogre') ring(aim.x, aim.y, '#df954b', 0.8, 1);
+    if (m.structureCd == null && m.kind === 'ogre') ring(aim.x, aim.y, SU().colors.bossRingInner, 0.8, 1);
     faceTo(m, aim);
     const bomb = m.kind === 'bomber';
     if (bomb && m.structureCd == null) {
@@ -11567,7 +11775,7 @@
     const cycle = role.cooldown * (prolongedPush ? 1 : scale) *
       (m.floodRole && !role.facility ? FRONT.formation[sg.side].gateCycle : 1);
     const windup = m.floodRole ? FRONT.formation[sg.side].opening : .42;
-    m.structureCycle = cycle * bannerHaste(m);   // v2.34e 깃발병 근처는 15% 빨리
+    m.structureCycle = cycle * siegeCycle(m);
     if (battering && m.elite && !m.captainStrike && m.structureCd == null)
       ring(g.x, g.y, D.FORTIFY.telegraph.captainWarn, 1.25, 1.2);
     const firstCycle = battering ? (m.elite ? 1.2 : windup) : m.nest && !role.facility ? role.cooldown * FRONT.firstGateCycle[sg.side] : cycle;
@@ -11576,7 +11784,7 @@
     if (m.structureCd > 0) return;
     const captainCharge = battering && m.elite && !m.captainStrike;
     m.windT = m.structureCd = m.structureCycle; m.attackAt = S.t;
-    if (role.facility && ['rockGob','orcSpear','skelarcher'].includes(m.kind)) {
+    if (role.facility && !q?.forced && ['rockGob','orcSpear','skelarcher'].includes(m.kind)) {
       m.postVolley = ((m.postVolley || 0)+1) % 3;
       if (!m.postVolley) {
         const shooter = postMembers(fs).filter(a => dist(m,a) <= role.range).sort((a,b) => dist(m,a)-dist(m,b))[0];
@@ -11632,7 +11840,7 @@
       m.noReward = true;
       killMon(m);
     }
-    if (slot < 0 && (role.facility || onSeg) && S.region === 1) {   // v2.34a 성벽은 구간 단위로 깎인다
+    if (slot < 0 && !forceGate && (role.facility || onSeg) && S.region === 1) {   // v2.34a 성벽은 구간 단위로 깎인다
       const segs = syncSegs(w), key = onSeg ? m.wallSeg : segOf(fs, aim.x, aim.y), was = segs[key], sm = segMax(w);
       const floorF = !m.flood && (frontAway() || S.frontGrace > 0) ? Math.min(was, FRONT.lastStand) : 0;
       segs[key] = Math.max(floorF, w.wallBreach && w.breachSeg !== key ? D.WALL.seg.minFrac : 0, was - dmg / sm);   // v2.34f 코덱스 6: 구멍은 한 번에 하나(나머지는 최저치)
@@ -11648,8 +11856,8 @@
       }
       return;
     }
-    const target = slot >= 0 ? defsOf(w)[slot] : role.facility ? w : gate;
-    const max = slot >= 0 ? facilityHp(target) : role.facility ? wallMax(w) : gateMax(w, fs);
+    const target = slot >= 0 ? defsOf(w)[slot] : role.facility && !forceGate ? w : gate;
+    const max = slot >= 0 ? facilityHp(target) : target === w ? wallMax(w) : gateMax(w, fs);
     const previous = target.hp ?? max;
     const floor = !m.flood && slot < 0 && (frontAway() || S.frontGrace > 0) ? Math.min(previous, Math.ceil(max * FRONT.lastStand)) : 0;
     target.hp = Math.max(floor, previous - dmg);
@@ -11666,7 +11874,7 @@
       gate.hitGap = FRONT.alertTime;
       if (previous / max >= FRONT.alarm && target.hp / max < FRONT.alarm) frontAlarm(gate);
     }
-    if (target.hp <= 0) breach(fs, w, !!role.facility);
+    if (target.hp <= 0) breach(fs, w, target === w);
   }
   const guardSpecCache = [];
   // v2.08b 문별 문지기 강화(+1~+7): 체력·공격·저지·복귀 시간. side가 없거나 강화 0이면 v2.08a 기본값 그대로.
@@ -13369,7 +13577,7 @@
     });
     const eligible = m => targetable(m) && !m.gathering &&
       (!yard || m.intruder && inTown(m.x,m.y)) &&
-      (!wall || !m.intruder && (m.x-a.x)*g.dx+(m.y-a.y)*g.dy >= 0 && !(m.elite && m.structure === 'gate'));
+      (!wall || !m.intruder && (m.x-a.x)*g.dx+(m.y-a.y)*g.dy >= 0 && !(m.elite && m.siege?.commander !== m && m.structure === 'gate'));
     const valid = m => eligible(m) && dist(origin,m) <= range;
     const action = guildAction.get(a);
     if (action?.zone && S.t < action.zone.until) {
@@ -13567,7 +13775,7 @@
   }
   function guildStrike(a,m,amount,wall,flashGroup,basic=flashGroup) {
     if (!wall && a.escortRed == null && m.siege && guildGateMembers(m.siege.side).includes(a)) amount = Math.round(amount * D.GUILD.gateDamage);
-    if (floodBoss(m) || (wall || a.escortRed != null) && (m.dungeonBoss || m.boss || wall && m.elite)) amount = Math.min(amount,m.hp-1);
+    if (floodBoss(m) || (wall || a.escortRed != null) && (m.dungeonBoss || m.boss || wall && m.elite && m.siege?.commander !== m)) amount = Math.min(amount,m.hp-1);
     const hit=hurtMon(m,amount,{facility:true, adventurer:a,flashGroup});
     if (hit && basic?.windTarget===m) {
       basic.windTarget=null;
@@ -14115,7 +14323,7 @@
         finishFlood(key);
         sg.floods.splice(sg.floods.indexOf(key), 1);
       }
-      if (!sg.mons.some(m => !m.dead) && !sg.outbreak && !sg.invasion?.remaining && !sg.tunnels?.length) { endSiege('win', sg, false); continue; }   // v2.34h 코덱스 9: 땅굴 이동 중이면 아직
+      if (!sg.mons.some(m => !m.dead && !m.routed) && !sg.outbreak && !sg.invasion?.remaining && !sg.tunnels?.length) { endSiege('win', sg, false); continue; }   // v2.34h 코덱스 9: 땅굴 이동 중이면 아직
       const waiting = sg.mons.filter(m => m.hordeId == null && m.gathering && !m.siegePath?.length);
       sg.rally = waiting.length ? sg.rally + dt : 0;
       if (waiting.length >= FRONT.rallyCount || sg.rally >= FRONT.rallyWait) {
@@ -14430,16 +14638,6 @@
       if (S.p.target === m) S.p.target = null;
     }
   }
-  function breakMorale(sg) {
-    if(S.world.lastStand?.active && defenseFront(sg,S.world))return;
-    for (const m of sg.mons)
-      if (!m.dead && m.nest === sg.outbreak.key && m.floodRole === 'grunt') beginFlight(m);
-    if (!frontAway()) {
-      S.moraleDimUntil = S.t + .3;
-      SFX.moraleDrop();
-    }
-    say(`⚑ ${NEST_DIRECTIONS[sg.side]}문 대장 처치 · 졸개 도주!`, 'gold');
-  }
   function floodRoom(sg) {
     let living = 0, reserved = 0, sideReserved = 0;
     for (const front of S.sieges) {
@@ -14489,6 +14687,7 @@
     outbreak.waves.push({ id, start, count, spawned: 0, time: 0, wait: 0, path, speed, charged: false });
   }
   function hordeWalk(m, x, y, speed, dt) {
+    speed *= siegeSpeed(m);
     const dx = x - m.x, dy = y - m.y;
     const distance = Math.hypot(dx, dy);
     if (distance < .001) return;
@@ -14564,7 +14763,7 @@
         Object.assign(m, { nest: key, flood: true, floodIndex: i, hordeId: part.id, hordeStep: 0, gathering: true });
         applySortieTier(m, sg.side);
         applyFloodStats(m, i);
-        if (wave.captain && troop.role === 'grunt' && !(S.world.lastStand?.active && defenseFront(sg,S.world))) beginFlight(m);
+        if (troop.role === 'captain' && sg.guideWave == null) armCommander(m);
       }
       if (part.charged || part.spawned < part.count) continue;
       const troops = sg.mons.filter(m => !m.dead && m.fleeLeft == null && m.hordeId === part.id);
@@ -14606,7 +14805,7 @@
       }
       const g = wave.outerBreached ? innerArch(sg.side) : castle().gates[sg.side];
       const chest=addSiegeChest(g.x - g.dx * 2, g.y - g.dy * 2, true, wave.threat,sg.side);
-      if(front)defenseStats(sg).chestId=chest.id;
+      defenseStats(sg).chestId=chest.id;
       say(`🧰 ${D.NESTS[wave.key].name} 범람 저지 · 성문 안에 보상 상자`, 'gold'); saveGame();
     }
     if (!wave.released && wave.sent === wave.total) {
@@ -14618,7 +14817,7 @@
         m.dead = true; m.deadAt = S.t - 3;
       }
     }
-    if (wave.released && !sg.mons.some(m => !m.dead && m.flood && m.nest === wave.key)) {
+    if (wave.released && !sg.mons.some(m => !m.dead && !m.routed && m.flood && m.nest === wave.key)) {
       resolveThreat(sg, wave.captain);
       sg.floods = sg.floods.filter(k => k !== wave.key);
       if(defenseFront(sg,S.world))defenseStats(sg).outbreak=true;
@@ -14707,6 +14906,7 @@
       if (dist(p, chest) > 1.25) continue;
       chests.splice(i, 1);
       p.gold += chest.gold;
+      if (chest.routXp) awardXp(p, chest.routXp);
       if (chest.mireAmber) p.res.mireAmber+=chest.mireAmber;
       if (chest.frostResin) { p.res.frostResin=(p.res.frostResin || 0)+chest.frostResin; say('북문 보상 · 서리 송진 결정 +'+chest.frostResin,'gold'); }
       if (chest.blackIron) {
@@ -17128,6 +17328,11 @@
       for (const m of sg.mons) {
         if (m.dead) continue;
         const [x, y] = toScreen(m.x, m.y);
+        if (m === sg.commander) {
+          for (const [r, color] of [[19, C.bossRingOuter], [14, C.bossRingInner]]) {
+            cx.strokeStyle = color; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y, r, r * .5, 0, Math.PI * 2); cx.stroke();
+          }
+        }
         if (m.sapDig) {   // 굴착 흙더미 + 진행 고리
           const k = Math.min(1, (S.t - m.sapDig) / U.sapper.dig);
           if (!PX.has('siege/mound')) { cx.fillStyle = '#6b5236'; cx.beginPath(); cx.ellipse(x, y + 2, 9, 4, 0, 0, Math.PI * 2); cx.fill(); }   // v2.34p 그림이면 drawSiegeProps가 병사 위에
@@ -17142,8 +17347,13 @@
     const C = D.SIEGE_UNITS.colors, U = D.SIEGE_UNITS;
     cx.save();
     for (const sg of S.sieges) for (const m of sg.mons) {
-      if (m.dead || !m.special && !m.sapDig || skip?.has(m) || only && !only.has(m)) continue;
+      if (m.dead || !m.special && !m.sapDig && !m.retreat && !m.routed && !(m.chargeUntil > S.t) || skip?.has(m) || only && !only.has(m)) continue;
       const [x, y] = toScreen(m.x, m.y);
+      if (m.retreat || m.routed || m.chargeUntil > S.t) {
+        cx.fillStyle = m.retreat || m.routed ? C.retreatFlag : C.regroupPulse;
+        cx.fillRect(x + 5, y - 33, 2, 12); cx.fillRect(x + 7, y - 33, 7, 5);
+        continue;
+      }
       if (m.sapDig) { PX.draw(cx, 'siege/mound', x - 8, y + 9); continue; }   // 굴착 흙더미(파는 병사 앞)
       if (m.special === 'banner') {
         if (PX.draw(cx, 'siege/banner', x + 11, y + 1)) continue;   // v2.34p 그림
@@ -18656,6 +18866,11 @@
       if (m.siege && dist(p,m)<=12 && !p.dead) m.playerHit=true;
     }
     m.dead = true; m.deadAt = S.t; m.respawnT = (m.raid || m.siege || m.fieldPack) ? 1e9 : (m.huntRespawn ?? D.FIELD.respawn)*(m.escortPackActive ? D.FIELD_ESCORT.respawn : 1); m.state = 'dead';
+    if (m.retreat && heroKill) {
+      const point = m.siege.rallies[frontSide(m)];
+      if (dist(m, point) <= D.SIEGE_PLANS.retreat.rallyRadius) point.chased++;
+    }
+    if (m.siege?.commander === m) commanderFallen(m.siege, m);
     if(m.siege?.invasion && S.world.fieldHorde)HordeTrial.monsterDeath(S.world,S.world.fieldHorde,m,p,m.selfBlast);
     if (m.escortPackActive) m.waitForPack=true;
     if (m.purifyPot) { openSluice(S.world,m); return; }
@@ -18710,7 +18925,6 @@
       if (m.elite && !m.siege.outbreak.captain) {
         m.siege.outbreak.captain = true;
         resolveThreat(m.siege, true);
-        if (m.floodRole === 'captain') breakMorale(m.siege);
       }
     }
     if (m.fieldPack && S.fieldEvent) S.fieldEvent.killed++;
@@ -20892,6 +21106,7 @@
     }
   }
   function stepToward(e, tx, ty, speed, dt, world=S.world) {
+    if (e.siege) speed *= siegeSpeed(e);
     if (e.boneSlow > 0) speed *= .75;
     const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
     if (d < 0.001) return 0;
@@ -21899,6 +22114,15 @@
     if (m.state==='reserve') return;
     if (m.state==='patrol') { patrolStep(m,dt); return; }
     if (m.fleeLeft != null) { fleeStep(m, dt); return; }
+    if (m.shockUntil > S.t) return;
+    if (m.retreat) {
+      const point = m.siege.rallies[frontSide(m)];
+      if (dist(m, point) > D.SIEGE_PLANS.retreat.rallyRadius) {
+        m.retreat.left -= dt;
+        stepToward(m, point.x, point.y, m.d.spd, dt);
+      }
+      return;
+    }
     if (m.boneSlow > 0) m.boneSlow -= dt;
     if (m.slowT > 0) m.slowT -= dt;
     // 몬스터는 마을(안전지대)에 들어오지 못한다: 들어와 있으면 가장 가까운 울타리 밖으로 밀려남
@@ -21964,13 +22188,13 @@
       }
       applyWedgeFunnel(m, dt);
       const part = m.siege.outbreak?.waves?.[m.hordeId];
-      if (part && (!part.charged || !m.hordeReady)) { marchHorde(m, part, dt); return; }
+      if (part && !m.squad?.failed && (!part.charged || !m.hordeReady)) { marchHorde(m, part, dt); return; }
       const role = structureRole(m), gate = gateState(frontSide(m));
       if (!m.arrived && dist(m, castle().gates[frontSide(m)]) <= 8) {
         m.arrived = true; gate.arrivals = (gate.arrivals || 0) + 1;
         gate.firstContact ??= S.t;
       }
-      if (rangedFlood(m) && !m.gathering && gate.hp && !m.intruder && wallOf().wallBreach !== m.siege.side) {
+      if (rangedFlood(m) && !m.squad?.forced && !m.squad?.failed && !m.gathering && gate.hp && !m.intruder && wallOf().wallBreach !== m.siege.side) {
         floodVolley(m,dt); return;
       }
       const engagement = (defender || !frontAway()) && (m.roamer || m.intruder || engagesDefender(m)) && !p.dead && !(p.restUntil>S.t) && (!inTown(p.x, p.y) || m.outerIntruder || m.intruder) &&
@@ -34858,7 +35082,8 @@
         world.depot[kind]+=count-take;
       }
     }
-    addSiegeChest(door.x,door.y,true,threat,stand.sides[0],()=>world.rng());
+    const chest = addSiegeChest(door.x,door.y,true,threat,stand.sides[0],()=>world.rng());
+    for (const front of [...(stand.cleared || []), ...fronts]) settleRoutRewards(front.stats, chest, world);
     world.events.push({...townBlockCenter('well'),kind:'sanctumBell'});
     for(const front of stand.cleared || []){front.eventId=ev;recordDefenseSummary(world,front,'lastStandWin');}
     for(const sg of fronts){sg.eventId=ev;endSiege('lastStandWin',sg,false);}
@@ -34954,6 +35179,11 @@
         stats.rewardSummary+=' · 🥁+'+Math.round(D.DEFENSE.scout.earlyBonus*100)+'%';
       }
       if(wall.streak>0){boost(1+SK.chestPer*wall.streak,'streak',wall.streak);if(run || inv!=null)(runs.find(r=>r.id===inv).chests ||= []).push(stats.chestId);}   // v2.34l 철벽 연승 상자 보너스(v2.34s 같은 사건 상자는 아래에서 최종 연승으로 맞춤)
+      if (stats.routed) {
+        const chest = wall.chests?.find(c => c.id === stats.chestId);
+        settleRoutRewards(stats, chest, world);
+        stats.rewardSummary += ' · 패주 ' + stats.routed + '기';
+      }
       text='🛡 '+name+' 방어 승리! 처치 '+stats.killed+'(길 요격 '+stats.roadCut+' · 초소 '+stats.postKills+') · 성문 '+
         Math.round(gate.hp/gateMax(wall,sg.side)*100)+'% · '+stats.rewardSummary;
       color='#ffd266';
@@ -35174,7 +35404,7 @@
     const banner = document.getElementById('act-banner');
     const titles = visible ? S.sieges.filter(sg => sg.outbreak?.act &&
       sg.outbreak.waves.at(-1)?.time < 2).map(sg => `${NEST_DIRECTIONS[sg.side]}문 ${ACT_NAMES[sg.outbreak.act - 1]}`) : [];
-    const notice=visible && !titles.length && S.commander?.banner;
+    const notice=visible && !titles.length && (S.world.siegeAlerts?.banner?.until>S.t ? S.world.siegeAlerts.banner : S.commander?.banner);
     const showNotice=notice && notice.until>S.t;
     const title=showNotice ? notice.text : titles.join(' · ');
     banner.hidden=!title;

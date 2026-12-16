@@ -1059,6 +1059,33 @@ window.DATA = (() => {
   // v2.34b 공성 AI 2회차(설계_공성몬스터AI_안티그라비티 1장): 분대 작전. 분대가 every초마다 후보 목표에 점수를 매겨 고르고 lock초 동안 고집.
   // 점수 = 병과 기본(w) + hurt×(1−남은 비율) − def×수비 인원 − hero×주인공 − tower×살아 있는 포대 − fort×목책·개조 + keep(지금 작전) − travel(우회)
   const SIEGE_PLANS = {
+    failedPlanPenalty: 22,
+    commander: {
+      engageDist: 10.0,
+      everySec: 12.0,
+      commandRadius: 7.0,
+      forceLockSec: 8.0,
+      weakSegThreshold: 0.45,
+      fortifiedGuardsAt: 2,
+      defaultPlan: 'GATE_RUSH',
+      rangedSupportPlan: 'TURRET_SNIPE'
+    },
+    retreat: {
+      pursuitRatio: .5,
+      shatterRatio: 0.25,
+      rallyDist: 11.5,
+      rallyRadius: 2.5,
+      retreatMaxSec: 4.5,
+      retreatSpeedMul: 1.35,
+      rallyWaitSec: 5.0,
+      minRegroupCount: 8,
+      maxRegroupsPerSiege: 1,
+      chargeSpeedMul: 1.20,
+      chargeDurSec: 4.0,
+      fleeLifeSec: 3.5,
+      routReturnPopRatio: 0.10,
+      routReturnPopCap: 4
+    },
     every: 3, lock: 9, keep: 18, size: 10, maxFlanks: 1, commit: .5,
     score: { hurt: 35, def: 12, hero: 25, tower: 8, fort: 15, travel: 10, slots: 6, breaker: 12, contact: 20 },   // contact: 근접 분대 절반 이상이 이미 그 목표 3칸 안이면(붙어 있으면) 더 고집
     fast: ['wolf', 'boar', 'goblin'],
@@ -1072,6 +1099,35 @@ window.DATA = (() => {
   // v2.34e 공성 AI 3회차(설계_공성몬스터AI 4장): 특수병·병기 5종(새 그림 없이 기존 몹 + 코드 도형) + 독안개·양동 미끼.
   //   침공(분지 거점 출격) 첫 무리에 minCount 이상이면 섞인다. 색은 빨강·진한 주황 금지.
   const SIEGE_UNITS = {
+    boss: {
+      spawnAtCount: 40,
+      heroFinishAt: 70,
+      kindBySide: { east: 'gobChief', south: 'silverWolf', west: 'ogre', north: 'graveGiant' },
+      hpMulUnder70: 2.4,
+      aura: {
+        radius: 4.5,
+        cycleMul: 0.80,
+        moveMul: 1.15,
+        rangedTakenMul: 0.80,
+        minCycleMul: 0.72,
+        minTakenMul: 0.45
+      },
+      collapse: {
+        shockRadius: 6.0,
+        shockStunSec: 1.2,
+        nearRadius: 8.0,
+        hurtHpRatio: 0.60,
+        retreatShare: 0.65,
+        fullRoutBelowRatio: 0.30
+      }
+    },
+    alerts: {
+      BOSS_APPEAR:    { text: '적군 대장이 나타나 공성군을 독려합니다', color: '#E6D26A' },
+      BOSS_DECREE:    { text: '대장이 군기를 흔들어 총돌격을 명합니다', color: '#A674FF' },
+      BOSS_ROUT:      { text: '대장이 쓰러지자 적군 대열이 무너집니다', color: '#4ED4C6' },
+      ENEMY_RETREAT:  { text: '밀려난 적군 잔당이 큰길로 물러납니다',   color: '#B8DCF8' },
+      ENEMY_REGROUP:  { text: '흩어진 적군이 후속대와 합쳐 밀려옵니다', color: '#98E05C' },
+    },
     mix: true,
     minCount: { banner: 20, ladder: 20, sapper: 24, ram: 30, catapult: 40 },
     ram:      { hp: 3.2, rangedTaken: .5, gate: 2 },
@@ -1081,7 +1137,7 @@ window.DATA = (() => {
     catapult: { hp: 260, spd: .45, range: 7.2, every: 5.5, warn: 1.5, segDmg: 45 },
     choke:    { radius: 2.2, life: 7, warn: 1.3, every: 16, guards: 2, gateTaken: 1.25, allyDps: 6 },
     decoy:    { minCount: 40, chance: .35, size: 6, speed: 1.5 },
-    colors:   { ladder: '#b8dcf8', tunnel: '#a674ff', catapult: '#f2b84b', choke: '#98e05c', banner: '#7c9ab8', flag: '#e0aaff', ram: '#8a6a40' },
+    colors:   { bossRingOuter: '#A674FF', bossRingInner: '#E6D26A', retreatFlag: '#B8DCF8', regroupPulse: '#98E05C', ladder: '#b8dcf8', tunnel: '#a674ff', catapult: '#f2b84b', choke: '#98e05c', banner: '#7c9ab8', flag: '#e0aaff', ram: '#8a6a40' },
   };
   const SIEGE_ROLE = {
     bomber: { gate: 1, wall: 1, cooldown: 1, range: 1 },
