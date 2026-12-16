@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36a | 2026-12-16 | New-castle test: chain gates open and close from one button, plus spike traps and lure bells in the alleys | `game/v2.30_변경내역.md` |
 | v2.35z | 2026-12-16 | New-castle test: streets inside the walls (building blocks, chicane avenue, alleys) and road chokes that reroute the horde | `game/v2.30_변경내역.md` |
 | v2.35y | 2026-12-16 | New-castle test: the east and south walls are raised to a mid height (they looked sunk into the ground) | `game/v2.30_변경내역.md` |
 | v2.35x | 2026-12-16 | New-castle test: gate pieces straightened to the tile angle, and the horde is drawn with the new-style goblin | `game/v2.30_변경내역.md` |

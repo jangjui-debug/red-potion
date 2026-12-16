@@ -97,6 +97,22 @@ check([base3, one3, free5, shut5].every(s => s.mobs.filter(m => !m.dead).every(m
 const q = CastleLab.createSim(L, { lv: 2, count: 10, sides: ['east'], seed: 1 });
 check(q.setTower(32, 'barricade') && q.chokes.get(32).max === 320 && q.setTower(32, 'chain') === false && q.setTower(36, 'barricade') === false && q.setTower(45, 'catapult') === false && q.setTower(45, 'archer') && q.setTower(32, 'none') && !q.chokes.has(32), '길목 장치 규칙: 사슬문 3단계부터 · 잠긴 자리 · 성 안엔 투석기 없음');
 
+// 3-5. 성 안(2부 2걸음): 덫판 · 미끼 종 · 사슬문 여닫기
+const e3 = { lv: 3, count: 300, sides: ['east'], seed: 3 };
+const plain3 = runIn(e3, 400), trap3 = runIn(Object.assign({}, e3, { pick: { 39: 'trap', 40: 'bell', 41: 'bell', 42: 'trap', 43: 'trap' } }), 400);
+check(plain3.stats.result.type === 'breach' && trap3.stats.killed > plain3.stats.killed && (trap3.stats.result.type === 'held' || inside(trap3) > inside(plain3) + 5), '덫판·미끼 종을 깔면 3단계 동쪽 300마리가 더 버팀(처치 ' + plain3.stats.killed + ' → ' + trap3.stats.killed + ', ' + trap3.stats.result.type + ')');
+check([...trap3.bells.values()].some(b => b.rings >= 1 && b.caught >= 1) && trap3.traps.size === 3, '미끼 종이 울리고 충격파에 걸림 · 덫판 3곳');
+const one1 = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3 }, 400), two1 = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, pick: { 39: 'trap', 31: 'barricade', 32: 'barricade', 33: 'barricade' } }, 400);
+check(inside(two1) > inside(one1) + 8, '1단계도 덫판 + 바리케이드 3곳이면 문 뚫린 뒤 오래 버팀(' + inside(one1).toFixed(0) + ' → ' + inside(two1).toFixed(0) + '초)');
+const cg = CastleLab.createSim(L, { lv: 3, count: 10, sides: ['east'], seed: 1, pick: { 32: 'chain' } });
+const closedDist = cg.dist[(18 + OY) * GW + 40 + OX];
+check(cg.toggleChains() && cg.chokes.get(32).open === true && cg.chainCool === 8 && cg.toggleChains() === false, '사슬문 전환: 열림 · 쿨 8초 동안 다시 못 누름');
+cg.step(1 / 30);
+check(cg.dist[(18 + OY) * GW + 40 + OX] < closedDist, '사슬문을 열면 길 값이 줄어듦(무리가 다시 직통으로)');
+for (let k = 0; k < 30 * 9; k++) cg.step(1 / 30);
+check(cg.toggleChains() && cg.chokes.get(32).open === false, '쿨이 지나면 다시 잠금');
+check(cg.setTower(40, 'bell') && cg.bells.has(40) && cg.setTower(40, 'trap') && !cg.bells.has(40) && cg.traps.has(40) && cg.setTower(40, 'none') && !cg.traps.has(40) && CastleLab.createSim(L, { lv: 1, count: 5 }).setTower(39, 'bell') === false, '골목 바닥: 종↔덫판 바꾸기 · 종은 2단계부터');
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

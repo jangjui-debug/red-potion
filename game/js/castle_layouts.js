@@ -79,11 +79,13 @@
       // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
       innerDevices: {
         barricade: { name: '바리케이드', hp: [320, 320, 320, 480, 640], flowCost: 22, reflect: 10, unlockLv: 1 },
-        chain: { name: '사슬문', hp: [540, 540, 540, 750, 960], flowCost: 35, reflect: 0, unlockLv: 3 },
+        chain: { name: '사슬문', hp: [540, 540, 540, 750, 960], flowCost: 35, reflect: 0, unlockLv: 3, toggleCool: [8, 8, 8, 8, 5] },   // 화면 단추로 여닫음(열면 그냥 지나감)
+        trap: { name: '덫판', unlockLv: 1, slow: .55, dps: 12, bigPct: .04, flowCost: 1.8 },                                // 안 부서짐. 둔화 + 출혈(덩치는 최대 체력 %)
+        bell: { name: '미끼 종', unlockLv: 2, radius: 6, ring: 12, cool: 12, need: 5, blast: 2.5, blastDmg: 25, stun: 1.2 },   // 가까운 무리를 종 쪽으로 끌어들인 뒤 충격파
       },
       innerKinds: {
         choke: { name: '대로 길목', allow: ['barricade', 'chain'], note: '길을 막아 무리를 돌린다' },
-        alley_trap: { name: '골목 바닥', allow: [], note: '덫판·미끼 종 — 다음 걸음' },
+        alley_trap: { name: '골목 바닥', allow: ['trap', 'bell'], note: '덫판(둔화·출혈) · 미끼 종(끌어들임)' },
         plaza_plinth: { name: '시가지 석대', allow: ['ballista', 'archer', 'magic', 'oil'], note: '눈높이 직사' },
         roof_perch: { name: '건물 지붕', allow: ['archer', 'magic'], note: '안전한 고지대' },
         keep_wall: { name: '내성 담장', allow: ['archer', 'ballista', 'magic', 'oil'], note: '최후 보루' },
