@@ -2209,18 +2209,58 @@
     const d=readSave(),rule=D.RACES[id]?.unlock;
     return !!(d && (d.origin?.race===id || rule?.flag && regionProgress(d)[rule.region]?.[rule.flag]));
   }
+  // 이미 끝난 공성만 묶는다. 진행 중인 사건의 상자 번호는 연승·패주 정산에 쓰인다.
+  function packRewards(w,items) {
+    const wall=w.walls?.[1], chests=wall?.chests, cfg=D.SAVE_PILES;
+    if(chests?.length>cfg.recentChests){
+      const keep=new Set((wall.streakRuns || []).flatMap(r=>r.chests || []));
+      for(const sg of w.sieges || [])if(sg.stats?.chestId)keep.add(sg.stats.chestId);
+      const groups=new Map();
+      wall.chests=chests.filter((c,i)=>{
+        if(i>=chests.length-cfg.recentChests || keep.has(c.id))return true;
+        const key=[Math.floor(c.x),Math.floor(c.y),c.side,c.scroll].join('/');
+        const prev=groups.get(key);
+        if(!prev){groups.set(key,c);return true;}
+        for(const k of ['gold','scrolls','routXp','mireAmber','frostResin','blackIron','fortStone'])
+          if(c[k])prev[k]=(prev[k] || 0)+c[k];
+        if(c.scroll)prev.scrollCount=(prev.scrollCount || 1)+(c.scrollCount || 1);
+        return false;
+      });
+    }
+    const groups=new Map();
+    let n=0;
+    for(const it of items){
+      if(it.t>=cfg.after){
+        const key=[it.kind,!!it.hunt,Math.floor(it.x),Math.floor(it.y)].join('/');
+        const prev=groups.get(key);
+        if(prev){prev.n+=it.n;continue;}
+        groups.set(key,it);
+      }
+      items[n++]=it;
+    }
+    items.length=n;
+  }
+  // 손님이 채널 주인으로 승격돼도 입장 전 개인 세계를 이어 쓴다.
+  const worldKeys='depotShared walls drops bld nests sieges parkedSieges well depot defenseAt lastStand lastDefenseLog frontGrace fieldLayout fieldPacks invasionFront holds parkedBasin cavePops cavePopClock fieldEvent fieldEventWait mireSeed sluiceTimers wasteCarts partySeed wellStunLeft'.split(' ');
   function saveGame(guestSave=false, snapshot=false) {
     if(S?.world.activeInstance)return withInstance(null,()=>saveGame(guestSave,snapshot));
     // Horde rooms keep the outdoor entry checkpoint. Only advance the outdoor front in it.
-    if(S?.world.horde?.cave && !S.bowPreview && !window.gfxPreview && !restoringSave){
+    if(!snapshot && S?.world.horde?.cave && !S.bowPreview && !window.gfxPreview && !restoringSave){
       const data=readSave();
       if(!data)return false;
       const w=S.world;
+      const actor=w.localActor;
+      if(actor.sim)return false;
+      if(actor.gearOwner){
+        // 입구 위치는 유지하되 본부에서 바꾼 개인 자산은 즉시 반영한다.
+        for(const k of ['gearOwner','gear','gearBag','gearSerial','gearAsh','pendingTemper','gold','res','mats','inv','fieldWeapon','lv','xp'])data[k]=actor[k];
+        data.vault=serializeVault(actor.vault);
+      }
       Object.assign(data,{nests:w.nests,cavePops:w.cavePops,cavePopClock:w.t});
       if(w.fieldHorde?.layoutVersion===200)Object.assign(data,fieldRecord(w),{walls:w.walls,lastDefenseLog:w.lastDefenseLog,lastStand:w.lastStand,defenseAt:w.t,beacons:w.localActor.beacons,sieges:w.sieges.map(saveSiege)});
       try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));return true;}catch{return false;}
     }
-    if (window.gfxPreview || S?.bowPreview || restoringSave || !S || !S.p || (S.world.horde?.on && !S.world.horde.escape)) return;
+    if (window.gfxPreview || S?.bowPreview || restoringSave || !S || !S.p || (!snapshot && S.world.horde?.on && !S.world.horde.escape)) return;
     const p = S.world.localActor;
     // 들판 대표가 잠깐 손님으로 바뀌어도 주인 저장 칸에는 주인만 쓴다.
     if(p.sim && guestSave!==true)return;   // v2.26h 안티 검토 2: 어느 화면에서든 손님은 주인 저장 칸에 자동 저장하지 않는다
@@ -2228,6 +2268,7 @@
     // v0.22c 저장 v3: 들판 위치(x,y) 또는 마을 맵 안 + 고원 첫 방문 기록
     const pos = inPrologue(p) ? [p.x,p.y] : S.interior ? S.interior.returnPos.map(v=>+v.toFixed(2)) : activeHome() ? (p.dead ? activeHome().spawn : [p.x,p.y]) : S.townScreen ? 'town' : S.cave ? dungeonFieldReturn(S.cave.site) : (!S.tower && !S.cave && !S.pass && !S.boss && !S.steppeFight && !S.raid && !p.dead) ? [+p.x.toFixed(2), +p.y.toFixed(2)] : null;
     const fieldDrops = (S.cave || S.tower || S.interior)?.saved.drops ?? (curMapRegion === S.region || activeHome() ? drops : []);
+    if(!snapshot)packRewards(S.world,fieldDrops);
     flushDungeonFog();
     const command = defenseOn() ? ensureCommander() : S.commander;
     if (command) {
@@ -2274,24 +2315,46 @@
       if(data.autoHunt?.on){
         data.autoHunt={...data.autoHunt,phase:'toCave',cave:{...data.autoHunt.cave,dungeon:inst.dungeon,entry:{...(data.autoHunt.cave?.entry || entry)}}};   // v2.30a 코덱스 1-2: 목표 입구는 그대로(실제 선 자리로 덮으면 원정마다 밀린다)
       }
-      const bag={...p,inv:{...p.inv},mats:{...p.mats},res:{...p.res},gearBag:[...p.gearBag]};
+      const bag={...p,earned:[],snapshot:true,inv:{...p.inv},mats:{...p.mats},res:{...p.res},gearBag:[...p.gearBag]};
       HordeCave.payShare(bag,c.shares[p.id],false,S.t);
       for(const k of ['gold','inv','mats','res','gearBag','gearSerial','gearAsh'])data[k]=bag[k];
       if(c.cargo[p.id])data.cauldron={...p.cauldron,cartReserve:c.cargo[p.id]};
     }
-    if(snapshot){
-      // 들판의 미수거 물건은 세계 주인만 보관한다. 손님은 주인 저장 키도 건드리지 않는다.
-      data.drops=[];
-      return JSON.stringify(data);
-    }
+    data.gearOwner=p.gearOwner;
+    if(p.guestWorld)for(const k of worldKeys)data[k]=p.guestWorld[k];
+    if(snapshot)return JSON.stringify(data);
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); dungeonSavePending = false; return true; }
     catch (e) { saveAcc = 9; dungeonSavePending = false; } // Keep the in-memory state and retry at the next autosave.
   }
   function readSave() {
     try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return null; }
   }
+  function normalizeSave(d) {
+    if(d.guild && typeof d.guild==='object'){
+      for(const k of ['roster','recruits','parties']){
+        const list=d.guild[k];
+        d.guild[k]=Array.isArray(list)?list.filter(x=>x && typeof x==='object'):[];
+      }
+      for(const party of d.guild.parties)if(!Array.isArray(party.ids))party.ids=[];
+    }else delete d.guild;
+    if(d.prologue && typeof d.prologue!=='object')delete d.prologue;
+    if(d.prologue && !d.prologue.done && (!d.homeRuin || typeof d.homeRuin!=='object'))d.homeRuin={stage:0,road:false,buildings:{}};
+    for(const box of [d.vault,d.depotShared])if(box && typeof box==='object'){
+      if(!Object.hasOwn(D.VAULT_BOX.levels,box.lv) && box===d.vault)box.lv=1;
+      if(!Number.isFinite(box.gold))box.gold=0;
+      box.slots=Array.isArray(box.slots)?box.slots.filter(e=>e && ['gear','item'].includes(e.k)):[];
+      const used=new Set();
+      box.nextUid=Number.isSafeInteger(box.nextUid)?Math.max(1,box.nextUid):1;
+      for(const e of box.slots)if(Number.isSafeInteger(e.uid))box.nextUid=Math.max(box.nextUid,e.uid+1);
+      for(const e of box.slots)if(e.k==='gear'){
+        if(!(e.uid>0) || used.has(e.uid))e.uid=box.nextUid++;
+        used.add(e.uid);
+      }
+    }
+    return d;
+  }
   function parseSave(blob) {
-    try { const d = JSON.parse(blob); return d && (!demo || acceptsDemo(d)) && Object.hasOwn(D.CLASSES,d.cls) ? d : null; } catch (e) { return null; }
+    try { const d = JSON.parse(blob); return d && (!demo || acceptsDemo(d)) && Object.hasOwn(D.CLASSES,d.cls) ? normalizeSave(d) : null; } catch (e) { return null; }
   }
   function backupChecksum(payload) {
     let hash = 2166136261;
@@ -2359,6 +2422,7 @@
     const prevKey = SAVE_KEY + '_prev', timeKey = SAVE_KEY + '_backupAt';
     const previous = localStorage.getItem(prevKey);
     if (!incoming) throw Error('되돌릴 저장이 없어요.');
+    if(window.GuildHQ?.state?.()?.viewing)throw Error('본부에서는 개인 백업으로 모험가를 교체할 수 없어요.');
     if (S) currentBackupSave();
     const current = localStorage.getItem(SAVE_KEY), time = localStorage.getItem(timeKey);
     const hadGame = !!S;
@@ -2404,6 +2468,7 @@
   function loadGame() {
     const d = readSave();
     if (!d) return false;
+    const previous=S, previousDrops=drops.slice();
     const openingVersion=d.prologue?.version;
     const upgradeGuild=d.guild && d.guild.schema!==4;
     const awaitingMeeting=['beastfolk','dwarf'].filter(id=>!d.guild?.met?.[id]);
@@ -2416,6 +2481,11 @@
         for(const k of ['peaceUntil','cooldownUntil','retryAt'])row[k]=S.world.t+Math.max(0,(row[k]||0)-(d.cavePopClock||0));
       }
       HordeTrial.loadTwo(S.world.localActor,S.world,d.twoLaps);lastViewWorld=null;zoomFrom=0;
+    } catch {
+      // 손상된 다음 모험가의 반쯤 복원된 몸이 현재 보기로 남지 않게 한다.
+      S=previous;drops.length=0;
+      for(const item of previousDrops)drops.push(item);
+      return false;
     } finally {
       restoringSave = false;
     }
@@ -2545,7 +2615,9 @@
     if (d.settledCartBroken) p.settledCartBroken=d.settledCartBroken;
     if (d.cartOverflow) p.cartOverflow=d.cartOverflow;
     if (d.guild) {
-      p.guild = d.guild;
+      const defaults=guildOf(p);
+      p.guild={...defaults,...d.guild,loot:{...defaults.loot,...d.guild.loot}};
+      if(!p.guild.parties.length)p.guild.parties=defaults.parties;
       migrateGuild(p.guild, d.v || 1);
       partyState(p).activeFormation=p.guild.behavior.formation || 'wedge';
       const mission=escortParty(p)?.mission;
@@ -2653,7 +2725,7 @@
     }
     if (d.wasteCarts) S.cartReturns=Object.fromEntries(Object.entries(d.wasteCarts).map(([id,left])=>[id,S.t+Math.min(id.startsWith('pillar:')?Math.max(D.CANYON_PILLAR.respawn,D.ICE_CRYSTAL.respawn):id.startsWith('pot:')?50:45,Math.max(0,left))]));
     for (const [id,left] of Object.entries(d.sluiceTimers || {})) S.world.sluiceTimers[id]=S.t+Math.max(0,Math.min(50,left));
-    const destination = D.worldRegion(d.v >= 14 ? d.regionId ?? d.region : d.region);
+    const destination = (d.v >= 14 && D.worldRegion(d.regionId)) || D.worldRegion(d.region);
     Object.assign(S.world.bld,d.bld || {});
     applySaveToActor(p,d,S.world);
     if (d.statSchema !== D.STATS.schema && p.lv > 1) say('새 능력치 체계 적용 · 성안 능력치 창에서 무료 재분배 가능', 'gold');
@@ -2835,7 +2907,7 @@
   function regionProgress(save = {}) {
     const records = {};
     for (const { id } of Object.values(D.WORLD_REGIONS)) {
-      const old = save.v >= 14 && save.regions?.[id];
+      const old = save.regions?.[id] || save.regions?.[D.WORLD_REGIONS[id].legacy?.id];
       records[id] = { open: !!old?.open, arrived: !!old?.arrived,
         bossFirst: !!old?.bossFirst, campFound: !!old?.campFound };
     }
@@ -3099,7 +3171,7 @@
   function addStack(box,key,count,slots,cap) {
     let left=count;
     for (const e of box.slots) if (left && e.k==='item' && e.id===key) {
-      const n=Math.min(left,cap-e.n); left-=n; e.n+=n;
+      const n=Math.min(left,Math.max(0,cap-e.n)); left-=n; e.n+=n;
     }
     while (left && box.slots.length<slots) {
       const n=Math.min(left,cap); box.slots.push({k:'item',id:key,n}); left-=n;
@@ -3144,6 +3216,7 @@
     const stow=KnightGear.supported(actor) && slot==='weapon' && !KnightGear.oneHand(entry?.item?.kind) && actor.gear.shield;
     if(stow && actor.gearBag.length>=D.KNIGHT_GEAR.capacity) return '가방이 가득 찼다';
     const cur=actor.gear[slot], incoming=taking?entry:cur;
+    if (KnightGear.pending(actor,cur) || KnightGear.pending(actor,stow)) return '담금질 선택 대기 중';
     if (!incoming) return '착용 중인 장비가 없다';
     if (taking && entry.cls!==actor.cls && !(slot!=='weapon' && KnightGear.supported(actor) && KnightGear.supported(entry))) return '현재 직업 전용 장비만 착용할 수 있다';
     if (!taking && box.slots.length>=(shared?depotSlots(actor):vaultSlots(actor))) return shared?'기부함 칸이 가득 찼다':'금고 칸이 가득 찼다';
@@ -3167,6 +3240,10 @@
     return true;
   }
   // v2.22 길드 장비대: 본부가 가진 공용 장비 목록. 모험가가 마을에 들르면 자기 직업에 맞고 지금보다 높은 걸 꺼내 쓰고, 쓰던 건 장비대로.
+  function saveEconomy(actor){
+    if(window.GuildHQ?.owns?.(actor))return window.GuildHQ.commitEconomy();
+    saveGame();return true;
+  }
   let guildRack=[], rackEvents=[];
   function rackSwapEntry(actor,entry) {
     const box=actor.vault, before=box.slots.length, uid=box.nextUid++;
@@ -3190,6 +3267,12 @@
     return best;
   }
   function rackAuto(actor) {   // 자동 사냥 마을 들를 때
+    if(window.GuildHQ?.blocked?.())return 0;
+    if(window.SIM_WORKER){
+      const e=rackBest(actor);
+      if(e)window.requestRack?.(actor,e.id,true);
+      return 0;
+    }
     let n=0;
     for (let k=0;k<2;k++) {
       const e=rackBest(actor);
@@ -3200,36 +3283,46 @@
       rackEvents.push({took:e.id,back:r.back,by:actor.name || ''});
       n++;
     }
-    if (n) { saveGame(); UI.dirty=true; }
+    if (n) { saveEconomy(actor); UI.dirty=true; }
     return n;
   }
   function rackTake(id, actor=S.world.localActor) {   // 보는 모험가가 직접
+    if(window.GuildHQ?.blocked?.())return '거래 보류 중';
+    if(window.SIM_WORKER){window.requestRack?.(actor,id,false);return '본부 승인 대기';}
     const e=guildRack.find(x=>x.id===id);
     if (!e) return '장비대에 없다';
     const r=rackSwapEntry(actor,e);
     if (!r) return '이 모험가가 쓸 수 없는 장비';
     guildRack=guildRack.filter(x=>x!==e);
     rackEvents.push({took:e.id,back:r.back,by:actor.name || ''});
-    saveGame(); UI.dirty=true; return true;
+    UI.dirty=true; return saveEconomy(actor) || '저장 실패';
   }
-  function rackHangBag(id, actor=S.world.localActor) {   // v2.22i 대장간: 가방 장비를 바로 장비대로
+  function rackGrant(entry,auto) {
+    const actor=S.world.localActor;
+    if(auto && entry.lv<=(actor.gear?.[entry.slot]?.lv ?? -1))return null;
+    return rackSwapEntry(actor,entry);
+  }
+  function rackHangBag(id, actor=S.world.localActor) {
+    if(window.GuildHQ?.blocked?.())return '거래 보류 중';
     const i=actor.gearBag?.findIndex(it=>it.id===id) ?? -1;
     if (i<0) return '가방에 없다';
     const item=actor.gearBag[i], slot=KnightGear.slotOf(item.kind);
     if (slot!=='weapon' && slot!=='armor') return '무기·갑옷만 걸 수 있다';
+    if (KnightGear.pending(actor,item)) return '담금질 선택 대기 중';
     if (item.locked) return '잠금 해제 후 걸 수 있다';
     actor.gearBag.splice(i,1);
     rackEvents.push({took:null,back:{k:'gear',slot,cls:actor.cls,lv:item.lv|0,item},by:actor.name || ''});
-    saveGame(); UI.dirty=true; return true;
+    UI.dirty=true; return saveEconomy(actor) || '저장 실패';
   }
-  function rackHang(uid, actor=S.world.localActor) {   // 금고 장비를 장비대로
+  function rackHang(uid, actor=S.world.localActor) {
+    if(window.GuildHQ?.blocked?.())return '거래 보류 중';
     if (!inTown(actor.x,actor.y) && !S.interior) return '마을에서만 걸 수 있다';
     const i=actor.vault.slots.findIndex(e=>e.k==='gear' && e.uid===uid);
     if (i<0) return '금고에 없다';
     if (actor.vault.slots[i].hqLock) return '본부에서 쓰는 중인 장비';
     const [e]=actor.vault.slots.splice(i,1); delete e.uid;
     rackEvents.push({took:null,back:e,by:actor.name || ''});
-    saveGame(); UI.dirty=true; return true;
+    UI.dirty=true; return saveEconomy(actor) || '저장 실패';
   }
   function upgradeVault(actor) {
     const box=actor.vault, cost=D.VAULT_BOX.levels[box.lv+1]?.cost;
@@ -3551,15 +3644,20 @@
   function setGuildParty(list, p=S?.world?.localActor) {
     if (!p) return false;
     const A=D.ADVENTURER, roster=adventurersOf(p), fp=fieldPartyOf(p);
+    if(p.privateParty){
+      fp.slots=p.privateParty.slots;fp.enabled=p.privateParty.enabled;
+      delete p.privateParty;
+    }
     for (let i=roster.length-1;i>=0;i--) if (roster[i].id.startsWith('g:')) roster.splice(i,1);
     fp.slots=fp.slots.filter(s=>!(s.kind==='adventurer' && String(s.id).startsWith('g:')));
+    if(list?.length)p.privateParty={slots:fp.slots.slice(),enabled:fp.enabled};
     for (const m of list || []) {
       const cls=A.classes.includes(m.cls)?m.cls:m.cls==='archer'?'crossbow':'knight';
       // 진형: 원거리는 뒤(호위 자리), 기사는 파티장이 기사면 옆(집중), 아니면 앞(돌격) → 기사 파티장이 맨 앞
       const nature=cls!=='knight'?'guard':p.cls==='knight'?'focus':'bold';
       const a=sanitizeAdventurer({...m,id:'g:'+m.id,cls,nature,ownerId:p.id,gearTier:Math.min(3,Math.floor((m.lv||1)/10))},p.id,m.lv||1);
       if (!a) continue;
-      while (roster.length>=A.rosterCap) { const k=roster.findIndex(r=>!r.id.startsWith('g:')); if (k<0) break; fp.slots=fp.slots.filter(s=>s.id!==roster[k].id); roster.splice(k,1); }
+      // 길드 동료는 전투 중에만 붙이는 임시 슬롯으로 개인 고용 정원을 차지하지 않는다.
       roster.push(a);
       fp.slots.unshift({kind:'adventurer',id:a.id});
     }
@@ -3704,7 +3802,7 @@
     return !!(actor && ((actor.adventurers?.length) || (actor.advCandidates?.length) || (actor.advSeq|0)>0 || (actor.advRefreshCount|0)>0));
   }
   function serializeAdventurers(actor) {
-    const advs=adventurersOf(actor).map(a=>sanitizeAdventurer(a,actor.id,actor.lv)).filter(Boolean);
+    const advs=adventurersOf(actor).filter(a=>!a.id.startsWith('g:')).map(a=>sanitizeAdventurer(a,actor.id,actor.lv)).filter(Boolean);
     const cands=advCandidatesOf(actor).map(a=>sanitizeAdventurer(a,actor.id,actor.lv)).filter(Boolean);
     return {
       ...(advs.length && {adventurers:advs}),
@@ -3717,7 +3815,7 @@
     const ownerId=actor.id || 'local';
     const lv=Math.max(1,Number(d?.lv)|0 || actor.lv || 1);
     actor.adventurers=Array.isArray(d?.adventurers)
-      ?d.adventurers.map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,D.ADVENTURER.rosterCap)
+      ?d.adventurers.filter(a=>!String(a?.id).startsWith('g:')).map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,D.ADVENTURER.rosterCap)
       :[];
     actor.advCandidates=Array.isArray(d?.advCandidates)
       ?d.advCandidates.map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,D.ADVENTURER.candidates)
@@ -3748,12 +3846,13 @@
         meteorLeft:+(Math.max(0,(a.meteorAt||0)-world.t)).toFixed(2),
       }),
     });
-    const units=live.length?live.map(a=>packUnit(a)):(fp.savedUnits||[]).map(u=>packUnit(u));
+    const units=(live.length?live:(fp.savedUnits||[])).filter(u=>!String(u.advId).startsWith('g:')).map(packUnit);
+    const slots=actor.privateParty?.slots || fp.slots;
     return {
-      enabled:fp.enabled!==false,
+      enabled:(actor.privateParty?.enabled ?? fp.enabled)!==false,
       ...(fp.order==='hold' && fp.holdAt && {order:'hold',holdAt:{x:+fp.holdAt.x.toFixed(2),y:+fp.holdAt.y.toFixed(2),ax:+fp.holdAt.ax.toFixed(2),ay:+fp.holdAt.ay.toFixed(2)}}),
-      slots:fp.slots.slice(0,D.ADVENTURER.partyCap),
-      members:fp.members.slice(0,4),
+      slots:slots.slice(0,D.ADVENTURER.partyCap),
+      members:slots.filter(s=>s.kind==='resident').map(s=>s.id),
       ...(units.length && {units}),
     };
   }
@@ -4831,7 +4930,7 @@
         stats.guards=(stats.guards || 0)+1;
         if(mat)stats.bossMats=(stats.bossMats || 0)+1;
       }
-      if(mat) actor.res[mat.key]=(actor.res[mat.key] || 0)+1;
+      if(mat) { actor.res[mat.key]=(actor.res[mat.key] || 0)+1; earnedItem(actor,mat.key,1); }
       for(let i=0;i<scrollN;i++) dropScroll(1,lastMob,actor);
       const red=Math.min(C.redBonus,mireBagSpace(actor,w,'red'));
       actor.inv.red+=red;
@@ -6027,7 +6126,7 @@
         UI.dirty=true;return true;
       }
       if(action.type==='partyHire') {
-        if(roster.length>=A.rosterCap) return false;
+        if(roster.filter(a=>!a.id.startsWith('g:')).length>=A.rosterCap) return false;
         if(!cands.length) fillAdvCandidates(inputActor,ew,false);
         const idx=typeof action.candidateId==='string'
           ?cands.findIndex(c=>c.id===action.candidateId)
@@ -6568,8 +6667,9 @@
         return !!moveCartRed(actor.prologue.cart,null,amount,actor);
       }
       if (actor.prologue.ready && action.type==='vaultOp' && canUseVault(actor,world)) {
+        if(window.GuildHQ?.blocked?.())return false;
         const result=storageOp(actor,world,action,false);
-        if (result===true) {saveGame();UI.dirty=true;}
+        if (result===true) {UI.dirty=true;return saveEconomy(actor);}
         return result===true;
       }
       return PROLOGUE.action(actor,world,action);
@@ -6594,10 +6694,11 @@
       actor.moveTo={x:target.x,y:target.y,roomIndex:action.index}; actor.path=null; return true;
     }
     if (action.type==='vaultOp' || action.type==='depotSharedOp') {
+      if(window.GuildHQ?.blocked?.())return false;
       const result=storageOp(actor,world,action,action.type==='depotSharedOp');
       world.events.push({kind:'vaultMove',actorId:actor.id,message:result===true?'':result});
       if (result!==true) return false;
-      saveGame(); UI.dirty=true; return true;
+      UI.dirty=true; return saveEconomy(actor);
     }
     if (action.type==='guildClaim' && canUseVault(actor,world)) { guildClaim(actor); return true; }
     if (action.type==='refillEscort') return refillEscort(actor,world);
@@ -7469,7 +7570,7 @@
       }
       for (const [key,mat] of Object.entries(D.LAND_MATS)) if (b.reward[key]) {   // v2.17 폭풍유리·단층 황옥
         const n=first?b.reward[key]:b.reward[mat.repeat];
-        p.res[key]=(p.res[key] || 0)+n;
+        p.res[key]=(p.res[key] || 0)+n; earnedItem(p,key,n);
         const engravable=Object.values(D.ENGRAVINGS).some(e=>e.res===key);
         say(mat.name+' +'+n+(engravable?' · 대장간에서 각인에 쓴다':''),'gold');
       }
@@ -7701,7 +7802,7 @@
     const st = statsFor(cls, 1,c);
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
-      id: 'local', caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
+      id: 'local', gearOwner:options?.gearOwner, caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
       cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
       statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, statAuto: true, freeStatReset: 0, _statCls: cls, _statLv: 1,
       skillSchema: D.SKILL_MASTERY.schema, skillRanks: D.SKILL_MASTERY.emptyRanks(), skillPts: 0, freeSkillReset: 1, _skillLv: 1,
@@ -14942,7 +15043,7 @@
         p.res.fortStone=(p.res.fortStone || 0)+chest.fortStone;
         say(`${PLUS.fortStone.icon} 성 방어 보상 · ${PLUS.fortStone.name} +${chest.fortStone} (타워·문지기 +4~+7 강화 재료)`,'gold');
       }
-      if (chest.scroll==='weapon') { p.mats.weapon++; SFX.rareDrop(); }
+      if (chest.scroll==='weapon') { p.mats.weapon+=chest.scrollCount || 1; SFX.rareDrop(); }
       for (let j = 0; j < chest.scrolls; j++) dropScroll(1, chest);
       SFX.coin(); say(`🧰 보상 상자 · ${chest.gold}골드 획득`, 'gold'); saveGame();
     }
@@ -15625,11 +15726,15 @@
     return m;
   }
   // v0.42a 강화 주문서 드랍 (던전·탑에서만)
+  function earnedItem(p,id,n) {
+    if(window.SIM_WORKER && p.autoHunt?.on && n>0)(p.earned ||= []).push({k:'item',id,n});
+  }
   function dropScroll(chance, at, who) {   // v2.20 받을 사람(who)을 줄 수 있다(여러 명: 쓰러뜨린 사람). 없으면 나.
     const roll=at?.guard || mireBattle() ? ()=>S.world.rng() : Math.random;
     if (roll() >= chance) return false;
     const p = who?.mats ? who : S.p, slot = roll() < 0.5 ? 'weapon' : 'armor';
     p.mats[slot] = (p.mats[slot] | 0) + 1;
+    earnedItem(p,slot==='weapon'?'matWeapon':'matArmor',1);
     const x = at ? at.x : p.x, y = at ? at.y : p.y;
     floatText(x, y, `📜 ${D.GEAR.stone[slot].name}`, '#ffe08a', true);
     SFX.rareDrop();
@@ -21737,11 +21842,15 @@
         it.t += dt;
         if (it.t < 0.35 || dist(p, it) > 1.1) continue;
         if (it.kind === 'gold') { p.gold += it.n; if(it.hunt && field?.loop) HordeTrial.huntEvent(p,S.world,0,0,it.n,0); floatText(p.x, p.y, `+${it.n}골드`, '#ffd84a'); SFX.coin(); }
-        else if (it.kind === 'stoneW' || it.kind === 'stoneA') { const sl = it.kind === 'stoneW' ? 'weapon' : 'armor'; p.mats[sl] = (p.mats[sl] | 0) + 1; floatText(p.x, p.y, `+${D.GEAR.stone[sl].name}`, '#c8e8ff'); SFX.coin(); }
+        else if (it.kind === 'stoneW' || it.kind === 'stoneA') { const sl = it.kind === 'stoneW' ? 'weapon' : 'armor'; p.mats[sl] = (p.mats[sl] | 0) + it.n; earnedItem(p,sl==='weapon'?'matWeapon':'matArmor',it.n); floatText(p.x, p.y, `+${D.GEAR.stone[sl].name}`, '#c8e8ff'); SFX.coin(); }
         else {
           const L = D.LOOT[it.kind];
-          if (weight() + L.w * it.n > carryMax()) { if(field) HordeTrial.fieldLesson(p,S.world,'weight'); if (!it.warned) { say('너무 무겁다! 더 들 수 없다.', 'bad'); it.warned = true; } continue; }
-          p.inv[it.kind] += it.n; floatText(p.x, p.y, `+${L.name}${it.n > 1 ? ' ×' + it.n : ''}`, '#e6e6e6');
+          const take=L.w?Math.min(it.n,Math.floor((carryMax()-weight())/L.w)):it.n;
+          if (take<=0) { if(field) HordeTrial.fieldLesson(p,S.world,'weight'); if (!it.warned) { say('너무 무겁다! 더 들 수 없다.', 'bad'); it.warned = true; } continue; }
+          p.inv[it.kind]+=take;
+          earnedItem(p,it.kind,take);
+          if(take<it.n){it.n-=take;UI.dirty=true;continue;}
+          floatText(p.x, p.y, `+${L.name}${it.n > 1 ? ' ×' + it.n : ''}`, '#e6e6e6');
         }
         drops.splice(i, 1); UI.dirty = true;
       }
@@ -21757,10 +21866,7 @@
   const TRANSIENT=['target','moveTo','path','destination','talkTo','hordeSwing','focusId','queuePath','hitSlide'];
   function calmActor(a){ for(const k of TRANSIENT) a[k]=null; if(a.tech) a.tech.pending=null; if(a.autoHunt){ a.autoHunt.goal=null; a.autoHunt.next=0; } }
   function guestBlob(id){
-    if(S.world.viewParty)return S.players.has(id) ? withActor(id,()=>saveGame(true,true)) : null;
-    const keep=localStorage.getItem(SAVE_KEY);
-    try { return S.players.has(id) && withActor(id,()=>saveGame(true)) ? localStorage.getItem(SAVE_KEY) : null; }
-    finally { if(keep!=null) localStorage.setItem(SAVE_KEY,keep); else localStorage.removeItem(SAVE_KEY); }
+    return S.players.has(id) ? withActor(id,()=>saveGame(true,true)) : null;
   }
   function removeGuest(id){
     const a=S.players.get(id);
@@ -21842,6 +21948,14 @@
       g.playStart=world.t;
       g.playCounts={parries:d?.playStats?.parries || 0,bursts:d?.playStats?.bursts || 0};
     }
+    g.guestWorld=Object.fromEntries(worldKeys.map(k=>[k,d?.[k]]));
+    const base=g.guestWorld;
+    base.drops ||= [];
+    base.depot ||= {red:0,orange:0};
+    base.sieges=Array.isArray(base.sieges)?base.sieges.filter(s=>s && typeof s==='object'):[];
+    // 개인 성벽이 없는 새 손님도 채널 성벽이나 깨진 레코드를 물려받지 않는다.
+    base.walls=Object.fromEntries(Object.entries(base.walls || {}).filter(([,wall])=>wall && typeof wall==='object'));
+    base.walls[1] ||= initWallGates({lv:1,hp:D.WALL.hp[0]});
     g.id=id;g.sim=true;
     calmActor(g);
     if(S.world.fieldHorde?.huntConfig)activateHordeClass(g);   // v2.26h 안티 검토 6: 옛 저장본 손님도 무리 들판 직업 몸으로(두 단추 0킬 허수아비 방지)
@@ -35873,8 +35987,7 @@
       if(!KnightGear.supported(p) || !Array.isArray(p.gearBag)) return null;
       const r={kept:0,sold:0,gold:0}, box=p.vault;
       for(const it of [...p.gearBag]){
-        const res=it.locked || it.star || (KnightGear.slotOf(it.kind)==='weapon' || it.kind==='shield') && KnightGear.representative(p,it.kind)===it;
-        if(res || p.pendingTemper?.itemId===it.id) continue;
+        if(KnightGear.reserved(p,it)) continue;
         const good=it.grade==='radiant' || !sellAll && (it.grade==='forged' || KnightGear.symbol(p,it)==='▲');
         if(good && box && box.slots.length<vaultSlots(p)){
           p.gearBag.splice(p.gearBag.indexOf(it),1);
@@ -37309,7 +37422,7 @@
 
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
-  window.GAME = { viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
+  window.GAME = { rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
     repairJobs, orderTownRepair, facilityOpen, townUnderAttack, startFieldEvent,

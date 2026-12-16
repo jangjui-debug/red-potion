@@ -41,13 +41,34 @@ let G = null, hostId = null, timer = null, last = 0, err = '', maskKey = '';
 const members = new Map();   // 모험가 id → { actor(세계 속 플레이어 id), task, dropSeq, dropGrade, best }
 const SAVE_KEY = 'red-potion-save-v1';
 const RANK = { forged: 2, radiant: 3 };
+let transaction = 0;
 function report(msg, session = members.get(msg.id)?.session) {
-  // 입금만 본부에 남고 개인 저장이 입금 이전으로 돌아가는 일을 막는다.
-  if ((msg.type === 'status' || msg.type === 'collected') && (msg.n || msg.status?.deposit || msg.status?.stash)) {
-    try { msg.blob = blobOf(msg.id); } catch (e) { err = String(e); }
+  const s = msg.status;
+  if (msg.n || s?.deposit || s?.stash) {
+    if (msg.type === 'status' || msg.type === 'collected') {
+      try { msg.blob = blobOf(msg.id); } catch (e) { err = String(e); }
+    }
+    // 직렬화가 실패하면 입금도 보내지 않고 몸에 돌려놓는다.
+    if (!msg.blob) {
+      asMember(msg.id, () => {
+        const p = G.S.world.localActor;
+        p.gold += msg.n || 0;
+        p.vault.gold += s.deposit || 0;
+        if (s.stash) p.vault.slots.unshift(...s.stash);
+      });
+      s.deposit = 0; s.stash = null;
+      if (msg.n) msg.n = 0;
+    }
   }
-  postMessage({ ...msg, session });
+  postMessage({ ...msg, session, transaction: ++transaction });
 }
+// 장비대 사본은 추천 전용. 실제 교환은 본부가 예약한 원본으로 한 번만 한다.
+self.requestRack = (actor, rackId, auto) => {
+  for (const [id, mem] of members) if (mem.actor === actor.id) {
+    if (!mem.request) report({ type:'rackRequest', id, rackId:mem.request=rackId, auto });
+    break;
+  }
+};
 function asMember(mid, fn) { const m = members.get(mid); if (!m) return null; return G.withActor ? G.withActor(m.actor, fn) : fn(); }
 function status(mid) {
   const mem = members.get(mid);
@@ -63,7 +84,7 @@ function status(mid) {
     // v2.22i 창고 골드 = 길드 금고: 창고에 들어간 골드는 알림마다 본부 금고로 보낸다
     const deposit = Math.max(0, Math.floor(p.vault?.gold || 0)); if (deposit) p.vault.gold -= deposit;
     const stash = p.vault?.slots?.length ? p.vault.slots.splice(0) : null;   // 장비·주문서·재료도 길드 창고로
-    return { id: mid, err, halted: !timer, deposit, stash, gear: p.gear || null, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
+    return { id: mid, err, halted: !timer, earned:p.earned?.splice(0), deposit, stash, gear: p.gear || null, dropSeq: mem.dropSeq || 0, dropGrade: mem.dropGrade, live: G.liveState?.(p) || null, calling: !!p.autoHunt?.calling, invading: p.autoHunt?.on && G.S.region === 1 ? countInv() : 0, lv: p.lv, xp: p.xp, hp: Math.round(p.hp), maxhp: p.maxhp, gold: Math.floor(p.gold), red: p.inv?.red || 0, dead: !!p.dead,
       phase: p.autoHunt?.on ? p.autoHunt.phase : 'off', region: G.S.region, kills: p.kills || 0, cave: !!G.viewerHorde()?.cave, channel: members.size,
       help: G.S.world.helpCalls?.get(p.id)?.until > G.S.world.t ? 'ask' : p.autoHunt?.helping ? 'go' : '', lifts: p.deepReach || null, seal: p.res?.dungeonSeal | 0, raid: p.autoHunt?.raid ? { id: p.autoHunt.raid.id, done: p.autoHunt.raidDone || '', here: p.autoHunt.raid.here | 0, inside: !!p.caveId, lead: !p.autoHunt.raid.lead && !p.autoHunt.raid.hq, ...raidInfo(p) } : null, lands: Object.entries(p.regions || {}).filter(([, r]) => r?.campFound).map(([k]) => k), summary: G.autoHuntSummary(p)?.text || '', ah: ahSnap(p) };
   });
@@ -131,6 +152,7 @@ function loop() {
 }
 function setup(mid, m) {
   asMember(mid, () => {
+    G.S.world.localActor.gearOwner = mid;
     if (m.guild) G.applyGuild?.(m.guild);
     if (m.grantXp) G.grantXp?.(m.grantXp);
     if (m.party) G.setGuildParty?.(m.party);
@@ -147,7 +169,7 @@ self.onmessage = e => {
       G = self.GAME;
       localStorage.setItem('redpotion.fieldHorde', '1');
       if (m.blob) { localStorage.setItem(SAVE_KEY, m.blob); if (!G.loadGame()) throw Error('저장 불러오기 실패'); }
-      else G.newGame(m.cls, m.gender, { look: m.look, race: 'human', twoPrologue: true, skipPrologue: true });
+      else G.newGame(m.cls, m.gender, { gearOwner:mid, look: m.look, race: 'human', twoPrologue: true, skipPrologue: true });
       members.get(mid).actor = G.S.localId;
       for (let i = 0; i < 5; i++) G.update(1 / 30);
       if (m.rack) G.setRack?.(m.rack);
@@ -171,7 +193,7 @@ self.onmessage = e => {
       report({type:'joinFail',id:mid,grantXp:m.grantXp},m.session);return;
     }
     let g = null;
-    try { g = G?.addGuestBlob ? (m.blob ? G.addGuestBlob(m.blob, mid) : G.addGuestBlob(null, mid, { cls: m.cls, gender: m.gender, look: m.look })) : null; } catch (x) { err = String(x); }
+    try { g = G?.addGuestBlob ? (m.blob ? G.addGuestBlob(m.blob, mid) : G.addGuestBlob(null, mid, { gearOwner:mid, cls: m.cls, gender: m.gender, look: m.look })) : null; } catch (x) { err = String(x); }
     if (!g) { report({ type: 'joinFail', id: mid, grantXp: m.grantXp }, m.session); return; }
     const R = self.DATA.WORLD_REGIONS[m.task?.land];
     const leader=targetLeader && G.S.players.get(targetLeader.actor);
@@ -183,6 +205,15 @@ self.onmessage = e => {
     if(resume)g.autoHunt.follow=members.get(m.task.follow)?.actor || null;
     else applyTask(mid, false);
     report({ type: 'status', id: mid, status: status(mid) });
+  } else if (m.type === 'rackGrant') {
+    const mem = members.get(mid);
+    if (!mem || mem.session !== m.session || mem.request !== m.rackId) return;
+    delete mem.request;
+    if (!m.entry) return;
+    const result = asMember(mid, () => G.rackGrant(m.entry, m.auto));
+    let blob = null;
+    if (result) try { blob = blobOf(mid); } catch (x) { err = String(x); }
+    report({ type:'rackResult', id:mid, rackId:m.rackId, blob, applied:!!result, back:result?.back });
   } else if (m.type === 'save') {
     const st = status(mid);   // v2.34f 코덱스 12: 금고를 본부로 비운 뒤에 저장본을 만든다(복구 때 금고가 다시 들어오지 않게)
     let blob = null; try { blob = blobOf(mid); } catch (x) { err = String(x); }

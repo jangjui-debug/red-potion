@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35p | 2026-12-16 | Save and economy audit: closed gold, gear and material duplication and loss paths, old-save repairs, storage caps that keep overflow instead of deleting | `game/v2.30_변경내역.md` |
 | v2.35o | 2026-12-16 | Killing a flood captain makes all its grunts flee again, as before; the new commander morale rules stay for regular invasions | `game/v2.30_변경내역.md` |
 | v2.35n | 2026-12-16 | The party of the leader you are watching now goes into dungeons with them as real characters; each adventurer save lives in exactly one place | `game/v2.30_변경내역.md` |
 | v2.35m | 2026-12-16 | Siege AI part 5: enemy commanders lead big invasions with an aura and orders; killing one breaks morale, enemies retreat and regroup | `game/v2.30_변경내역.md` |

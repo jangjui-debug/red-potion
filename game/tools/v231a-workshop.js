@@ -24,7 +24,7 @@ const WSF=H.workshop,X=DATA.HQ_WORKSHOP;
   const r=WSF.hqRes();
   check(r.ash===0 && r.blackIron===0 && r.whiteSulfur===0 && r.venomSap===0,'옛 본부 저장: 자재함 0으로');
   check(Object.keys(DATA.DUNGEON_SPECIAL.pools).length===19,'특화 풀 19개(v2.35b 필드 레이드·v2.35d 소금 광갱·v2.35f 천문 회랑·v2.35g 풍차 요새)');
-  check(X.recipes.length===8,'제작 8종');
+  check(X.recipes.length===10,'제작 10종');   // v2.35k 5티어·네 수호자 제단 제작법 추가
   // 레이드 성공 납품(전멸은 없음)
   check(await R.startRaid('A',['B','C'],5,'waste_smelter'),'용광로 소집');
   W.get('A').w.onmessage({data:{id:'A',type:'status',status:{raid:{id:st.raid.id,done:'fallen'}}}});

@@ -10,3 +10,7 @@ cd $G || exit 1
 ls tools/v*.js | grep -v v062-engine | xargs -P 8 -n 1 zsh -c 'n=$(basename $0 .js); timeout 900 $JSC $0 -- . > $O/$n.txt 2>&1; echo "$? $n" >> $O/_status'
 echo "ran $(wc -l < $O/_status) checks; failures:"
 grep -v '^0 ' $O/_status | grep -vE 'phone|v108-' || echo "  none (beyond the known list)"
+# v2.35p: some checks print FAIL but still exit 0 (v231a-workshop hid a failure that way). List those too.
+quiet=$(grep '^0 ' $O/_status | awk '{print $2}' | grep -vE 'phone|v108-' | while read n; do grep -qE '^FAIL|[^A-Za-z]FAIL[^A-Za-z]|[^A-Za-z]FAIL$|^Exception' $O/$n.txt && echo "  $n (exit 0 but printed FAIL/Exception)"; done)
+[ -n "$quiet" ] && echo "$quiet"
+true

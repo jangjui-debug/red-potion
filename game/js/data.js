@@ -3077,7 +3077,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { SAVE_PILES: { after: 300, recentChests: 32 }, SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).
@@ -3425,7 +3425,7 @@ window.KnightGear=(()=>{
   const name=item=>item.grade?DATA.GEAR_GRADE[item.grade].tag+' '+TIER(item).prefix+(item.special && C.recipes[item.special]?C.recipes[item.special][0]:item.kind==='belt'?'허리띠':C.names[item.kind].replace(/^(기본 |가죽 )/,'')):item.cracked?'금이 간 탈옥 검':C.recipes[item.special]?.[0] || C.names[item.kind];
   const full='가방이 가득 찼다';
   function item(p,kind,lv=0,special=null) {
-    return {id:p.id+(p.cls==='crossbow'?'-bow-':'-')+(++p.gearSerial),kind,lv,special,grade:null,options:[],locked:false,star:false,origin:''};
+    return {id:(p.gearOwner || p.id)+(p.cls==='crossbow'?'-bow-':'-')+(++p.gearSerial),kind,lv,special,grade:null,options:[],locked:false,star:false,origin:''};
   }
   const grades=Object.keys(DATA.GEAR_GRADE), A=DATA.GEAR_ASH;
   function generate(p,w,grade,kind=kindsFor(p)[Math.floor(w.rng()*kindsFor(p).length)],tier=1,raid=false) {
@@ -3502,8 +3502,9 @@ window.KnightGear=(()=>{
   }
   const ash=it=>(DATA.GEAR_GRADE[it.grade]?.ash ?? A.base)+A.perLevel*it.lv+TIER(it).ashBonus;
   const sale=it=>it.grade?Math.round((DATA.GEAR_GRADE[it.grade].sale+it.lv*A.salePerLevel)*TIER(it).saleMul):Math.floor(C.prices[it.kind]*C.saleRate);
+  const pending=(p,it)=>!!it && !!p.pendingTemper && p.pendingTemper.itemId===it.id;
   function reserved(p,it){
-    return it.locked || it.star || (slotOf(it.kind)==='weapon' || it.kind==='shield') && representative(p,it.kind)===it;
+    return pending(p,it) || it.locked || it.star || (slotOf(it.kind)==='weapon' || it.kind==='shield') && representative(p,it.kind)===it;
   }
   function eligible(p,it) {
     return it.grade && DATA.GEAR_GRADE[it.grade].rank<=p.autoAsh && !reserved(p,it) && !it.lv && !it.special && ['=','▼'].includes(symbol(p,it));
@@ -3519,7 +3520,10 @@ window.KnightGear=(()=>{
       if(victim){p.gearBag.splice(p.gearBag.indexOf(victim),1);note='자리 확보 · 잿가루 +'+salvage(p,victim)+' · ';}
     }
     if(p.gearBag.length>=C.capacity) return full;
-    p.gearBag.push(it);return note+name(it)+' 획득';
+    p.gearBag.push(it);
+    if(window.SIM_WORKER && p.autoHunt?.on && !p.snapshot && it.grade && it.grade!=='rough')
+      (p.earned ||= []).push({k:'gear',item:it,cls:p.cls,slot:slotOf(it.kind),lv:it.lv});
+    return note+name(it)+' 획득';
   }
   function tidy(p) {
     const start=p.gearAsh;
@@ -3614,13 +3618,20 @@ window.KnightGear=(()=>{
   function restore(p,d={}) {
     p.gearAsh=d.gearAsh ?? p.gearAsh ?? 0;p.autoAsh=d.autoAsh ?? p.autoAsh ?? 1;p.gearKills=d.gearKills ?? p.gearKills ?? 0;p.pendingTemper=null;
     const old=d.gear || {weapon:{lv:0},armor:{lv:0}};
-    p.gearBag=d.gearBag || [];p.gearSerial=d.gearSerial || 0;
-    if(p.cls!=='knight' && !Array.isArray(d.gearBag)){
+    p.gearBag=Array.isArray(d.gearBag)?d.gearBag:[];
+    p.gearOwner=d.gearOwner || p.gearOwner;
+    p.gearSerial=Number.isSafeInteger(d.gearSerial)?d.gearSerial:0;
+    const modern=Array.isArray(d.gearBag) || Object.values(old).some(it=>it?.kind && (it.id || it.options));
+    for(const it of [...Object.values(old),...p.gearBag,...(p.vault?.slots || []).map(e=>e.item)]){
+      const serial=Number(String(it?.id).split('-').pop());
+      if(Number.isSafeInteger(serial))p.gearSerial=Math.max(p.gearSerial,serial);
+    }
+    if(p.cls!=='knight' && !modern){
       p.gear={weapon:old.weapon && item(p,weaponKinds(p)[0],old.weapon.lv),armor:old.armor && item(p,'armor',old.armor.lv),shield:null,belt:item(p,'belt')};
       for(const kind of [...weaponKinds(p).slice(1),'shield']) p.gearBag.push(item(p,kind));
       sync(p);return;
     }
-    if(Array.isArray(d.gearBag)) {
+    if(modern) {
       p.gear={...old};
       for(const slot of ['weapon','armor']) {
         const g=p.gear[slot];
@@ -3687,6 +3698,7 @@ window.KnightGear=(()=>{
     if(slot==='shield' && !oneHand(p.gear.weapon?.kind)) return p.cls==='wizard'?'마법봉 전용':p.cls==='crossbow'?'손석궁 전용':'한손검 전용';
     if(slot==='weapon' && !weaponKinds(p).includes(it.kind)) return '직업 전용 무기';
     const stow=p.cls!=='knight' && slot==='weapon' && !oneHand(it.kind) && p.gear.shield;
+    if(pending(p,it) || pending(p,old) || pending(p,stow))return '담금질 선택 대기 중';
     if(stow && old && bag.length>=C.capacity) return full;
     bag.splice(index,1);
     if(stow){bag.push(stow);p.gear.shield=null;}
@@ -3862,7 +3874,7 @@ window.KnightGear=(()=>{
       for(const other of [...bag,...Object.values(p.gear)]) if(other?.kind===it.kind) other.star=false;
       it.star=set;return 'ok';
     }
-    if(it && ['sell','salvage'].includes(a.op) && p.pendingTemper?.itemId===it.id) return '담금질 선택 대기 중';
+    if(it && ['sell','salvage'].includes(a.op) && pending(p,it)) return '담금질 선택 대기 중';
     if(it && ['sell','salvage'].includes(a.op) && (it.locked || it.star)) return '잠금·대표 장비';
     if(it && !slot && a.op==='salvage'){bag.splice(index,1);salvage(p,it);return 'ok';}
     if(!it || !['sell','remove'].includes(a.op)) return '장비를 선택하세요';
@@ -3900,7 +3912,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {equipDirect,seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {pending,reserved,equipDirect,seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.

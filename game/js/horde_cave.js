@@ -154,6 +154,11 @@ window.HordeCave=(()=>{
   function payShare(p,b,fallen,time){
     if(!b)return;
     const keep=n=>fallen?Math.ceil(n/2):n;
+    // 저장 사본 정산은 생산량이 아니다. 실제로 받은 사냥 보상만 본부에 보고한다.
+    if(window.SIM_WORKER && p.autoHunt?.on && !p.snapshot){
+      for(const id of ['east','west','north','south','fang','jelly',...RES_MATS(),'weapon','armor'])
+        if(b[id]) (p.earned ||= []).push({k:'item',id:id==='weapon'?'matWeapon':id==='armor'?'matArmor':id,n:keep(b[id])});
+    }
     if(b.ash) p.gearAsh=(p.gearAsh||0)+keep(b.ash);
     p.gold+=keep(b.gold);for(const key of ['east','west','north','south','fang','jelly']) if(b[key])p.inv[key]=(p.inv[key]||0)+keep(b[key]);
     for(const key of RES_MATS()) if(b[key])(p.res||={})[key]=(p.res[key]||0)+keep(b[key]);   // v2.27a 바깥 땅 재료는 p.res
