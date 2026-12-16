@@ -750,9 +750,11 @@
   // ───────── 그림 조각(3걸음): 코덱스 성벽 그림을 격자에 맞춰 놓는다 ─────────
   // 조각 그림은 아래 가운데가 '차지하는 칸들의 앞 모서리'에 오게 그린다. 반대 방향 벽은 좌우 반전.
   const ART = { img: null, ready: false, on: true, forG: null, pieces: null, ground: null, files: {}, units: {} };
-  function loadArt() {
-    const meta = window.CASTLE_PARTS; if (ART.img || !meta || typeof Image === 'undefined') return;
-    ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file;
+  // partsOnly: 본편의 새 성은 성 부품 그림만 쓴다. 몹·대장 그림(파일 6개, 펼치면 250MB쯤)은 시험판을 열 때만 읽는다(v2.39c, 폰 메모리).
+  function loadArt(partsOnly) {
+    const meta = window.CASTLE_PARTS; if (!meta || typeof Image === 'undefined') return;
+    if (!ART.img) { ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file; }
+    if (partsOnly || ART.mobsAsked) return; ART.mobsAsked = true;
     const gm = window.DIR_ASTRA_META && window.DIR_ASTRA_META.goblin;   // 몹은 새 화풍 고블린 그림(v2.35t)을 빌려 쓴다
     if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/' + (gm.file || 'goblin_all.png'); }
     // 역할별 제 그림(6부 주문서): 있으면 그 역할은 색 마름모 없이 제 그림으로. 없으면 고블린 + 마름모. 같은 묶음 파일은 그림 하나만 읽는다(펼친 메모리가 크다)

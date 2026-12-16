@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39c | 2026-12-16 | Main game with the new castle no longer loads the raid mob/boss sheets (13 → 5 sheets) | `game/v2.30_변경내역.md` |
 | v2.39b | 2026-12-16 | New art style loads sheets on demand instead of all 13 at once (phone black screen) | `game/v2.30_변경내역.md` |
 | v2.39a | 2026-12-16 | Guild HQ board gets a row of test buttons (new castle, new art style, gate defence) for phones | `game/v2.30_변경내역.md` |
 | v2.39 | 2026-12-16 | Web build drops the oldest video-based art (web size limit 256 MB) | `game/v2.30_변경내역.md` |

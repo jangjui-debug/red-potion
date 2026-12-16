@@ -146,7 +146,7 @@
     const npcItems = () => npcList ||= [...spots().filter(s => s.npc), ...EXTRA_NPC.map(([id, look, x, y, face, folk]) => { const c = nearOpen(x, y); return { id, look, folk, face, at: c, x: BX + c[0], y: BY + c[1] }; })].map(s => ({ kind: 'npc', spot: s, x: s.x, y: s.y, depth: s.x + s.y, hw: 12, topH: 46, village: true }));
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
     function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 7, y + uy * 7]; }   // 성문 앞 길목과 돌계단에서 떨어지게 넉넉히
-    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
+    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(true); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
   })();
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
