@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36f | 2026-12-16 | New-castle test: open weapon court by the smithy with light beams on the best gear | `game/v2.30_변경내역.md` |
 | v2.36e | 2026-12-16 | New-castle test: back walls mix plain, mossy, buttressed and ringed pieces | `game/v2.30_변경내역.md` |
 | v2.36d | 2026-12-16 | New-castle test: north and west walls and gates now show their inside face | `game/v2.30_변경내역.md` |
 | v2.36c | 2026-12-16 | New-castle test: potion stockyards in the keep that fill up tier by tier with the amount stored | `game/v2.30_변경내역.md` |

@@ -146,6 +146,22 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
 { const low = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, potions: { priv: 300, pub: 0 } }, 400);
   check(low.stats.potionsFree > 0 && low.stats.potionsFree < al1.stats.potionsFree, '야적장이 1,000병 미만이면 배급통 공짜 물약이 줄어듦(' + al1.stats.potionsFree + ' → ' + low.stats.potionsFree + ')'); }
 
+// 3-8. 무기 적재함(3부 보충 나 부 1걸음): 거치대 18칸 · 위 6개 빛기둥 · 수비대 무장
+{ const W = L.weaponDepot, GS = Object.fromEntries(CastleLab.GEAR_SETS), r4 = CastleLab.rackLayout(W, GS['+4']), r10 = CastleLab.rackLayout(W, GS['+10']), rb = CastleLab.rackLayout(W, GS['부서짐']);
+  check(W.storageCap === 18 && r4.racks.length === 18 && r4.racks[0].x === 40 && r4.racks[0].y === 25 && r4.racks[6].y === 27 && r4.racks[12].y === 28, '거치대 18칸 · 첫 자리는 북동쪽 (40,25)');
+  check(r4.racks[0].item.enh === 5 && r4.racks.slice(0, 8).every((r, k, a) => !k || a[k - 1].item.enh >= r.item.enh) && r4.racks[9].item !== null && r4.racks[10].item === null, '좋은 것부터 채움 · 남는 거치대는 빈 틀');
+  check(r4.beams === 3 && r4.racks[0].beam === 0 && r10.beams === 6 && r10.racks[0].beam === 2 && r10.racks[1].beam === 1 && r10.racks[6].beam === -1 && r10.racks[6].item.enh === 4, '빛기둥: +4 가는 빛 · +7 기둥 · +10 큰 기둥 · 위 6개만(7번째 +4는 기둥 없음)');
+  const r7 = CastleLab.rackLayout(W, GS['+7']), r7b = CastleLab.rackLayout(W, GS['+7'].filter(g => g.enh !== 8));
+  check(rb.racks[0].beam === 1 && rb.racks.filter(r => r.beam === 2).length === 0 && rb.bonus <= r10.bonus && r7b.bonus < r7.bonus && CastleLab.rackLayout(W, []).bonus === 0, '+10이 부서지면 큰 기둥이 사라지고 무장 보너스도 내려감(+7 차림에서 하나 깨지면 ' + Math.round(r7.bonus * 100) + ' → ' + Math.round(r7b.bonus * 100) + '%)');
+  const big = Array.from({ length: 30 }, () => ({ type: 'sword', enh: 12, special: true }));
+  check(CastleLab.rackLayout(W, big).bonus === .45 && CastleLab.rackLayout(W, big).racks.filter(r => r.item).length === 18, '무장 보너스 상한 45% · 보관 18칸까지');
+  const ws = CastleLab.createSim(L, { lv: 3, count: 5, sides: ['east'], seed: 1, allies: true, gear: GS['+7'] }), w0 = CastleLab.createSim(L, { lv: 3, count: 5, sides: ['east'], seed: 1, allies: true }), gd = s => s.units.find(u => !u.hero), tl = (x, y) => ws.G.tile[(y + OY) * GW + x + OX];
+  check(tl(35, 25) === T.COURT && tl(40, 28) === T.COURT && tl(34, 26) === T.BLOCK && tl(41, 27) === T.BLOCK && tl(36, 24) === T.BLOCK && tl(36, 29) === T.BLOCK, '무기고 마당은 블록 B 안쪽(가장자리는 그대로 벽이라 적이 못 들어옴)');
+  check(Math.abs(gd(ws).max / gd(w0).max - (1 + ws.armory.bonus)) < 1e-9 && gd(ws).dmg > gd(w0).dmg && w0.armory.bonus === 0, '적재함 장비만큼 수비대 체력·공격력이 오름(+' + Math.round(ws.armory.bonus * 100) + '%)');
+  check(ws.setGear(GS['+10']) && ws.armory.beams === 6 && CastleLab.createSim(L, { lv: 1, count: 5, inner: false, gear: GS['+10'] }).armory.racks.length === 0, '시험판에서 차림을 바꾸면 바로 바뀜 · 1부 조건에는 없음'); }
+{ const base = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, pick: { 33: 'barricade', 31: 'barricade', 39: 'trap' } }, 400);
+  check(base.stats.scorched.includes('B') === !base.armory.lit, '블록 B가 그을리면 그 판 동안 빛기둥과 무장 보너스가 꺼짐'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

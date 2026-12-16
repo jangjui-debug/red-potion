@@ -4,8 +4,17 @@
 (() => {
   'use strict';
   const OX = 10, OY = 10, GW = 68, GH = 56;                    // 로컬 칸 -10..57 × -10..45 를 격자 0..67 × 0..55 로
-  const T = { GRASS: 0, STAKE: 1, MOAT: 2, BRIDGE: 3, FLOOR: 4, YARD: 5, KEEP: 6, WALL: 7, ROAD: 8, BLOCK: 9, STONE: 10, PALLET: 11 };   // BLOCK = 건물 블록(가건물), STONE = 성 안 돌 받침·격벽
-  const solid = t => t === T.WALL || t === T.BLOCK || t === T.STONE || t === T.PALLET;   // PALLET = 야적장 받침대(쌓인 양과 상관없이 늘 못 지나감)
+  const T = { GRASS: 0, STAKE: 1, MOAT: 2, BRIDGE: 3, FLOOR: 4, YARD: 5, KEEP: 6, WALL: 7, ROAD: 8, BLOCK: 9, STONE: 10, PALLET: 11, COURT: 12 };   // BLOCK = 건물 블록(가건물), STONE = 성 안 돌 받침·격벽
+  const solid = t => t === T.WALL || t === T.BLOCK || t === T.STONE || t === T.PALLET || t === T.COURT;   // PALLET = 야적장 받침대(쌓인 양과 상관없이 늘 못 지나감)
+  // 무기 적재함: 가진 장비를 등급 점수(강화 ×10 + 특별 5) 순으로 거치대에 놓고, 위 몇 개에 빛기둥을 세운다
+  function rackLayout(W, gear) {
+    const cells = W.rackRows.flatMap(r => r.cols.map(x => [x, r.y]));
+    const sorted = (gear || []).slice(0, W.storageCap).map((g, k) => Object.assign({ k }, g)).sort((a, b) => (b.enh * 10 + (b.special ? 5 : 0)) - (a.enh * 10 + (a.special ? 5 : 0)) || a.k - b.k);
+    const racks = cells.map(([x, y], k) => ({ x, y, item: sorted[k] || null, beam: -1 })), A = W.garrisonArmBonus; let bonus = 0;
+    racks.forEach((r, k) => { if (!r.item) return;
+      if (k < W.maxBeams) { bonus += (r.item.special ? A.specialBase : A.normalBase) + r.item.enh * A.perEnh; r.beam = W.beamSpecs.reduce((s, b, j) => r.item.enh >= b.minEnh ? j : s, -1); } });
+    return { racks, bonus: Math.min(A.maxTotal, bonus), beams: racks.filter(r => r.beam >= 0).length };
+  }
   // 적재량(병) → 받침대 칸별 단수. 줄 r, 높이 h 의 차례 = r + h - 1 (낮은 것부터, 같은 차례면 동쪽 칸부터)
   function depotTiers(dep, bottles) {
     const B = Math.max(0, Math.min(bottles, dep.visualCap)), rows = dep.rowOrder.length, cols = dep.colOrder.length, total = dep.rowTierCaps.reduce((a, b) => a + b, 0) * cols;
@@ -94,6 +103,8 @@
       const i = idx(x + OX, y + OY); tile[i] = b.type === 'block' ? T.BLOCK : T.STONE; height[i] = b.type === 'block' ? 1.1 : .8;
     }
     if ((opts || {}).inner !== false) for (const d of L.potionDepots || []) for (let y = d.palletRect[1]; y <= d.palletRect[3]; y++) for (let x = d.palletRect[0]; x <= d.palletRect[2]; x++) { const i = idx(x + OX, y + OY); tile[i] = T.PALLET; height[i] = .12; }
+    if ((opts || {}).inner !== false && L.weaponDepot) { const c = L.weaponDepot.court;   // 무기고 마당: 안쪽은 낮은 바닥(적은 못 들어옴), 동·서 가장자리는 낮은 돌담
+      for (let y = c[1]; y <= c[3]; y++) for (let x = c[0]; x <= c[2]; x++) { const i = idx(x + OX, y + OY); if (x === c[0] || x === c[2]) height[i] = .5; else { tile[i] = T.COURT; height[i] = .05; } } }
     // 목책(칸마다 따로 부서짐)
     if (pal) for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const x = gx - OX, y = gy - OY;
@@ -197,6 +208,11 @@
       stats.spawned++; toSpawn--;
     }
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
+    // 무기 적재함: 위 6개 장비 등급만큼 수비대 무장이 좋아진다(블록 B가 그을리면 그 판 동안 꺼짐)
+    const armory = { racks: [], bonus: 0, beams: 0, lit: true };
+    function setGear(list) { if (opts.inner === false || !L.weaponDepot) return false; Object.assign(armory, rackLayout(L.weaponDepot, list)); return true; }
+    setGear(opts.gear || []);
+    const arm0 = armory.bonus;
     // 아군(수비대·기사)과 건물 블록 방호
     const AL = opts.allies && opts.inner !== false ? L.allies : null, LS = L.lastStand, units = [];
     if (AL) {
@@ -204,7 +220,7 @@
       for (let k = 0; k < n; k++) {   // 내성문 앞 반달 두 줄
         const a = (-72 + 144 * ((k >> 1) + .5) / half) * Math.PI / 180, r = k % 2 ? 2.4 : 3.5, x = 20.6 + r * Math.cos(a), y = 18 + r * Math.sin(a) * 1.1, i = tileAt(x, y);
         if (i < 0 || solid(G.tile[i])) continue;
-        units.push({ x, y, hx: x, hy: y, hp: AL.guardHp, max: AL.guardHp, dmg: AL.guardDmg, every: AL.guardEvery, cool: rand() * AL.guardEvery, engage: AL.guardEngage, reach: 1.5, cleave: 1, hero: false, foes: 0, dead: false, kills: 0, swing: 0, fx: 1, fy: 0 });
+        units.push({ x, y, hx: x, hy: y, hp: AL.guardHp * (1 + arm0), max: AL.guardHp * (1 + arm0), dmg: AL.guardDmg * (1 + arm0), every: AL.guardEvery, cool: rand() * AL.guardEvery, engage: AL.guardEngage, reach: 1.5, cleave: 1, hero: false, foes: 0, dead: false, kills: 0, swing: 0, fx: 1, fy: 0 });
       }
       const h = AL.hero;
       units.push({ x: h.home[0], y: h.home[1], hx: h.home[0], hy: h.home[1], hp: h.hp, max: h.hp, dmg: h.dmg, every: h.every, cool: 0, engage: h.engage, reach: h.reach, cleave: h.cleave, hero: true, foes: 0, dead: false, kills: 0, swing: 0, fx: 1, fy: 0, potions: h.potions, sipAcc: 0, sips: 0 });
@@ -282,6 +298,7 @@
         if (blocks.length) {   // 건물 블록 옆을 지나며 약탈(그을림)
           const k = Math.max(blockOf[i + 1], blockOf[i - 1], blockOf[i + GW] ?? -1, blockOf[i - GW] ?? -1), b = k >= 0 ? blocks[k] : null;
           if (b && !b.scorched) { b.hp -= L.scorch.perMob * dt; if (b.hp <= 0) { b.hp = 0; b.scorched = true; stats.scorched.push(b.id);
+            if (b.id === 'B' && armory.lit) { armory.lit = false; for (const u of units) if (!u.hero) u.dmg /= 1 + arm0; }
             for (const t of towers) if (t.slot.kind === 'roof_perch' && inRect(b.rect, t.slot.rect[0], t.slot.rect[1])) { t.every /= 1 - L.scorch.roofSlow; t.smoke = true; } } }
         }
         if (units.length) {   // 가까운 아군과 붙어 싸운다(아군 하나에 붙는 수는 정해져 있고, 나머지는 지나간다)
@@ -375,13 +392,15 @@
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
       if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
   let ui = null;
-  const COLORS = { [T.GRASS]: '#52683f', [T.STAKE]: '#8a6f3f', [T.MOAT]: '#4a3a29', [T.BRIDGE]: '#b09a6a', [T.FLOOR]: '#77705f', [T.YARD]: '#8c8470', [T.KEEP]: '#6a5f7a', [T.ROAD]: '#a39672', [T.WALL]: '#3c4250', [T.BLOCK]: '#5b5247', [T.STONE]: '#77705f', [T.PALLET]: '#6a5f7a' };
+  const COLORS = { [T.GRASS]: '#52683f', [T.STAKE]: '#8a6f3f', [T.MOAT]: '#4a3a29', [T.BRIDGE]: '#b09a6a', [T.FLOOR]: '#77705f', [T.YARD]: '#8c8470', [T.KEEP]: '#6a5f7a', [T.ROAD]: '#a39672', [T.WALL]: '#3c4250', [T.BLOCK]: '#5b5247', [T.STONE]: '#77705f', [T.PALLET]: '#6a5f7a', [T.COURT]: '#857b69' };
   const VIEWS = { all: { name: '전체', at: [22.5, 17.5], span: 78 }, east: { name: '문 앞', span: 30 }, close: { name: '가까이', span: 16 } };
+  const gearSet = enh => ['greatsword', 'sword', 'shield', 'spear', 'armor', 'belt', 'sword', 'spear', 'shield', 'armor'].map((type, k) => ({ type, enh: Math.max(0, enh[k] ?? 0), special: k === 1 || k === 4 }));
+  const GEAR_SETS = [['빔', []], ['+4', gearSet([4, 5, 4, 3, 2, 0, 1, 0])], ['+7', gearSet([7, 8, 6, 5, 4, 4, 3, 2, 1, 0])], ['+10', gearSet([10, 9, 8, 7, 7, 5, 4, 4, 2, 1])], ['부서짐', gearSet([10, 9, 8, 7, 7, 5, 4, 4, 2, 1]).slice(1)]];   // 시험판 무기 적재함 차림('부서짐' = +10 하나가 깨진 뒤)
   const POTION_SETS = [['0', 0], ['500', 500], ['2천', 2000], ['4천', 4000], ['9.6천', 9600], ['과적', 12000]];   // 시험판 야적장 적재량(개인 기준, 공용은 절반)
   function open() {
     if (ui) return;
@@ -394,7 +413,7 @@
     const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
     info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
     root.append(canvas, top, bottom); document.body.appendChild(root);
-    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true, potions: 2 };
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0, allies: true, potions: 2, gear: 1 };
     const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
       b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
     const marks = [];
@@ -405,6 +424,7 @@
     loadArt();
     { const b = btn(top, '사슬문', () => { state.sim.toggleChains(); }); state.chainBtn = b; }
     { const b = btn(top, '', () => { state.potions = (state.potions + 1) % POTION_SETS.length; const n = POTION_SETS[state.potions][1]; state.sim.setPotions('priv', n); state.sim.setPotions('pub', n / 2); }); marks.push(() => { b.textContent = '야적장 ' + POTION_SETS[state.potions][0]; }); }
+    { const b = btn(top, '', () => { state.gear = (state.gear + 1) % GEAR_SETS.length; state.sim.setGear(GEAR_SETS[state.gear][1]); }); marks.push(() => { b.textContent = '무기고 ' + GEAR_SETS[state.gear][0]; }); }
     { const b = btn(top, '아군', () => { state.allies = !state.allies; restart(); }); marks.push(() => { b.textContent = state.allies ? '아군 켬' : '아군 끔'; }); }
     { const b = btn(top, '그림', () => { ART.on = !ART.on; }); marks.push(() => { b.textContent = ART.on ? '그림 켬' : '그림 끔'; }); }
     radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
@@ -441,7 +461,7 @@
       for (const s of allSlots(L)) { const [sx, sy] = slotPos(state.sim.G, s, c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = s.id; } }
       return best;
     }
-    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies, potions: { priv: POTION_SETS[state.potions][1], pub: POTION_SETS[state.potions][1] / 2 } }); state.cam = null; if (state.sel) select(state.sel); }
+    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick, allies: state.allies, potions: { priv: POTION_SETS[state.potions][1], pub: POTION_SETS[state.potions][1] / 2 }, gear: GEAR_SETS[state.gear][1] }); state.cam = null; if (state.sel) select(state.sel); }
     function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
     function camera() {
       if (state.cam) return state.cam;
@@ -465,6 +485,7 @@
       + (s.lastStand != null ? ' · ⚔ 최후 결전' : '')
       + (state.sim.units.length ? '\n수비대 ' + state.sim.units.filter(u => !u.hero && !u.dead).length + '/' + state.sim.units.filter(u => !u.hero).length + ' · 기사 ' + (hero => hero.dead ? '쓰러짐' : Math.round(hero.hp / hero.max * 100) + '%')(state.sim.units.find(u => u.hero)) + ' · 물약 ' + s.potions + '병(공짜 ' + s.potionsFree + ')' : '')
       + (s.scorched.length ? ' · 그을림 ' + s.scorched.join('·') : '')
+      + (state.sim.armory.racks.length ? '\n무기 적재함 ' + state.sim.armory.racks.filter(r => r.item).length + '/18 · 빛기둥 ' + (state.sim.armory.lit ? state.sim.armory.beams : 0) + ' · 수비대 무장 +' + Math.round((state.sim.armory.lit ? state.sim.armory.bonus : 0) * 100) + '%' : '')
       + (state.sim.depots.length ? '\n' + state.sim.depots.map(d => (d.id === 'priv' ? '개인 ' : '공용 ') + (d.open ? d.bottles.toLocaleString() + '병 · ' + L.depotStages[d.stage] + ' (' + d.U + '/96단)' : '3단계부터')).join(' | ') : '')
     + '\n' + gate + ' · 다리로 ' + (total ? Math.round(s.viaBridge / total * 100) : 0) + '% · 쏘는 포대 ' + state.sim.towers.filter(t => t.active).length + '/' + state.sim.towers.length + ' · ' + Math.round(state.fps) + 'fps';
     }
@@ -536,6 +557,28 @@
     if (cx + w < 0 || cx - w > g.canvas.width || by < 0 || by - h > g.canvas.height) return;
     if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(img, m[0], m[1], m[2], m[3], -w / 2, by - h, w, h); g.restore(); }
     else g.drawImage(img, m[0], m[1], m[2], m[3], cx - w / 2, by - h, w, h);
+  }
+  const BEAMS = {};
+  function beamStamp(col) {
+    if (BEAMS[col]) return BEAMS[col];
+    const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x = c.getContext('2d');
+    const v = x.createLinearGradient(0, 128, 0, 0); v.addColorStop(0, col); v.addColorStop(.75, col); v.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = v; x.globalAlpha = .45; x.fillRect(4, 0, 24, 128); x.globalAlpha = .9; x.fillRect(12, 8, 8, 120);
+    const m = x.createLinearGradient(0, 0, 0, 128); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(.35, 'rgba(0,0,0,0)');
+    x.globalCompositeOperation = 'destination-out'; x.globalAlpha = 1; x.fillStyle = m; x.fillRect(0, 0, 32, 128);
+    return (BEAMS[col] = c);
+  }
+  function drawBeams(g, sim, P, tw, th) {
+    const W = sim.L.weaponDepot, A = sim.armory; if (!W || !A.racks.length) return;
+    g.save();
+    for (const [k, r] of A.racks.entries()) { if (!r.item) continue; const [px, py] = P(r.x + .5, r.y + .5);
+      if (r.item.special) { g.fillStyle = W.specialGlow; g.globalAlpha = .45; g.beginPath(); g.ellipse(px, py, tw * .34, th * .34, 0, 0, 7); g.fill(); }
+      else if (r.item.enh >= W.beamSpecs[0].minEnh) { g.fillStyle = W.beamSpecs[0].col; g.globalAlpha = .3; g.beginPath(); g.ellipse(px, py, tw * .3, th * .3, 0, 0, 7); g.fill(); }
+      if (r.beam < 0 || !A.lit) continue;
+      const b = W.beamSpecs[r.beam], w = tw * b.w * 2, h = tw * b.h;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = .78 + .14 * Math.sin(sim.stats.time * 2.2 + k);
+      g.drawImage(beamStamp(b.col), px - w / 2, py - h - tw * .3, w, h + tw * .3); g.globalCompositeOperation = 'source-over'; }
+    g.restore();
   }
   // 바닥은 한 번만 그려 두고 통째로 붙인다(칸 3,800개를 매 프레임 그리지 않게)
   const GTW = 48;
@@ -614,6 +657,7 @@
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy), x = gx - OX, y = gy - OY, sid = G.struct[i], s = sid >= 0 ? G.structs[sid] : null;
       if (G.tile[i] === T.PALLET) { items.push([x + y + 1, 6, x, y, sim.tierMap[i]]); continue; }
+      if (G.tile[i] === T.COURT) continue;
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
       if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : [x + y + 1, 0, x, y, G.height[i], '#8a7a62', '#6b5d4a', '#54493a']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
@@ -623,6 +667,7 @@
     if (art) for (const p of art.pieces) items.push([p.key, 4, p]);
     for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
     for (const u of sim.units) if (!u.dead) items.push([u.x + u.y, 5, u]);
+    for (const r of sim.armory.racks) items.push([r.x + r.y + 1, 7, r]);
     for (const t of sim.towers) items.push([t.x + t.y + .6, 2, t]);
     const used = new Set(sim.towers.map(t => t.slot.id)); for (const d of sim.chokes.values()) if (d.hp > 0) used.add(d.slot); for (const id of sim.traps.keys()) used.add(id); for (const id of sim.bells.keys()) used.add(id);
     for (const s of sim.slots) if (!used.has(s.id)) items.push([(s.rect[0] + s.rect[2] + 1) / 2 + (s.rect[1] + s.rect[3] + 1) / 2 + .6, 3, s]);
@@ -642,6 +687,19 @@
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else if (it[1] === 7) {   // 무기 거치대 한 칸: 나무 받침 + 장비 모양(그림이 나오기 전의 도형)
+        const r = it[2], [px, py] = P(r.x + .5, r.y + .5), u = tw / 48;
+        if (px < -tw || px > canvas.width + tw || py < -tw || py > canvas.height + tw * 3) continue;
+        g.fillStyle = '#4a3b2a'; g.beginPath(); g.ellipse(px, py, tw * .3, th * .3, 0, 0, 7); g.fill();
+        g.strokeStyle = '#2a2016'; g.lineWidth = Math.max(1, 2 * u); g.beginPath(); g.moveTo(px - 7 * u, py); g.lineTo(px - 7 * u, py - 14 * u); g.moveTo(px + 7 * u, py); g.lineTo(px + 7 * u, py - 14 * u); g.moveTo(px - 7 * u, py - 12 * u); g.lineTo(px + 7 * u, py - 12 * u); g.stroke();
+        const t = r.item && r.item.type; if (!t) continue;
+        g.strokeStyle = '#d6dde6'; g.fillStyle = '#d6dde6'; g.lineWidth = Math.max(1.5, 3 * u);
+        if (t === 'greatsword') { g.beginPath(); g.moveTo(px, py - 2 * u); g.lineTo(px, py - 30 * u); g.stroke(); g.fillStyle = '#8a6a3a'; g.fillRect(px - 5 * u, py - 26 * u, 10 * u, 2.5 * u); }
+        else if (t === 'sword') { g.lineWidth = Math.max(1, 2 * u); g.beginPath(); g.moveTo(px - 8 * u, py - 14 * u); g.lineTo(px + 9 * u, py - 20 * u); g.stroke(); }
+        else if (t === 'spear') { g.strokeStyle = '#8a6a3a'; g.lineWidth = Math.max(1, 2 * u); g.beginPath(); g.moveTo(px, py - 2 * u); g.lineTo(px, py - 32 * u); g.stroke(); g.beginPath(); g.moveTo(px - 3 * u, py - 32 * u); g.lineTo(px, py - 40 * u); g.lineTo(px + 3 * u, py - 32 * u); g.closePath(); g.fill(); }
+        else if (t === 'shield') { g.fillStyle = '#34507f'; g.strokeStyle = '#d6dde6'; g.lineWidth = Math.max(1, 1.5 * u); g.beginPath(); g.ellipse(px, py - 15 * u, 8 * u, 10 * u, 0, 0, 7); g.fill(); g.stroke(); }
+        else if (t === 'armor') { g.fillRect(px - 7 * u, py - 26 * u, 14 * u, 14 * u); g.fillStyle = '#9aa6b4'; g.fillRect(px - 10 * u, py - 27 * u, 20 * u, 4 * u); }
+        else { g.fillStyle = '#5a4630'; g.fillRect(px - 8 * u, py - 16 * u, 16 * u, 4 * u); g.fillStyle = '#d9b655'; g.fillRect(px - 2 * u, py - 17 * u, 4 * u, 6 * u); }
       } else if (it[1] === 6) {   // 야적장 받침대 한 칸: 나무 받침 위에 상자 0~4단(4단은 남색 방수포), 빨강은 윗면 병 마개에만
         const [, , x, y, tier] = it, h = .12 + tier * .3, lift = h * th * 2, [ax, ay] = P(x, y + 1), [bx, by] = P(x + 1, y + 1), [c1, c2] = P(x + 1, y);
         if (bx < -tw * 2 || by - lift > canvas.height + th * 2 || ax > canvas.width + tw * 2 || by < -th * 8) continue;
@@ -677,6 +735,7 @@
         if (tw >= 18) { g.fillStyle = '#11141a'; g.font = 'bold ' + Math.round(r * .9) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(t.slot.id), px, py - h - r * .5); }
       }
     }
+    drawBeams(g, sim, P, tw, th);
     for (const s of sim.shots) {
       const i = idx(Math.floor(s.x0 - .01) + OX, Math.floor(s.y0 - .01) + OY), h = (art ? ART_H[s.kind] : G.height[i] || .2) * th, [ax, ay] = P(s.x0, s.y0), [bx, by] = P(s.x1, s.y1);
       g.globalAlpha = Math.max(0, s.life / .22); g.strokeStyle = s.color; g.lineWidth = Math.max(1.5, tw / 14); g.beginPath(); g.moveTo(ax, ay - h); g.lineTo(bx, by - th * .3); g.stroke();
@@ -691,6 +750,6 @@
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, get ui() { return ui; } };
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, rackLayout, GEAR_SETS, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();

@@ -77,6 +77,11 @@
         { id: 'baffle_w', type: 'stone', rect: [4, 15, 5, 20] },                                                                   // 서문 안쪽 격벽
       ],
       // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
+      // 무기 적재함(3부 보충 나 부): 블록 B 한가운데(대장간과 병영 사이) 노천 무기고. 거치대 18칸, 좋은 것부터 북동쪽 줄에. 위 6개만 빛기둥
+      weaponDepot: { court: [34, 25, 41, 28], storageCap: 18, zeroWeight: true, maxBeams: 6,
+        rackRows: [{ y: 25, cols: [40, 39, 38, 37, 36, 35] }, { y: 27, cols: [40, 39, 38, 37, 36, 35] }, { y: 28, cols: [40, 39, 38, 37, 36, 35] }],
+        beamSpecs: [{ minEnh: 4, w: .12, h: 1.2, col: '#B8E8FF' }, { minEnh: 7, w: .24, h: 1.9, col: '#38D4FF' }, { minEnh: 10, w: .36, h: 2.7, col: '#FFD040' }],   // w·h 는 칸 너비의 배수
+        specialGlow: '#48F0D8', garrisonArmBonus: { normalBase: .01, specialBase: .02, perEnh: .01, maxTotal: .45 } },
       // 물약 야적장(3부 보충): 내성 안마당 북쪽 = 개인, 남쪽 = 공용. 받침대 32칸에 상자가 0~4단, 뒷줄부터 물결처럼 찬다(96단 = 만재)
       potionDepots: [
         { id: 'priv', name: '개인 물약 야적장', palletRect: [9, 12, 16, 15], dockRect: [17, 12, 18, 15], rowOrder: [12, 13, 14, 15], rowTierCaps: [4, 3, 3, 2], colOrder: [16, 15, 14, 13, 12, 11, 10, 9],
