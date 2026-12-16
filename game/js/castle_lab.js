@@ -204,7 +204,7 @@
       if (type !== 'none') towers.push(makeTower(s, type));
       return true;
     }
-    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [], boss: null, rallies: 0, roles: {}, rangedShots: 0, raided: 0, breachHits: 0 };
+    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [], boss: null, bosses: [], rallies: 0, roles: {}, rangedShots: 0, raided: 0, breachHits: 0 };
     const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
     const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
     let toSpawn = count, spawnAcc = 0;
@@ -225,14 +225,14 @@
       const [x, y] = SPAWN[side](), brute = role === 'brute', boss = role === 'boss', R0 = ROLES[role] || { hpMul: 1, spdMul: 1 }, hp = brute ? MOB.bigHp : MOB.hp * (tier === 'high' ? R0.hpMul5 : R0.hpMul);
       const m = { x, y, role, hp, max: hp, big: brute || boss, boss, tier, speed: (brute ? MOB.bigSpeed : MOB.speed * R0.spdMul) * (boss ? 1 : .9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0, look: rand() * .25, tgt: null, charge: 0, chargeOn: null, taunt: 0, slowT: 0, aura: false };
       mobs.push(m);
-      if (boss) { bossM = m; stats.boss = { tier, hp, side, slams: 0, heroSlams: 0, downAt: null, shocked: 0 }; }   // 대장은 마릿수에 안 센다
+      if (boss) { bosses.push(m); m.bstat = stats.boss = { tier, hp, side, slams: 0, heroSlams: 0, downAt: null, shocked: 0 }; stats.bosses.push(m.bstat); }   // 대장은 마릿수에 안 센다. 5단계는 중간 물결에도 1기(주인 12-16)
       else stats.spawned++;
       stats.roles[role] = (stats.roles[role] || 0) + 1;
     }
-    let bossM = null, auraT = 0, shock = null;
+    const bosses = []; let auraT = 0, shock = null;
     function bossDown(m) {   // 대장이 쓰러지면 8칸 안의 적이 피해를 입고 3초간 휘청인다(달아나지는 않는다)
-      const B = ROLES.boss; stats.boss.downAt = stats.time; shock = { x: m.x, y: m.y, t: .7 };
-      for (const o of mobs) { o.aura = false; if (o.dead || o.boss || Math.hypot(o.x - m.x, o.y - m.y) > B.shockR) continue; o.slowT = 3; stats.boss.shocked++; hurt(o, B.shockDmg); }
+      const B = ROLES.boss; m.bstat.downAt = stats.time; shock = { x: m.x, y: m.y, t: .7 };
+      for (const o of mobs) { o.aura = false; if (o.dead || o.boss || Math.hypot(o.x - m.x, o.y - m.y) > B.shockR) continue; o.slowT = 3; m.bstat.shocked++; hurt(o, B.shockDmg); }
     }
     // [집결 호각]: 살아 있는 수비대 절반(기사와 가까운 순)을 기사 곁으로 부른다
     let rallyCool = 0;
@@ -380,7 +380,7 @@
         if (n >= B.need) { b.ring = B.ring; b.rings++; ringing.push(b); }
       }
       rallyCool = Math.max(0, rallyCool - dt); if (shock && (shock.t -= dt) <= 0) shock = null;
-      if (bossM && !bossM.dead && (auraT -= dt) <= 0) { auraT = .5; const R5 = ROLES.boss.auraR; for (const m of mobs) m.aura = !m.dead && !m.boss && Math.abs(m.x - bossM.x) + Math.abs(m.y - bossM.y) <= R5; }   // 독전: 0.5초마다 한 번만 살핀다
+      if (bosses.length && (auraT -= dt) <= 0) { auraT = .5; const R5 = ROLES.boss.auraR, live = bosses.filter(b => !b.dead); for (const m of mobs) m.aura = !m.dead && !m.boss && live.some(b => Math.abs(m.x - b.x) + Math.abs(m.y - b.y) <= R5); }   // 독전: 0.5초마다 한 번만 살핀다
       for (const m of mobs) {
         if (m.dead) continue;
         if (m.stun > 0) { m.stun -= dt; continue; }
@@ -417,7 +417,7 @@
           if (m.taunt > 0) m.taunt -= dt;
           const h = m.taunt > 0 ? units.find(u => u.hero && !u.dead) : null;
           if (h && Math.hypot(h.x - m.x, h.y - m.y) <= 3) { m.attacking = true; m.moving = false; m.fx = h.x - m.x; m.fy = h.y - m.y; if (m.chargeOn !== 'hero') { m.chargeOn = 'hero'; m.charge = 0; } m.charge += dt;
-            if (m.charge >= 1.5) { m.charge = 0; stats.boss.heroSlams++; if (Math.hypot(h.x - m.x, h.y - m.y) <= ROLES.boss.slamR + .5) hitUnit(h, (m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg) * .3); }
+            if (m.charge >= 1.5) { m.charge = 0; m.bstat.heroSlams++; if (Math.hypot(h.x - m.x, h.y - m.y) <= ROLES.boss.slamR + .5) hitUnit(h, (m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg) * .3); }
             continue; }
           if (m.chargeOn === 'hero') { m.chargeOn = null; m.charge = 0; }
         }
@@ -443,7 +443,7 @@
         const sid = G.struct[best], s = sid >= 0 ? G.structs[sid] : null;
         if (s && s.hp > 0 && !s.open) {   // 앞이 막혀 있으면 부순다
           m.attacking = true; m.moving = false; m.hitCool -= dt; m.fx = best % GW - OX + .5 - m.x; m.fy = ((best / GW) | 0) - OY + .5 - m.y;
-          if (m.boss) { m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; stats.boss.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
+          if (m.boss) { m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; m.bstat.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
           if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1) * (m.role === 'breacher' ? ROLES.breacher.structMul : 1)); if (m.role === 'breacher') stats.breachHits++; if (s.reflect) hurt(m, s.reflect); }
           continue;
         }

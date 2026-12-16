@@ -227,7 +227,9 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   const called = h.rally(), again = h.rally(), picked = guards.filter(u => u.rally);
   for (let t = 0; t < 20 * 6; t++) h.step(.05);
   check(called === 5 && again === 0 && picked.length === 5 && h.rallyCool > 0 && h.rallyCool <= 8 && picked.every(u => Math.hypot(u.x - hero.x, u.y - hero.y) < 3.2), '[집결 호각]: 수비대 10명 중 5명이 기사 곁으로 옴 · 8초 동안 다시 못 붐');
-  const plain = CastleLab.createSim(L, { lv: 3, count: 100, seed: 7 }); check(plain.rally() === 0, '아군이 없으면 호각은 아무 일도 없음'); }
+  const plain = CastleLab.createSim(L, { lv: 3, count: 100, seed: 7 }); check(plain.rally() === 0, '아군이 없으면 호각은 아무 일도 없음');
+  const f5 = go(mk({ lv: 5, allies: true }), 500), bossWaves = l => L.raids[l].waves.filter(w => w.groups.some(g => g.boss)).length;
+  check([1, 2, 3, 4, 5].map(bossWaves).join() === '0,0,1,1,2' && f5.stats.bosses.length >= 1 && f5.stats.bosses[0].tier === 'mid' && f5.stats.bosses[0].side === 'south', '5단계는 대장 2기(2물결 남문 중형 + 마지막 물결 대형) · 이번 판에 나온 대장 ' + f5.stats.bosses.length + '기 · 결과 ' + f5.stats.result.type); }
 
 // 3-13. 침공 결산: 보상과 야적장 약탈
 { const go = (o, secs) => { const s = CastleLab.createSim(L, Object.assign({ raid: true, seed: 7 }, o)); for (let t = 0; t < secs * 20 && !s.stats.result; t++) s.step(.05); return s; };

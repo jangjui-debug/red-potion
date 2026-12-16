@@ -162,7 +162,7 @@
           waves: [
             { dur: 13, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } },
                                 { gate: 'N', delay: 0, count: 50,  mix: { swarm: 0.66, brute: 0.08, breacher: 0.12, ranged: 0.14 } }] },
-            { dur: 14, groups: [{ gate: 'S', delay: 0, count: 90,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 } },
+            { dur: 14, groups: [{ gate: 'S', delay: 0, count: 90,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 }, boss: 'mid' },   // 주인 12-16(5부 질문 1): 5단계는 중간 물결에도 중형 대장 1기
                                 { gate: 'W', delay: 0, count: 80,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.10, raider: 0.20 } }] },
             { dur: 15, groups: [{ gate: 'N', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
                                 { gate: 'S', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
