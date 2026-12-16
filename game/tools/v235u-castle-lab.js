@@ -194,6 +194,27 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(early === false && ok2 === true && ri2.wave === 2 && ri2.calls === 1 && ri2.bonus > 0 && ri2.bonus <= 10, '[바로 부르기]: 물결이 들어오는 중에는 안 되고, 다 들어온 뒤 누르면 다음 물결이 즉시 옴(골드 +' + ri2.bonus + '%)');
   const plain = CastleLab.createSim(L, { lv: 1, count: 100, seed: 7 }); check(plain.raidInfo() === null && plain.callNow() === false, '한 번에 붓는 옛 방식은 그대로'); }
 
+// 3-11. 적 역할 3종(4부 2걸음): 파쇄병은 둘째 흐름장으로 잠긴 길목에 직진, 원거리는 멈춰 쏨, 약탈병은 건물에 붙음
+{ const run = (o, secs) => { const s = CastleLab.createSim(L, Object.assign({ raid: true, seed: 7, allies: true }, o)); for (let t = 0; t < secs * 20 && !s.stats.result; t++) s.step(.05); return s; };
+  const ER = L.enemyRoles, FP = L.flowProfiles;
+  check(ER.breacher.structMul === 3.5 && ER.ranged.range === 5.5 && ER.raider.bldgDps === 25 && FP.breach.chainLocked < FP.main.chainLocked && FP.breach.barricade < FP.main.barricade, '역할·흐름장 표');
+  const a = run({ lv: 3 }, 500), b = run({ lv: 3, roles: false }, 500), r = a.stats.roles;
+  check(r.breacher > 10 && r.ranged > 20 && r.raider > 10 && r.swarm > 200 && a.stats.spawned === 360 && !b.stats.roles.breacher && !b.stats.roles.ranged && b.stats.spawned === 360, '3단계 침공에 역할이 섞여 나옴(파쇄 ' + r.breacher + ' · 원거리 ' + r.ranged + ' · 약탈 ' + r.raider + ' · 거구 ' + r.brute + ') · roles:false 면 무리와 거구만');
+  check(a.stats.breachHits > 0, '파쇄병이 구조물을 침(' + a.stats.breachHits + '번)');
+  // 파쇄 흐름장: 사슬문을 잠그면 본대는 돌아가고(값이 크게 뜀) 파쇄병 값은 조금만 오른다
+  const G3 = CastleLab.buildGrid(L, 3, {}), I = (x, y) => (y + OY) * GW + x + OX, s32 = L.innerSlots.find(s => s.id === 32);
+  const free = CastleLab.flow(G3, L), freeB = CastleLab.flow(G3, L, null, FP.breach);
+  const cells = []; for (let y = s32.rect[1]; y <= s32.rect[3]; y++) for (let x = s32.rect[0]; x <= s32.rect[2]; x++) cells.push([x, y]);
+  G3.addStruct({ type: 'device', device: 'chain', name: '사슬문', slot: 32, hp: 540, flowCost: L.innerDevices.chain.flowCost, reduce: 0, shield: 0 }, cells);
+  const shut = CastleLab.flow(G3, L), shutB = CastleLab.flow(G3, L, null, FP.breach), at = I(40, 17);
+  check(shut[at] - free[at] > shutB[at] - freeB[at] + 5 && shutB[at] - freeB[at] <= FP.breach.chainLocked * 2 + .01, '사슬문을 잠그면 본대 길은 +' + (shut[at] - free[at]).toFixed(0) + ', 파쇄병 길은 +' + (shutB[at] - freeB[at]).toFixed(0) + '(곧장 부수러 감)');
+  // 약탈병만 넣으면 건물이 훨씬 빨리 그을린다
+  const only = mix => { const L2 = Object.assign({}, L, { raids: Object.assign({}, L.raids, { 3: { reward: L.raids[3].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 60, mix }] }] } }) }); const s = CastleLab.createSim(L2, { raid: true, lv: 3, seed: 7, towers: false }); for (let t = 0; t < 20 * 150 && !s.stats.result; t++) s.step(.05); return s; };
+  const rd = only({ raider: 1 }), sw = only({ swarm: 1 });
+  check(rd.stats.raided > 0 && rd.stats.scorched.length > sw.stats.scorched.length, '약탈병 60마리는 건물 ' + rd.stats.scorched.length + '블록을 그을림(무리 60마리는 ' + sw.stats.scorched.length + '블록)');
+  const rg = only({ ranged: 1 }); const rgA = (() => { const L2 = Object.assign({}, L, { raids: Object.assign({}, L.raids, { 3: { reward: L.raids[3].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 60, mix: { ranged: 1 } }] }] } }) }); const s = CastleLab.createSim(L2, { raid: true, lv: 3, seed: 7, towers: false, allies: true }); for (let t = 0; t < 20 * 90 && !s.stats.result; t++) s.step(.05); return s; })();
+  check(rg.stats.rangedShots === 0 && rgA.stats.rangedShots > 0, '원거리병은 쏠 상대가 보일 때만 멈춰 쏨(아군 없음 0발 · 있음 ' + rgA.stats.rangedShots + '발)'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

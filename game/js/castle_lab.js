@@ -120,12 +120,13 @@
   }
 
   // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
-  function flow(G, L, trapMap) {
+  const ROLE_COL = { breacher: '#ffd23f', ranged: '#6fd3ff', raider: '#c58bff' };   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
+  function flow(G, L, trapMap, P) {   // P = 가중치 묶음(없으면 기본). 파쇄병은 저지물 값을 낮춘 둘째 흐름장을 쓴다
     const { tile, struct, structs } = G, dist = new Float64Array(GW * GH).fill(1e9), K = L.bounds.keep;   // 64비트: 32비트로 두면 반올림 때문에 일부 칸이 펼쳐지지 않는다
     const moat = G.layers.moat, stakes = G.layers.stakes;
     const cost = i => { let c = tile[i] === T.MOAT ? moat.cost : tile[i] === T.STAKE ? 1 / (1 - stakes.slow) : 1;
-      const s = struct[i] >= 0 ? structs[struct[i]] : null; if (s && s.hp > 0 && !s.open) c += s.flowCost || (s.type === 'gate' ? 14 : s.type === 'keepGate' ? 9 : 5);
-      if (trapMap && trapMap[i]) c *= 1.8; return c; };
+      const s = struct[i] >= 0 ? structs[struct[i]] : null; if (s && s.hp > 0 && !s.open) c += P ? (s.device === 'barricade' ? P.barricade : s.device === 'chain' ? P.chainLocked : (s.type === 'gate' ? 14 : s.type === 'keepGate' ? 9 : 5) * P.gateMul) : s.flowCost || (s.type === 'gate' ? 14 : s.type === 'keepGate' ? 9 : 5);
+      if (trapMap && trapMap[i]) c *= P ? P.trap : 1.8; return c; };
     const heap = []; const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k > 0) { const p = k - 1 >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let m = k; const l = 2 * k + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
     const cx = K.x + (K.w >> 1), cy = K.y + (K.h >> 1);
@@ -203,7 +204,7 @@
       if (type !== 'none') towers.push(makeTower(s, type));
       return true;
     }
-    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [] };
+    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [], roles: {}, rangedShots: 0, raided: 0, breachHits: 0 };
     const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
     const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
     let toSpawn = count, spawnAcc = 0;
@@ -217,14 +218,36 @@
     const raid = RD ? { wave: -1, waves: RD.waves.length, groups: [], spawning: false, waveTotal: 0, lastSpawnAt: 0, countdown: null, lead: 3, total: RD.waves.reduce((n, w) => n + w.groups.reduce((a, g) => a + g.count, 0), 0), calls: 0, bonus: 0, side1: rand() < .5 ? 'north' : 'south', peak: 0 } : null;
     const gateSide = g => g === 'SIDE1' ? raid.side1 : g === 'SIDE2' ? (raid.side1 === 'north' ? 'south' : 'north') : ({ E: 'east', N: 'north', S: 'south', W: 'west' })[g];
     const forecast = k => raid && RD.waves[k] ? RD.waves[k].groups.map(g => ({ side: gateSide(g.gate), count: g.count, boss: !!g.boss, delay: g.delay || 0 })) : null;
-    function spawnAt(side, big) {
-      const [x, y] = SPAWN[side]();
-      mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
-      stats.spawned++;
+    const ROLES = L.enemyRoles || {}, useRoles = opts.roles !== false, hasBreach = !!RD && useRoles && RD.waves.some(w => w.groups.some(g => g.mix.breacher));
+    let distB = null;   // 파쇄병 전용 흐름장(바리케이드·사슬문·성문 값을 낮춤 → 돌아가지 않고 곧장 부수러 간다)
+    const pickRole = mix => { let r = rand(); for (const k of useRoles ? ['brute', 'breacher', 'ranged', 'raider'] : ['brute']) { r -= mix[k] || 0; if (r < 0) return k; } return 'swarm'; };
+    function spawnAt(side, role) {
+      const [x, y] = SPAWN[side](), big = role === 'brute', R0 = ROLES[role] || { hpMul: 1, spdMul: 1 }, hp = big ? MOB.bigHp : MOB.hp * R0.hpMul;
+      mobs.push({ x, y, role, hp, max: hp, big, speed: (big ? MOB.bigSpeed : MOB.speed * R0.spdMul) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0, look: rand() * .25, tgt: null });
+      stats.spawned++; stats.roles[role] = (stats.roles[role] || 0) + 1;
+    }
+    // 사선: 막힌 칸이나 닫힌 문·장치가 사이에 있으면 못 쏜다(끝에서 skip 칸은 안 본다 — 지붕 위 포대용)
+    function sight(x0, y0, x1, y1, skip) {
+      const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil((d - (skip || 0)) / .5);
+      for (let k = 1; k < n; k++) { const i = tileAt(x0 + (x1 - x0) * k * .5 / d, y0 + (y1 - y0) * k * .5 / d); if (i < 0 || solid(G.tile[i])) return false; const s = G.struct[i] >= 0 ? G.structs[G.struct[i]] : null; if (s && s.hp > 0 && !s.open) return false; }
+      return true;
+    }
+    function rangedTarget(m) {   // 가까운 아군, 없으면 지붕 사수대
+      const R2 = ROLES.ranged.range; let best = null, bd = R2;
+      for (const u of units) { if (u.dead) continue; const d = Math.hypot(u.x - m.x, u.y - m.y); if (d < bd && sight(m.x, m.y, u.x, u.y)) { bd = d; best = u; } }
+      if (best) return best;
+      for (const t of towers) { if (t.slot.kind !== 'roof_perch') continue; const d = Math.hypot(t.x - m.x, t.y - m.y); if (d < bd && sight(m.x, m.y, t.x, t.y, 1.6)) { bd = d; best = t; } }
+      return best;
+    }
+    function scorchHit(k, amount) {   // 건물 블록 방호를 깎는다. 0이 되면 그 판 동안 그을림
+      const b = blocks[k]; if (!b || b.scorched) return; b.hp -= amount; if (b.hp > 0) return;
+      b.hp = 0; b.scorched = true; stats.scorched.push(b.id);
+      if (b.id === 'B' && armory.lit) { armory.lit = false; for (const u of units) if (!u.hero) u.dmg /= 1 + arm0; }
+      for (const t of towers) if (t.slot.kind === 'roof_perch' && inRect(b.rect, t.slot.rect[0], t.slot.rect[1])) { t.every /= 1 - L.scorch.roofSlow; t.smoke = true; }
     }
     function startWave() {
       raid.wave++; const w = RD.waves[raid.wave];
-      raid.groups = w.groups.map(g => ({ side: gateSide(g.gate), total: g.count, out: 0, delay: g.delay || 0, t: 0, dur: w.dur, brute: g.mix.brute || 0 }));
+      raid.groups = w.groups.map(g => ({ side: gateSide(g.gate), total: g.count, out: 0, delay: g.delay || 0, t: 0, dur: w.dur, mix: g.mix }));
       raid.waveTotal = raid.groups.reduce((n, g) => n + g.total, 0); raid.countdown = null; raid.spawning = true;
     }
     function callNow() {   // [바로 부르기]: 남은 대기를 건너뛰고, 앞당긴 1초마다 골드 +1%(물결당 최대 +10%)
@@ -241,7 +264,7 @@
         for (const g of raid.groups) { if (g.out >= g.total) continue; g.t += dt; const t = g.t - g.delay; if (t < 0) continue;
           const frac = t < RT.burstSec ? RT.burstRatio * t / RT.burstSec : RT.burstRatio + (1 - RT.burstRatio) * Math.min(1, (t - RT.burstSec) / Math.max(.1, g.dur - RT.burstSec));
           const want = Math.min(g.total, Math.ceil(frac * g.total));
-          while (g.out < want && aliveN < RT.maxActiveEnemies) { spawnAt(g.side, rand() < g.brute); g.out++; aliveN++; } }
+          while (g.out < want && aliveN < RT.maxActiveEnemies) { spawnAt(g.side, pickRole(g.mix)); g.out++; aliveN++; } }
         if (raid.groups.every(g => g.out >= g.total)) { raid.spawning = false; raid.lastSpawnAt = stats.time; }
       } else if (raid.wave < raid.waves - 1) {
         if (raid.countdown == null && (stats.time - raid.lastSpawnAt >= RT.overlapSec || aliveN <= raid.waveTotal * RT.overlapAliveRatio)) raid.countdown = RT.clearRestSec;
@@ -311,7 +334,8 @@
       // 등장: spawnOver 초에 걸쳐 흘러 들어온다
       if (raid) raidStep(dt);
       else if (toSpawn > 0) { spawnAcc += dt * count / Math.max(.1, spawnOver); while (spawnAcc >= 1 && toSpawn > 0) { spawn(); spawnAcc--; } }
-      if (dirty) { dist = flow(G, L, trapMap); dirty = false; }
+      if (dirty) { dist = flow(G, L, trapMap); distB = null; dirty = false; }
+      if (hasBreach && !distB) distB = flow(G, L, trapMap, L.flowProfiles.breach);
       occ.fill(0);
       let inside = 0;
       for (const m of mobs) if (!m.dead) { const i = tileAt(m.x, m.y); if (i >= 0) occ[i]++; if (m.x <= LS.line && m.x >= 2 && m.y >= 2 && m.y < 34) inside++; }
@@ -331,7 +355,8 @@
         if (m.dead) continue;
         if (m.stun > 0) { m.stun -= dt; continue; }
         const gx = Math.floor(m.x) + OX, gy = Math.floor(m.y) + OY, i = idx(gx, gy);
-        let D = dist; for (const b of ringing) if (b.field[i] < 12 && Math.hypot(m.x - b.x, m.y - b.y) <= bellR) { D = b.field; break; }   // 울리는 종에 홀림
+        let D = m.role === 'breacher' && distB ? distB : dist;
+        if (m.role !== 'breacher') { const pull = bellR * (m.role === 'raider' ? ROLES.raider.bellPullMul : 1); for (const b of ringing) if (b.field[i] < 12 && Math.hypot(m.x - b.x, m.y - b.y) <= pull) { D = b.field; break; } }   // 울리는 종에 홀림(약탈병은 더 멀리서도)
         const here = D[i];
         const t = G.tile[i];
         if (!m.crossed && (t === T.MOAT || t === T.BRIDGE)) { m.crossed = true; t === T.BRIDGE ? stats.viaBridge++ : stats.viaMoat++; }
@@ -341,16 +366,28 @@
         if (m.dead) continue;
         if (blocks.length) {   // 건물 블록 옆을 지나며 약탈(그을림)
           const k = Math.max(blockOf[i + 1], blockOf[i - 1], blockOf[i + GW] ?? -1, blockOf[i - GW] ?? -1), b = k >= 0 ? blocks[k] : null;
-          if (b && !b.scorched) { b.hp -= L.scorch.perMob * dt; if (b.hp <= 0) { b.hp = 0; b.scorched = true; stats.scorched.push(b.id);
-            if (b.id === 'B' && armory.lit) { armory.lit = false; for (const u of units) if (!u.hero) u.dmg /= 1 + arm0; }
-            for (const t of towers) if (t.slot.kind === 'roof_perch' && inRect(b.rect, t.slot.rect[0], t.slot.rect[1])) { t.every /= 1 - L.scorch.roofSlow; t.smoke = true; } } }
+          if (b && !b.scorched) scorchHit(k, L.scorch.perMob * dt);
+          if (m.role === 'raider') {   // 약탈병: 2칸 안의 안 그을린 건물에 붙어 초당 25씩 깎는다. 다 그을리면 다시 길을 따라간다
+            let near = -1, far = -1, via = -1;
+            for (const o of [1, -1, GW, -GW]) { const a = blockOf[i + o] ?? -1; if (a >= 0 && !blocks[a].scorched) { near = a; break; } const c = blockOf[i + 2 * o] ?? -1; if (far < 0 && c >= 0 && !blocks[c].scorched && !solid(G.tile[i + o])) { far = c; via = i + o; } }
+            if (near >= 0) { scorchHit(near, ROLES.raider.bldgDps * dt); stats.raided += ROLES.raider.bldgDps * dt; m.attacking = true; m.moving = false; continue; }
+            if (far >= 0 && occ[via] < MOB.perTile) { const tx = via % GW - OX + .5, ty = ((via / GW) | 0) - OY + .5, vx = tx - m.x, vy = ty - m.y, len = Math.hypot(vx, vy) || 1, mv = Math.min(len, m.speed * dt);
+              m.x += vx / len * mv; m.y += vy / len * mv; m.moving = true; m.attacking = false; m.fx = vx; m.fy = vy; const j = tileAt(m.x, m.y); if (j !== i && j >= 0) { occ[i]--; occ[j]++; } continue; }
+          }
+        }
+        if (m.role === 'ranged') {   // 원거리: 0.25초마다 한 번만 사선을 살피고, 트이면 멈춰서 쏜다
+          m.look -= dt; if (m.look <= 0) { m.look = ROLES.ranged.checkTick / 60; m.tgt = rangedTarget(m); }
+          if (m.tgt && m.tgt.dead) m.tgt = null;
+          if (m.tgt) { const u = m.tgt; m.attacking = true; m.moving = false; m.fx = u.x - m.x; m.fy = u.y - m.y; m.hitCool -= dt;
+            if (m.hitCool <= 0) { m.hitCool += ROLES.ranged.fireInterval; stats.rangedShots++; shots.push({ x0: m.x, y0: m.y, x1: u.x, y1: u.y, life: .18, splash: 0, color: '#e8dcb8', kind: 'outer_ground' }); if (u.slot) u.suppress = 2; else hitUnit(u, MOB.hit); }
+            continue; }
         }
         if (units.length) {   // 가까운 아군과 붙어 싸운다(아군 하나에 붙는 수는 정해져 있고, 나머지는 지나간다)
           let u = null, ud = 1.25; for (const a of units) { if (a.dead || a.foes >= a.engage) continue; const d = Math.hypot(a.x - m.x, a.y - m.y); if (d < ud) { ud = d; u = a; } }
           if (u) { u.foes++; m.attacking = true; m.moving = false; m.fx = u.x - m.x; m.fy = u.y - m.y; m.hitCool -= dt;
             if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitUnit(u, MOB.hit * (m.big ? 4 : 1)); } continue; }
         }
-        if (D === dist && here < .5) { m.dead = true; stats.leaked++; continue; }   // 내성 한가운데 도착(내성문이 뚫린 뒤)
+        if ((D === dist || D === distB) && here < .5) { m.dead = true; stats.leaked++; continue; }   // 내성 한가운데 도착(내성문이 뚫린 뒤)
         // 다음 칸: 목표에 더 가까운 이웃 가운데 자리가 남은 가장 좋은 칸
         let best = -1, bestD = here, alt = -1, altD = here;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -367,7 +404,7 @@
         const sid = G.struct[best], s = sid >= 0 ? G.structs[sid] : null;
         if (s && s.hp > 0 && !s.open) {   // 앞이 막혀 있으면 부순다
           m.attacking = true; m.moving = false; m.hitCool -= dt; m.fx = best % GW - OX + .5 - m.x; m.fy = ((best / GW) | 0) - OY + .5 - m.y;
-          if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1)); if (s.reflect) hurt(m, s.reflect); }
+          if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1) * (m.role === 'breacher' ? ROLES.breacher.structMul : 1)); if (m.role === 'breacher') stats.breachHits++; if (s.reflect) hurt(m, s.reflect); }
           continue;
         }
         m.attacking = false;
@@ -408,7 +445,7 @@
       // 포대: 사거리 안에 적이 있는 포대 가운데 '목표에 가장 가까운 적'을 노리는 순서로 최대 14개만 쏜다
       const ready = [];
       for (const t of towers) {
-        t.cool -= dt; t.active = false; if (t.fired > 0) t.fired -= dt;
+        t.cool -= dt * (t.suppress > 0 ? .85 : 1); if (t.suppress > 0) t.suppress -= dt; t.active = false; if (t.fired > 0) t.fired -= dt;   // 원거리병에게 맞은 지붕 사수대는 2초간 15% 느리게 쏜다
         let target = null, td = 1e9; const r2 = t.range * t.range;
         for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), d = i >= 0 ? dist[i] : 1e9; if (d < td) { td = d; target = m; } }
         if (target) ready.push([td, t, target]);
@@ -527,7 +564,7 @@
       b.style.display = ch.length ? '' : 'none'; b.textContent = cd > 0 ? '사슬문 ' + Math.ceil(cd) + '초' : ch.some(d => !d.open) ? '사슬문 열기' : '사슬문 잠그기'; b.style.opacity = cd > 0 ? .5 : 1; }
     const ri = state.sim.raidInfo(), SIDE_KO = { east: '동', north: '북', south: '남', west: '서' }, arrows = n => n >= 80 ? '▶▶▶' : n >= 50 ? '▶▶' : '▶';
     { const b = state.callBtn, can = ri && !state.sim.stats.result && !ri.spawning && ri.wave < ri.waves; b.style.display = ri ? '' : 'none'; b.style.opacity = can ? 1 : .4; }
-    const waveLine = !ri ? '' : '물결 ' + Math.min(ri.wave, ri.waves) + '/' + ri.waves + (ri.next ? ' · 다음 ' + ri.next.map(g => SIDE_KO[g.side] + ' ' + arrows(g.count) + ' ' + g.count + (g.boss ? '+대장' : '')).join(' / ') + (ri.countdown != null ? ' · ' + Math.ceil(ri.countdown) + '초 뒤' : ri.spawning ? ' · 앞 물결 들어오는 중' : ' · 대기') : ' · 마지막 물결') + (ri.calls ? ' · 바로 부르기 ' + ri.calls + '번(골드 +' + ri.bonus + '%)' : '') + '\n';
+    const waveLine = !ri ? '' : '물결 ' + Math.min(ri.wave, ri.waves) + '/' + ri.waves + (ri.next ? ' · 다음 ' + ri.next.map(g => SIDE_KO[g.side] + ' ' + arrows(g.count) + ' ' + g.count + (g.boss ? '+대장' : '')).join(' / ') + (ri.countdown != null ? ' · ' + Math.ceil(ri.countdown) + '초 뒤' : ri.spawning ? ' · 앞 물결 들어오는 중' : ' · 대기') : ' · 마지막 물결') + (ri.calls ? ' · 바로 부르기 ' + ri.calls + '번(골드 +' + ri.bonus + '%)' : '') + (r => r.breacher || r.ranged || r.raider ? '\n◆ 파쇄 ' + (r.breacher || 0) + ' · 원거리 ' + (r.ranged || 0) + ' · 약탈 ' + (r.raider || 0) + ' (나온 수)' : '')(state.sim.stats.roles) + '\n';
     const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && (ri || state.sides.includes(x.gate))).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
     info.textContent = waveLine + (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + (ri ? ri.total : state.count)
       + (s.firstBreach != null ? ' · 문 뚫린 뒤 +' + ((s.result ? s.result.time : s.time) - s.firstBreach).toFixed(0) + '초' : '')
@@ -745,8 +782,10 @@
       } else if (it[1] === 1) {
         const m = it[2], [px, py] = P(m.x, m.y), r = (m.big ? .46 : .27) * tw / 2;
         if (px < -tw || py < -tw || px > canvas.width + tw || py > canvas.height + tw) continue;
-        if (art && ART.gobReady && tw >= 12) { drawMob(g, m, px, py, tw, sim.stats.time); continue; }
-        g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
+        if (art && ART.gobReady && tw >= 12) { drawMob(g, m, px, py, tw, sim.stats.time);
+          if (ROLE_COL[m.role]) { const q = Math.max(2, tw * .09), yy = py - tw * .66; g.fillStyle = ROLE_COL[m.role]; g.strokeStyle = '#1a1410'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, yy - q); g.lineTo(px + q, yy); g.lineTo(px, yy + q); g.lineTo(px - q, yy); g.closePath(); g.fill(); g.stroke(); }
+          continue; }
+        g.fillStyle = m.stun > 0 ? '#9fc4d8' : ROLE_COL[m.role] || (m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a');
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
       } else if (it[1] === 7) {   // 무기 거치대 한 칸: 나무 받침 + 장비 모양(그림이 나오기 전의 도형)
@@ -825,6 +864,6 @@
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, rackLayout, GEAR_SETS, get ui() { return ui; } };
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, rackLayout, GEAR_SETS, flow, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();
