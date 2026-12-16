@@ -68,6 +68,10 @@ UNITS['fgraveGiant'] = dict(cell=256, ax=128, ay=244, stand=150, acts=MOB_ACTS, 
 UNITS['fsoulJar'] = dict(cell=192, ax=96, ay=180, stand=104, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='soulJar')
 UNITS['fvenomSlime'] = dict(cell=128, ax=64, ay=120, stand=52, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='venomSlime')
 # v2.39s 코덱스 63: 공성 망치조(오크 둘 + 통나무, 한 덩어리)
+# v2.39v 코덱스 64~66: 대초원 전용 그림(들소·기마 약탈자·사냥개). 전엔 멧돼지·늑대 기수·들개를 물들여 썼다
+UNITS['fbison'] = dict(cell=256, ax=128, ay=236, stand=100, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='bison')   # 어깨 혹까지 100(기사 어깨쯤), 몸이 길다
+UNITS['fraider'] = dict(cell=256, ax=128, ay=244, stand=152, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='raider')   # 세운 창끝까지 152 → 기수 머리는 약 134(기사의 1.2배)
+UNITS['fhound'] = dict(cell=160, ax=80, ay=146, stand=58, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='hound')   # 마른 사냥개: 들개보다 다리가 길다
 UNITS['framcrew'] = dict(cell=256, ax=128, ay=236, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ramcrew')
 ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
 UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
@@ -108,6 +112,8 @@ PACKS = {
     'field10': dict(cols=[[['fsilverWolf']], [['fscrapGob']]], acts=None, rows3=True),   # 은빛 우두머리 늑대 + 고철방패 고블린
     'field11': dict(cols=[[['fgraveGiant']], [['fsoulJar']]], acts=None, rows3=True),   # 무덤 거구 + 영혼항아리 해골
     'field12': dict(cols=[[['framcrew']]], acts=None, rows3=True),   # 공성 망치조
+    'field13': dict(cols=[[['fbison']], [['fraider']]], acts=None, rows3=True),   # 대초원: 들소 + 기마 약탈자(4096×3840)
+    'field14': dict(cols=[[['fhound']]], acts=None, rows3=True),   # 대초원: 사냥개
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크

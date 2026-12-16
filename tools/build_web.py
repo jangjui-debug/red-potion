@@ -75,12 +75,14 @@ def build(G, OUT):
     ''' % json.dumps(pack, separators=(',', ':'))
     open(OUT + '/js/art_pack.js', 'w').write(shim)
     # 한 유닛의 동작을 한 파일에 담고 로더가 선택한 유닛만 실행한다.
-    def pack_sheets(folder, prefix, registered=None):
+    def pack_sheets(folder, prefix, registered=None, skip=None):
         units = {}
         for name in sorted(os.listdir(os.path.join(G, folder))):
             if runtime_png(name):
                 unit, _, act = name[:-4].rpartition('_')
                 if not unit or not act:
+                    continue
+                if skip and skip(unit):
                     continue
                 if registered is not None and (unit not in registered or
                         ('acts' in registered[unit] and act not in registered[unit]['acts'])):
@@ -109,7 +111,12 @@ def build(G, OUT):
             scripts.append(script)
         return scripts
 
-    old_scripts = pack_sheets('art/px/dir', 'dir_')
+    # v2.39v 새 화풍 그림이 있는 종의 옛 색 변형(B~D, 약 60MB)은 웹판에 싣지 않는다 — 256MB 한도(주인 확인 12-17). 옛 화풍에서는 바탕 종 그림으로 대신한다(art_dir.js ensureOldSheet).
+    import re
+    _ad = open(G + '/js/art_dir.js', encoding='utf8').read()
+    ASTRA_BASE = set(re.findall(r"(\w+):'f\w+'", _ad[_ad.index('const FIELD2 = {'):_ad.index('}', _ad.index('const FIELD2 = {'))])) | {'goblin', 'slime', 'wolf', 'boar', 'skeleton', 'skelSoldier'}
+    assert len(ASTRA_BASE) > 20, 'art_dir.js FIELD2 읽기 실패'
+    old_scripts = pack_sheets('art/px/dir', 'dir_', skip=lambda u: u[-1] in 'BCD' and u[:-1] in ASTRA_BASE)
     old_units = [Path(script).stem[len('dir_'):] for script in old_scripts]
     with open(OUT + '/js/art_pack.js', 'a') as out:
         out.write('window.DIR_OLD_PACKS = ' + json.dumps(old_units) + ';\n')

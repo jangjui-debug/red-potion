@@ -450,6 +450,8 @@ window.DIR8 = (() => {
     const key=kind+'/'+act, path='art/px/dir/'+kind+'_'+act+'.png';
     const remove=() => { delete images[key]; forgetPack(oldPacks,kind); };
     if (key in images) return touch(images[key],kind,remove);
+    // v2.39v 웹 묶음은 새 화풍이 있는 종의 옛 색 변형(B~D) 그림을 싣지 않는다(256MB 한도). 옛 화풍에서는 바탕 종 그림으로 대신한다.
+    if (window.DIR_OLD_PACKS && /[B-D]$/.test(kind) && !window.DIR_OLD_PACKS.includes(kind) && window.DIR_OLD_PACKS.includes(kind.slice(0,-1)) && !(window.ART_PACK && window.ART_PACK[path])) return ensureOldSheet(kind.slice(0,-1),act);
     if (ownTinted[kind] && !ownTinted[kind].includes(act)) return;
     if (!UNITS[kind]?.acts[act] || !(legacyKinds.has(kind) || kind.endsWith('W') && legacyKinds.has(kind.slice(0,-1)))) return;
     if (window.ART_PACK && !window.ART_PACK[path] && !fallbackTints[kind] && !/[BC]$/.test(kind)) {
@@ -697,7 +699,7 @@ window.DIR8 = (() => {
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
-  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew'};
+  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound'};
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
