@@ -30,10 +30,13 @@ UNITS = {
     'slime': dict(cell=128, ax=64, ay=120, stand=40, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
     # 침공 역할 그림(6부 주문서). 폭탄병 원본은 codex20_bomber(청회색 옷, 주인 12-16 '다른 색으로'). 처음 그린 황토 옷은 codex18_bomber_v1 에 남김. 폭탄병은 고블린과 같은 키 — 화약통을 든 자세라 서 있는 키는 조금 낮게 재진다
     'bomber': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
+    'ogre': dict(cell=256, ax=128, ay=244, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 거구: 고블린의 약 2배 키
+    'wolfrider': dict(cell=192, ax=96, ay=180, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 늑대 + 기수 전체 높이
     'slinger': dict(cell=128, ax=64, ay=120, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 투석 고블린(올리브 두건): 무리보다 살짝 작게
 }
 ALIAS = {'hit': 'hitM'}
-PACKS = {'raid_goblin': ('bomber', 'slinger', 'ogre', 'wolfrider')}   # 묶음 파일 이름 → 유닛들(동문 고블린 침공)
+PACKS = {'raid_goblin': [[['ogre']], [['bomber', 'slinger'], ['wolfrider']]]}   # 묶음 파일 이름 → 기둥들[줄들[유닛들]] (동문 고블린 침공). 한 변 4096 이하로
+PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
 REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96)}
 
@@ -152,18 +155,37 @@ def main():
         UNIT, CELL, AX, AY, STAND, ACTS, GROUPS = unit, c['cell'], c['ax'], c['ay'], c['stand'], c['acts'], c['groups']
         info = build_unit(unit)
         if info: meta[unit] = info
-    # 종족 묶음: 웹 묶음 파일 수 한도(512 미만) 때문에 침공 역할 그림은 종족당 한 파일로 합친다. 옆으로 나란히(ox), 4096을 넘으면 다음 줄(oy).
-    for pack, units in PACKS.items():
-        ims = [(u, Image.open(os.path.join(OUT, u + '_all.png')).convert('RGBA')) for u in units if u in meta and os.path.exists(os.path.join(OUT, u + '_all.png'))]
-        if not ims: continue
-        x = y = rowh = 0; pos = {}
-        for u, im in ims:
-            if x and x + im.width > 4096: x = 0; y += rowh; rowh = 0
-            pos[u] = (x, y); x += im.width; rowh = max(rowh, im.height)
-        big = Image.new('RGBA', (max(p[0] + im.width for (u, im), p in zip(ims, pos.values())), y + rowh))
-        for u, im in ims:
-            big.paste(im, pos[u]); meta[u].update(file=pack + '.png', ox=pos[u][0], oy=pos[u][1]); os.remove(os.path.join(OUT, u + '_all.png'))
-        big.save(os.path.join(OUT, pack + '.png'), optimize=True); print('묶음', pack, big.size, [u for u, _ in ims])
+    # 종족 묶음: 웹 묶음 파일 수 한도(512 미만) 때문에 침공 역할 그림은 종족당 한 파일로 합친다.
+    # 폰 메모리를 아끼려고 ① 3방향만 그린 졸개는 5줄 중 복사본 2줄을 빼고(rows) ② 침공에서 쓰는 동작(PACK_ACTS)만 싣는다.
+    for pack, cols in PACKS.items():
+        parts = {}
+        for u in [u for col in cols for row in col for u in row]:
+            p = os.path.join(OUT, u + '_all.png')
+            if u not in meta or not os.path.exists(p): continue
+            c = meta[u]['cell']; a = np.array(Image.open(p).convert('RGBA')); acts = meta[u]['acts']
+            order = sorted(acts, key=lambda k: acts[k]['at']); blocks = {k: a[acts[k]['at'] * 5 * c:(acts[k]['at'] + 1) * 5 * c] for k in order}
+            three = all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
+            keep = [k for k in order if k in PACK_ACTS]; out = []
+            for i, k in enumerate(keep):
+                b = blocks[k]; out.append(np.concatenate([b[0:c], b[2 * c:3 * c], b[4 * c:5 * c]]) if three else b); acts[k]['at'] = i
+            for k in order:
+                if k not in keep: del acts[k]
+            if three: meta[u]['rows'] = [0, 1, 1, 2, 2]
+            parts[u] = Image.fromarray(np.concatenate(out)); os.remove(p)
+        if not parts: continue
+        x0 = 0; pos = {}; H = 0
+        for col in cols:                        # 기둥 → 그 안의 줄 → 줄 안에서 옆으로
+            y = 0; cw = 0
+            for row in col:
+                x = x0; rh = 0
+                for u in row:
+                    if u not in parts: continue
+                    pos[u] = (x, y); x += parts[u].width; rh = max(rh, parts[u].height)
+                y += rh; cw = max(cw, x - x0)
+            x0 += cw; H = max(H, y)
+        big = Image.new('RGBA', (x0, H))
+        for u, im in parts.items(): big.paste(im, pos[u]); meta[u].update(file=pack + '.png', ox=pos[u][0], oy=pos[u][1])
+        big.save(os.path.join(OUT, pack + '.png'), optimize=True); print('묶음', pack, big.size, '%.1fM 화소' % (big.width * big.height / 1e6), list(parts))
     json.dump(meta, open(os.path.join(OUT, 'units.json'), 'w'), ensure_ascii=False, indent=1)
     open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
 
