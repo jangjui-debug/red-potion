@@ -219,7 +219,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
 { const mk = o => CastleLab.createSim(L, Object.assign({ raid: true, seed: 7 }, o)), go = (s, secs) => { for (let t = 0; t < secs * 20 && !s.stats.result; t++) s.step(.05); return s; };
   const bossOnly = lv => Object.assign({}, L, { raids: Object.assign({}, L.raids, { [lv]: { reward: L.raids[lv].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 20, mix: { swarm: 1 }, boss: lv >= 5 ? 'high' : 'mid' }] }] } }) });
   const n1 = go(mk({ lv: 1, allies: true }), 300), a3 = go(CastleLab.createSim(bossOnly(3), { raid: true, lv: 3, seed: 7, towers: false }), 400), a5 = CastleLab.createSim(bossOnly(5), { raid: true, lv: 5, seed: 7 }); for (let t = 0; t < 20 * 400 && !a5.stats.boss && !a5.stats.result; t++) a5.step(.05);
-  check(!n1.stats.boss && a3.stats.boss && a3.stats.boss.tier === 'mid' && a3.stats.boss.hp === 1600 && a5.stats.boss && a5.stats.boss.tier === 'high' && a5.stats.boss.hp === 40 * L.enemyRoles.boss.hpMul5 && L.enemyRoles.boss.hpMul5 === 65, '대장: 1단계 없음, 3단계 중형 1,600, 5단계 대형 2,600(10부 2차)');
+  check(!n1.stats.boss && a3.stats.boss && a3.stats.boss.tier === 'mid' && a3.stats.boss.hp === 1600 && a5.stats.boss && a5.stats.boss.tier === 'high' && a5.stats.boss.hp === 40 * L.enemyRoles.boss.hpMul5 && L.enemyRoles.boss.hpMul5 === 52, '대장: 1단계 없음, 3단계 중형 1,600, 5단계 대형 2,600(10부 2차)');
   check(a3.stats.boss.slams >= 2 && a3.stats.result.type === 'breach', '막는 이가 없으면 대장이 문 앞에서 1.8초 예고 뒤 내려찍어 뚫음(강타 ' + a3.stats.boss.slams + '번)');
   const d3 = go(mk({ lv: 3, allies: true }), 500), bs = d3.stats.boss;
   check(bs.downAt != null && bs.shocked >= 0 && d3.stats.killed <= 360, '아군이 있으면 대장을 쓰러뜨림(' + (bs.downAt || 0).toFixed(0) + '초, 충격으로 휘청인 적 ' + bs.shocked + ', 기사 쪽 강타 ' + bs.heroSlams + '번) · 결과 ' + d3.stats.result.type);
@@ -244,7 +244,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   const plain = go({ raid: false, lv: 1, count: 50 }, 200); check(!plain.stats.outcome, '옛 방식에는 결산 없음'); }
 
 // 3-14. 폭탄병 자폭(동·북문 파쇄병): 구조물에 닿으면 suicideDmg 를 주고 사라짐. 10부 1차 값(자폭 120, 옆 아군 15%, 포대는 폭탄병 먼저)
-check(L.enemyRoles.breacher.suicideDmg === 120 && L.raids.suicideSplash === .15 && L.raids.towerFirst === 'breacher' && L.raids.timing.burstRatio === .25 && L.wall.keepGateHp.join() === '240,330,440,560,700', '10부 1차 밸런스 값');
+check(L.enemyRoles.breacher.suicideDmg === 120 && L.raids.suicideSplash === .15 && L.raids.towerFirst === 'breacher' && L.raids.timing.burstRatio === .25 && L.wall.keepGateHp.join() === '240,330,440,500,850', '10부 1차 밸런스 값');
 check(L.allies.guards.join() === '6,8,11,14,18' && L.allies.guardHp === 170 && L.wall.towerRange.join() === '0.1,0.15,0.22,0.28,0.35' && L.enemyRoles.breacher.spdMul === 1.1 && L.enemyRoles.boss.slamDmg5 === 320, '10부 2차 밸런스 값(덫판 빼고 5개)');
 for (const lv of [1, 2, 3, 4, 5]) for (const w of L.raids[lv].waves) for (const g of w.groups) check(Math.abs(Object.values(g.mix).reduce((a, b) => a + b, 0) - 1) < 1e-9, lv + '단계 물결 구성 합 1');
 { const one = (gate, extra) => Object.assign({}, L, { raids: Object.assign({}, L.raids, extra, { 1: { reward: L.raids[1].reward, waves: [{ dur: 6, groups: [{ gate, delay: 0, count: 30, mix: { breacher: 1 } }] }] } }) });

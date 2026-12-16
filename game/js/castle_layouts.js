@@ -10,7 +10,7 @@
       // 내성은 서쪽 뒤로 물려 동문~내성 깊이 24칸(설계 질문 1의 추천 답). 한가운데로 바꾸려면 keep.x 만 16으로.
       bounds: { w: 46, h: 36, wallThick: 2, outerMargin: 8, keep: { x: 7, y: 11, w: 14, h: 14, gate: [20, 17, 20, 18] } },
       // 성벽 단계 1~5: 문·내성문 내구도, 목책·말뚝 내구도(0 = 아직 없음)
-      wall: { gateHp: [360, 490, 650, 820, 1000], keepGateHp: [240, 330, 440, 560, 700], palisadeHp: [0, 0, 240, 440, 660], towerRange: [.10, .15, .22, .28, .35] },
+      wall: { gateHp: [360, 490, 650, 820, 1000], keepGateHp: [240, 330, 440, 500, 850], palisadeHp: [0, 0, 240, 440, 660], towerRange: [.10, .15, .22, .28, .35] },
       gates: [
         { id: 'east', name: '동문', rect: [44, 16, 45, 19], hpMul: 1, portcullis: true,
           // 옹성: 2단계에 생김. 안마당에 가두고 동문이 받는 피해 -25%. 입구는 정면 2칸.
@@ -110,7 +110,7 @@
         breacher: { hpMul: 1.5,  spdMul: 1.10, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 120, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
         ranged:   { hpMul: 0.8,  spdMul: 0.86, slots: 1, flow: 'main',   ai: 'stop_shoot',   range: 5.5, fireInterval: 1.4, checkTick: 15, sprites: { E:'sling_goblin', W:'orc_jav', N:'skel_archer', S:'sling_goblin' } },
         raider:   { hpMul: 1.2,  spdMul: 1.40, slots: 1, flow: 'main',   ai: 'looter',       bldgDps: 25, bellPullMul: 1.5, sprites: { E:'wolf_rider', W:'wolf_rider', N:'wraith', S:'wild_dog' } },
-        boss:     { hpMul: 40.0, hpMul5: 65.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 320, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
+        boss:     { hpMul: 40.0, hpMul5: 52.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 320, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
       },
       
       // 3. 단계별 침공 물결 표 (raids[1..5])
@@ -151,10 +151,10 @@
             { dur: 12, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 0.70, brute: 0.05, breacher: 0.10, ranged: 0.15 } },
                                 { gate: 'N', delay: 0, count: 30,  mix: { swarm: 0.70, brute: 0.05, breacher: 0.10, ranged: 0.15 } }] },
             { dur: 13, groups: [{ gate: 'S', delay: 0, count: 85,  mix: { swarm: 0.65, brute: 0.05, breacher: 0.10, raider: 0.20 } },
-                                { gate: 'W', delay: 0, count: 35,  mix: { swarm: 0.55, breacher: 0.15, raider: 0.30 } }] },
+                                { gate: 'N', delay: 0, count: 35,  mix: { swarm: 0.55, breacher: 0.15, raider: 0.30 } }] },   // 13부 안 B: 서문 → 북문(자폭이 되는 문)
             { dur: 14, groups: [{ gate: 'W', delay: 0, count: 30,  mix: { swarm: 0.60, raider: 0.40 } },
                                 { gate: 'E', delay: 4, count: 100, mix: { swarm: 0.62, brute: 0.10, breacher: 0.18, ranged: 0.10 } }] },
-            { dur: 16, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 }, boss: 'mid' },
+            { dur: 16, groups: [{ gate: 'E', delay: 0, count: 80,  mix: { swarm: 0.51, brute: 0.10, breacher: 0.14, ranged: 0.13, raider: 0.12 }, boss: 'mid' },   // 13부 안 B(주인 12-16): 마지막 물결은 대장 + 자폭병이 같이 온다
                                 { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 } },
                                 { gate: 'S', delay: 0, count: 40,  mix: { swarm: 0.65, brute: 0.10, ranged: 0.13, raider: 0.12 } }] }
           ]
@@ -169,7 +169,7 @@
             { dur: 15, groups: [{ gate: 'N', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
                                 { gate: 'S', delay: 0, count: 35,  mix: { swarm: 0.60, raider: 0.40 } },
                                 { gate: 'E', delay: 4, count: 110, mix: { swarm: 0.68, brute: 0.12, breacher: 0.10, ranged: 0.10 } }] },
-            { dur: 18, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.63, brute: 0.08, breacher: 0.05, ranged: 0.12, raider: 0.12 }, boss: 'high' },
+            { dur: 18, groups: [{ gate: 'E', delay: 0, count: 100, mix: { swarm: 0.56, brute: 0.08, breacher: 0.12, ranged: 0.12, raider: 0.12 }, boss: 'high' },   // 13부 질문 2(주인 12-16): 마지막 물결 동문 자폭병 10~14%
                                 { gate: 'N', delay: 0, count: 40,  mix: { swarm: 0.63, brute: 0.08, breacher: 0.05, ranged: 0.12, raider: 0.12 } },
                                 { gate: 'S', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } },
                                 { gate: 'W', delay: 0, count: 40,  mix: { swarm: 0.62, brute: 0.08, breacher: 0.06, ranged: 0.12, raider: 0.12 } }] }
