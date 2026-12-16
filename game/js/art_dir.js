@@ -684,6 +684,7 @@ window.DIR8 = (() => {
   try { ASTRA.mode = Math.max(0, Math.min(2, Number(localStorage.getItem(astraKey)) || 0)); } catch (_) {}
   const ASTRA_FALLBACK = {run:['walk'], atkB:['atkA'], atkC:['atkA'], atkD:['atkB','atkA'], atkH:['atkB','atkA'], hit:['hitM'], hitL:['hitM'], hitH:['hitM'],
     down:['die'], fly:['die'], guard:['idle'], rage:['idle'], work:['idle'], talk:['idle']};
+  const ASTRA_FOLK = new Set(['merchant', 'smith', 'alchemist', 'captain', 'coachman']);   // 성 안 사람(15부): 서 있는 그림만, 연금술사·경비대장은 걷기도
   function astraMeta(unit) {
     if (unit in ASTRA.meta) return ASTRA.meta[unit];
     const u = window.DIR_ASTRA_META?.[unit];
@@ -697,7 +698,7 @@ window.DIR8 = (() => {
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
-    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : null;
+    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : ASTRA_FOLK.has(kind) ? kind : null;
     return unit && astraMeta(unit) ? unit : null;
   }
   function astraSheet(unit, act) {
@@ -858,5 +859,5 @@ window.DIR8 = (() => {
   if (style !== '3d') for (const kind of legacyKinds) {
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, setAstra, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraHas: kind => !!astraUnit(kind), setAstra, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

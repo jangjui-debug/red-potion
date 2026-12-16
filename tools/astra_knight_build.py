@@ -46,12 +46,20 @@ BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 
 UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
 UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 북문 대장 청령 해골 군주(두개골 꼭대기까지 150 — 치켜든 대검이 칸에 들어가게 기사의 1.34배로 굽고 화면에서 키운다)
 UNITS['bearboss'] = dict(cell=256, ax=128, ay=244, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 남문 대장 백은 송곳니 거대 곰(네 발로 선 키, 뿔 모양 뼈까지 150). 칸 256: 넷째 대장과 한 파일(4096×3072)에 들어가게 — 화면에서 키운다
-ALIAS = {'hit': 'hitM'}
+# 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
+FOLK_IDLE = {'idle': (4, 260, None)}; FOLK_WALK = {'idle': (4, 260, None), 'walk': (8, 110, None)}
+UNITS['merchant'] = dict(cell=160, ax=80, ay=152, stand=103, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200, ref={'idle': 0})
+UNITS['smith'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200, ref={'idle': 3})   # 망치를 든 장은 키가 크게 재진다 → 내린 장으로 잰다
+UNITS['coachman'] = dict(cell=160, ax=80, ay=152, stand=110, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200)   # 모자 포함
+UNITS['alchemist'] = dict(cell=160, ax=80, ay=152, stand=102, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)
+UNITS['captain'] = dict(cell=160, ax=80, ay=152, stand=117, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 투구 볏 포함(볏 빼면 기사와 같은 키)
+ALIAS = {'hit': 'hitM', 'work': 'idle'}
+REFU = {}
 CUT = 128
 PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
 # 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
 PACKS = {
-    'mobs': dict(cols=[[['goblin', 'slime']]], acts=None, rows3=False),   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
+    'mobs': dict(cols=[[['goblin', 'slime']], [['alchemist'], ['captain']], [['merchant'], ['smith'], ['coachman']]], acts=None, rows3=False),   # + 성 안 사람 다섯(파일 자리가 없어 여기에 같이)   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
@@ -106,7 +114,7 @@ def frames_of(arr, n):
 
 def build_row(path, n, act):
     arr = load(path); fr = frames_of(arr, n)
-    ref = REF.get(act, 'mid')
+    ref = REFU.get(act, REF.get(act, 'mid'))
     if ref == 'mid': stand = float(np.median([f[2] for f in fr]))
     elif isinstance(ref, tuple): stand = fr[ref[0]][2] / ref[1]
     else: stand = fr[ref][2]
@@ -171,11 +179,11 @@ def build_unit(unit):
     return {'cell': CELL, 'ax': AX, 'ay': AY, 'acts': {k: {x: v[x] for x in v if x != 'dirs'} for k, v in report.items()}}
 
 def main():
-    global UNIT, CELL, AX, AY, STAND, ACTS, GROUPS, CUT
+    global UNIT, CELL, AX, AY, STAND, ACTS, GROUPS, CUT, REFU
     os.makedirs(OUT, exist_ok=True); os.makedirs(PREVIEW, exist_ok=True); meta = {}
     for unit, c in UNITS.items():
         UNIT, CELL, AX, AY, STAND, ACTS, GROUPS = unit, c['cell'], c['ax'], c['ay'], c['stand'], c['acts'], c['groups']
-        CUT = c.get('cut', 128)
+        CUT = c.get('cut', 128); REFU = c.get('ref', {})
         info = build_unit(unit)
         if info: meta[unit] = info
     # 종족 묶음: 웹 묶음 파일 수 한도(512 미만) 때문에 침공 역할 그림은 종족당 한 파일로 합친다.

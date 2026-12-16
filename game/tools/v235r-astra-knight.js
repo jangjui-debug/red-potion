@@ -23,7 +23,8 @@ for (const [unit, u] of Object.entries(DIR_ASTRA_META)) {
     for (const [cx, list] of Object.entries(cols)) fits = fits && (u.ox | 0) + (+cx) + Math.max(...list.map(s => s.n)) * u.cell <= w && (u.oy | 0) + list.length * rows * u.cell <= h && list.map(s => s.at).sort().join() === list.map((_, i) => i).join();
     check(fits && (!u.rows || u.rows.join() === '0,1,1,2,2'), unit + ' 묶음 ' + u.file + ' ' + w + 'x' + h + ' 안의 제 자리·묶음 번호');
     if (u.acts.idle) allSheets.set(pack, [w / u.cell, u.cell]);   // 서 있기가 없는 침공 묶음은 본편이 읽지 않는다(새 성 시험 화면 전용)
-    check(u.acts.walk && u.acts.atkA && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
+    const folk = ['merchant', 'smith', 'coachman', 'alchemist', 'captain'].includes(unit);   // 성 안 사람은 서 있는 그림만(둘은 걷기도) — 싸우는 동작이 없다
+    check((folk ? u.acts.idle && !u.acts.atkA : u.acts.walk && u.acts.atkA) && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
     continue;
   }
   const groups = {};

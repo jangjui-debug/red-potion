@@ -726,5 +726,97 @@
   "file": "raid_boss2.png",
   "ox": 0,
   "oy": 0
+ },
+ "merchant": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   }
+  },
+  "file": "mobs.png",
+  "ox": 3328,
+  "oy": 0
+ },
+ "smith": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   }
+  },
+  "file": "mobs.png",
+  "ox": 3328,
+  "oy": 800
+ },
+ "coachman": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   }
+  },
+  "file": "mobs.png",
+  "ox": 3328,
+  "oy": 1600
+ },
+ "alchemist": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "mobs.png",
+  "ox": 2048,
+  "oy": 0
+ },
+ "captain": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 152,
+  "acts": {
+   "idle": {
+    "n": 4,
+    "ms": 260,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 1
+   }
+  },
+  "file": "mobs.png",
+  "ox": 2048,
+  "oy": 1600
  }
 }

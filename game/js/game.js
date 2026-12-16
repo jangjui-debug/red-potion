@@ -27235,6 +27235,13 @@
       if (!own3d(name) && PX.draw(cx,'npc/'+name+'_'+activity.act,sx,sy,alpha,face,activity.frame)) return true;
       act='idle';
     }
+    if (window.DIR8?.astraHas?.(name) && DIR8.has(name)) {   // 새 화풍 성 안 사람: 일하는 동작이 곧 서 있는 그림, 걷기는 있는 사람만
+      const acts = DIR8.unitActs(name), pose = running && acts.run ? 'run' : 'idle', seq = acts[pose], fi = Math.floor(tt * 1000 / seq.ms + seed) % seq.n;
+      cx.save(); cx.globalAlpha = alpha * .28; cx.fillStyle = '#0c0814'; cx.beginPath(); cx.ellipse(sx, sy, 16, 5.5, 0, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = alpha;
+      const drawn = DIR8.draw(cx, name, pose, running ? sec : face > 0 ? 1 : 3, fi, Math.round(sx), Math.round(sy));
+      cx.restore();
+      if (drawn) return true;
+    }
     if (own3d(name) && DIR8.has(name)) {
       const pose = running ? 'run' : act;
       const seq = DIR8.unitActs(name)[pose];
