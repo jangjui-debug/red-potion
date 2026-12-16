@@ -306,7 +306,7 @@
    2,
    2
   ],
-  "file": "raid_undead.png",
+  "file": "raid_nw.png",
   "ox": 0,
   "oy": 0
  },
@@ -342,7 +342,7 @@
    2,
    2
   ],
-  "file": "raid_undead.png",
+  "file": "raid_nw.png",
   "ox": 1280,
   "oy": 0
  },
@@ -416,6 +416,78 @@
   ],
   "file": "raid_beast.png",
   "ox": 1280,
+  "oy": 0
+ },
+ "bear": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 240,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 1
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 2
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "raid_beast.png",
+  "ox": 0,
+  "oy": 1728
+ },
+ "orc": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 180,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 1
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 2
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "raid_nw.png",
+  "ox": 2560,
   "oy": 0
  },
  "slinger": {
