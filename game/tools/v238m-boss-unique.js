@@ -38,6 +38,16 @@ if (b) {
   if (!b.dead) { const n0 = b.bstat.uniques; go(s, 10, x => (heal(x), b.uq.st === 'rec')); check(b.uq.st === 'rec' && b.bstat.uniques === n0 + 1, '안 끊으면 예고 뒤 타격 → 뒤처리');
     const h2 = b.hp; hurtVia(b, 10, null); check(Math.abs(h2 - b.hp - 10 * (1 + U.vuln)) < 1e-6, '뒤처리 중 받는 피해 +' + U.vuln * 100 + '%'); }
 }
+// 3-2. 동문 화약통 세 개: 원 3개(2.5칸 간격), 성문 피해 상한, 쳐내면 대장이 맞는다
+{ const e = go(CastleLab.createSim(LB, { raid: true, lv: 3, seed: 7, towers: false }), 600, x => { const b = bossOf(x); return b && b.uq.st === 'wind'; }), b = bossOf(e), U = e.UQ.east, D = e.L.enemyRoles.boss.slamDmg;
+  check(b && b.uq.pts && b.uq.pts.length === 3 && Math.abs(Math.hypot(b.uq.pts[0].x - b.uq.pts[1].x, b.uq.pts[0].y - b.uq.pts[1].y) - 2.5) < 1e-6, '화약통 착탄 원 3개 · 간격 2.5칸');
+  const gate = e.G.structs.find(s => s.type === 'gate' && s.gate === 'east'), g0 = gate.hp;
+  go(e, 5, x => b.uq.st === 'rec');
+  check(g0 - gate.hp <= D * U.gateCap + 1e-6, '성문이 받는 합은 상한(' + D * U.gateCap + ') 이하: ' + (g0 - gate.hp).toFixed(0));
+  for (const st of e.G.structs) st.hp = st.max;
+  go(e, 60, x => { for (const st of x.G.structs) st.hp = st.max; return b.dead || (b.uq.st === 'wind' && b.uq.t <= .4); });
+  if (!b.dead) { b.uq.pts[1].back = true; const h0 = b.hp, g1 = gate.hp; go(e, 2, x => b.uq.st === 'rec');
+    check(b.bstat.reflects === 1 && h0 - b.hp >= D * U.backBoss * (1 + U.vuln) - 1e-6, '쳐낸 통은 대장에게 돌아가 터짐(대장 -' + (h0 - b.hp).toFixed(0) + ')'); } }
 // 4. 수비대가 있어도 끝까지 돈다(다섯 단계)
 for (const lv of [3, 4, 5]) { const d = go(CastleLab.createSim(L, { raid: true, lv, seed: 11, allies: true }), 900); check(!!d.stats.result && d.stats.bosses.length >= 1, lv + '단계 방어전이 끝까지 돎'); }
 print(fails ? 'v238m 실패 ' + fails : 'v238m-boss-unique 통과 · 고유 공격 ' + a.stats.boss.uniques + '번');
