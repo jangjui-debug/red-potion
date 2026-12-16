@@ -239,6 +239,7 @@
       north: { first: 5, cd: 13, range: 5, wind: 1.8, rec: 1, vuln: .3, r: 3.5, gate: .35, struct: .35, hero: .21, guard: .25, chill: { hero: [2.5, .3, .2], guard: [3, .35, .35], tower: [3, .26] }, summon: { r: 2.8, cap: 8, heal: .5 } },
       south: { first: 3.5, cd: 9.5, range: 6, wind: 1.4, rec: .8, vuln: .25, recHit: 1.3, vulnHit: .4, w: 2.2, len: 5.5, dash: .45, gate: .85, struct: 1.1, hero: .27, guard: .45, heroPush: 1.2, guardPush: 1 },
       west: { first: 4.5, cd: 11.5, range: 6.5, wind: 1.6, rec: 1.25, vuln: .35, w: 2, len: 6.5, line: true, gate: 1.35, struct: 1.6, hero: .36, guard: .55, heroPush: .6 } };
+    const UQ_GUARD_BRACE = .75;   // 예고 안의 수비대는 버티는 자세라 고유 공격을 25% 덜 받는다(16부 7절)
     const UQ_STAG = 2.2, UQ_STAG_DMG = .5, UQ_PTS = { hit: 20, special: 65, tower: 5, specialEvery: 3.5 }, uqOn = opts.unique !== false;
     function uqTry(m, tx, ty) {   // 쿨다운이 끝났고 겨눌 곳이 사거리 안이면 예고를 시작한다(성문 강타·기사 반격보다 먼저)
       const q = m.uq, U = q && UQ[m.side]; if (!U || q.st || q.cd > 0 || Math.hypot(tx - m.x, ty - m.y) > U.range) return false;
@@ -258,7 +259,7 @@
           const hitS = new Set();
           for (let y = Math.floor(p.y - U.r); y <= p.y + U.r; y++) for (let x = Math.floor(p.x - U.r); x <= p.x + U.r; x++) { const j = tileAt(x + .5, y + .5), sid = j >= 0 ? G.struct[j] : -1; if (sid < 0 || hitS.has(sid) || Math.hypot(x + .5 - p.x, y + .5 - p.y) > U.r + .5) continue; hitS.add(sid); const s = G.structs[sid]; if (s.hp <= 0 || s.open) continue;
             const isGate = s.type === 'gate' || s.type === 'keepGate', want = D * (isGate ? U.gate : U.struct), room = isGate ? Math.max(0, D * U.gateCap - (got.get(sid) || 0)) : want, d1 = Math.min(want, room); if (d1 > 0) { got.set(sid, (got.get(sid) || 0) + d1); hitStruct(s, d1); } }
-          for (const u of units) { const du = Math.hypot(u.x - p.x, u.y - p.y); if (u.dead || du > U.r) continue; hitUnit(u, D * (u.hero ? U.hero : U.guard));
+          for (const u of units) { const du = Math.hypot(u.x - p.x, u.y - p.y); if (u.dead || du > U.r) continue; hitUnit(u, D * (u.hero ? U.hero : U.guard * UQ_GUARD_BRACE));
             if (u.hero && !u.dead) { const k = .8 / (du || 1), nx = u.x + (u.x - p.x) * k, ny = u.y + (u.y - p.y) * k, j = tileAt(nx, ny); if (j >= 0 && !solid(G.tile[j])) { u.x = nx; u.y = ny; } } } }
         q.st = 'rec'; q.t = U.rec; q.cd = U.cd;   // 되돌아온 통의 피해는 뒤처리(받는 피해 +25%) 상태에서 들어간다
         if (back) { m.bstat.reflects += back; pops.push({ x: m.x, y: m.y, t: .45 }); const hero = units.find(u => u.hero) || null, B = ROLES.breacher;
@@ -272,7 +273,7 @@
       if (U.line) {   // 서문 오우거 군주: 잠긴 방향으로 폭 2 × 길이 6.5칸 띠를 한 번에 내려친다
         const inLine = (x, y) => { const a = (x - m.x) * q.ux + (y - m.y) * q.uy, p = Math.abs(-(x - m.x) * q.uy + (y - m.y) * q.ux); return a >= -.3 && a <= U.len && p <= U.w / 2 + .3; }, seenL = new Set();
         for (let k = 0; k <= U.len * 2; k++) for (const o of [-.7, 0, .7]) { const x = m.x + q.ux * k / 2 - q.uy * o, y = m.y + q.uy * k / 2 + q.ux * o, j = tileAt(x, y), sid = j >= 0 ? G.struct[j] : -1; if (sid < 0 || seenL.has(sid)) continue; seenL.add(sid); const s = G.structs[sid]; if (s.hp > 0 && !s.open) hitStruct(s, D * (s.type === 'gate' || s.type === 'keepGate' ? U.gate : U.struct)); }
-        for (const u of units) if (!u.dead && inLine(u.x, u.y)) { hitUnit(u, D * (u.hero ? U.hero : U.guard)); if (u.hero && !u.dead) uqPush(u, -q.uy, q.ux, U.heroPush, m); }
+        for (const u of units) if (!u.dead && inLine(u.x, u.y)) { hitUnit(u, D * (u.hero ? U.hero : U.guard * UQ_GUARD_BRACE)); if (u.hero && !u.dead) uqPush(u, -q.uy, q.ux, U.heroPush, m); }
         pops.push({ x: m.x + q.ux * U.len / 2, y: m.y + q.uy * U.len / 2, t: .45 }); q.st = 'rec'; q.t = U.rec; q.cd = U.cd; return;
       }
       if (U.chill) {   // 북문 해골 군주: 발밑 3.5칸 한기 폭발(기절 없이 느려지기만) + 해골 병사 2·궁수 2 소환
@@ -287,7 +288,7 @@
       pops.push({ x: q.ax, y: q.ay, t: .35 });
       const seen = new Set();
       for (let y = Math.floor(q.ay - U.r); y <= q.ay + U.r; y++) for (let x = Math.floor(q.ax - U.r); x <= q.ax + U.r; x++) { const j = tileAt(x + .5, y + .5), sid = j >= 0 ? G.struct[j] : -1; if (sid < 0 || seen.has(sid) || Math.hypot(x + .5 - q.ax, y + .5 - q.ay) > U.r) continue; seen.add(sid); const s = G.structs[sid]; if (s.hp > 0 && !s.open) hitStruct(s, D * (s.type === 'gate' || s.type === 'keepGate' ? U.gate : U.struct)); }
-      for (const u of units) if (!u.dead && Math.hypot(u.x - q.ax, u.y - q.ay) <= U.r) hitUnit(u, D * (u.hero ? U.hero : U.guard));
+      for (const u of units) if (!u.dead && Math.hypot(u.x - q.ax, u.y - q.ay) <= U.r) hitUnit(u, D * (u.hero ? U.hero : U.guard * UQ_GUARD_BRACE));
       q.st = 'rec'; q.t = U.rec; q.cd = U.cd;
     }
     function uqPush(u, px, py, d, m) {   // 옆으로 밀어낸다(대장을 기준으로 더 먼 쪽). 벽 안으로는 안 밀린다. 기절은 없다
@@ -299,7 +300,7 @@
         if (s && s.hp > 0 && !s.open) { const isGate = s.type === 'gate' || s.type === 'keepGate'; if (!q.hitS.has(sid)) { q.hitS.add(sid); hitStruct(s, D * (isGate ? U.gate : U.struct)); pops.push({ x: nx, y: ny, t: .25 }); } if (isGate || s.hp > 0) { crash = true; q.crash = isGate; break; } }
         else if (j < 0 || solid(G.tile[j])) { crash = true; q.crash = true; break; }
         m.x = nx; m.y = ny; go -= st; q.left -= st;
-        for (const u of units) if (!u.dead && !q.hitU.has(u) && Math.hypot(u.x - m.x, u.y - m.y) <= U.w / 2) { q.hitU.add(u); hitUnit(u, D * (u.hero ? U.hero : U.guard)); if (!u.dead) uqPush(u, -q.uy, q.ux, u.hero ? U.heroPush : U.guardPush, m); } }
+        for (const u of units) if (!u.dead && !q.hitU.has(u) && Math.hypot(u.x - m.x, u.y - m.y) <= U.w / 2) { q.hitU.add(u); hitUnit(u, D * (u.hero ? U.hero : U.guard * UQ_GUARD_BRACE)); if (!u.dead) uqPush(u, -q.uy, q.ux, u.hero ? U.heroPush : U.guardPush, m); } }
       if (crash || q.left <= 1e-6 || q.t <= 0) { const hit = crash && q.crash; q.st = 'rec'; q.t = hit ? U.recHit : U.rec; q.vuln = hit ? U.vulnHit : U.vuln; if (hit) m.bstat.crashes++; }
     }
     function uqStep(m, dt) {   // true면 대장은 이 틱에 다른 일을 하지 않는다
@@ -558,6 +559,7 @@
         const nx = next % GW - OX + .5 + m.ox * .7, ny = ((next / GW) | 0) - OY + .5 + m.oy * .7;
         let sp = m.speed; if (trapMap[i]) sp *= 1 - devices.trap.slow;
         if (m.slowT > 0) sp *= .6; else if (m.aura) sp *= 1 + ROLES.boss.auraSpd;
+        if (m.boss && uqOn) { let n = 0; for (const u of units) if (!u.dead && !u.hero && Math.hypot(u.x - m.x, u.y - m.y) <= 1.2 && ++n >= 3) break; sp *= 1 - .12 * n; m.bstat.held = Math.max(m.bstat.held | 0, n); }   // 16부 7절: 붙어 싸우는 수비대 한 명당 대장이 12% 느려진다(셋까지)
         if (t === T.MOAT) sp *= 1 - G.layers.moat.slow; else if (t === T.STAKE) sp *= 1 - G.layers.stakes.slow;
         const vx = nx - m.x, vy = ny - m.y, len = Math.hypot(vx, vy) || 1, mv = Math.min(len, sp * dt);
         m.x += vx / len * mv; m.y += vy / len * mv; m.moved += mv; m.moving = true; if (len > .05) { m.fx = vx; m.fy = vy; }
@@ -599,7 +601,7 @@
       for (const t of towers) {
         t.cool -= dt * (t.suppress > 0 ? .85 : 1) * (t.chill > 0 ? (t.chill -= dt, 1 - UQ.north.chill.tower[1]) : 1); if (t.suppress > 0) t.suppress -= dt; t.active = false; if (t.fired > 0) t.fired -= dt;   // 원거리병에게 맞은 지붕 사수대는 2초간 15% 느리게 쏜다
         let target = null, td = 1e9; const r2 = t.range * t.range;
-        for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), d = (i >= 0 ? dist[i] : 1e9) - (FIRST && m.role === FIRST ? 1e6 : 0); if (d < td) { td = d; target = m; } }   // FIRST: 그 역할을 사거리 안에서 먼저 쏜다(10부: 폭탄병 먼저)
+        for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), uqs = m.uq && m.uq.st, d = (i >= 0 ? dist[i] : 1e9) - (uqs === 'wind' || uqs === 'stag' ? 2e6 : FIRST && m.role === FIRST ? 1e6 : 0) + (m.boss && !(uqs === 'wind' || uqs === 'stag') && uqOn ? 1e5 : 0); if (d < td) { td = d; target = m; } }   // 16부 7절: 예고·무방비인 대장 먼저 → 자폭병 → 졸개 → 평소의 대장은 맨 나중   // FIRST: 그 역할을 사거리 안에서 먼저 쏜다(10부: 폭탄병 먼저)
         if (target) ready.push([td, t, target]);
       }
       ready.sort((a, b) => a[0] - b[0]);

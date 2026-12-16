@@ -68,6 +68,11 @@ const heal = x => { for (const st of x.G.structs) st.hp = st.max; };
   const j = s2.G.tile[(Math.floor(b.y) + CastleLab.OY) * CastleLab.GW + Math.floor(b.x) + CastleLab.OX]; check(!CastleLab.solid(j), '돌진 뒤 벽 안에 끼지 않음'); }
 { const w = go(CastleLab.createSim(only(3, 'W'), { raid: true, lv: 3, seed: 7, towers: false }), 600, x => (heal(x), x.stats.boss && x.stats.boss.uniques >= 1)), b = bossOf(w);
   check(b && b.side === 'west' && b.uq.st === 'rec', '서문: 띠 모양 강타 뒤 뒤처리'); }
+// 3-4. 포대는 예고 중인 대장을 먼저 쏘고, 평소의 대장은 맨 나중에 쏜다
+{ const t = CastleLab.createSim(LB, { raid: true, lv: 3, seed: 7 }); go(t, 600, x => (heal(x), bossOf(x) && bossOf(x).uq.st === 'wind')); const b = bossOf(t);
+  if (b) { b.uq.bar = 1e9; const bar0 = 1e9; t.step(1 / 30); const inRange = t.towers.filter(w => Math.hypot(w.x - b.x, w.y - b.y) <= w.range).length;
+    for (let i = 0; i < 40 && b.uq.st === 'wind'; i++) { heal(t); t.step(1 / 30); }
+    check(inRange === 0 || b.uq.bar < bar0, '예고 중인 대장을 사거리 안 포대가 쏨(포대 ' + inRange + '기, 막대 -' + (bar0 - b.uq.bar) + ')'); } else check(false, '포대 검사용 대장'); }
 // 4. 수비대가 있어도 끝까지 돈다(다섯 단계)
 for (const lv of [3, 4, 5]) { const d = go(CastleLab.createSim(L, { raid: true, lv, seed: 11, allies: true }), 900); check(!!d.stats.result && d.stats.bosses.length >= 1, lv + '단계 방어전이 끝까지 돎'); }
 print(fails ? 'v238m 실패 ' + fails : 'v238m-boss-unique 통과 · 고유 공격 ' + a.stats.boss.uniques + '번');

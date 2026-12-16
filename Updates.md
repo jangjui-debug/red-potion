@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38q | 2026-12-16 | Castle lab (test): towers focus a boss during windup/stagger, guards slow the boss (part 16 §7) | `game/v2.30_변경내역.md` |
 | v2.38p | 2026-12-16 | New-style art for five townsfolk (merchant, smith, alchemist, captain, coachman), packed into `mobs.png` | `game/v2.30_변경내역.md` |
 | v2.38o | 2026-12-16 | Castle lab (test): north summon + chill, south charge, west line slam (part 16 tasks 4-5) | `game/v2.30_변경내역.md` |
 | v2.38n | 2026-12-16 | Castle lab (test): east boss triple barrel throw + knock-back reflect (part 16 task 3) | `game/v2.30_변경내역.md` |
