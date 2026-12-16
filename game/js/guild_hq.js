@@ -778,7 +778,7 @@
     if (!r?.inside) return '';
     if (r.field) {   // v2.35b 필드 레이드: 동✔ 서62% 북41% 남✔ · 부활 2:15 → 열리면 태초왕 체력
       const F = r.field, N = { east: '동', west: '서', north: '북', south: '남' };
-      const head = F.opened ? '태초왕 ' + (r.boss ?? 0) + '%' : Object.entries(F.sides).map(([k, v]) => N[k] + (v === '✔' ? '✔' : (v ?? '?') + '%')).join(' ') + (F.revive != null ? ' · 부활 ' + Math.floor(Math.max(0, F.revive) / 60) + ':' + String(Math.max(0, F.revive) % 60).padStart(2, '0') : '');
+      const head = F.opened ? '태초왕 ' + (r.boss ?? '?') + '%' : Object.entries(F.sides).map(([k, v]) => N[k] + (v === '✔' ? '✔' : (v ?? '?') + '%')).join(' ') + (F.revive != null ? ' · 부활 ' + Math.floor(Math.max(0, F.revive) / 60) + ':' + String(Math.max(0, F.revive) % 60).padStart(2, '0') : '');
       const dirs = keys => keys.map(k => N[k]).join('');
       const buffs = F.blessings?.length ? ' · 축복' + F.blessings.length : '';
       const cores = F.cores?.length ? ' · 핵 ' + dirs(F.cores) + ' ' + F.left + '초' : '';

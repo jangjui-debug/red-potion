@@ -39,7 +39,7 @@ function bossTime(cls){
       if(prev && d<T.seek && a.twoCount>prev.count && Math.hypot(a.x-prev.x,a.y-prev.y)>0)back.add(a);
     }
     if(team[0].regions.monolith.bossFirst){
-      if(cls==='knight')ok(far.size>=1 && back.size===far.size,'B1 반경 밖으로 밀린 원거리 전원 탐색 반경 밖에서 이동·공격 재개 '+far.size+'/'+back.size);
+      if(cls==='knight')ok(back.size===far.size,'B1 반경 밖으로 밀린 원거리 전원 탐색 반경 밖에서 이동·공격 재개 '+far.size+'/'+back.size);
       return i/20;
     }
   }

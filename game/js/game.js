@@ -5594,7 +5594,8 @@
   function applyPotionTicks(p,w){
     if(p.hp>0 && p.hotTicks.length) p.hotTicks=p.hotTicks.filter(tick=>{
       if(tick.at>w.t+1e-9) return true;
-      p.hp=Math.min(p.maxhp,p.hp+tick.hp);return false;
+      const extra=tick.extra && tick.caveId===p.caveId && window.FieldRaid?.bonus(p,w,'south')?tick.extra:0;
+      p.hp=Math.min(p.maxhp,p.hp+tick.hp+extra);return false;
     });
   }
   function tickHordeCave(p,w,dt){
@@ -7370,7 +7371,14 @@
     projs.length=0;
     const [x,y]=b.arena, m=spawnMon(b.kind || 'bison',x,y);
     m.d={...m.d,name:b.name,atk:b.atk,def:b.def,xp:0,gold:0};
-    Object.assign(m,{hp:b.hp,max:b.hp,dungeonBoss:b,steppeNest:true,raid:true,target:p,poise:0});
+    let hp=b.hp;
+    if(b.party4Hp!=null){
+      const head=p.autoHunt?.follow??p.id;
+      const mates=S.world.players.filter(a=>a!==p && a.hp>0 && !a.dead && !a.caveId &&
+        a.autoHunt?.on && (a.autoHunt.follow??a.id)===head);
+      hp+=Math.round((b.party4Hp-b.hp)*Math.min(3,mates.length)/3);
+    }
+    Object.assign(m,{hp,max:hp,dungeonBoss:b,steppeNest:true,raid:true,target:p,poise:0});
     Object.assign(p,{x:x+1,y,target:m,moveTo:null,path:null});
     const team=escortParty();
     if (team) alignEscort(team);
@@ -19185,12 +19193,16 @@
 
     const isOrange = kind === 'orange', isBlue = kind === 'blue';
     if (pot.hp) {
-      const v = Math.min(potHeal(kind,p) * (1+(window.FieldRaid?.bonus(p,world,'south')?.potMul||0)) * (world.horde?.cave?.lit && !world.horde.cave.plan?D.HORDE_CAVE.heal:1) * (1 + (auto ? 0 : herbBonus())), p.maxhp - p.hp);
+      const base = potHeal(kind,p) * (world.horde?.cave?.lit && !world.horde.cave.plan?D.HORDE_CAVE.heal:1) * (1 + (auto ? 0 : herbBonus()));
+      const missing = p.maxhp - p.hp;
+      const v = Math.min(base * (1+(window.FieldRaid?.bonus(p,world,'south')?.potMul||0)), missing);
       const residual = isOrange ? v * pot.hotShare : 0;
       p.hp += v - residual;
       if (residual) {
+        const hp = Math.min(base,missing) * pot.hotShare / pot.hotTicks;
+        const extra = (v - Math.min(base,missing)) * pot.hotShare / pot.hotTicks;
         for (let i = 1; i <= pot.hotTicks; i++)
-          p.hotTicks.push({at: world.t + i * pot.hotEvery, hp: residual / pot.hotTicks});
+          p.hotTicks.push({at: world.t + i * pot.hotEvery, hp, ...(extra ? {extra, caveId:p.caveId} : {})});
       }
       if (isOrange && !auto && p.reboundUntil > 0 && world.t <= p.reboundUntil + 1e-9) {
         p.reboundStep = .35;

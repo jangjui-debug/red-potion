@@ -1595,9 +1595,10 @@ window.FieldRaid=(()=>{
     }
   }
   // 자동 사냥: 파티장마다 방위 하나(먼저 온 순서로 동·서·북·남). 자기 수호자가 쓰러지면 남은 곳 중 덜 붙은·체력 많은 곳으로, 열리면 가운데로
+  const coreParty=p=>p.autoHunt?.follow??p.id;
   function coreFor(c,p,h){
-    const lead=p.autoHunt?.follow??p.id;
-    const x=Object.values(c.altar.cores).find(o=>o.lead===lead);
+    const cores=Object.values(c.altar.cores);
+    const x=cores.find(o=>o.lead===p.id) || cores.find(o=>o.party===coreParty(p));
     return x && h.byId.get(x.id);
   }
   function goal(c,p,h){
@@ -1623,13 +1624,17 @@ window.FieldRaid=(()=>{
     return m && !m.dead?{x:m.x,y:m.y}:c.map.shrines[k];
   }
   const actions=c=>isAltar(c)?Object.values(c.altar?.sides||{}).map(sd=>sd.fight?.action).filter(Boolean):[];
+  function hpPercent(m){
+    if(!m || !(m.max>0) || !Number.isFinite(m.hp))return null;
+    return m.dead || m.hp<=0?0:Math.max(1,Math.round(m.hp/m.max*100));
+  }
   function summary(c,h,now){   // 본부 현황: 방위별 ✔/체력%, 부활까지 남은 초, 태초왕 체력%
     const A=c?.altar;
     if(!A)return null;
     const sides={};let revive=null;
     for(const k of F().order){
       const sd=A.sides[k],m=h.byId.get(sd.id);
-      sides[k]=sd.down?'✔':m && m.max?Math.max(0,Math.round(m.hp/m.max*100)):null;
+      sides[k]=sd.down?'✔':hpPercent(m);
       if(sd.down && !A.opened){const left=Math.ceil(sd.downAt+F().reviveSec-now);revive=revive==null?left:Math.min(revive,left);}
     }
     const blessings=F().order.filter(k=>A.blessings[k]),cores=Object.keys(A.cores);
@@ -1662,18 +1667,31 @@ window.FieldRaid=(()=>{
   }
   function assignCores(c,alive){
     const A=c.altar,cores=Object.values(A.cores);
-    const heads=alive.filter(p=>p.autoHunt?.on && p.autoHunt.follow==null);
-    for(const x of cores){
-      const i=heads.findIndex(p=>p.id===x.lead);
-      if(i<0)delete x.lead;else heads.splice(i,1);
+    // 최초 파티 ID는 유지하고 실제 담당자만 생존 대원으로 교체한다.
+    const members=alive.filter(p=>p.autoHunt?.on), groups=new Map();
+    for(const p of members){
+      const id=coreParty(p);
+      if(!groups.has(id) || p.id===id)groups.set(id,p);
     }
-    // 먼저 원래 방위 담당을 확보하고 남은 핵은 가까운 파티에 맡긴다.
+    for(const x of cores){
+      const head=groups.get(x.party);
+      if(head){x.lead=head.id;groups.delete(x.party);}
+      else {delete x.party;delete x.lead;}
+    }
+    // 먼저 원래 방위를, 다음으로 가까운 파티를 배정한다.
     for(const home of [true,false])for(const x of cores){
-      if(x.lead!=null || !heads.length)continue;
+      if(x.lead!=null || !groups.size)continue;
       const at=c.map.shrines[x.key];
+      const heads=[...groups.values()].filter(p=>!home || A.sectors[coreParty(p)]===x.key);
       heads.sort((a,b)=>dist(a,at)-dist(b,at));
-      const i=heads.findIndex(p=>!home || A.sectors[p.id]===x.key);
-      if(i>=0)x.lead=heads.splice(i,1)[0].id;
+      if(heads.length){
+        x.lead=heads[0].id;x.party=coreParty(heads[0]);groups.delete(x.party);
+      }
+    }
+    // 파티 수가 핵보다 적으면 남은 대원 한 명을 따로 보낸다.
+    for(const x of cores)if(x.lead==null){
+      const spare=members.find(p=>!cores.some(o=>o.lead===p.id));
+      if(spare)x.lead=spare.id;
     }
   }
   function removeCore(w,m){
@@ -1720,5 +1738,5 @@ window.FieldRaid=(()=>{
     for(const x of Object.values(c.altar.cores))removeCore(w,w.horde.byId.get(x.id));
     Object.assign(c.altar,{blessings:{},cores:{},reclaimed:{},deadline:0,healed:0,nextAdds:0});
   }
-  return {reset,tick,down,goal,actions,summary,isAltar,coreFor,bonus,breakCore,finish,partsApi};
+  return {reset,tick,down,goal,actions,summary,hpPercent,isAltar,coreFor,bonus,breakCore,finish,partsApi};
 })();

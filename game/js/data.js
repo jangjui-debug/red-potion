@@ -2451,7 +2451,7 @@ window.DATA = (() => {
   // v2.35d 백염 거대 집게왕(Lv43, 설계: 비취 거품 도넛 + 양집게 3연타 + 패링 가능 내려찍기). 고목 수호자의 ×1.2 안팎, 처음 값
   const SALT_BOSS = {
     name:'백염 거대 집게왕', kind:'saltKingCrab', level:43, gate:WIDE_LANDS.saltflat.chief.gate, arena:WIDE_LANDS.saltflat.chief.arena, allowParry:true,
-    hp:23500, atk:98, def:14, armor:{reserve:320,perSecond:120,pass:.2}, scale:2.4, first:2.2, interval:3.9,
+    hp:23500, party4Hp:29000, atk:98, def:14, armor:{reserve:320,perSecond:120,pass:.2}, scale:2.4, first:2.2, interval:3.9,
     basicPower:98, basicDelay:.85, basicWarn:.6, reach:1.9, cap:.12, addScale:.9,
     telegraphPalette: { line: '#73edce', fill: '#73edce44', ring: '#ffd166' },
     phases:[
@@ -2475,7 +2475,7 @@ window.DATA = (() => {
   // v2.35f 별빛 거석원 들판 보스(Lv48): 십자·엇십자·팔방 광선 + 중력 고리, 군기 황동 천구의 핵. 처음 값
   const MONOLITH_BOSS = {
     name:'천문대장 성좌거신', kind:'starColossus', level:48, gate:WIDE_LANDS.monolith.chief.gate, arena:WIDE_LANDS.monolith.chief.arena, allowParry:true,
-    hp:29500, atk:113, def:16, armor:{reserve:370,perSecond:138,pass:.2}, scale:2.45, first:2.2, interval:3.85,
+    hp:29500, party4Hp:35500, atk:113, def:16, armor:{reserve:370,perSecond:138,pass:.2}, scale:2.45, first:2.2, interval:3.85,
     basicPower:113, basicDelay:.85, basicWarn:.6, reach:1.95, cap:.12, addScale:.9,
     telegraphPalette: { line: '#c77dff', fill: '#c77dff44', ring: '#73edce' },
     phases:[
@@ -2500,7 +2500,7 @@ window.DATA = (() => {
   // v2.35g 구름마루 들판 보스(Lv54): 벼락선·질풍 왕복 돌진·폭풍 고리, 군기 폭풍 풍차 기둥. 처음 값
   const SKYRIDGE_BOSS = {
     name:'구름마루 폭풍군주', kind:'skyridgeLord', level:54, gate:WIDE_LANDS.skyridge.chief.gate, arena:WIDE_LANDS.skyridge.chief.arena, allowParry:true,
-    hp:36000, atk:130, def:18, armor:{reserve:430,perSecond:160,pass:.2}, scale:2.5, first:2.1, interval:3.75,
+    hp:36000, party4Hp:40000, atk:130, def:18, armor:{reserve:430,perSecond:160,pass:.2}, scale:2.5, first:2.1, interval:3.75,
     basicPower:130, basicDelay:.82, basicWarn:.58, reach:2.0, cap:.12, addScale:.9,
     telegraphPalette: { line: '#8be9fd', fill: '#8be9fd44', ring: '#ffd166' },
     phases:[

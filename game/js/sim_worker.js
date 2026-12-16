@@ -86,7 +86,7 @@ function applyTask(mid, move) {
 function raidInfo(p) {   // v2.30c D4c 본부 레이드 현황: 층 · 보스 체력% · 생존/인원
   const inst = p.caveId && G.S.world.instances?.get(p.caveId); if (!inst) return {};
   const c = inst.horde?.cave, b = c?.bossId != null ? inst.horde.byId?.get(c.bossId) : null, ids = [...inst.memberIds];
-  return { field: c && self.FieldRaid?.summary(c, inst.horde, G.S.world.t) || undefined, floor: c ? self.HordeCave.depthOf(c) : 0, boss: b && b.max ? Math.max(0, Math.round(b.hp / b.max * 100)) : null, members: ids.length,
+  return { field: c && self.FieldRaid?.summary(c, inst.horde, G.S.world.t) || undefined, floor: c ? self.HordeCave.depthOf(c) : 0, boss: self.FieldRaid.hpPercent(b), members: ids.length,
     alive: ids.filter(id => { const a = G.S.players.get(id); return a && a.hp > 0 && !a.dead; }).length };
 }
 function linkRaids() {   // v2.30a 늦게 들어온 레이드 대장을 지원 파티장에게 잇는다
