@@ -130,17 +130,21 @@
     const SPOT_AT = { depot: [priv[2] + 1, priv[3] - 1], spareChest: door('armory'), treasury: door('trade'), guard: door('command'), towerDoor: [gN[0], gN[3] + 2], guild: door('guild'),
       training: door('barracks'), board: [door('command')[0] - 3, door('command')[1] + 1], potion: door('shop'), coach: [gS[0], gS[1] - 2], smith: door('forge'), shopFront: [door('shop')[0], door('shop')[1] + 1],
       alch: door('alchemy'), eastWellTap: [gE[0] - 2, gE[1]], inn: door('homes'), passGate: [gW[2] + 2, gW[1]] };
+    // 서 있는 사람(15부 1절): 옛 마을에 그림이 있던 다섯 명을 문 옆 칸에 세운다. 문 칸과 문 앞 칸은 비운다.
+    const NPC_AT = { potion: [42, 14], smith: [42, 21], alch: [30, 19], guard: [20, 8], coach: [43, 15] };
     const SPOT_NAME = { depot: '개인 물약 야적장', spareChest: '무기 적재함', treasury: '종족 교역소 · 금고', guard: '방어 지휘소', guild: '길드 본부', training: '수비대 병영 · 훈련', potion: '물약 상점', smith: '대장간', alch: '연금술 가마방', inn: '구출 주민 숙소', eastWellTap: '동문 급수전', coach: '남문 마차 자리', towerDoor: '북문 · 지역 탑 길' };
     let spotList = null;
     function spots() {
-      return spotList ||= [...D.TOWNMAP.spots, D.TOWNMAP.passage].map(s => { const c = nearOpen(...(SPOT_AT[s.id] || [K.x + K.w + 1, K.gate[1]])); return { ...s, name: SPOT_NAME[s.id] || s.name, npc: false, at: c, x: BX + c[0], y: BY + c[1] }; });
+      return spotList ||= [...D.TOWNMAP.spots, D.TOWNMAP.passage].map(s => { const c = nearOpen(...(s.npc && NPC_AT[s.id] || SPOT_AT[s.id] || [K.x + K.w + 1, K.gate[1]])); return { ...s, name: SPOT_NAME[s.id] || s.name, npc: !!s.npc && !!NPC_AT[s.id], at: c, x: BX + c[0], y: BY + c[1] }; });
     }
     const BLOCK_OF = { well: 'well', shop: 'shop', stall: 'shop', smithy: 'forge', bench: 'alchemy', tower: 'command', depot: 'depot_priv', guild: 'guild', inn: 'homes', treasury: 'trade', vault: 'trade' };
     function blockCenter(key) { const b = bld(BLOCK_OF[key]), c = b ? mid(b.rect) : [B.w / 2 - .5, B.h / 2 - .5]; return { x: BX + c[0] + .5, y: BY + c[1] + .5 }; }
     { const link = D.HOMELANDS.spring_hollow?.parentLink?.parentAt; if (link) { link[0] = GX0 + GW + 2.5; link[1] = F1.center - 3.5; } }   // 샘골 마을 가는 돌계단: 성 외곽 밖 동쪽으로
+    let npcList = null;
+    const npcItems = () => npcList ||= spots().filter(s => s.npc).map(s => ({ kind: 'npc', spot: s, x: s.x, y: s.y, depth: s.x + s.y, hw: 12, topH: 46, village: true }));
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
     function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 7, y + uy * 7]; }   // 성문 앞 길목과 돌계단에서 떨어지게 넉넉히
-    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
+    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
   })();
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
@@ -34344,7 +34348,7 @@
       }):[]),
       ...D.FORTIFY.pilotSides.filter(pilotSide).flatMap(side => wedgePoints(side).map((pos,i) =>
         ({...fieldItem('wedge',pos,26,40),side,flank:i ? 1 : -1}))),
-      ...(NC.on ? NC.visible() : [...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
+      ...(NC.on ? [...NC.visible(), ...NC.npcItems()] : [...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
       ...(shadowTown || buildTownMapItems()).map(it => ({ ...it, village: true }))]),
       ...(shadowForest || visibleForestProps()),
       ...(S.region===1 && !S.hard ? [D.HOMELANDS.spring_hollow.parentLink].map(link=>({
