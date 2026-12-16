@@ -77,7 +77,31 @@ def square_up(im, name, force=None):
     front = force[2] if force else float(np.median(oc[olow >= olow.max() - 1])) / out.width   # 앞 모서리의 가로 위치(0~1)
     return out, (kl, kr, round(front, 3))
 
+def lower_wall(im, keep=.62):
+    """높은 벽에서 옆면 가운데 띠를 덜어 내 중간 높이 벽을 만든다(윗부분을 아래로 내려 덮음).
+    앞쪽(남·동) 벽용: 주인 12-16 '동남쪽 성벽이 땅 밑으로 들어간 것 같다, 좀 올려줘' — 낮은 앞벽(1/3) 대신 이것(약 6할)."""
+    a = np.array(im); al = a[..., 3] > 0
+    h, w = al.shape
+    face = h - w / 2                                   # 옆면 높이(윗면 마름모 높이를 뺀 것)
+    d = int(round(face * (1 - keep))); cut = int(round(face * .72))
+    low = np.array([np.where(al[:, x])[0].max() if al[:, x].any() else -1 for x in range(w)])
+    out = a.copy()
+    for x in range(w):
+        if low[x] < 0: continue
+        top = low[x] - cut                             # 이 줄 위가 '윗부분'
+        if top <= 0: continue
+        col = a[:top, x].copy()
+        out[:top + d, x] = 0
+        out[d:top + d, x] = col
+    res = Image.fromarray(out, 'RGBA'); return res.crop(res.getbbox())
+
 SQUARE = ('wall', 'low', 'tower', 'chi', 'gate_', 'outpost', 'mount', 'g_')
+
+def shrink(im, w):
+    tw = max(8, round(w * TW)); th = max(4, round(im.height * tw / im.width))
+    im = im.resize((tw, th), Image.LANCZOS)
+    al = np.array(im); al[..., 3] = np.where(al[..., 3] > 110, 255, 0)   # 반투명 테 없이 또렷하게
+    return Image.fromarray(al, 'RGBA')
 
 def main():
     pieces, fits = [], {}
@@ -89,10 +113,11 @@ def main():
             if name.startswith(SQUARE):
                 im, fit = square_up(im, name, fits.get(name.replace('_broken', '')) if name.endswith('_broken') else None)
                 if fit: fits[name] = fit; print(f'  {name}: 밑변 기울기 왼 {fit[0]:.3f} · 오 {fit[1]:.3f} → 0.5, 앞 모서리 위치 {fit[2]}')
-            tw = max(8, round(w * TW)); th = max(4, round(im.height * tw / im.width))
-            im = im.resize((tw, th), Image.LANCZOS)
-            al = np.array(im); al[..., 3] = np.where(al[..., 3] > 110, 255, 0); im = Image.fromarray(al, 'RGBA')   # 반투명 테 없이 또렷하게
+            im_full = im
+            im = shrink(im, w)
             pieces.append((name, w, im, fit[2] if fit else None))
+            if name == 'wall': pieces.append(('mid', w, None, fit[2] if fit else None)); mid_src = (im_full, w)
+    pieces = [(n, w, shrink(lower_wall(mid_src[0]), w) if n == 'mid' else im, f) for n, w, im, f in pieces]
     # 선반 채우기(너비 1024)
     W, x, y, rowh, meta = 1024, 0, 0, 0, {}
     for name, w, im, front in sorted(pieces, key=lambda p: -p[2].height):

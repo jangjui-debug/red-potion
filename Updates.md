@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35y | 2026-12-16 | New-castle test: the east and south walls are raised to a mid height (they looked sunk into the ground) | `game/v2.30_변경내역.md` |
 | v2.35x | 2026-12-16 | New-castle test: gate pieces straightened to the tile angle, and the horde is drawn with the new-style goblin | `game/v2.30_변경내역.md` |
 | v2.35w | 2026-12-16 | The new-castle test screen now draws real stone walls, towers, gates, palisade and moat from Codex's wall pieces | `game/v2.30_변경내역.md` |
 | v2.35v | 2026-12-16 | In the new-castle test screen, tap a defence slot to choose its turret and see its range | `game/v2.30_변경내역.md` |

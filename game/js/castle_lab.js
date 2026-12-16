@@ -352,8 +352,8 @@
     const gate = id => L.gates.find(g => g.id === id).rect, T2 = B.wallThick - 1;
     fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add('wall', [x, 0, x + 1, T2]));                       // 북벽(뒤, 높음)
     fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add('wall', [0, y, T2, y + 1], true));                   // 서벽(뒤, 높음)
-    fill(2, B.w - 3, [gate('south')[0], gate('south')[2]], x => add('low', [x, B.h - 2, x + 1, B.h - 1]));             // 남벽(앞, 낮음)
-    fill(2, B.h - 3, [gate('east')[1], gate('east')[3]], y => add('low', [B.w - 2, y, B.w - 1, y + 1], true));         // 동벽(앞, 낮음)
+    fill(2, B.w - 3, [gate('south')[0], gate('south')[2]], x => add('mid', [x, B.h - 2, x + 1, B.h - 1]));             // 남벽(앞, 중간 높이)
+    fill(2, B.h - 3, [gate('east')[1], gate('east')[3]], y => add('mid', [B.w - 2, y, B.w - 1, y + 1], true));         // 동벽(앞, 중간 높이)
     for (const b of L.bastions) add(b.type === 'corner' ? 'tower' : 'chi', b.rect, false);
     for (const s of G.structs) if (s.type === 'gate') add(s.gate === 'east' ? 'gate_big' : 'gate_small', gate(s.gate), s.gate === 'east' || s.gate === 'west', { struct: s });
     // 내성(1칸 두께): 낮은 덧벽 조각으로 두른다
