@@ -46,6 +46,7 @@ BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 
 UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
 UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 북문 대장 청령 해골 군주(두개골 꼭대기까지 150 — 치켜든 대검이 칸에 들어가게 기사의 1.34배로 굽고 화면에서 키운다)
 UNITS['bearboss'] = dict(cell=256, ax=128, ay=244, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 남문 대장 백은 송곳니 거대 곰(네 발로 선 키, 뿔 모양 뼈까지 150). 칸 256: 넷째 대장과 한 파일(4096×3072)에 들어가게 — 화면에서 키운다
+UNITS['ogreboss'] = dict(cell=256, ax=128, ay=244, stand=132, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',), ref={'spec': (0, 1.75)})   # 서문 대장 무쇠파괴자 오우거 군주(걷는 자세 머리까지 132 — 머리 위로 치켜든 파성추가 칸 256에 들어가게 작게 굽고 화면에서 키운다)
 # 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
 FOLK_IDLE = {'idle': (4, 260, None)}; FOLK_WALK = {'idle': (4, 260, None), 'walk': (8, 110, None)}
 UNITS['merchant'] = dict(cell=160, ax=80, ay=152, stand=103, acts=FOLK_IDLE, groups={'all': ('idle',)}, cut=200, ref={'idle': 0})
@@ -64,7 +65,7 @@ PACKS = {
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
     'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
-    'raid_boss2': dict(cols=[[['bearboss']]], acts=PACK_ACTS, rows3=True),   # 남문 대장(+ 나중에 서문 대장이 옆에: 칸 256 둘 = 4096×3072). 마지막 남은 파일 자리
+    'raid_boss2': dict(cols=[[['bearboss', 'ogreboss']]], acts=PACK_ACTS, rows3=True),   # 남문 대장(+ 나중에 서문 대장이 옆에: 칸 256 둘 = 4096×3072). 마지막 남은 파일 자리
     'raid_boss': dict(cols=[[['skelboss', 'gobboss']]], acts=PACK_ACTS, rows3=True),   # 성문 대장들(북문 해골 군주 + 동문 화약 두목). v2.38h: 웹 묶음에서 units.json 둘을 빼 파일 자리 2개를 냄 — 이 파일이 1개, 남은 1개는 다음 대장용
 }
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
