@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36i | 2026-12-16 | New-castle test: all eight buildings painted, grey filler boxes replaced; raid-wave design written | `game/v2.30_변경내역.md` |
 | v2.36h | 2026-12-16 | New-castle test: painted art for four buildings (shop, forge, alchemy, guild) | `game/v2.30_변경내역.md` |
 | v2.36g | 2026-12-16 | New-castle test: the eight town buildings take their places with name tags | `game/v2.30_변경내역.md` |
 | v2.36f | 2026-12-16 | New-castle test: open weapon court by the smithy with light beams on the best gear | `game/v2.30_변경내역.md` |

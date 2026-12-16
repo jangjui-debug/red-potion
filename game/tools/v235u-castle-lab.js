@@ -65,8 +65,8 @@ check(a.towers.reduce((n, t) => n + t.kills, 0) === a.stats.killed - 0 || a.towe
 // 3-3. 그림 조각(3걸음): 묶음 그림 정보와 실제 파일, 놓이는 조각 이름이 전부 있는지
 const CP = CASTLE_PARTS, png = readFile(root + '/' + CP.file, 'binary');
 const pw = (png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19]) >>> 0, ph = (png[20] << 24 | png[21] << 16 | png[22] << 8 | png[23]) >>> 0;
-check(Object.keys(CP.parts).length === 46 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 46개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
-check(png.length < 900 * 1024, '묶음 그림 900KB 미만(' + Math.round(png.length / 1024) + 'KB)');
+check(Object.keys(CP.parts).length === 52 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 52개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
+check(png.length < 1500 * 1024, '묶음 그림 1.5MB 미만(' + Math.round(png.length / 1024) + 'KB) — 건물 8채와 노대·덧채가 들어와 900KB 한도를 올림(v2.36i)');
 const pieces5 = CastleLab.artPieces(L, G5), pieces1 = CastleLab.artPieces(L, G1);
 check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'gate_small_back_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');
 const cnt = (list, n) => list.filter(p => p.name === n).length;
@@ -170,9 +170,9 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(near(g3.height[I(27, 6)], L.yardH) && near(g3.height[I(27, 29)], L.yardH) && near(g3.height[I(36, 9)], L.yardH) && near(g3.height[I(27, 12)], 1.5), '수레 마당·약초 마당·쪽문 통로는 낮게, 길드 본부는 높게');
   let same = true; for (let i = 0; i < g1.tile.length; i++) if (g1.tile[i] !== g3.tile[i] && g1.tile[i] === T.BLOCK) same = false;
   const withArt = L.buildings.filter(b => b.art);
-  check(withArt.length === 4 && withArt.every(b => { const m = CP.parts[b.art], r = b.artRect, nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, deep = nx * (1 - m[5]) / m[5]; return m && r[0] >= b.rect[0] && r[2] <= b.rect[2] && r[1] >= b.rect[1] && r[3] <= b.rect[3] && Math.abs(m[4] - nx / (2 * m[5])) < .01 && deep > ny - 1.3 && deep < ny + .7; }), '건물 그림 4장: 정면 길이에 맞춘 너비, 깊이가 자리와 0.7칸 안쪽으로 맞음');
+  check(withArt.length === 8 && ['b_platform', 'b_annex'].every(n => CP.parts[n]) && L.buildings.every(b => (b.extras || []).every(e => CP.parts[e.art] && e.rect[0] >= b.rect[0] && e.rect[2] <= b.rect[2] && e.rect[1] >= b.rect[1] && e.rect[3] <= b.rect[3])) && withArt.every(b => { const m = CP.parts[b.art], r = b.artRect, nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, deep = nx * (1 - m[5]) / m[5]; return m && r[0] >= b.rect[0] && r[2] <= b.rect[2] && r[1] >= b.rect[1] && r[3] <= b.rect[3] && Math.abs(m[4] - nx / (2 * m[5])) < .01 && deep > ny - 1.3 && deep < ny + .7; }), '건물 그림 8채 + 돌 노대·덧채: 정면 길이에 맞춘 너비, 깊이가 자리와 0.7칸 안쪽으로 맞음');
   const ap = CastleLab.artPieces(L, g1).filter(p => p.bld != null), shopStrips = ap.filter(p => p.name === 'b_shop');
-  check(shopStrips.length === 11 && Math.abs(shopStrips[0].slice[0]) < 1e-9 && Math.abs(shopStrips[10].slice[1] - 1) < 1e-9 && shopStrips.every((p, i) => i === 0 || Math.abs(p.slice[0] - shopStrips[i - 1].slice[1]) < 1e-9) && shopStrips[7].key > shopStrips[0].key && shopStrips[10].key < shopStrips[8].key, '건물 그림은 칸마다 세로 띠로 나눠 깊이 순서에 끼움(앞에 선 몹을 덮지 않게)');
+  check(shopStrips.length === 11 && ap.filter(p => p.name === 'b_platform').length === 12 && ap.filter(p => p.name === 'b_annex').length === 24 && Math.abs(shopStrips[0].slice[0]) < 1e-9 && Math.abs(shopStrips[10].slice[1] - 1) < 1e-9 && shopStrips.every((p, i) => i === 0 || Math.abs(p.slice[0] - shopStrips[i - 1].slice[1]) < 1e-9) && shopStrips[7].key > shopStrips[0].key && shopStrips[10].key < shopStrips[8].key, '건물 그림은 칸마다 세로 띠로 나눠 깊이 순서에 끼움(앞에 선 몹을 덮지 않게)');
   check(CastleLab.artPieces(L, g1).every(p => p.name !== 'b_guild' || p.bld === B('guild')) && !CastleLab.artPieces(L, g0).some(p => p.bld != null), '건물이 없는 조건(1부)에는 건물 그림도 없음');
   check(same && g1.tile[I(36, 5)] === T.BLOCK && g0.bld[I(36, 12)] === -1, '안 세운 터도 막힌 칸(길찾기는 성벽 단계와 무관) · 1부 조건에는 건물 없음'); }
 

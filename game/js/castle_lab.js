@@ -555,9 +555,12 @@
     // 건물 그림: 정면(남)·옆면(동)의 칸마다 세로 띠로 잘라 깊이 순서에 끼운다(통째로 그리면 건물 앞에 선 몹의 머리를 덮는다)
     const parts = (window.CASTLE_PARTS || {}).parts || {};
     (L.buildings || []).forEach((b, k) => { const m = parts[b.art]; if (!m || G.bld[idx(b.artRect[0] + OX, b.artRect[1] + OY)] !== k) return;
-      const r = b.artRect, nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, f = m[5];
-      for (let i = 0; i < nx; i++) add(b.art, r, false, { slice: [i * f / nx, (i + 1) * f / nx], key: r[0] + i + r[3] + 1.02, bld: k });
-      for (let j = 0; j < ny; j++) add(b.art, r, false, { slice: [f + j * (1 - f) / ny, f + (j + 1) * (1 - f) / ny], key: r[2] + r[3] - j + 1.02, bld: k }); });
+      const strips = (name, r) => { const m = parts[name], nx = r[2] - r[0] + 1, ny = r[3] - r[1] + 1, f = m[5];
+        for (let i = 0; i < nx; i++) add(name, r, false, { slice: [i * f / nx, (i + 1) * f / nx], key: r[0] + i + r[3] + 1.02, bld: k });
+        for (let j = 0; j < ny; j++) add(name, r, false, { slice: [f + j * (1 - f) / ny, f + (j + 1) * (1 - f) / ny], key: r[2] + r[3] - j + 1.02, bld: k }); };
+      for (const w of b.walls || []) fill(w[1], w[3], null, y => add('barb', [w[0], y, w[0], y + 1], true, { lift: .3 }));
+      strips(b.art, b.artRect);
+      for (const e of b.extras || []) if (parts[e.art]) strips(e.art, e.rect); });
     return out;
   }
   function drawPart(g, img, meta, cam, name, rect, flip, lift, slice) {
@@ -673,6 +676,7 @@
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
       const bd = G.bld[i] >= 0 ? sim.L.buildings[G.bld[i]] : null, hasArt = art && bd && bd.art && meta.parts[bd.art];
       if (hasArt && x >= bd.artRect[0] && x <= bd.artRect[2] && y >= bd.artRect[1] && y <= bd.artRect[3]) continue;   // 건물 그림이 대신 그린다
+      if (hasArt && ((bd.walls || []).some(w => x >= w[0] && x <= w[2] && y >= w[1] && y <= w[3]) || (bd.extras || []).some(e => meta.parts[e.art] && x >= e.rect[0] && x <= e.rect[2] && y >= e.rect[1] && y <= e.rect[3]))) continue;   // 돌담·노대·덧채 조각이 대신 그린다
       if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : G.bld[i] >= 0 ? [x + y + 1, 0, x, y, G.height[i], hasArt ? '#8f8d88' : bd.roof, '#7b766c', '#5f5a52'] : [x + y + 1, 0, x, y, G.height[i], '#8c8470', '#716a5a', '#585245']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
       else if (s && s.hp > 0) items.push(s.type === 'device' ? [x + y + 1, 0, x, y, s.device === 'chain' ? (s.open ? .12 : .9) : .6, s.device === 'chain' ? '#3d4654' : '#6a5a40', s.device === 'chain' ? '#2c333f' : '#4f432f', s.device === 'chain' ? '#20262f' : '#3a3122', s]

@@ -102,8 +102,10 @@ def lower_wall(im, keep=.62):
 SQUARE = ('wall', 'low', 'tower', 'chi', 'gate_', 'outpost', 'mount', 'g_')
 
 # 건물(한 장에 한 채, codex11_buildings): 이름과 정면(남쪽 면) 길이(칸). 그릴 너비는 정면 길이에 맞춰 정하고, 깊이는 그림이 나온 대로 둔다
-BUILDINGS = [('b_shop', 8), ('b_forge', 8), ('b_alchemy', 7), ('b_guild', 7)]
-BSRC = os.path.join(ROOT, 'art-source/astra_knight/codex12_buildings2')   # 틀 그림(guide_*.png, 1칸 144픽셀)에 맞춰 다시 그린 것. codex11 은 밑변이 0.22로 누워 못 씀
+BUILDINGS = [('b_shop', 8, 'codex12_buildings2'), ('b_forge', 8, 'codex12_buildings2'), ('b_alchemy', 7, 'codex12_buildings2'), ('b_guild', 7, 'codex12_buildings2'),
+             ('b_trade', 8, 'codex13_buildings3'), ('b_barracks', 8, 'codex13_buildings3'), ('b_command', 9, 'codex13_buildings3'), ('b_homes', 10, 'codex13_buildings3'),
+             ('b_platform', 2, 'codex13_buildings3'), ('b_annex', 5, 'codex13_buildings3')]   # 돌 노대(지붕 포대 받침)와 낮은 덧채는 여러 건물이 같이 쓴다
+BSRC = os.path.join(ROOT, 'art-source/astra_knight')   # 틀 그림(guide_*.png, 1칸 144픽셀)에 맞춰 그린 것. codex11 은 밑변이 0.22로 누워 못 씀
 
 def shrink(im, w):
     tw = max(8, round(w * TW)); th = max(4, round(im.height * tw / im.width))
@@ -125,8 +127,8 @@ def main():
             im = shrink(im, w)
             pieces.append((name, w, im, fit[2] if fit else None))
             if name == 'wall': pieces.append(('mid', w, None, fit[2] if fit else None)); mid_src = (im_full, w)
-    for name, nx in BUILDINGS:
-        im = max(cut(os.path.join(BSRC, name + '.png')), key=lambda i: i.width * i.height)
+    for name, nx, folder in BUILDINGS:
+        im = max(cut(os.path.join(BSRC, folder, name + '.png')), key=lambda i: i.width * i.height)
         im, fit = square_up(im, name)
         if not fit: sys.exit(f'{name}: 밑변을 못 쟀다')
         w = round(nx / (2 * fit[2]), 3)
@@ -139,7 +141,7 @@ def main():
         return im if im.height <= ref_h else lower_wall(im, keep=1 - (im.height - ref_h) / face)
     pieces = [(n, w, match(im) if n in ('wall_back_plain', 'wall_back_moss', 'wall_back_post') else im, f) for n, w, im, f in pieces]
     # 선반 채우기(너비 1024)
-    W, x, y, rowh, meta = 1024, 0, 0, 0, {}
+    W, x, y, rowh, meta = 2048, 0, 0, 0, {}   # 건물이 들어오며 1024로는 세로가 너무 길어져 2048로
     for name, w, im, front in sorted(pieces, key=lambda p: -p[2].height):
         if x + im.width + 2 > W: x, y, rowh = 0, y + rowh + 2, 0
         meta[name] = [x, y, im.width, im.height, w] + ([front] if front is not None else []); x += im.width + 2; rowh = max(rowh, im.height)
