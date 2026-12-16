@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.37b | 2026-12-16 | Part 10 design (first balance table) added; nothing applied to code | `game/v2.30_변경내역.md` |
 | v2.37a | 2026-12-16 | New-style knight sheets merged into one file (frees another web-bundle slot) | `game/v2.30_변경내역.md` |
 | v2.36z | 2026-12-16 | New-castle lab: north gate brings skeleton soldiers and archers; part 9 design (step 1 of moving the castle into the live game) | `game/v2.30_변경내역.md` |
 | v2.36y | 2026-12-16 | New-style goblin and slime sheets merged into one file to free a slot under the 512-file web limit | `game/v2.30_변경내역.md` |
