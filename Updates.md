@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36y | 2026-12-16 | New-style goblin and slime sheets merged into one file to free a slot under the 512-file web limit | `game/v2.30_변경내역.md` |
 | v2.36x | 2026-12-16 | New-castle test: ogre and wolf rider sprites, raid sprite pack trimmed to about half the memory; part 8 design (outside the castle) added | `game/v2.30_변경내역.md` |
 | v2.36w | 2026-12-16 | New-castle test: bomber redrawn in blue-grey, goblin slinger added, raid sprites packed into one file per race | `game/v2.30_변경내역.md` |
 | v2.36v | 2026-12-16 | Part 7 design added (building action strips, one-tap resupply, building-to-defence links); no code change | `game/v2.30_변경내역.md` |

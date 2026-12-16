@@ -35,8 +35,12 @@ UNITS = {
     'slinger': dict(cell=128, ax=64, ay=120, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 투석 고블린(올리브 두건): 무리보다 살짝 작게
 }
 ALIAS = {'hit': 'hitM'}
-PACKS = {'raid_goblin': [[['ogre']], [['bomber', 'slinger'], ['wolfrider']]]}   # 묶음 파일 이름 → 기둥들[줄들[유닛들]] (동문 고블린 침공). 한 변 4096 이하로
 PACK_ACTS = ('walk', 'atkA', 'hitM')   # 침공 무리는 서 있기·죽는 동작을 싣지 않는다(시험판은 걷기 첫 칸으로 서 있고, 죽으면 그냥 사라짐)
+# 묶음 파일 이름 → cols: 기둥들[줄들[유닛들]](한 변 4096 이하로), acts: 실을 동작(None = 전부), rows3: 3방향이면 복사본 2줄 빼기
+PACKS = {
+    'mobs': dict(cols=[[['goblin', 'slime']]], acts=None, rows3=False),   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
+    'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
+}
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
 REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96)}
 
@@ -157,15 +161,15 @@ def main():
         if info: meta[unit] = info
     # 종족 묶음: 웹 묶음 파일 수 한도(512 미만) 때문에 침공 역할 그림은 종족당 한 파일로 합친다.
     # 폰 메모리를 아끼려고 ① 3방향만 그린 졸개는 5줄 중 복사본 2줄을 빼고(rows) ② 침공에서 쓰는 동작(PACK_ACTS)만 싣는다.
-    for pack, cols in PACKS.items():
-        parts = {}
+    for pack, cfg in PACKS.items():
+        cols = cfg['cols']; parts = {}
         for u in [u for col in cols for row in col for u in row]:
             p = os.path.join(OUT, u + '_all.png')
             if u not in meta or not os.path.exists(p): continue
             c = meta[u]['cell']; a = np.array(Image.open(p).convert('RGBA')); acts = meta[u]['acts']
             order = sorted(acts, key=lambda k: acts[k]['at']); blocks = {k: a[acts[k]['at'] * 5 * c:(acts[k]['at'] + 1) * 5 * c] for k in order}
-            three = all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
-            keep = [k for k in order if k in PACK_ACTS]; out = []
+            three = cfg['rows3'] and all((b[c:2 * c] == b[2 * c:3 * c]).all() and (b[3 * c:4 * c] == b[4 * c:5 * c]).all() for b in blocks.values())
+            keep = [k for k in order if cfg['acts'] is None or k in cfg['acts']]; out = []
             for i, k in enumerate(keep):
                 b = blocks[k]; out.append(np.concatenate([b[0:c], b[2 * c:3 * c], b[4 * c:5 * c]]) if three else b); acts[k]['at'] = i
             for k in order:

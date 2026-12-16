@@ -693,7 +693,7 @@ window.DIR8 = (() => {
     const timings = {};
     for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
     if (timings.run && !u.acts.run) timings.run.ms = Math.round(timings.run.ms / 1.35);
-    return ASTRA.meta[unit] = {unit, cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts};
+    return ASTRA.meta[unit] = {unit, cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts, file:u.file, ox:u.ox | 0, oy:u.oy | 0};   // file·ox·oy: 여러 유닛을 한 파일에 묶은 경우(tools/astra_knight_build.py PACKS)
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   function astraUnit(kind) {
@@ -705,7 +705,7 @@ window.DIR8 = (() => {
     // 시트 한 장에 동작 여러 개가 세로로 쌓여 있다(acts[동작].sheet = 파일, .at = 몇 번째 5줄 묶음).
     const meta = astraMeta(unit), src = meta?.source(act);
     if (!src) return;
-    const name = unit + '_' + (meta.acts[src].sheet || src);
+    const name = meta.file ? meta.file.replace(/\.png$/, '') : unit + '_' + (meta.acts[src].sheet || src);
     let im = ASTRA.images[name];
     if (!im) {
       im = ASTRA.images[name] = new Image();
@@ -726,7 +726,7 @@ window.DIR8 = (() => {
       if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
     }
     const [row, flip] = ROWS[sec];
-    return {image:im, newArt:true, astra:true, sx:f*c, sy:((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+    return {image:im, newArt:true, astra:true, sx:meta.ox + f*c, sy:meta.oy + ((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   function astraPreload() {
     for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act);

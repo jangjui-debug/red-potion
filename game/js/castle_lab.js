@@ -653,7 +653,7 @@
     const meta = window.CASTLE_PARTS; if (ART.img || !meta || typeof Image === 'undefined') return;
     ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file;
     const gm = window.DIR_ASTRA_META && window.DIR_ASTRA_META.goblin;   // 몹은 새 화풍 고블린 그림(v2.35t)을 빌려 쓴다
-    if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/goblin_all.png'; }
+    if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/' + (gm.file || 'goblin_all.png'); }
     // 역할별 제 그림(6부 주문서): 있으면 그 역할은 색 마름모 없이 제 그림으로. 없으면 고블린 + 마름모
     for (const [role, unit] of Object.entries(ROLE_UNIT)) { const um = window.DIR_ASTRA_META && window.DIR_ASTRA_META[unit]; if (!um) continue; const im = new Image(), e = ART.roles[role] = { meta: um, img: im, ready: false }; im.onload = () => { e.ready = true; }; im.src = 'art/px/dir_astra/' + (um.file || unit + '_all.png'); }
   }

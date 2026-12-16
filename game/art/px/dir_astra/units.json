@@ -107,7 +107,10 @@
     "sheet": "all",
     "at": 4
    }
-  }
+  },
+  "file": "mobs.png",
+  "ox": 0,
+  "oy": 0
  },
  "slime": {
   "cell": 128,
@@ -145,7 +148,10 @@
     "sheet": "all",
     "at": 4
    }
-  }
+  },
+  "file": "mobs.png",
+  "ox": 1024,
+  "oy": 0
  },
  "bomber": {
   "cell": 128,

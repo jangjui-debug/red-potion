@@ -16,6 +16,14 @@ function pngSize(name) {
 // 시험 몬스터(고블린·슬라임): 있으면 같은 규칙(묶음 시트, 5줄)인지 본다
 const allSheets = new Map();   // 파일 이름 → 가로 장 수
 for (const [unit, u] of Object.entries(DIR_ASTRA_META)) {
+  if (u.file) {   // 여러 유닛을 한 파일에 묶은 경우(v2.36x): 제 자리(ox, oy)에 동작 × 줄 수만큼 들어가 있는지
+    const pack = u.file.replace(/\.png$/, ''), [w, h] = pngSize(pack), list = Object.values(u.acts), n = Math.max(...list.map(s => s.n)), rows = u.rows ? 3 : 5;
+    check(u.ox + n * u.cell <= w && u.oy + list.length * rows * u.cell <= h && w * h <= 16777216 && w <= 4096 && h <= 4096, unit + ' 묶음 ' + u.file + ' ' + w + 'x' + h + ' 안의 제 자리');
+    check(list.map(s => s.at).sort().join() === list.map((_, i) => i).join() && (!u.rows || u.rows.join() === '0,1,1,2,2'), unit + ' 묶음 번호·줄 되짚기');
+    if (u.acts.idle) allSheets.set(pack, [w / u.cell, u.cell]);   // 서 있기가 없는 침공 묶음은 본편이 읽지 않는다(새 성 시험 화면 전용)
+    check(u.acts.walk && u.acts.atkA && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
+    continue;
+  }
   const groups = {};
   for (const [act, spec] of Object.entries(u.acts)) (groups[spec.sheet] ||= []).push(spec);
   for (const [name, list] of Object.entries(groups)) {
@@ -85,7 +93,7 @@ for (const unit of ['goblin', 'slime']) {
   const u = DIR_ASTRA_META[unit];
   if (!u) continue;
   f = DIR8.frameInfo(unit, 'atkB', 4, 2);
-  check(f && f.astra && f.w === u.cell && f.sx === 2 * u.cell && f.sy === (u.acts.atkA.at * 5 + 2) * u.cell && f.image.path.endsWith(unit + '_all.png'), unit + ': 제 칸 크기, atkB→atkA, 서쪽은 옆 줄');
+  check(f && f.astra && f.w === u.cell && f.sx === (u.ox | 0) + 2 * u.cell && f.sy === (u.oy | 0) + (u.acts.atkA.at * 5 + 2) * u.cell && f.image.path.endsWith(u.file || unit + '_all.png'), unit + ': 제 칸 크기, atkB→atkA, 서쪽은 옆 줄');
   check(DIR8.frameInfo(unit + 'C', 'idle', 2, 0)?.astra && DIR8.unitActs(unit + 'B').atkA.n === u.acts.atkA.n && DIR8.unitActs(unit).run.ms < DIR8.unitActs(unit).walk.ms, unit + ': 차림 B·C·D도 같은 그림, 달리기는 걷기를 빠르게');
   for (const act of ['idle', 'walk', 'run', 'atkA', 'atkB', 'hitL', 'hitM', 'hitH', 'die', 'down', 'fly']) check(!!DIR8.unitActs(unit)[act] && DIR8.has(unit, act), unit + ' ' + act + ' 동작 정보');
 }
