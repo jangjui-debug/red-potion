@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36t | 2026-12-16 | New-castle test: bombers from the east and north gates blow up on the first structure they reach; part 6 design (raids per race, enemy art order) added | `game/v2.30_변경내역.md` |
 | v2.36s | 2026-12-16 | New-castle test: the forge is redrawn with its front on the east side, since the barracks now covers its south face | `game/v2.30_변경내역.md` |
 | v2.36r | 2026-12-16 | New-castle test: level 5 raids bring a second boss mid-raid; owner decisions on the part-5 questions recorded | `game/v2.30_변경내역.md` |
 | v2.36q | 2026-12-16 | New-castle test: the well and the potion yard dock (desk, cart, crane, awning, flag by fill stage) are painted art | `game/v2.30_변경내역.md` |

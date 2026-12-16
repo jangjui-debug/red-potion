@@ -117,6 +117,7 @@
       // gate: 'E'|'N'|'S'|'W' 또는 판 시작 시 N/S 중 대칭 치환되는 'SIDE1'|'SIDE2'
       raids: {
         timing: { burstSec: 3, burstRatio: 0.35, overlapSec: 20, overlapAliveRatio: 0.25, clearRestSec: 5, warnLeadSec: 12, maxActiveEnemies: 260 },
+        suicideSides: ['east', 'north'],   // 이 문으로 온 파쇄병은 구조물에 닿으면 자폭(6부: 동 고블린 폭탄병·북 폭탄 해골). 서·남(오크 공성조·멧돼지)은 살아서 계속 부순다 — 주인 확인 대기(6부 질문 3)
         1: {
           reward: { tokens: 3, gold: 300, raceMat: 4, scroll: 0, lootCap: 80 },
           waves: [

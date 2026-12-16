@@ -243,6 +243,14 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   check(o3 && (o3.type !== 'held' || o3.scroll === (kg.hp >= kg.max ? 1 : 0)), '3단계: 내성문이 멀쩡하게 막았을 때만 주문서 1장(' + (o3.type === 'held' ? '성공 · 주문서 ' + o3.scroll + ' · 골드 ' + o3.gold : '실패') + ')');
   const plain = go({ raid: false, lv: 1, count: 50 }, 200); check(!plain.stats.outcome, '옛 방식에는 결산 없음'); }
 
+// 3-14. 폭탄병 자폭(동·북문 파쇄병): 구조물에 닿으면 180을 주고 사라짐
+{ const one = (gate, extra) => Object.assign({}, L, { raids: Object.assign({}, L.raids, extra, { 1: { reward: L.raids[1].reward, waves: [{ dur: 6, groups: [{ gate, delay: 0, count: 30, mix: { breacher: 1 } }] }] } }) });
+  const run = (LL, o) => { const s = CastleLab.createSim(LL, Object.assign({ raid: true, lv: 1, seed: 7, towers: false }, o)); for (let t = 0; t < 20 * 200 && !s.stats.result; t++) s.step(.05); return s; };
+  const e = run(one('E')), w = run(one('W')), off = run(one('E', { suicideSides: [] })), plain = run(one('E'), { roles: false });
+  check(L.raids.suicideSides.join() === 'east,north' && e.stats.suicides >= 2 && e.stats.suicides === e.stats.breachHits && e.stats.killed >= e.stats.suicides, '동문 파쇄병은 닿는 순간 자폭(' + e.stats.suicides + '마리, 맞은 횟수와 같음)');
+  check(w.stats.suicides === 0 && w.stats.breachHits > 0 && off.stats.suicides === 0 && plain.stats.suicides === 0, '서문 파쇄병은 자폭하지 않고 계속 부숨 · 표를 비우면 자폭 없음');
+  const ea = run(one('E'), { allies: true }); check(ea.stats.suicides <= e.stats.suicides, '아군이 먼저 잡으면 자폭 수가 줄어듦(' + e.stats.suicides + ' → ' + ea.stats.suicides + ')'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

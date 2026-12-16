@@ -204,7 +204,7 @@
       if (type !== 'none') towers.push(makeTower(s, type));
       return true;
     }
-    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [], boss: null, bosses: [], rallies: 0, roles: {}, rangedShots: 0, raided: 0, breachHits: 0 };
+    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0, lastStand: null, potions: 0, potionsFree: 0, guardsLost: 0, heroDown: null, scorched: [], boss: null, bosses: [], suicides: 0, rallies: 0, roles: {}, rangedShots: 0, raided: 0, breachHits: 0 };
     const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
     const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
     let toSpawn = count, spawnAcc = 0;
@@ -223,13 +223,13 @@
     const pickRole = mix => { let r = rand(); for (const k of useRoles ? ['brute', 'breacher', 'ranged', 'raider'] : ['brute']) { r -= mix[k] || 0; if (r < 0) return k; } return 'swarm'; };
     function spawnAt(side, role, tier) {
       const [x, y] = SPAWN[side](), brute = role === 'brute', boss = role === 'boss', R0 = ROLES[role] || { hpMul: 1, spdMul: 1 }, hp = brute ? MOB.bigHp : MOB.hp * (tier === 'high' ? R0.hpMul5 : R0.hpMul);
-      const m = { x, y, role, hp, max: hp, big: brute || boss, boss, tier, speed: (brute ? MOB.bigSpeed : MOB.speed * R0.spdMul) * (boss ? 1 : .9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0, look: rand() * .25, tgt: null, charge: 0, chargeOn: null, taunt: 0, slowT: 0, aura: false };
+      const m = { x, y, role, side, hp, max: hp, big: brute || boss, boss, tier, speed: (brute ? MOB.bigSpeed : MOB.speed * R0.spdMul) * (boss ? 1 : .9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0, look: rand() * .25, tgt: null, charge: 0, chargeOn: null, taunt: 0, slowT: 0, aura: false };
       mobs.push(m);
       if (boss) { bosses.push(m); m.bstat = stats.boss = { tier, hp, side, slams: 0, heroSlams: 0, downAt: null, shocked: 0 }; stats.bosses.push(m.bstat); }   // 대장은 마릿수에 안 센다. 5단계는 중간 물결에도 1기(주인 12-16)
       else stats.spawned++;
       stats.roles[role] = (stats.roles[role] || 0) + 1;
     }
-    const bosses = []; let auraT = 0, shock = null;
+    const bosses = [], pops = [], SUICIDE = new Set(useRoles && L.raids ? L.raids.suicideSides || [] : []); let auraT = 0, shock = null;
     function bossDown(m) {   // 대장이 쓰러지면 8칸 안의 적이 피해를 입고 3초간 휘청인다(달아나지는 않는다)
       const B = ROLES.boss; m.bstat.downAt = stats.time; shock = { x: m.x, y: m.y, t: .7 };
       for (const o of mobs) { o.aura = false; if (o.dead || o.boss || Math.hypot(o.x - m.x, o.y - m.y) > B.shockR) continue; o.slowT = 3; m.bstat.shocked++; hurt(o, B.shockDmg); }
@@ -380,6 +380,7 @@
         if (n >= B.need) { b.ring = B.ring; b.rings++; ringing.push(b); }
       }
       rallyCool = Math.max(0, rallyCool - dt); if (shock && (shock.t -= dt) <= 0) shock = null;
+      for (let k = pops.length - 1; k >= 0; k--) if ((pops[k].t -= dt) <= 0) pops.splice(k, 1);
       if (bosses.length && (auraT -= dt) <= 0) { auraT = .5; const R5 = ROLES.boss.auraR, live = bosses.filter(b => !b.dead); for (const m of mobs) m.aura = !m.dead && !m.boss && live.some(b => Math.abs(m.x - b.x) + Math.abs(m.y - b.y) <= R5); }   // 독전: 0.5초마다 한 번만 살핀다
       for (const m of mobs) {
         if (m.dead) continue;
@@ -444,6 +445,10 @@
         if (s && s.hp > 0 && !s.open) {   // 앞이 막혀 있으면 부순다
           m.attacking = true; m.moving = false; m.hitCool -= dt; m.fx = best % GW - OX + .5 - m.x; m.fy = ((best / GW) | 0) - OY + .5 - m.y;
           if (m.boss) { m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; m.bstat.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
+          if (m.role === 'breacher' && SUICIDE.has(m.side)) {   // 폭탄병: 구조물에 닿는 순간 터진다(구조물 180, 곁의 아군은 그 1/4). 닿기 전에 잡으면 아무 일도 없다
+            const B = ROLES.breacher; hitStruct(s, B.suicideDmg); stats.breachHits++; stats.suicides++; pops.push({ x: m.x, y: m.y, t: .35 });
+            for (const u of units) if (!u.dead && Math.hypot(u.x - m.x, u.y - m.y) <= 1.8) hitUnit(u, B.suicideDmg * .25);
+            m.dead = true; stats.killed++; continue; }
           if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1) * (m.role === 'breacher' ? ROLES.breacher.structMul : 1)); if (m.role === 'breacher') stats.breachHits++; if (s.reflect) hurt(m, s.reflect); }
           continue;
         }
@@ -521,7 +526,7 @@
       if (!stats.result && !pending() && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
       if (stats.result && raid && !stats.outcome) settle();
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, rally, get rallyCool() { return rallyCool; }, get shock() { return shock; }, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, rally, get rallyCool() { return rallyCool; }, get shock() { return shock; }, pops, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
@@ -903,6 +908,7 @@
       }
     }
     drawBeams(g, sim, P, tw, th);
+    for (const p of sim.pops) { const k = 1 - p.t / .35, [sx, sy] = P(p.x, p.y), R1 = 1.8 * 1.41 * (.35 + .65 * k); g.strokeStyle = '#FFD23F'; g.fillStyle = 'rgba(255,224,130,' + (.45 * (1 - k)).toFixed(2) + ')'; g.lineWidth = Math.max(2, tw * .1); g.beginPath(); g.ellipse(sx, sy, R1 * tw / 2, R1 * th / 2, 0, 0, 7); g.fill(); g.globalAlpha = 1 - k; g.stroke(); g.globalAlpha = 1; }
     if (sim.shock) { const k = 1 - sim.shock.t / .7, [sx, sy] = P(sim.shock.x, sim.shock.y), R8 = sim.L.enemyRoles.boss.shockR * 1.41 * k; g.strokeStyle = '#B040FF'; g.globalAlpha = 1 - k; g.lineWidth = Math.max(3, tw * .2); g.beginPath(); g.ellipse(sx, sy, R8 * tw / 2, R8 * th / 2, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
     { const ri = sim.raidInfo && sim.raidInfo(), list = ri && !sim.stats.result && !ri.spawning ? ri.next : null;   // 들어오는 중에는 안 그린다(무리를 가림)
       if (list) { const B = sim.L.bounds, OUT = { east: [B.w + 9, B.h / 2, -1, 0], west: [-9, B.h / 2, 1, 0], north: [B.w / 2, -9, 0, 1], south: [B.w / 2, B.h + 9, 0, -1] }, beat = .5 + .4 * Math.abs(Math.sin(sim.stats.time * 4));
