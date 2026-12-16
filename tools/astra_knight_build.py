@@ -38,6 +38,8 @@ UNITS = {
     'boar': dict(cell=192, ax=96, ay=176, stand=84, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 멧돼지: 늑대보다 굵고 큼
     'bear': dict(cell=256, ax=128, ay=240, stand=132, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 남문 큰 놈: 네 발로 선 키(일어서면 더 큼)
     'orc': dict(cell=192, ax=96, ay=180, stand=116, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 서문 오크 전사(기사보다 조금 큼)
+    'orcjav': dict(cell=192, ax=96, ay=180, stand=114, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 서문 오크 투창병(청록 두건)
+    'wraith': dict(cell=192, ax=96, ay=180, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 북문 망령(다리 없이 떠 있음 — 자락 끝이 발 기준점)
     'slinger': dict(cell=128, ax=64, ay=120, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),   # 투석 고블린(올리브 두건): 무리보다 살짝 작게
 }
 ALIAS = {'hit': 'hitM'}
@@ -47,7 +49,7 @@ PACKS = {
     'mobs': dict(cols=[[['goblin', 'slime']]], acts=None, rows3=False),   # 본편 새 화풍 시험이 쓰는 들판 몹(5줄 그대로) — 파일 수 한 자리를 아끼려고 합침
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
-    'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc']]], acts=PACK_ACTS, rows3=True),   # 북문 해골 + 서문 오크
+    'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
     'raid_beast': dict(cols=[[['wolf', 'boar'], ['bear']]], acts=PACK_ACTS, rows3=True),   # 남문 야수
 }
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.

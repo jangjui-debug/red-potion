@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.37g | 2026-12-16 | New-castle lab: orc javelin thrower and wraith art (all planned minions drawn); east boss design image received | `game/v2.30_변경내역.md` |
 | v2.37f | 2026-12-16 | New-castle lab: second balance pass (level 5 held 3 of 10) | `game/v2.30_변경내역.md` |
 | v2.37e | 2026-12-16 | New-castle lab: first balance pass from part 10 (level 5 still not held); owner decisions on parts 9–11 recorded | `game/v2.30_변경내역.md` |
 | v2.37d | 2026-12-16 | New-castle lab: bear (south) and orc warrior (west) art | `game/v2.30_변경내역.md` |

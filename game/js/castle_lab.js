@@ -122,7 +122,7 @@
   // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
   const ROLE_COL = { breacher: '#ffd23f', ranged: '#6fd3ff', raider: '#c58bff', boss: '#B040FF' };
   const ROLE_UNIT = { breacher: 'bomber', ranged: 'slinger', brute: 'ogre', raider: 'wolfrider' };   // 역할 → 새 화풍 유닛 이름(tools/astra_knight_build.py 의 UNITS). 그림이 생기는 대로 켜진다
-  const SIDE_UNIT = { north: { swarm: 'skeleton', ranged: 'skelarcher' }, south: { swarm: 'wolf', breacher: 'boar', brute: 'bear' }, west: { swarm: 'orc' } };   // 문 방향 = 종족(주인 12-16): 그 문으로 온 역할의 그림. 없는 역할은 ROLE_UNIT(고블린 종족)으로   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
+  const SIDE_UNIT = { north: { swarm: 'skeleton', ranged: 'skelarcher', raider: 'wraith' }, south: { swarm: 'wolf', breacher: 'boar', brute: 'bear' }, west: { swarm: 'orc', ranged: 'orcjav' } };   // 문 방향 = 종족(주인 12-16): 그 문으로 온 역할의 그림. 없는 역할은 ROLE_UNIT(고블린 종족)으로   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
   function flow(G, L, trapMap, P) {   // P = 가중치 묶음(없으면 기본). 파쇄병은 저지물 값을 낮춘 둘째 흐름장을 쓴다
     const { tile, struct, structs } = G, dist = new Float64Array(GW * GH).fill(1e9), K = L.bounds.keep;   // 64비트: 32비트로 두면 반올림 때문에 일부 칸이 펼쳐지지 않는다
     const moat = G.layers.moat, stakes = G.layers.stakes;
