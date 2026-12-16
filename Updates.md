@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.35v | 2026-12-16 | In the new-castle test screen, tap a defence slot to choose its turret and see its range | `game/v2.30_변경내역.md` |
 | v2.35u | 2026-12-16 | A test screen for the new 46×36 castle perimeter (coloured shapes): watch hordes funnel over the bridges into the barbican under 30 defence slots | `game/v2.30_변경내역.md` |
 | v2.35t | 2026-12-16 | The new-style trial button now also swaps goblins and slimes, to judge a realistic horde next to the knight | `game/v2.30_변경내역.md` |
 | v2.35s | 2026-12-16 | Trial knight art now covers 5 directions × 10 motions (diagonals, run, thrust, rising cut, heavy attack), packed into two sheets | `game/v2.30_변경내역.md` |

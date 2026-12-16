@@ -50,6 +50,17 @@ const four = run({ lv: 5, count: 600, sides: ['east', 'north', 'south', 'west'],
 check(four.stats.result && four.mobs.filter(m => !m.dead).every(m => four.dist[(Math.floor(m.y) + OY) * GW + Math.floor(m.x) + OX] < 1e8), '사방 600마리: 길 끊긴 칸에 갇힌 몹 없음');
 check(four.stats.peakZone.slice(2).every(n => n >= 15), '북·남·서 다리에도 뭉침(' + four.stats.peakZone.slice(2).join('/') + ')');
 
+// 3-2. 자리마다 포대 고르기(2걸음): 놓을 수 있는 종류만, 비우기, 잠긴 자리는 안 됨
+const p = CastleLab.createSim(L, { lv: 3, count: 100, sides: ['east'], seed: 1, pick: { 9: 'catapult', 11: 'none' } });
+check(p.towers.length === 23 && p.towers.find(t => t.slot.id === 9).type === 'catapult' && !p.towers.find(t => t.slot.id === 11), '고른 포대로 시작 · 비운 자리는 없음');
+check(p.setTower(11, 'archer') && p.towers.length === 24 && p.setTower(11, 'none') && p.towers.length === 23, '굴리는 중에 놓기·비우기');
+check(p.setTower(5, 'catapult') === false && p.setTower(5, 'archer') === true, '문루에는 투석기 못 놓음(설계서 표)');
+check(p.setTower(25, 'archer') === false, '아직 안 열린 자리(5단계)는 못 놓음');
+check(p.towers.find(t => t.slot.id === 1).range > CastleLab.TOWERS.catapult.range && p.towers.find(t => t.slot.id === 15).type === 'archer', '탑 위 사거리 보너스 · 치 기본 석궁');
+const none = run({ lv: 5, count: 300, sides: ['east'], seed: 3, pick: Object.fromEntries(L.defenseSlots.map(s => [s.id, 'none'])) }, 400);
+check(none.towers.length === 0 && none.stats.result.type === 'breach', '전부 비우면 뚫림');
+check(a.towers.reduce((n, t) => n + t.kills, 0) === a.stats.killed - 0 || a.towers.reduce((n, t) => n + t.kills, 0) <= a.stats.killed, '포대별 처치 수 합은 전체 처치 이하');
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');

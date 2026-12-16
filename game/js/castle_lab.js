@@ -113,15 +113,25 @@
     const G = buildGrid(L, lv); let dist = flow(G, L);
     const occ = new Uint16Array(GW * GH), mobs = [], shots = [], pools = [];
     const kind = k => L.slotKinds[k];
-    const towers = withTowers ? L.defenseSlots.filter(s => lv >= s.unlockLv).map(s => {
-      const type = opts.fill?.[s.kind] || DEFAULT_TOWER[s.kind], base = TOWERS[type], cx = (s.rect[0] + s.rect[2] + 1) / 2, cy = (s.rect[1] + s.rect[3] + 1) / 2;
-      const t = { slot: s, type, x: cx, y: cy, cool: rand() * base.every, fired: 0, active: false, range: base.range, dmg: base.dmg, every: base.every, splash: base.splash || 0, pierce: base.pierce || 0, shotsFired: 0 };
+    const pick = opts.pick || {};   // 자리 번호 → 포대 종류('none' = 비움). 없으면 자리 종류의 기본 포대
+    function makeTower(s, type) {
+      const base = TOWERS[type], cx = (s.rect[0] + s.rect[2] + 1) / 2, cy = (s.rect[1] + s.rect[3] + 1) / 2;
+      const t = { slot: s, type, x: cx, y: cy, cool: rand() * base.every, fired: 0, active: false, range: base.range, dmg: base.dmg, every: base.every, splash: base.splash || 0, pierce: base.pierce || 0, shotsFired: 0, kills: 0 };
       if (s.kind === 'tower') t.range *= 1 + L.wall.towerRange[lv - 1];
       if (s.kind === 'munru') { t.dmg *= 1.25; if (type === 'oil') t.range += .6; }
       if (s.kind === 'wall_chi' && t.pierce) t.pierce += 3;
       if (s.kind === 'outer_ground') t.every /= 1.2;
       return t;
-    }) : [];
+    }
+    const typeFor = s => pick[s.id] || opts.fill?.[s.kind] || DEFAULT_TOWER[s.kind];
+    const towers = withTowers ? L.defenseSlots.filter(s => lv >= s.unlockLv && typeFor(s) !== 'none').map(s => makeTower(s, typeFor(s))) : [];
+    function setTower(id, type) {   // 굴리는 도중에 한 자리의 포대를 바꾸거나 비운다
+      const s = L.defenseSlots.find(x => x.id === id); if (!s || lv < s.unlockLv) return false;
+      if (type !== 'none' && !(TOWERS[type] && L.slotKinds[s.kind].allow.includes(type))) return false;
+      const k = towers.findIndex(t => t.slot.id === id); if (k >= 0) towers.splice(k, 1);
+      if (type !== 'none') towers.push(makeTower(s, type));
+      return true;
+    }
     const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0 };
     const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
     const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
@@ -132,11 +142,11 @@
       stats.spawned++; toSpawn--;
     }
     const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
-    function hurt(m, dmg) {
+    function hurt(m, dmg, by) {
       if (m.dead) return;
       const i = tileAt(m.x, m.y);
       if (i >= 0 && G.tile[i] === T.MOAT) dmg *= 1 + G.layers.moat.vuln;
-      m.hp -= dmg; if (m.hp <= 0) { m.dead = true; stats.killed++; }
+      m.hp -= dmg; if (m.hp <= 0) { m.dead = true; stats.killed++; if (by) by.kills++; }
     }
     function hitStruct(s, dmg) {
       dmg *= 1 - s.reduce; stats.structHits++;
@@ -218,16 +228,16 @@
         t.active = true; if (t.cool > 0) continue;
         t.cool = t.every; t.fired = .18; t.shotsFired++;
         const base = TOWERS[t.type];
-        if (t.type === 'oil') { pools.push({ x: target.x, y: target.y, r: t.range, left: base.duration, tick: 0, dmg: t.dmg, every: base.tick }); continue; }
+        if (t.type === 'oil') { pools.push({ x: target.x, y: target.y, r: t.range, left: base.duration, tick: 0, dmg: t.dmg, every: base.tick, by: t }); continue; }
         shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, life: .22, splash: t.splash, color: base.color });
-        if (t.splash) { for (const m of mobs) if (!m.dead && Math.hypot(m.x - target.x, m.y - target.y) <= t.splash) hurt(m, t.dmg); }
+        if (t.splash) { for (const m of mobs) if (!m.dead && Math.hypot(m.x - target.x, m.y - target.y) <= t.splash) hurt(m, t.dmg, t); }
         else if (t.pierce) {
           const dx = target.x - t.x, dy = target.y - t.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len; let left = t.pierce;
           const line = mobs.filter(m => !m.dead).map(m => { const px = m.x - t.x, py = m.y - t.y, along = px * ux + py * uy; return [along, Math.abs(px * uy - py * ux), m]; }).filter(a => a[0] > 0 && a[0] <= t.range && a[1] <= base.width).sort((a, b) => a[0] - b[0]);
-          for (const [, , m] of line) { if (left-- <= 0) break; hurt(m, t.dmg * (m.big ? base.big : 1)); }
-        } else hurt(target, t.dmg);
+          for (const [, , m] of line) { if (left-- <= 0) break; hurt(m, t.dmg * (m.big ? base.big : 1), t); }
+        } else hurt(target, t.dmg, t);
       }
-      for (const p of pools) { p.left -= dt; p.tick -= dt; if (p.tick <= 0) { p.tick += p.every; for (const m of mobs) if (!m.dead && Math.hypot(m.x - p.x, m.y - p.y) <= p.r) hurt(m, p.dmg); } }
+      for (const p of pools) { p.left -= dt; p.tick -= dt; if (p.tick <= 0) { p.tick += p.every; for (const m of mobs) if (!m.dead && Math.hypot(m.x - p.x, m.y - p.y) <= p.r) hurt(m, p.dmg, p.by); } }
       for (let k = pools.length - 1; k >= 0; k--) if (pools[k].left <= 0) pools.splice(k, 1);
       for (const s of shots) s.life -= dt;
       for (let k = shots.length - 1; k >= 0; k--) if (shots[k].life <= 0) shots.splice(k, 1);
@@ -235,7 +245,7 @@
       L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
       if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, setTower, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
@@ -253,7 +263,7 @@
     const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
     info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
     root.append(canvas, top, bottom); document.body.appendChild(root);
-    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0 };
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0, pick: {}, sel: 0 };
     const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
       b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
     const marks = [];
@@ -266,8 +276,30 @@
     radio(bottom, 'count', [['100', 100], ['300', 300], ['600', 600]], () => state.count, v => { state.count = v; restart(); });
     radio(bottom, 'view', Object.entries(VIEWS).map(([k, v]) => [v.name, k]), () => state.view, v => { state.view = v; state.cam = null; });
     radio(bottom, 'speed', [['×1', 1], ['×3', 3]], () => state.speed, v => { state.speed = v; });
-    bottom.appendChild(info);
-    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7 }); state.cam = null; }
+    const picker = document.createElement('div');
+    picker.style.cssText = 'flex:1 1 100%;display:none;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0;border-top:1px solid #4a3f30';
+    bottom.append(picker, info);
+    // 자리 누르기: 그 자리에 놓을 수 있는 포대만 나온다(설계서 3-1 표)
+    function select(id) {
+      state.sel = id; picker.textContent = '';
+      if (!id) { picker.style.display = 'none'; return; }
+      const s = L.defenseSlots.find(x => x.id === id), kind = L.slotKinds[s.kind], open = state.lv >= s.unlockLv, cur = state.sim.towers.find(t => t.slot.id === id);
+      const label = document.createElement('span'); label.style.cssText = 'flex:1 1 100%;font-size:13px';
+      label.textContent = id + '번 ' + s.name + ' · ' + kind.name + ' (' + kind.note + ')' + (open ? '' : ' — 성벽 ' + s.unlockLv + '단계에 열림');
+      picker.appendChild(label); picker.style.display = 'flex';
+      if (!open) return;
+      for (const type of [...kind.allow.filter(a => TOWERS[a]), 'none']) {
+        const on = cur ? cur.type === type : type === 'none';
+        const b = btn(picker, type === 'none' ? '비움' : TOWERS[type].name, () => { state.pick[id] = type; state.sim.setTower(id, type); select(id); });
+        if (on) { b.style.borderColor = '#e2b96d'; b.style.background = '#584430'; }
+      }
+    }
+    function slotAt(clientX, clientY) {
+      const r = canvas.width / root.clientWidth, c = camera(), px = clientX * r, py = clientY * r; let best = 0, bd = Math.max(26 * r, c.tw * .5);
+      for (const s of L.defenseSlots) { const [sx, sy] = slotPos(state.sim.G, s, c), d = Math.hypot(sx - px, sy - py); if (d < bd) { bd = d; best = s.id; } }
+      return best;
+    }
+    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7, pick: state.pick }); state.cam = null; if (state.sel) select(state.sel); }
     function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
     function camera() {
       if (state.cam) return state.cam;
@@ -277,11 +309,12 @@
       const cx = canvas.width / 2 - (focus[0] - focus[1]) * tw / 2, cy = canvas.height / 2 - (focus[0] + focus[1]) * th / 2;
       return state.cam = { tw, th, cx, cy };
     }
-    canvas.onpointerdown = e => { state.drag = [e.clientX, e.clientY]; canvas.setPointerCapture?.(e.pointerId); };
+    canvas.onpointerdown = e => { state.drag = [e.clientX, e.clientY]; state.down = [e.clientX, e.clientY]; canvas.setPointerCapture?.(e.pointerId); };
     canvas.onpointermove = e => { if (!state.drag) return; const r = canvas.width / root.clientWidth, c = camera(); c.cx += (e.clientX - state.drag[0]) * r; c.cy += (e.clientY - state.drag[1]) * r; state.drag = [e.clientX, e.clientY]; };
-    canvas.onpointerup = canvas.onpointercancel = () => { state.drag = null; };
+    canvas.onpointercancel = () => { state.drag = null; };
+    canvas.onpointerup = e => { const d = state.down; state.drag = null; if (d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 8) select(slotAt(e.clientX, e.clientY)); };
     function paint() {
-    draw(canvas, state.sim, camera());
+    draw(canvas, state.sim, camera(), state.sel);
     const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && state.sides.includes(x.gate)).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
     info.textContent = (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + state.count
       + '\n' + gate + ' · 다리로 ' + (total ? Math.round(s.viaBridge / total * 100) : 0) + '% · 쏘는 포대 ' + state.sim.towers.filter(t => t.active).length + '/' + state.sim.towers.length + ' · ' + Math.round(state.fps) + 'fps';
@@ -294,13 +327,18 @@
       paint();
       state.raf = requestAnimationFrame(frame);
     }
-    ui = { root, canvas, state, resize, paint, restart };
+    ui = { root, canvas, state, resize, paint, restart, select, slotAt };
     window.addEventListener('resize', resize);
     resize(); restart(); mark(); state.raf = requestAnimationFrame(frame);
   }
   function close() { if (!ui) return; cancelAnimationFrame(ui.state.raf); window.removeEventListener('resize', ui.resize); ui.root.remove(); ui = null; }
 
-  function draw(canvas, sim, cam) {
+  // 자리 표시가 놓이는 화면 좌표(벽 위면 벽 높이만큼 올라간다)
+  function slotPos(G, s, cam) {
+    const x = (s.rect[0] + s.rect[2] + 1) / 2, y = (s.rect[1] + s.rect[3] + 1) / 2, h = (G.height[idx(Math.floor(x - .01) + OX, Math.floor(y - .01) + OY)] || .2) * cam.th, r = Math.max(4, cam.tw * .32);
+    return [(x - y) * cam.tw / 2 + cam.cx, (x + y) * cam.th / 2 + cam.cy - h - r * .5, r];
+  }
+  function draw(canvas, sim, cam, sel) {
     const g = canvas.getContext('2d'), { tw, th, cx, cy } = cam, G = sim.G, L = sim.L;
     const P = (x, y) => [(x - y) * tw / 2 + cx, (x + y) * th / 2 + cy];
     g.fillStyle = '#161a15'; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -324,6 +362,8 @@
     }
     for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
     for (const t of sim.towers) items.push([t.x + t.y + .6, 2, t]);
+    const used = new Set(sim.towers.map(t => t.slot.id));
+    for (const s of L.defenseSlots) if (!used.has(s.id)) items.push([(s.rect[0] + s.rect[2] + 1) / 2 + (s.rect[1] + s.rect[3] + 1) / 2 + .6, 3, s]);
     items.sort((a, b) => a[0] - b[0]);
     for (const it of items) {
       if (it[1] === 0) {
@@ -332,13 +372,18 @@
         g.fillStyle = left; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - lift); g.lineTo(ax, ay - lift); g.closePath(); g.fill();
         g.fillStyle = right; g.beginPath(); g.moveTo(bx, by); g.lineTo(c1, c2); g.lineTo(c1, c2 - lift); g.lineTo(bx, by - lift); g.closePath(); g.fill();
         g.fillStyle = top; diamond(x, y, lift); g.fill();
-        if (s && s.hp < s.max && (s.type !== 'palisade' || tw >= 14)) { const [px, py] = P(x + .5, y + .5), w = tw * .8; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, py - lift - th * .9, w, 3); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, py - lift - th * .9, w * s.hp / s.max, 3); }
+        if (s && s.hp < s.max && (s.type !== 'palisade' ? (s.cells[s.cells.length >> 1][0] === x && s.cells[s.cells.length >> 1][1] === y) : tw >= 14)) { const [px, py] = P(x + .5, y + .5), w = tw * (s.type === 'palisade' ? .8 : 1.8); g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, py - lift - th * .9, w, 3); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, py - lift - th * .9, w * s.hp / s.max, 3); }
       } else if (it[1] === 1) {
         const m = it[2], [px, py] = P(m.x, m.y), r = (m.big ? .46 : .27) * tw / 2;
         if (px < -tw || py < -tw || px > canvas.width + tw || py > canvas.height + tw) continue;
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else if (it[1] === 3) {   // 빈 자리: 잠긴 자리는 회색, 비워 둔 자리는 금색 테
+        const s = it[2], [sx, sy, r] = slotPos(G, s, cam), locked = sim.lv < s.unlockLv;
+        g.strokeStyle = locked ? 'rgba(150,150,150,.55)' : 'rgba(226,185,109,.9)'; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+        g.beginPath(); g.ellipse(sx, sy, r, r * .62, 0, 0, 7); g.stroke(); g.setLineDash([]);
+        if (tw >= 18) { g.fillStyle = locked ? 'rgba(170,170,170,.7)' : '#e2b96d'; g.font = Math.round(r * .8) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(s.id), sx, sy); }
       } else {
         const t = it[2], i = idx(Math.floor(t.x - .01) + OX, Math.floor(t.y - .01) + OY), h = (G.height[i] || .2) * th, [px, py] = P(t.x, t.y), r = Math.max(4, tw * .32);
         g.globalAlpha = t.active ? 1 : .55; g.fillStyle = TOWERS[t.type].color; g.strokeStyle = t.fired > 0 ? '#ffffff' : '#11141a'; g.lineWidth = t.fired > 0 ? 3 : 1.5;
@@ -352,9 +397,14 @@
       if (s.splash) { g.fillStyle = s.color; g.beginPath(); g.ellipse(bx, by, s.splash * tw / 2 * 1.41, s.splash * th / 2 * 1.41, 0, 0, 7); g.globalAlpha *= .35; g.fill(); }
       g.globalAlpha = 1;
     }
+    if (sel) {   // 고른 자리: 사거리 원 + 흰 테
+      const s = L.defenseSlots.find(x => x.id === sel), t = sim.towers.find(x => x.slot.id === sel), [sx, sy, r] = slotPos(G, s, cam);
+      if (t) { const [px, py] = P(t.x, t.y); g.strokeStyle = 'rgba(255,255,255,.85)'; g.fillStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2; g.beginPath(); g.ellipse(px, py, t.range * tw / 2 * 1.414, t.range * th / 2 * 1.414, 0, 0, 7); g.fill(); g.stroke(); }
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.ellipse(sx, sy, r * 1.35, r * .62 * 1.35, 0, 0, 7); g.stroke();
+    }
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, T, OX, OY, GW, GH, TOWERS, MOB, draw, get ui() { return ui; } };
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();
