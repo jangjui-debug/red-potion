@@ -14,6 +14,8 @@
   const CLASSES = ['knight', 'archer', 'crossbow', 'wizard', 'mage'];   // v2.35a 소환 법사
   const NAMES = ['아론', '벨라', '카이', '다나', '에린', '핀', '가람', '하나', '이안', '주노', '키라', '루크', '미르', '노아', '오린', '피아', '레아', '사샤', '타오', '유나', '바론', '세라', '도윤', '리안'];
   // 백그라운드 엔진은 화면이 없어 큰 그림 묶음(art_hd 1.7MB·art_anim)은 안 불러온다(sim_worker가 빈 자리만 채움).
+  // v2.38 새 성(시험): 켠 기기에서는 백그라운드 엔진도 성 배치 파일을 game.js 앞에 읽고 같은 깃발을 받는다.
+  const newCastleInit = () => { let on = false; try { on = localStorage.getItem('rp_new_castle') === '1'; } catch (_) {} const at = SCRIPTS.indexOf('game.js'); return on ? { newCastle: true, scripts: [...SCRIPTS.slice(0, at), 'castle_layouts.js', 'castle_lab.js', ...SCRIPTS.slice(at)] } : { scripts: SCRIPTS }; };
   const SCRIPTS = ['sprites', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game'].map(s => s + '.js');
   // 마을 시설(금고 돈으로, 모든 모험가에게): 지금 게임에 있는 단계(연금술 농도·가방·성벽)를 그 단계 이상으로 올려 주고, 물약 샘은 마을 들를 때마다 공짜 빨간 물약.
   const FAC = {
@@ -381,7 +383,7 @@
     rec.born = Date.now(); rec.lastMsg = 0;
     w.onmessage = e => { rec.ready = true; rec.lastMsg = Date.now(); onWorker(e.data.id || a.id, e.data, rec); };
     w.onerror = e => { for (const id of rec.members) { const b = adv(id); if (b) b.sum.err = '엔진 오류: ' + (e.message || ''); } recover(rec); };
-    w.postMessage({ type: 'init', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), rack: availableRack(), ...workerStart(a, rec), scripts: SCRIPTS, base: new URL('js/', document.baseURI).href });
+    w.postMessage({ type: 'init', id: a.id, blob: a.blob, cls: a.cls, gender: a.gender, look: a.look, task: a.task, guild: guild(), party: partyList(a.id), rack: availableRack(), ...workerStart(a, rec), ...newCastleInit(), base: new URL('js/', document.baseURI).href });
     for (const m of membersOf(a.id)) startWorker(m);
   }
   // ---- v2.22g 결과판: 자동 사냥 누계를 모험가별·목적별로 쌓는다(엔진이 새로 시작하면 처음부터 다시 센다) ----

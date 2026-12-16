@@ -165,6 +165,7 @@ self.onmessage = e => {
     try {
       self.HDART ||= { on: false, ready: false, scale: .25, img: {}, anc: {}, meta: {} };   // 화면용 큰 그림은 안 불러옴
       self.HDANIM ||= { on: false, ready: false, scale: .25, meta: {} };
+      if (m.newCastle) localStorage.setItem('rp_new_castle', '1');   // v2.38 새 성(시험): 화면 쪽과 같은 지도로 돈다
       importScripts(...m.scripts.map(s => m.base + s));
       G = self.GAME;
       localStorage.setItem('redpotion.fieldHorde', '1');

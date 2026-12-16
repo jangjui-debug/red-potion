@@ -8053,8 +8053,8 @@
   }
   const anyMonsterDef = kind => D.MONSTERS[kind] || D.STEPPE_MONSTERS[kind] || D.ASH_MONSTERS[kind] || D.SWAMP_MONSTERS[kind] || D.TAIGA_MONSTERS[kind] || D.WASTE_MONSTERS[kind];
   const fieldSpawnable = (x, y) => walkable(x, y) && !inTown(x, y) &&
-    (curMapRegion !== 1 || x < F1.town.x0 - 3 || x >= F1.town.x1 + 4 ||
-      y < F1.town.y0 - 3 || y >= F1.town.y1 + 4);
+    (curMapRegion !== 1 || (NC.on ? !NC.inGrid(x, y) : x < F1.town.x0 - 3 || x >= F1.town.x1 + 4 ||
+      y < F1.town.y0 - 3 || y >= F1.town.y1 + 4));
   function nearbyFieldSpawn(x, y, allowed=fieldSpawnable) {
     if (allowed(x, y)) return [x, y];
     for (let r = 1; r <= 4; r++) {
