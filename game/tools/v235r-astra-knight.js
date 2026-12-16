@@ -82,6 +82,7 @@ f = DIR8.frameInfo('knight', 'down', 2, 0);
 check(f.sy === AT('die') && f.sx === 5 * 192 && DIR8.frameInfo('knight', 'idle', 2, 99).sx === 5 * 192, '쓰러져 있기는 죽음 마지막 장, 장 수는 동작별(서기 6장)');
 check(!DIR8.frameInfo('knightS_g2', 'idle', 2, 0)?.astra && !DIR8.frameInfo('wolf', 'idle', 2, 0)?.astra && !DIR8.frameInfo('thrower', 'idle', 2, 0)?.astra, '등급 문지기·몬스터·다른 직업은 그대로');
 check(!!DIR8.frameInfo('archer', 'idle', 2, 0)?.astra && !!DIR8.frameInfo('crossbow', 'atkA', 2, 0)?.astra && !!DIR8.frameInfo('crossbowH', 'run', 2, 0)?.astra, '장궁수·석궁수(무기 변형 포함)는 새 그림(v2.38t·v)');
+check(!!DIR8.frameInfo('wizard', 'atkA', 2, 0)?.astra && !!DIR8.frameInfo('wizardB', 'idle', 2, 0)?.astra, '마법사(변형 포함)는 새 그림(v2.38w)');
 const draws = [];
 DIR8.draw({ save() {}, restore() {}, translate() {}, scale(...v) { draws.push(['scale', ...v]); }, drawImage(...v) { draws.push(v); } }, 'knight', 'idle', 2, 0, 100, 100, 0, { dye:{ key:'1-1', hue:200 } });
 check(draws.length === 1 && draws[0][0].path.endsWith('knight.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');

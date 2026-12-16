@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38w | 2026-12-16 | New-style test: wizard hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
 | v2.38v | 2026-12-16 | New-style test: crossbow hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
 | v2.38u | 2026-12-16 | New castle: four more townsfolk in the new style (sentry, villagers m/f, guild adventurer) | `game/v2.30_변경내역.md` |
 | v2.38t | 2026-12-16 | New-style test: archer hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
