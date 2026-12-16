@@ -10,7 +10,7 @@
       // 내성은 서쪽 뒤로 물려 동문~내성 깊이 24칸(설계 질문 1의 추천 답). 한가운데로 바꾸려면 keep.x 만 16으로.
       bounds: { w: 46, h: 36, wallThick: 2, outerMargin: 8, keep: { x: 7, y: 11, w: 14, h: 14, gate: [20, 17, 20, 18] } },
       // 성벽 단계 1~5: 문·내성문 내구도, 목책·말뚝 내구도(0 = 아직 없음)
-      wall: { gateHp: [360, 490, 650, 820, 1000], keepGateHp: [240, 330, 440, 560, 700], palisadeHp: [0, 0, 240, 440, 660], towerRange: [.10, .15, .20, .20, .30] },
+      wall: { gateHp: [360, 490, 650, 820, 1000], keepGateHp: [240, 330, 440, 560, 700], palisadeHp: [0, 0, 240, 440, 660], towerRange: [.10, .15, .22, .28, .35] },
       gates: [
         { id: 'east', name: '동문', rect: [44, 16, 45, 19], hpMul: 1, portcullis: true,
           // 옹성: 2단계에 생김. 안마당에 가두고 동문이 받는 피해 -25%. 입구는 정면 2칸.
@@ -107,10 +107,10 @@
       enemyRoles: {
         swarm:    { hpMul: 1.0,  spdMul: 1.00, slots: 1, flow: 'main',   ai: 'melee',        sprites: { E:'goblin', W:'orc_warrior', N:'skeleton', S:'wolf' } },
         brute:    { hpMul: 10.0, spdMul: 0.63, slots: 2, flow: 'main',   ai: 'melee',        slowRes: 0.5, sprites: { E:'ogre', W:'ogre', N:'ghoul_big', S:'bear' } },
-        breacher: { hpMul: 1.5,  spdMul: 1.20, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 120, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
+        breacher: { hpMul: 1.5,  spdMul: 1.10, slots: 1, flow: 'breach', ai: 'struct_burst', structMul: 3.5, suicideDmg: 120, sprites: { E:'bomber', W:'siege_crew', N:'bomber', S:'boar' } },
         ranged:   { hpMul: 0.8,  spdMul: 0.86, slots: 1, flow: 'main',   ai: 'stop_shoot',   range: 5.5, fireInterval: 1.4, checkTick: 15, sprites: { E:'sling_goblin', W:'orc_jav', N:'skel_archer', S:'sling_goblin' } },
         raider:   { hpMul: 1.2,  spdMul: 1.40, slots: 1, flow: 'main',   ai: 'looter',       bldgDps: 25, bellPullMul: 1.5, sprites: { E:'wolf_rider', W:'wolf_rider', N:'wraith', S:'wild_dog' } },
-        boss:     { hpMul: 40.0, hpMul5: 80.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 400, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
+        boss:     { hpMul: 40.0, hpMul5: 65.0, spdMul: 0.50, slots: 5,   flow: 'main',       ai: 'gate_slam', knockImmune: true, chargeSec: 1.8, slamR: 1.75, slamDmg: 250, slamDmg5: 320, auraR: 5, auraSpd: 0.15, shockR: 8, shockDmg: 20 }
       },
       
       // 3. 단계별 침공 물결 표 (raids[1..5])
@@ -191,7 +191,7 @@
       depotStages: ['빈 마당', '초도 비축', '야적 성황', '군수 집결', '만재 요새', '과적 넘침'],
       rationLink: 1000,   // 두 야적장 합이 이보다 적으면 배급통 공짜 물약이 절반(3병에 1병 → 6병에 1병)
       // 성 안 3걸음: 수비대·기사, 내성 앞 최후 결전, 비상 물약 배급통, 건물 '그을림'(전부 첫 값)
-      allies: { guards: [6, 8, 10, 12, 14], guardHp: 140, guardDmg: 10, guardEvery: .8, guardEngage: 3,
+      allies: { guards: [6, 8, 11, 14, 18], guardHp: 170, guardDmg: 10, guardEvery: .8, guardEngage: 3,
         hero: { hp: 420, dmg: 24, every: .45, reach: 1.6, cleave: 6, engage: 8, speed: 4.5, leash: 4.5, potions: 300, heal: 6, sip: 8, home: [23, 16.6] } },   // sip: 초당 마시는 병 수(연타)
       lastStand: { line: 26, need: 15, gatesDown: 2, atkSpeed: .2, dmgReduce: .15, barrel: { at: [21.5, 15.5], radius: 4, freeEvery: 3 } },   // 성 안 x ≤ 26 에 15마리 또는 외성문 2곳 완파
       scorch: { hp: [300, 400, 500, 600, 700], perMob: 1.5, roofSlow: .3 },   // 블록 옆을 지나는 몹 1마리당 초당 1.5. 0이 되면 그 판 동안 지붕 자리 공격 속도 -30%

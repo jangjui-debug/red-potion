@@ -1,6 +1,6 @@
 // game/에서 jsc tools/castle-balance-run.js -- . A,D 1,2,3,4,5 10   (변형 이름들, 단계들, 시드 수)
 // 새 성 시험판 침공 밸런스 재기(10부). 검사가 아니라 측정 도구다 — 단계마다 시드 1..N 을 돌려 막은 횟수·평균 시간·처치·물약·자폭 수를 찍는다.
-// A = 지금 배치표 그대로. B = A + 포대가 폭탄병 먼저. C = 10부 1차 7개(v2.37e 부터 배치표에 들어가 있어 A와 같다). D = C + 2차 5개(수비대 수·체력, 망루 사거리, 파쇄병 속도, 5단계 대장).
+// A = 지금 배치표 그대로. B = A + 포대가 폭탄병 먼저. C = 10부 1차 7개, D = C + 2차 5개 — 둘 다 v2.37f 부터 배치표에 들어가 있어 A와 같다(옛 값과 견줄 때는 git 의 v2.37d 배치표로 돌린다).
 globalThis.window = globalThis; load(arguments[0] + '/js/castle_layouts.js'); load(arguments[0] + '/js/castle_lab.js');
 const L0 = CASTLE_LAYOUTS.rect46x36, clone = o => JSON.parse(JSON.stringify(o));
 function variant(name) {
