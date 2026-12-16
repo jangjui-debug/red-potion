@@ -28,7 +28,7 @@ UNITS = {
     'knight': dict(cell=192, ax=96, ay=184, stand=112, acts=ACTS, groups=GROUPS),
     'goblin': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
     'slime': dict(cell=128, ax=64, ay=120, stand=40, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
-    # 침공 역할 그림(6부 주문서). 폭탄병은 고블린과 같은 키 — 화약통을 든 자세라 서 있는 키는 조금 낮게 재진다
+    # 침공 역할 그림(6부 주문서). 폭탄병 원본은 codex18_bomber(황토 옷) → codex20_bomber2(청회색 옷, 주인 12-16 '다른 색으로')가 나오면 그쪽을 쓴다. 폭탄병은 고블린과 같은 키 — 화약통을 든 자세라 서 있는 키는 조금 낮게 재진다
     'bomber': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
 }
 ALIAS = {'hit': 'hitM'}
