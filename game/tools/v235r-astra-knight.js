@@ -8,10 +8,16 @@ load(root + '/js/art_dir_astra_file_meta.js');
 const meta = DIR_ASTRA_META.knight;
 check(meta.cell === 192 && meta.ax === 96 && meta.ay === 184, '칸 192 · 발 기준점');
 check(JSON.stringify(JSON.parse(readFile(root + '/art/px/dir_astra/units.json'))) === JSON.stringify(DIR_ASTRA_META), 'units.json 과 js 사본 일치');
-for (const [act, spec] of Object.entries(meta.acts)) {
-  const b = readFile(root + '/art/px/dir_astra/knight_' + act + '.png', 'binary');
+// 동작 여러 개를 세로로 쌓은 묶음 시트(웹 묶음 파일 수 한도 때문에 두 장): 동작 하나 = 5줄, at = 몇 번째 묶음
+const sheets = {};
+for (const [act, spec] of Object.entries(meta.acts)) (sheets[spec.sheet] ||= []).push([act, spec]);
+check(Object.keys(sheets).sort().join() === 'atk,move', '묶음 시트 두 장(atk, move)');
+for (const [name, list] of Object.entries(sheets)) {
+  const b = readFile(root + '/art/px/dir_astra/knight_' + name + '.png', 'binary');
   const w = (b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]) >>> 0, h = (b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]) >>> 0;
-  check(w === spec.n * 192 && h === 5 * 192, act + ' 시트 크기 ' + w + 'x' + h);
+  check(w === Math.max(...list.map(([, s]) => s.n)) * 192 && h === list.length * 5 * 192, name + ' 시트 크기 ' + w + 'x' + h);
+  check(list.map(([, s]) => s.at).sort().join() === list.map((_, i) => i).join(), name + ' 묶음 번호가 겹치지 않음');
+  check(w * h <= 16777216, name + ' 아이폰 그림 크기 한도(1677만 화소) 안');
 }
 globalThis.fetch = async () => ({ok:false});
 globalThis.localStorage = { values:new Map(), getItem(k) { return this.values.get(k) ?? null; }, setItem(k, v) { this.values.set(k, String(v)); } };
@@ -23,11 +29,12 @@ globalThis.HTMLElement = class { toggleAttribute() {} appendChild(el) { return t
 globalThis.customElements = { define() {} };
 globalThis.document = { createElement() { return { getContext() { return { drawImage() {} }; } }; }, head:{ appendChild() {} }, querySelectorAll() { return []; } };
 load(root + '/js/art_dir.js');
-function finish(act) {
-  const im = requested.get('art/px/dir_astra/knight_' + act + '.png');
-  check(!!im, '읽기 시작 ' + act);
-  if (im) { im.naturalWidth = meta.acts[act].n * 192; im.onload(); }
+function finish(name) {
+  const im = requested.get('art/px/dir_astra/knight_' + name + '.png');
+  check(!!im, '읽기 시작 ' + name);
+  if (im) { im.naturalWidth = 8 * 192; im.onload(); }
 }
+const AT = act => meta.acts[act].at * 5 * 192;
 // 꺼져 있으면 아무것도 읽지 않고 옛 그림 그대로
 check(DIR8.astra === 0, '기본은 끔');
 let f = DIR8.frameInfo('knight', 'idle', 2, 0);
@@ -38,20 +45,26 @@ const oldN = DIR8.unitActs('knight').atkA.n;
 check(DIR8.setAstra(1) === 1 && localStorage.getItem('rp_astra_knight') === '1', '켬 저장');
 f = DIR8.frameInfo('knight', 'idle', 2, 0);
 check(f && f.w === 64, '읽는 동안에는 옛 그림');
-for (const act of Object.keys(meta.acts)) finish(act);
+for (const name of Object.keys(sheets)) finish(name);
+check([...requested.keys()].filter(p => p.includes('dir_astra')).length === 2, '시험 그림은 두 장만 읽음');
 f = DIR8.frameInfo('knight', 'atkA', 2, 3);
-check(f && f.astra && f.w === 192 && f.h === 192 && f.sx === 3 * 192 && f.sy === 0 && f.ax === 96 && f.ay === 184 && f.scale === 1 && f.face === 1, '크게: 192칸 정면 줄 3번 장');
+check(f && f.astra && f.w === 192 && f.h === 192 && f.sx === 3 * 192 && f.sy === AT('atkA') && f.image.path.endsWith('knight_atk.png') && f.ax === 96 && f.ay === 184 && f.scale === 1 && f.face === 1, '크게: 192칸 정면 줄 3번 장');
 f = DIR8.frameInfo('knight', 'walk', 0, 99);
-check(f && f.sx === 7 * 192 && f.sy === 2 * 192 && f.face === -1, '동쪽은 옆 줄 좌우 반전, 장 번호는 끝에서 멈춤');
+check(f && f.sx === 7 * 192 && f.sy === AT('walk') + 2 * 192 && f.image.path.endsWith('knight_move.png') && f.face === -1, '동쪽은 옆 줄 좌우 반전, 장 번호는 끝에서 멈춤');
 check(DIR8.unitActs('knightS').atkA.n === 8 && DIR8.unitActs('knight').atkA.imp === 4 && oldN === 12, '동작 장 수는 시험 그림 기준(8장)');
-check(DIR8.has('knightP', 'atkH') && DIR8.frameInfo('knightSW', 'atkC', 2, 0).image.path.endsWith('knight_atkA.png'), '없는 동작은 가까운 동작으로(atkC→atkA), 무기·성별 기사도 같은 그림');
-check(DIR8.frameInfo('knight', 'run', 2, 0).image.path.endsWith('knight_walk.png') && DIR8.unitActs('knight').run.ms < DIR8.unitActs('knight').walk.ms, '달리기는 걷기를 빠르게');
+check(DIR8.has('knightP', 'atkH') && DIR8.frameInfo('knightSW', 'atkC', 2, 0).sy === AT('atkC'), '무기·성별 기사도 같은 그림, 찌르기는 제 그림');
+f = DIR8.frameInfo('knight', 'hitH', 2, 9);
+check(f.sy === AT('hitM') && f.sx === 192 && DIR8.frameInfo('knight', 'guard', 2, 5).sx === 0 && DIR8.frameInfo('knight', 'guard', 2, 5).sy === AT('idle'), '없는 동작은 가까운 동작으로(hitH→hitM, 막기→서기 첫 장)');
+for (const act of ['idle', 'walk', 'run', 'atkA', 'atkB', 'atkC', 'atkD', 'atkH', 'hitM', 'die']) check(!!meta.acts[act], act + ' 그림 있음');
+f = DIR8.frameInfo('knight', 'atkD', 3, 2);
+check(f.sy === AT('atkD') + 192 && f.face === 1 && DIR8.frameInfo('knight', 'atkD', 1, 2).face === -1 && DIR8.frameInfo('knight', 'atkD', 5, 2).sy === AT('atkD') + 3 * 192, '대각선은 제 줄(SW 1줄, NW 3줄), 오른쪽은 반전');
+check(DIR8.frameInfo('knight', 'run', 2, 0).sy === AT('run') && DIR8.unitActs('knight').run.ms === meta.acts.run.ms && DIR8.unitActs('knight').run.ms < DIR8.unitActs('knight').walk.ms, '달리기는 제 그림·제 박자');
 f = DIR8.frameInfo('knight', 'down', 2, 0);
-check(f.image.path.endsWith('knight_die.png') && f.sx === 5 * 192, '쓰러져 있기는 죽음 마지막 장');
+check(f.sy === AT('die') && f.sx === 5 * 192 && DIR8.frameInfo('knight', 'idle', 2, 99).sx === 5 * 192, '쓰러져 있기는 죽음 마지막 장, 장 수는 동작별(서기 6장)');
 check(!DIR8.frameInfo('knightS_g2', 'idle', 2, 0)?.astra && !DIR8.frameInfo('wolf', 'idle', 2, 0)?.astra && !DIR8.frameInfo('crossbow', 'idle', 2, 0)?.astra, '등급 문지기·몬스터·다른 직업은 그대로');
 const draws = [];
 DIR8.draw({ save() {}, restore() {}, translate() {}, scale(...v) { draws.push(['scale', ...v]); }, drawImage(...v) { draws.push(v); } }, 'knight', 'idle', 2, 0, 100, 100, 0, { dye:{ key:'1-1', hue:200 } });
-check(draws.length === 1 && draws[0][0].path.endsWith('knight_idle.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');
+check(draws.length === 1 && draws[0][0].path.endsWith('knight_move.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');
 // 같은 크기
 check(DIR8.setAstra(2) === 2, '같은 크기');
 f = DIR8.frameInfo('knight', 'idle', 2, 0);

@@ -6,29 +6,68 @@
   "acts": {
    "idle": {
     "n": 6,
-    "ms": 150
+    "ms": 150,
+    "sheet": "move",
+    "at": 0
    },
    "walk": {
     "n": 8,
-    "ms": 95
+    "ms": 95,
+    "sheet": "move",
+    "at": 1
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2
    },
    "atkA": {
     "n": 8,
     "ms": 55,
-    "imp": 4
+    "imp": 4,
+    "sheet": "atk",
+    "at": 0
    },
    "atkB": {
     "n": 8,
     "ms": 55,
-    "imp": 3
+    "imp": 3,
+    "sheet": "atk",
+    "at": 1
+   },
+   "atkC": {
+    "n": 8,
+    "ms": 55,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 2
+   },
+   "atkD": {
+    "n": 8,
+    "ms": 55,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 3
+   },
+   "atkH": {
+    "n": 8,
+    "ms": 75,
+    "imp": 4,
+    "sheet": "atk",
+    "at": 4
    },
    "hitM": {
     "n": 2,
-    "ms": 90
+    "ms": 90,
+    "sheet": "move",
+    "at": 3
    },
    "die": {
     "n": 6,
-    "ms": 125
+    "ms": 125,
+    "sheet": "move",
+    "at": 4
    }
   }
  }

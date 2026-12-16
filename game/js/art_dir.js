@@ -691,27 +691,28 @@ window.DIR8 = (() => {
     const timings = {};
     for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
     if (timings.run && !u.acts.run) timings.run.ms = Math.round(timings.run.ms / 1.35);
-    return ASTRA.meta = {cell:u.cell, ax:u.ax, ay:u.ay, timings, source};
+    return ASTRA.meta = {cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts};
   }
   // 등급 문지기(knightS_g2 …)는 제 그림을 그대로 둔다.
   const astraKind = kind => ASTRA.mode > 0 && typeof kind === 'string' && /^knight/.test(kind) && !/_g\d/.test(kind) && !!astraMeta();
   function astraSheet(act) {
-    const src = astraMeta()?.source(act);
+    // 시트 한 장에 동작 여러 개가 세로로 쌓여 있다(acts[동작].sheet = 파일, .at = 몇 번째 5줄 묶음).
+    const meta = astraMeta(), src = meta?.source(act);
     if (!src) return;
-    let im = ASTRA.images[src];
+    const name = meta.acts[src].sheet || src;
+    let im = ASTRA.images[name];
     if (!im) {
-      im = ASTRA.images[src] = new Image();
-      im.rpAstra = src;
+      im = ASTRA.images[name] = new Image();
       im.onload = () => repaintPortraits();
       im.onerror = () => { im.rpFailed = true; };
-      im.src = 'art/px/dir_astra/knight_' + src + '.png';
+      im.src = 'art/px/dir_astra/knight_' + name + '.png';
     }
     return im.naturalWidth ? im : undefined;
   }
   function astraFrame(act, sec, frame) {
     const im = astraSheet(act);
     if (!im) return;
-    const meta = astraMeta(), c = meta.cell, src = im.rpAstra, n = Math.max(1, Math.round(im.naturalWidth / c));
+    const meta = astraMeta(), c = meta.cell, src = meta.source(act), spec = meta.acts[src], n = Math.max(1, spec.n | 0);
     let f = Math.max(0, Math.min(n - 1, frame | 0));
     if (act !== src) {
       if (act === 'guard') f = 0;
@@ -719,7 +720,7 @@ window.DIR8 = (() => {
       if (act === 'fly') f = [1, Math.floor(n / 2), n - 1][Math.max(0, Math.min(2, frame | 0))];
     }
     const [row, flip] = ROWS[sec];
-    return {image:im, newArt:true, astra:true, sx:f*c, sy:row*c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
+    return {image:im, newArt:true, astra:true, sx:f*c, sy:((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
   function setAstra(mode) {
     ASTRA.mode = Math.max(0, Math.min(2, mode | 0));
