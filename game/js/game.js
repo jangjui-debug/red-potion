@@ -139,7 +139,7 @@
     function blockCenter(key) { const b = bld(BLOCK_OF[key]), c = b ? mid(b.rect) : [B.w / 2 - .5, B.h / 2 - .5]; return { x: BX + c[0] + .5, y: BY + c[1] + .5 }; }
     { const link = D.HOMELANDS.spring_hollow?.parentLink?.parentAt; if (link) { link[0] = GX0 + GW + 2.5; link[1] = F1.center - 3.5; } }   // 샘골 마을 가는 돌계단: 성 외곽 밖 동쪽으로
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
-    function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 2, y + uy * 2]; }
+    function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 7, y + uy * 7]; }   // 성문 앞 길목과 돌계단에서 떨어지게 넉넉히
     return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, blockCenter, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
   })();
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
