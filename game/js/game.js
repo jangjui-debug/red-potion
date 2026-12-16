@@ -26663,7 +26663,7 @@
         for (const it of WIDE_PROP_CHUNKS.get(key)) {
           const [sx, sy] = toScreen(it.x, it.y);
           const box = PX.astraBox(it.asset);   // v2.40a 새 화풍 소품은 크기가 달라 걸러내기 상자를 그림에서 가져온다
-          if (box) { if (it.thin) continue; if (sx + box[2] >= 0 && sx - box[2] <= VW && sy + 16 >= 0 && sy - box[3] <= VH) props.push(it.big ||= { ...it, hw: box[2], topH: box[3] }); continue; }
+          if (box) { if (it.thin) continue; if (sx + box[2] >= 0 && sx - box[2] <= VW && sy + 16 >= 0 && sy - box[3] <= VH) props.push(it.big ||= { ...it, hw: box[2], topH: box[3], ...(box[3] > 120 && { clearH: Math.round(box[3] * .3), cover: .5 }) }); continue; }   // clearH: 줄기 높이 — 수관에 가릴 때만 옅게(상자 전체로 재면 나무가 통째로 사라져 보였다)
           if (sx + it.hw >= 0 && sx - it.hw <= VW && sy + 16 >= 0 && sy - it.topH <= VH) props.push(it);
         }
       }
@@ -26686,7 +26686,7 @@
           if (!k || (it.edge ? !EDGE_TILE.includes(k) : BLOCKED[k])) continue;
           const [sx, sy] = toScreen(it.x, it.y);
           const box = PX.astraBox(it.asset);   // v2.40a 새 화풍 소품은 크기가 달라 걸러내기 상자를 그림에서 가져온다
-          if (box) { if (it.thin) continue; if (sx + box[2] >= 0 && sx - box[2] <= VW && sy + 16 >= 0 && sy - box[3] <= VH) props.push(it.big ||= { ...it, hw: box[2], topH: box[3] }); continue; }
+          if (box) { if (it.thin) continue; if (sx + box[2] >= 0 && sx - box[2] <= VW && sy + 16 >= 0 && sy - box[3] <= VH) props.push(it.big ||= { ...it, hw: box[2], topH: box[3], ...(box[3] > 120 && { clearH: Math.round(box[3] * .3), cover: .5 }) }); continue; }   // clearH: 줄기 높이 — 수관에 가릴 때만 옅게(상자 전체로 재면 나무가 통째로 사라져 보였다)
           if (sx + it.hw >= 0 && sx - it.hw <= VW && sy + 16 >= 0 && sy - it.topH <= VH) props.push(it);
         }
       }
@@ -34584,7 +34584,7 @@
         }
         if (it.kind==='heroLayer') { drawHeroLayer(); continue; }
         const [osx, osy] = toScreen(it.x, it.y);
-        const occ = it.depth>pDepth && !p.dead && (osx + it.hw > pL && osx - it.hw < pR && osy > pT && (osy - it.topH) < pB);
+        const occ = it.depth>pDepth && !p.dead && (osx + it.hw > pL && osx - it.hw < pR && osy - (it.clearH || 0) > pT && (osy - it.topH) < pB);
         const a = occ && it.kind !== 'npc' ? (it.cover ?? 0.22) : 1;
         if (it.kind==='nc') NC.drawItem(it, a);
         else if (it.kind==='homeChest') drawStorageChest(it,a);
