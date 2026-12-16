@@ -698,7 +698,7 @@ window.DIR8 = (() => {
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
-    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : ASTRA_FOLK.has(kind) ? kind : null;
+    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : ASTRA_FOLK.has(kind) ? kind : null;
     return unit && astraMeta(unit) ? unit : null;
   }
   function astraSheet(unit, act) {

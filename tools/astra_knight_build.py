@@ -46,6 +46,8 @@ BOSS_ACTS = {'walk': (8, 110, None), 'atkA': (8, 70, 3), 'hitM': (2, 90, None), 
 UNITS['gobboss'] = dict(cell=192, ax=96, ay=184, stand=126, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 동문 대장 화약 두목 고블린(뿔 끝까지 126). cut: 번진 빛 테두리를 잘라낸다
 UNITS['skelboss'] = dict(cell=256, ax=128, ay=246, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 북문 대장 청령 해골 군주(두개골 꼭대기까지 150 — 치켜든 대검이 칸에 들어가게 기사의 1.34배로 굽고 화면에서 키운다)
 UNITS['bearboss'] = dict(cell=256, ax=128, ay=244, stand=150, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',))   # 남문 대장 백은 송곳니 거대 곰(네 발로 선 키, 뿔 모양 뼈까지 150). 칸 256: 넷째 대장과 한 파일(4096×3072)에 들어가게 — 화면에서 키운다
+ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
+UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
 UNITS['ogreboss'] = dict(cell=256, ax=128, ay=244, stand=132, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',), ref={'spec': (0, 1.75)})   # 서문 대장 무쇠파괴자 오우거 군주(걷는 자세 머리까지 132 — 머리 위로 치켜든 파성추가 칸 256에 들어가게 작게 굽고 화면에서 키운다)
 # 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
 FOLK_IDLE = {'idle': (4, 260, None)}; FOLK_WALK = {'idle': (4, 260, None), 'walk': (8, 110, None)}
@@ -219,16 +221,17 @@ def main():
         for u, im in parts.items(): big.paste(im, pos[u]); meta[u].update(file=pack + '.png', ox=pos[u][0], oy=pos[u][1])
         big.save(os.path.join(OUT, pack + '.png'), optimize=True); print('묶음', pack, big.size, '%.1fM 화소' % (big.width * big.height / 1e6), list(parts))
     # 기사 두 장(move·atk)을 옆으로 붙여 한 파일로(웹 묶음 파일 수 한 자리). 높이는 그대로 4800, 넓이 3072×4800 = 1475만 화소(아이폰 한도 1677만 안). 동작마다 ox 로 제 기둥을 가리킨다.
-    ku = meta.get('knight'); ps = [(s, os.path.join(OUT, 'knight_%s.png' % s)) for s in ('move', 'atk')]
-    if ku and all(os.path.exists(p) for _, p in ps):
-        ims = [(s, p, Image.open(p).convert('RGBA')) for s, p in ps]
-        big = Image.new('RGBA', (sum(i.width for _, _, i in ims), max(i.height for _, _, i in ims))); x = 0
-        for s, p, im in ims:
-            big.paste(im, (x, 0))
-            for a in ku['acts'].values():
-                if a['sheet'] == s: a['ox'] = x
-            x += im.width; os.remove(p)
-        ku.update(file='knight.png', ox=0, oy=0); big.save(os.path.join(OUT, 'knight.png'), optimize=True); print('묶음 knight', big.size, '%.1fM 화소' % (big.width * big.height / 1e6))
+    for mu in ['knight'] + [u for u, c in UNITS.items() if c.get('merge')]:
+        ku = meta.get(mu); ps = [(s, os.path.join(OUT, '%s_%s.png' % (mu, s))) for s in ('move', 'atk')]
+        if ku and all(os.path.exists(p) for _, p in ps):
+            ims = [(s, p, Image.open(p).convert('RGBA')) for s, p in ps]
+            big = Image.new('RGBA', (sum(i.width for _, _, i in ims), max(i.height for _, _, i in ims))); x = 0
+            for s, p, im in ims:
+                big.paste(im, (x, 0))
+                for a in ku['acts'].values():
+                    if a['sheet'] == s: a['ox'] = x
+                x += im.width; os.remove(p)
+            ku.update(file=mu + '.png', ox=0, oy=0); big.save(os.path.join(OUT, mu + '.png'), optimize=True); print('묶음', mu, big.size, '%.1fM 화소' % (big.width * big.height / 1e6))
     json.dump(meta, open(os.path.join(OUT, 'units.json'), 'w'), ensure_ascii=False, indent=1)
     open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
 
