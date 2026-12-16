@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""아스트라 기사 시험 그림: 코덱스 생성 원본(한 줄 시트) → 게임 시트(192칸, 5줄 S·SW·W·NW·N).
+"""아스트라(리얼 화풍) 시험 그림: 코덱스 생성 원본(한 줄 시트) → 게임 시트(5줄 S·SW·W·NW·N). 기사 + 시험 몬스터.
 
 쓰기:  python3 tools/astra_knight_build.py
-원본:  art-source/astra_knight/raw_front/*.png, codex/raw_{front,side,back}_*.png
-결과:  game/art/px/dir_astra/knight_<동작>.png, units.json, game/js/art_dir_astra_file_meta.js
+원본:  기사 = art-source/astra_knight/raw_front/*.png, codex*/raw_<방향>_<동작>.png (밑줄 없는 폴더)
+       몬스터 = art-source/astra_knight/codex*_<유닛>/raw_<방향>_<동작>.png (예: codex6_goblin)
+결과:  game/art/px/dir_astra/<유닛>_<묶음>.png, units.json, game/js/art_dir_astra_file_meta.js
 방향 그림이 없으면 가까운 방향으로 채운다(앞 대각선은 옆→정면, 뒤 대각선은 뒤→옆→정면 순서로 빌림).
 """
 import json, os, sys
@@ -20,6 +21,14 @@ ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'at
 DIRS = ('front', 'frontside', 'side', 'backside', 'back')   # 정면 · 앞 대각선 · 옆(왼쪽) · 뒤 대각선 · 뒤
 GROUPS = {'move': ('idle', 'walk', 'run', 'hitM', 'die'), 'atk': ('atkA', 'atkB', 'atkC', 'atkD', 'atkH')}   # 게임에 싣는 묶음 시트
 PREVIEW = os.path.join(SRC, 'built')
+MOB_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'atkA': (8, 60, 3), 'hitM': (2, 90, None), 'die': (6, 125, None)}
+# 유닛별 규격. 기사가 기준(칸 192, 키 112). 몬스터 키는 기사 대비 비율로(고블린 약 2/3, 슬라임 약 0.35 — 넓적해서 0.45면 무리가 한 덩어리로 보였다).
+UNIT = 'knight'
+UNITS = {
+    'knight': dict(cell=192, ax=96, ay=184, stand=112, acts=ACTS, groups=GROUPS),
+    'goblin': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
+    'slime': dict(cell=128, ax=64, ay=120, stand=40, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
+}
 ALIAS = {'hit': 'hitM'}
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
 REF = {'idle': 'mid', 'walk': 'mid', 'run': 'mid', 'atkA': -1, 'atkB': -1, 'atkC': -1, 'atkD': -1, 'atkH': -1, 'die': 0, 'hitM': (0, .96)}
@@ -93,42 +102,53 @@ def build_row(path, n, act):
 
 def source(direction, act):
     names = [act] + [k for k, v in ALIAS.items() if v == act]
-    folders = sorted((d for d in os.listdir(SRC) if d.startswith('codex') and '_' not in d), reverse=True)   # 나중 차수(codex5a …)가 먼저. codex6_goblin 처럼 밑줄이 있는 폴더는 다른 유닛 것
+    mine = (lambda d: '_' not in d) if UNIT == 'knight' else (lambda d: d.endswith('_' + UNIT))   # codex6_goblin 처럼 밑줄 뒤가 유닛 이름
+    folders = sorted((d for d in os.listdir(SRC) if d.startswith('codex') and mine(d)), reverse=True)   # 나중 차수(codex5a …)가 먼저
     for nm in names:
-        for p in [os.path.join(SRC, d, 'raw_%s_%s.png' % (direction, nm)) for d in folders] + [os.path.join(SRC, 'raw_%s' % direction, nm + '.png')]:
+        for p in [os.path.join(SRC, d, 'raw_%s_%s.png' % (direction, nm)) for d in folders] + ([os.path.join(SRC, 'raw_%s' % direction, nm + '.png')] if UNIT == 'knight' else []):
             if os.path.exists(p): return p
 
-def main():
-    os.makedirs(OUT, exist_ok=True); os.makedirs(PREVIEW, exist_ok=True); report = {}; built = {}
+def build_unit(unit):
+    """한 유닛의 시트를 만들고 units.json 에 들어갈 정보를 돌려준다(원본이 없으면 None)."""
+    report = {}; built = {}
     for act, (n, ms, imp) in ACTS.items():
         rows = {}
         for d in DIRS:
             p = source(d, act)
             if not p: continue
             try: rows[d], _ = build_row(p, n, act)
-            except SystemExit as e: print('건너뜀', d, act, e)
+            except SystemExit as e: print('건너뜀', unit, d, act, e)
         if 'front' not in rows:
-            print('정면 그림 없음:', act); continue
+            print('정면 그림 없음:', unit, act); continue
         pick = lambda *order: next(rows[d] for d in order if d in rows)
         five = [pick('front'), pick('frontside', 'side', 'front'), pick('side', 'frontside', 'front'), pick('backside', 'back', 'side', 'front'), pick('back', 'backside', 'front')]
         sheet = Image.new('RGBA', (CELL * n, CELL * 5))
         for r, im in enumerate(five): sheet.paste(im, (0, r * CELL))
-        sheet.save(os.path.join(PREVIEW, 'knight_%s.png' % act))   # 동작별 한 장(미리 보기·영상용, 게임에는 안 실림)
+        sheet.save(os.path.join(PREVIEW, '%s_%s.png' % (unit, act)))   # 동작별 한 장(미리 보기·영상용, 게임에는 안 실림)
         built[act] = sheet
         report[act] = {'n': n, 'ms': ms, **({'imp': imp} if imp is not None else {}), 'dirs': sorted(rows)}
-    # 게임용: 동작 여러 개를 세로로 쌓아 두 장으로 묶는다(웹 묶음 파일 수 한도 때문). 동작 하나 = 5줄, at = 몇 번째 묶음인지.
+    # 게임용: 동작 여러 개를 세로로 쌓아 묶는다(웹 묶음 파일 수 한도 때문). 동작 하나 = 5줄, at = 몇 번째 묶음인지.
     for old in os.listdir(OUT):
-        if old.endswith('.png'): os.remove(os.path.join(OUT, old))
+        if old.endswith('.png') and old.startswith(unit + '_'): os.remove(os.path.join(OUT, old))
+    if 'idle' not in built: return None
     for name, acts in GROUPS.items():
         acts = [a for a in acts if a in built]
         if not acts: continue
         big = Image.new('RGBA', (CELL * max(ACTS[a][0] for a in acts), CELL * 5 * len(acts)))
         for i, a in enumerate(acts):
             big.paste(built[a], (0, i * CELL * 5)); report[a].update(sheet=name, at=i)
-        big.save(os.path.join(OUT, 'knight_%s.png' % name), optimize=True)
-    meta = {'knight': {'cell': CELL, 'ax': AX, 'ay': AY, 'acts': {k: {x: v[x] for x in v if x != 'dirs'} for k, v in report.items()}}}
+        big.save(os.path.join(OUT, '%s_%s.png' % (unit, name)), optimize=True)
+    for k, v in report.items(): print(unit, k, v)
+    return {'cell': CELL, 'ax': AX, 'ay': AY, 'acts': {k: {x: v[x] for x in v if x != 'dirs'} for k, v in report.items()}}
+
+def main():
+    global UNIT, CELL, AX, AY, STAND, ACTS, GROUPS
+    os.makedirs(OUT, exist_ok=True); os.makedirs(PREVIEW, exist_ok=True); meta = {}
+    for unit, c in UNITS.items():
+        UNIT, CELL, AX, AY, STAND, ACTS, GROUPS = unit, c['cell'], c['ax'], c['ay'], c['stand'], c['acts'], c['groups']
+        info = build_unit(unit)
+        if info: meta[unit] = info
     json.dump(meta, open(os.path.join(OUT, 'units.json'), 'w'), ensure_ascii=False, indent=1)
-    open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 기사 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
-    for k, v in report.items(): print(k, v)
+    open(os.path.join(ROOT, 'game', 'js', 'art_dir_astra_file_meta.js'), 'w').write('// 아스트라 시험 그림 정보(tools/astra_knight_build.py 가 만든다).\nwindow.DIR_ASTRA_META = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
 
 if __name__ == '__main__': main()

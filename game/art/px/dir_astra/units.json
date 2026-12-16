@@ -70,5 +70,81 @@
     "at": 4
    }
   }
+ },
+ "goblin": {
+  "cell": 128,
+  "ax": 64,
+  "ay": 120,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  }
+ },
+ "slime": {
+  "cell": 128,
+  "ax": 64,
+  "ay": 120,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  }
  }
 }

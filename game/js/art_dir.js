@@ -156,7 +156,8 @@ window.DIR8 = (() => {
       ay:Math.round(u.ay*scale), acts:timings};
   }
   function unitActs(kind) {
-    if (astraKind(kind) && astraSheet('idle')) return astraMeta().timings;
+    const au = astraUnit(kind);
+    if (au && astraSheet(au, 'idle')) return astraMeta(au).timings;
     const specs = SETS[style]?.specs;
     return (specs?.[kind] || specs?.[steppeColors[kind]?.[0]])?.timings || UNITS[kind]?.acts;
   }
@@ -677,42 +678,47 @@ window.DIR8 = (() => {
     if (!fallback.has(source)) fallback.set(source, blueRobe(source, true));
     return touch(fallback.get(source),'wizard',() => fallback.delete(source));
   }
-  // 아스트라 기사 시험 그림(2026-12-16): 그림 묶음과 상관없이 기사만 큰 칸(192) 그림으로 바꿔 그린다.
+  // 아스트라(리얼 화풍) 시험 그림(2026-12-16): 그림 묶음과 상관없이 정해진 유닛만 큰 칸 그림으로 바꿔 그린다.
   // 0 끔 · 1 크게(칸 그대로) · 2 같은 크기(절반으로 줄여 그림). 그림 정보는 js/art_dir_astra_file_meta.js(tools/astra_knight_build.py).
-  const astraKey = 'rp_astra_knight', ASTRA = {mode:0, images:{}, meta:null};
+  // 유닛: 기사 전부(무기·성별·모양), 고블린·슬라임과 그 차림(B·C·D). 등급 문지기(knightS_g2 …)와 나머지는 제 그림 그대로.
+  const astraKey = 'rp_astra_knight', ASTRA = {mode:0, images:{}, meta:{}};
   try { ASTRA.mode = Math.max(0, Math.min(2, Number(localStorage.getItem(astraKey)) || 0)); } catch (_) {}
-  const ASTRA_FALLBACK = {run:['walk'], atkC:['atkA'], atkD:['atkB'], atkH:['atkB'], hit:['hitM'], hitL:['hitM'], hitH:['hitM'],
+  const ASTRA_FALLBACK = {run:['walk'], atkB:['atkA'], atkC:['atkA'], atkD:['atkB','atkA'], atkH:['atkB','atkA'], hit:['hitM'], hitL:['hitM'], hitH:['hitM'],
     down:['die'], fly:['die'], guard:['idle'], rage:['idle'], work:['idle'], talk:['idle']};
-  function astraMeta() {
-    if (ASTRA.meta) return ASTRA.meta;
-    const u = window.DIR_ASTRA_META?.knight;
-    if (!u?.acts?.idle) return null;
+  function astraMeta(unit) {
+    if (unit in ASTRA.meta) return ASTRA.meta[unit];
+    const u = window.DIR_ASTRA_META?.[unit];
+    if (!u?.acts?.idle) return ASTRA.meta[unit] = null;
     const source = key => u.acts[key] ? key : (ASTRA_FALLBACK[key] || []).find(k => u.acts[k]);
     const timings = {};
     for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
     if (timings.run && !u.acts.run) timings.run.ms = Math.round(timings.run.ms / 1.35);
-    return ASTRA.meta = {cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts};
+    return ASTRA.meta[unit] = {unit, cell:u.cell, ax:u.ax, ay:u.ay, timings, source, acts:u.acts};
   }
-  // 등급 문지기(knightS_g2 …)는 제 그림을 그대로 둔다.
-  const astraKind = kind => ASTRA.mode > 0 && typeof kind === 'string' && /^knight/.test(kind) && !/_g\d/.test(kind) && !!astraMeta();
-  function astraSheet(act) {
+  // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
+  function astraUnit(kind) {
+    if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
+    const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : null;
+    return unit && astraMeta(unit) ? unit : null;
+  }
+  function astraSheet(unit, act) {
     // 시트 한 장에 동작 여러 개가 세로로 쌓여 있다(acts[동작].sheet = 파일, .at = 몇 번째 5줄 묶음).
-    const meta = astraMeta(), src = meta?.source(act);
+    const meta = astraMeta(unit), src = meta?.source(act);
     if (!src) return;
-    const name = meta.acts[src].sheet || src;
+    const name = unit + '_' + (meta.acts[src].sheet || src);
     let im = ASTRA.images[name];
     if (!im) {
       im = ASTRA.images[name] = new Image();
       im.onload = () => repaintPortraits();
       im.onerror = () => { im.rpFailed = true; };
-      im.src = 'art/px/dir_astra/knight_' + name + '.png';
+      im.src = 'art/px/dir_astra/' + name + '.png';
     }
     return im.naturalWidth ? im : undefined;
   }
-  function astraFrame(act, sec, frame) {
-    const im = astraSheet(act);
+  function astraFrame(unit, act, sec, frame) {
+    const im = astraSheet(unit, act);
     if (!im) return;
-    const meta = astraMeta(), c = meta.cell, src = meta.source(act), spec = meta.acts[src], n = Math.max(1, spec.n | 0);
+    const meta = astraMeta(unit), c = meta.cell, src = meta.source(act), spec = meta.acts[src], n = Math.max(1, spec.n | 0);
     let f = Math.max(0, Math.min(n - 1, frame | 0));
     if (act !== src) {
       if (act === 'guard') f = 0;
@@ -722,25 +728,29 @@ window.DIR8 = (() => {
     const [row, flip] = ROWS[sec];
     return {image:im, newArt:true, astra:true, sx:f*c, sy:((spec.at | 0) * 5 + row) * c, w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
+  function astraPreload() {
+    for (const unit of Object.keys(window.DIR_ASTRA_META || {})) for (const act of Object.keys(astraMeta(unit)?.timings || {})) astraSheet(unit, act);
+  }
   function setAstra(mode) {
     ASTRA.mode = Math.max(0, Math.min(2, mode | 0));
     try { localStorage.setItem(astraKey, String(ASTRA.mode)); } catch (_) {}
-    if (ASTRA.mode) for (const act of Object.keys(astraMeta()?.timings || {})) astraSheet(act);
+    if (ASTRA.mode) astraPreload();
     repaintPortraits();
     return ASTRA.mode;
   }
-  if (ASTRA.mode) for (const act of Object.keys(astraMeta()?.timings || {})) astraSheet(act);
+  if (ASTRA.mode) astraPreload();
   // 화면 방향(픽셀 벡터) → [줄, 좌우 반전]. 줄: 0 S(아래) · 1 SW · 2 W · 3 NW · 4 N(위)
   const ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // E, SE, S, SW, W, NW, N, NE
   function sector(sx, sy) { return ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8; }
   function has(kind, act) {
     act ||= 'idle';
-    if (astraKind(kind) && astraSheet(act)) return true;
+    const au = astraUnit(kind);
+    if (au && astraSheet(au, act)) return true;
     const im = newSheet(kind,act) || oldSheet(kind,act);
     return !!(im && (im.naturalWidth || im.width));
   }
   function frameInfo(kind, act, sec, frame) {
-    const astra = astraKind(kind) && astraFrame(act, sec, frame);
+    const au = astraUnit(kind), astra = au && astraFrame(au, act, sec, frame);
     if (astra) return astra;
     const U = UNITS[kind];
     const selected = newSheet(kind,act), im = selected || oldSheet(kind,act);
