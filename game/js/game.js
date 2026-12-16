@@ -37023,7 +37023,33 @@
   // 루프
   // ---------------------------------------------------------------------
   let last = 0;
+  // v2.39d 오류가 나도 멈추지 않기: 전에는 한 번 오류가 나면 다음 장을 예약하지 못해 화면이 그대로 굳었다(주인 폰 12-16).
+  //   이제 오류를 화면 위 빨간 상자에 적고(폰에서도 보이게) 다음 장을 계속 그린다. 상자를 누르면 닫힌다.
+  const frameErrs = new Map();
+  function showError(e, where) {
+    try {
+      const st = String(e?.stack || '').split('\n').filter(l => /\.js/.test(l)).slice(0, 3).map(l => l.replace(/^.*\/js\//, '').replace(/^\s*at\s*/, '').trim()).join(' < ');
+      const msg = where + ': ' + String(e?.message || e).slice(0, 160) + (st ? ' @ ' + st : '');
+      const n = (frameErrs.get(msg) | 0) + 1; frameErrs.set(msg, n);
+      if (n > 1 && n % 120) return;   // 같은 오류는 가끔만 다시 적는다
+      if (typeof document === 'undefined' || !document.body) return;
+      let box = document.getElementById('err-box');
+      if (!box) {
+        box = document.createElement('div'); box.id = 'err-box';
+        box.style.cssText = 'position:fixed;left:6px;right:6px;top:calc(env(safe-area-inset-top, 0px) + 70px);z-index:99999;background:rgba(90,10,10,.94);color:#ffe9e9;font:11px/1.35 monospace;padding:8px;border:1px solid #ff8a8a;border-radius:6px;white-space:pre-wrap;word-break:break-all;max-height:40vh;overflow:auto';
+        box.addEventListener('click', () => box.remove()); document.body.appendChild(box);
+      }
+      box.textContent = '오류(눌러서 닫기 · 이 화면을 찍어 보내 주세요)\n' + [...frameErrs].slice(-4).map(([m, c]) => (c > 1 ? '×' + c + ' ' : '') + m).join('\n');
+    } catch (_) {}
+  }
+  if (typeof window !== 'undefined' && window.addEventListener && !window.SIM_WORKER) {
+    window.addEventListener('error', ev => showError(ev.error || ev.message + ' ' + String(ev.filename || '').split('/').pop() + ':' + ev.lineno, '오류'));
+    window.addEventListener('unhandledrejection', ev => showError(ev.reason, '약속'));
+  }
   function frame(now) {
+    try { frameBody(now); } catch (e) { showError(e, '그리기'); requestAnimationFrame(frame); }
+  }
+  function frameBody(now) {
     const elapsed = Math.max(0, (now - last) / 1000 || 0);
     last = now;
     if (gfx?.previewing || window.gfxPreview) { requestAnimationFrame(frame); return; }
