@@ -22,6 +22,8 @@ SHEETS = {
     'parts_outer': [('pal', 1.2), ('pal_broken', 1.2), ('pal_corner', 1.35), ('stake', .8), ('stake_broken', .6), ('outpost', 2.0)],
     # 뒷면 판(성 안쪽에서 본 모습): 북·서벽과 북·서문용. 톱니가 먼 쪽 가장자리에 있다(주인 12-16 '고고', codex9_backwall)
     '../codex9_backwall/parts_back': [('wall_back', 2.0), ('wall_back_crack', 2.0), ('wall_back_ruin', 2.0), ('gate_small_back', 1.75), ('gate_small_back_broken', 1.75)],
+    # 뒷면 벽 변형(무쇠 고리 없음): 주인 12-16 '고리가 좀 많아 보인다, 섞자'. 생성 그림이 더 높게 나와 wall_back 높이에 맞춰 옆면을 덜어 낸다
+    '../codex10_backwall2/parts_back2': [('wall_back_plain', 2.0), ('wall_back_moss', 2.0), ('wall_back_post', 2.0)],
     'parts_ground': [('g_moat', 1.0), ('g_moat_edge', 1.0), ('g_bridge', 1.0), ('g_floor', 1.0), ('g_road', 1.0), ('g_stake', 1.0)],
 }
 
@@ -120,6 +122,11 @@ def main():
             pieces.append((name, w, im, fit[2] if fit else None))
             if name == 'wall': pieces.append(('mid', w, None, fit[2] if fit else None)); mid_src = (im_full, w)
     pieces = [(n, w, shrink(lower_wall(mid_src[0]), w) if n == 'mid' else im, f) for n, w, im, f in pieces]
+    ref_h = next(im.height for n, w, im, f in pieces if n == 'wall_back')
+    def match(im):   # 같은 높이가 되게 옆면 가운데 띠를 덜어 낸다
+        face = im.height - im.width / 2
+        return im if im.height <= ref_h else lower_wall(im, keep=1 - (im.height - ref_h) / face)
+    pieces = [(n, w, match(im) if n in ('wall_back_plain', 'wall_back_moss', 'wall_back_post') else im, f) for n, w, im, f in pieces]
     # 선반 채우기(너비 1024)
     W, x, y, rowh, meta = 1024, 0, 0, 0, {}
     for name, w, im, front in sorted(pieces, key=lambda p: -p[2].height):

@@ -497,8 +497,10 @@
     // a..b 칸을 2칸짜리 조각으로 채운다(skip 구간은 건너뜀, 홀수로 남으면 마지막 조각을 한 칸 겹침)
     const fill = (a, b, skip, fn) => { for (const [p, q] of skip ? [[a, skip[0] - 1], [skip[1] + 1, b]] : [[a, b]]) { let c = p; for (; c + 1 <= q; c += 2) fn(c); if (c === q) fn(Math.max(p, q - 1)); } };
     const gate = id => L.gates.find(g => g.id === id).rect, T2 = B.wallThick - 1;
-    fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add('wall_back', [x, 0, x + 1, T2]));                  // 북벽(뒤, 높음 — 성 안쪽 면이 보이는 뒷면 판)
-    fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add('wall_back', [0, y, T2, y + 1], true));              // 서벽(뒤, 높음)
+    // 뒷면 벽은 민 돌벽을 기본으로, 이끼·버팀기둥·무쇠 고리 판을 가끔 섞는다(자리마다 늘 같은 그림)
+    const backWall = (x, y) => { const h = ((x * 73 + y * 151 + 7) * 2654435761 >>> 0) % 20; return h < 11 ? 'wall_back_plain' : h < 14 ? 'wall_back_moss' : h < 17 ? 'wall_back_post' : 'wall_back'; };
+    fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add(backWall(x, 0), [x, 0, x + 1, T2]));                  // 북벽(뒤, 높음 — 성 안쪽 면이 보이는 뒷면 판)
+    fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add(backWall(0, y), [0, y, T2, y + 1], true));              // 서벽(뒤, 높음)
     fill(2, B.w - 3, [gate('south')[0], gate('south')[2]], x => add('mid', [x, B.h - 2, x + 1, B.h - 1]));             // 남벽(앞, 중간 높이)
     fill(2, B.h - 3, [gate('east')[1], gate('east')[3]], y => add('mid', [B.w - 2, y, B.w - 1, y + 1], true));         // 동벽(앞, 중간 높이)
     for (const b of L.bastions) add(b.type === 'corner' ? 'tower' : 'chi', b.rect, false);
