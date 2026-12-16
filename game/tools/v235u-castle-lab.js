@@ -148,7 +148,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
 
 // 3-8. 무기 적재함(3부 보충 나 부 1걸음): 거치대 18칸 · 위 6개 빛기둥 · 수비대 무장
 { const W = L.weaponDepot, GS = Object.fromEntries(CastleLab.GEAR_SETS), r4 = CastleLab.rackLayout(W, GS['+4']), r10 = CastleLab.rackLayout(W, GS['+10']), rb = CastleLab.rackLayout(W, GS['부서짐']);
-  check(W.storageCap === 18 && r4.racks.length === 18 && r4.racks[0].x === 40 && r4.racks[0].y === 25 && r4.racks[6].y === 27 && r4.racks[12].y === 28, '거치대 18칸 · 첫 자리는 북동쪽 (40,25)');
+  check(W.storageCap === 18 && r4.racks.length === 18 && r4.racks[0].x === 40 && r4.racks[0].y === 28 && r4.racks[6].y === 30 && r4.racks[12].y === 31, '거치대 18칸 · 첫 자리는 북동쪽 (40,28)');
   check(r4.racks[0].item.enh === 5 && r4.racks.slice(0, 8).every((r, k, a) => !k || a[k - 1].item.enh >= r.item.enh) && r4.racks[9].item !== null && r4.racks[10].item === null, '좋은 것부터 채움 · 남는 거치대는 빈 틀');
   check(r4.beams === 3 && r4.racks[0].beam === 0 && r10.beams === 6 && r10.racks[0].beam === 2 && r10.racks[1].beam === 1 && r10.racks[6].beam === -1 && r10.racks[6].item.enh === 4, '빛기둥: +4 가는 빛 · +7 기둥 · +10 큰 기둥 · 위 6개만(7번째 +4는 기둥 없음)');
   const r7 = CastleLab.rackLayout(W, GS['+7']), r7b = CastleLab.rackLayout(W, GS['+7'].filter(g => g.enh !== 8));
@@ -156,7 +156,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
   const big = Array.from({ length: 30 }, () => ({ type: 'sword', enh: 12, special: true }));
   check(CastleLab.rackLayout(W, big).bonus === .45 && CastleLab.rackLayout(W, big).racks.filter(r => r.item).length === 18, '무장 보너스 상한 45% · 보관 18칸까지');
   const ws = CastleLab.createSim(L, { lv: 3, count: 5, sides: ['east'], seed: 1, allies: true, gear: GS['+7'] }), w0 = CastleLab.createSim(L, { lv: 3, count: 5, sides: ['east'], seed: 1, allies: true }), gd = s => s.units.find(u => !u.hero), tl = (x, y) => ws.G.tile[(y + OY) * GW + x + OX];
-  check(tl(35, 25) === T.COURT && tl(40, 28) === T.COURT && tl(34, 26) === T.BLOCK && tl(41, 27) === T.BLOCK && tl(36, 24) === T.BLOCK && tl(36, 29) === T.BLOCK, '무기고 마당은 블록 B 안쪽(가장자리는 그대로 벽이라 적이 못 들어옴)');
+  check(tl(35, 28) === T.COURT && tl(40, 31) === T.COURT && tl(34, 29) === T.BLOCK && tl(41, 30) === T.BLOCK && tl(36, 27) === T.BLOCK && tl(36, 24) === T.BLOCK && ws.G.tile[(32 + OY) * GW + 36 + OX] !== T.COURT, '무기고 마당은 블록 B 남쪽 끝(병영 앞) · 동서 가장자리는 벽, 마당 칸은 적이 못 들어옴');
   check(Math.abs(gd(ws).max / gd(w0).max - (1 + ws.armory.bonus)) < 1e-9 && gd(ws).dmg > gd(w0).dmg && w0.armory.bonus === 0, '적재함 장비만큼 수비대 체력·공격력이 오름(+' + Math.round(ws.armory.bonus * 100) + '%)');
   check(ws.setGear(GS['+10']) && ws.armory.beams === 6 && CastleLab.createSim(L, { lv: 1, count: 5, inner: false, gear: GS['+10'] }).armory.racks.length === 0, '시험판에서 차림을 바꾸면 바로 바뀜 · 1부 조건에는 없음'); }
 { const base = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, pick: { 33: 'barricade', 31: 'barricade', 39: 'trap' } }, 400);
@@ -166,7 +166,7 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
 { const g1 = CastleLab.buildGrid(L, 1, {}), g3 = CastleLab.buildGrid(L, 3, {}), g0 = CastleLab.buildGrid(L, 3, { inner: false }), I = (x, y) => (y + OY) * GW + x + OX, B = id => L.buildings.findIndex(b => b.id === id), near = (a, b) => Math.abs(a - b) < 1e-4;
   check(L.buildings.length === 12 && L.buildings.filter(b => !b.yard && b.block !== 'keep').length === 8 && L.buildings.every(b => !/^#(?:[c-f].[0-5].[0-5].)$/i.test(b.roof || '')), '건물 표: 시가지 8채 + 우물 + 야적장 2 + 무기 적재함');
   check(g1.bld[I(36, 12)] === B('shop') && g1.bld[I(38, 23)] === B('forge') && g1.bld[I(27, 12)] === B('guild') && g1.bld[I(27, 22)] === B('alchemy') && g1.bld[I(15, 5)] === B('command'), '1단계부터 서는 5채');
-  check(g1.bld[I(36, 5)] === -1 && g1.bld[I(36, 30)] === -1 && g1.bld[I(15, 29)] === -1 && near(g1.height[I(36, 30)], L.yardH) && g3.bld[I(36, 5)] === B('trade') && g3.bld[I(36, 30)] === B('barracks') && g3.bld[I(15, 29)] === B('homes'), '병영·숙소는 2단계, 교역소는 3단계부터(그 전에는 낮은 돌담 마당)');
+  check(g1.bld[I(36, 5)] === -1 && g1.bld[I(36, 26)] === -1 && g1.bld[I(15, 29)] === -1 && near(g1.height[I(36, 26)], L.yardH) && g3.bld[I(36, 5)] === B('trade') && g3.bld[I(36, 26)] === B('barracks') && g3.bld[I(15, 29)] === B('homes'), '병영·숙소는 2단계, 교역소는 3단계부터(그 전에는 낮은 돌담 마당)');
   check(near(g3.height[I(27, 6)], L.yardH) && near(g3.height[I(27, 29)], L.yardH) && near(g3.height[I(36, 9)], L.yardH) && near(g3.height[I(27, 12)], 1.5), '수레 마당·약초 마당·쪽문 통로는 낮게, 길드 본부는 높게');
   let same = true; for (let i = 0; i < g1.tile.length; i++) if (g1.tile[i] !== g3.tile[i] && g1.tile[i] === T.BLOCK) same = false;
   const withArt = L.buildings.filter(b => b.art);

@@ -84,7 +84,7 @@
         { id: 'shop', name: '물약 상점', block: 'A', rect: [34, 10, 41, 15], door: [40, 13], unlockLv: 1, h: 1.25, roof: '#3f7f7a', roofSlot: 49, art: 'b_shop', artRect: [34, 10, 41, 12], walls: [[34, 13, 34, 15]], extras: [{ art: 'b_annex', rect: [37, 13, 41, 13] }, { art: 'b_platform', rect: [37, 14, 38, 15] }] },
         { id: 'trade', name: '종족 교역소', block: 'A', rect: [34, 4, 41, 8], door: [41, 6], unlockLv: 3, h: 1.3, roof: '#5d6a78', lot: '좌판 마당', art: 'b_trade', artRect: [34, 4, 41, 8] },
         { id: 'forge', name: '대장간', block: 'B', rect: [34, 20, 41, 24], door: [40, 22], unlockLv: 1, h: 1.1, roof: '#4a4f58', roofSlot: 50, art: 'b_forge', artRect: [34, 23, 41, 24], walls: [[34, 20, 34, 22]], extras: [{ art: 'b_platform', rect: [37, 20, 38, 21] }, { art: 'b_annex', rect: [37, 22, 41, 22] }] },
-        { id: 'barracks', name: '수비대 병영', block: 'B', rect: [34, 29, 41, 31], door: [41, 30], unlockLv: 2, h: 1.25, roof: '#566270', lot: '연병장', art: 'b_barracks', artRect: [34, 29, 41, 31], seeThrough: .38 },   // 병영이 바로 뒤(북쪽) 무기 적재함과 빛줄기를 가려서 비쳐 보이게(시험)
+        { id: 'barracks', name: '수비대 병영', block: 'B', rect: [34, 25, 41, 27], door: [41, 26], unlockLv: 2, h: 1.25, roof: '#566270', lot: '연병장', art: 'b_barracks', artRect: [34, 25, 41, 27] },   // 주인 12-16: 병영 그림이 적재함을 가려서 둘의 자리를 바꿈(병영이 대장간 바로 남쪽, 적재함이 블록 남쪽 끝)
         { id: 'guild', name: '길드 본부', block: 'C', rect: [25, 10, 31, 15], door: [31, 15], unlockLv: 1, h: 1.5, roof: '#2f4266', roofSlot: 51, art: 'b_guild', artRect: [25, 10, 31, 15] },
         { id: 'alchemy', name: '연금술 가마방', block: 'D', rect: [25, 20, 31, 25], door: [31, 20], unlockLv: 1, h: 1.15, roof: '#4d7f6a', roofSlot: 52, art: 'b_alchemy', artRect: [25, 22, 31, 25], extras: [{ art: 'b_platform', rect: [25, 20, 26, 21] }, { art: 'b_annex', rect: [27, 20, 31, 20] }, { art: 'b_annex', rect: [27, 21, 31, 21] }] },
         { id: 'command', name: '방어 지휘소', block: 'E', rect: [12, 4, 20, 7], door: [19, 7], unlockLv: 1, h: 1.5, roof: '#59606b', art: 'b_command', artRect: [12, 4, 20, 7] },
@@ -92,7 +92,7 @@
         { id: 'well', name: '생명의 우물', block: 'keep', rect: [13, 17, 14, 18], unlockLv: 1, h: .5, roof: '#3f8f8a' },
         { id: 'depot_priv', name: '개인 물약 야적장', block: 'keep', rect: [9, 12, 18, 15], unlockLv: 1, yard: true },
         { id: 'depot_pub', name: '공용 물약 야적장', block: 'keep', rect: [9, 20, 18, 23], unlockLv: 3, yard: true },
-        { id: 'armory', name: '무기 적재함', block: 'B', rect: [34, 25, 41, 28], door: [41, 27], unlockLv: 1, yard: true },
+        { id: 'armory', name: '무기 적재함', block: 'B', rect: [34, 28, 41, 31], door: [41, 30], unlockLv: 1, yard: true },
       ],
       yardH: .45,
       // ── 침공 물결(4부, 안티 설계 그대로 · 전부 첫 값). 주인 12-16 '추천대로': 돌아와서 [방어전 시작]을 눌러야 시작, 도발 호출은 ±1단계, 약탈 20%·상한, 3단계부터 대장, 던전 과포화도 같은 위협도 게이지에.
@@ -174,9 +174,9 @@
           ]
         }
       },   // 본채가 아닌 블록 칸(부속 마당·쪽문 통로·아직 안 세운 터)의 돌담 높이
-      // 무기 적재함(3부 보충 나 부): 블록 B 한가운데(대장간과 병영 사이) 노천 무기고. 거치대 18칸, 좋은 것부터 북동쪽 줄에. 위 6개만 빛기둥
-      weaponDepot: { court: [34, 25, 41, 28], storageCap: 18, zeroWeight: true, maxBeams: 6,
-        rackRows: [{ y: 25, cols: [40, 39, 38, 37, 36, 35] }, { y: 27, cols: [40, 39, 38, 37, 36, 35] }, { y: 28, cols: [40, 39, 38, 37, 36, 35] }],
+      // 무기 적재함(3부 보충 나 부): 블록 B 남쪽 끝(병영 앞) 노천 무기고 — 처음엔 대장간과 병영 사이였으나 병영 그림에 가려 자리를 바꿈. 거치대 18칸, 좋은 것부터 북동쪽 줄에. 위 6개만 빛기둥
+      weaponDepot: { court: [34, 28, 41, 31], storageCap: 18, zeroWeight: true, maxBeams: 6,
+        rackRows: [{ y: 28, cols: [40, 39, 38, 37, 36, 35] }, { y: 30, cols: [40, 39, 38, 37, 36, 35] }, { y: 31, cols: [40, 39, 38, 37, 36, 35] }],
         beamSpecs: [{ minEnh: 4, w: .12, h: 1.2, col: '#B8E8FF' }, { minEnh: 7, w: .24, h: 1.9, col: '#38D4FF' }, { minEnh: 10, w: .36, h: 2.7, col: '#FFD040' }],   // w·h 는 칸 너비의 배수
         specialGlow: '#48F0D8', garrisonArmBonus: { normalBase: .01, specialBase: .02, perEnh: .01, maxTotal: .45 } },
       // 물약 야적장(3부 보충): 내성 안마당 북쪽 = 개인, 남쪽 = 공용. 받침대 32칸에 상자가 0~4단, 뒷줄부터 물결처럼 찬다(96단 = 만재)
