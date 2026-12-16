@@ -871,6 +871,438 @@
   "ox": 2816,
   "oy": 0
  },
+ "fskelarcher": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 150,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field6.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "fbomber": {
+  "cell": 128,
+  "ax": 64,
+  "ay": 120,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field6.png",
+  "ox": 1280,
+  "oy": 0
+ },
+ "fslinger": {
+  "cell": 128,
+  "ax": 64,
+  "ay": 120,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field6.png",
+  "ox": 2304,
+  "oy": 0
+ },
+ "fwolfrider": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 180,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field3.png",
+  "ox": 2048,
+  "oy": 0
+ },
+ "fogre": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field3.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "forc": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 180,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field4.png",
+  "ox": 2048,
+  "oy": 0
+ },
+ "forcjav": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 180,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field5.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "fbear": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 240,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field4.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "fwraith": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 180,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field5.png",
+  "ox": 1536,
+  "oy": 0
+ },
  "archer": {
   "cell": 192,
   "ax": 96,

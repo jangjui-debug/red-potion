@@ -82,10 +82,11 @@ check(f.sy === AT('atkD') + 192 && f.face === 1 && DIR8.frameInfo('knight', 'atk
 check(DIR8.frameInfo('knight', 'run', 2, 0).sy === AT('run') && DIR8.unitActs('knight').run.ms === meta.acts.run.ms && DIR8.unitActs('knight').run.ms < DIR8.unitActs('knight').walk.ms, '달리기는 제 그림·제 박자');
 f = DIR8.frameInfo('knight', 'down', 2, 0);
 check(f.sy === AT('die') && f.sx === 5 * 192 && DIR8.frameInfo('knight', 'idle', 2, 99).sx === 5 * 192, '쓰러져 있기는 죽음 마지막 장, 장 수는 동작별(서기 6장)');
-check(!DIR8.frameInfo('knightS_g2', 'idle', 2, 0)?.astra && !DIR8.frameInfo('rockGob', 'idle', 2, 0)?.astra && !DIR8.frameInfo('thrower', 'idle', 2, 0)?.astra, '등급 문지기·몬스터·다른 직업은 그대로');
+check(!DIR8.frameInfo('knightS_g2', 'idle', 2, 0)?.astra && !DIR8.frameInfo('ghoul', 'idle', 2, 0)?.astra && !DIR8.frameInfo('thrower', 'idle', 2, 0)?.astra, '등급 문지기·몬스터·다른 직업은 그대로');
 check(!!DIR8.frameInfo('archer', 'idle', 2, 0)?.astra && !!DIR8.frameInfo('crossbow', 'atkA', 2, 0)?.astra && !!DIR8.frameInfo('crossbowH', 'run', 2, 0)?.astra, '장궁수·석궁수(무기 변형 포함)는 새 그림(v2.38t·v)');
 check(!!DIR8.frameInfo('wizard', 'atkA', 2, 0)?.astra && !!DIR8.frameInfo('wizardB', 'idle', 2, 0)?.astra, '마법사(변형 포함)는 새 그림(v2.38w)');
 for (const k of ['wolf', 'boar', 'skelSoldier']) for (const a of ['idle', 'walk', 'atkA', 'hitM', 'die']) for (const s of [0, 2, 4, 6]) { const f = DIR8.frameInfo(k, a, s, 0); check(!!f?.astra && f.sy % f.h === 0 && f.sy + f.h <= 2880, '들판 ' + k + ' ' + a + ' 방향 ' + s + ' 새 그림·줄 범위(v2.38x)'); }
+for (const k of ['skelarcher', 'bomber', 'rockGob', 'wolfrider', 'ogre', 'orc', 'orcSpear', 'bigbear', 'wraithCaster', 'skelarcherD', 'orcB']) for (const a of ['idle', 'walk', 'atkA', 'hitM', 'die']) for (const s of [0, 2, 4, 6]) { const f = DIR8.frameInfo(k, a, s, 0); if (!f?.astra) { check(false, '들판 둘째 무리 새 그림: ' + k + ' ' + a + ' ' + s); break; } }
 const draws = [];
 DIR8.draw({ save() {}, restore() {}, translate() {}, scale(...v) { draws.push(['scale', ...v]); }, drawImage(...v) { draws.push(v); } }, 'knight', 'idle', 2, 0, 100, 100, 0, { dye:{ key:'1-1', hue:200 } });
 check(draws.length === 1 && draws[0][0].path.endsWith('knight.png') && draws[0][5] === -96 && draws[0][6] === -184, '크게: 물들이지 않고 발 기준점에 그림');
@@ -98,7 +99,8 @@ for (const unit of ['goblin', 'slime']) {
   check(DIR8.frameInfo(unit + 'C', 'idle', 2, 0)?.astra && DIR8.unitActs(unit + 'B').atkA.n === u.acts.atkA.n && DIR8.unitActs(unit).run.ms < DIR8.unitActs(unit).walk.ms, unit + ': 차림 B·C·D도 같은 그림, 달리기는 걷기를 빠르게');
   for (const act of ['idle', 'walk', 'run', 'atkA', 'atkB', 'hitL', 'hitM', 'hitH', 'die', 'down', 'fly']) check(!!DIR8.unitActs(unit)[act] && DIR8.has(unit, act), unit + ' ' + act + ' 동작 정보');
 }
-check(!DIR8.frameInfo('gobChief', 'idle', 2, 0)?.astra && !DIR8.frameInfo('rockGob', 'idle', 2, 0)?.astra && !DIR8.frameInfo('iceSlime', 'idle', 2, 0)?.astra && !DIR8.frameInfo('gobDrummer', 'idle', 2, 0)?.astra, '고블린 대장·투석 고블린·얼음 슬라임·북잡이는 그대로');
+check(!DIR8.frameInfo('gobChief', 'idle', 2, 0)?.astra && !DIR8.frameInfo('wilddog', 'idle', 2, 0)?.astra && !DIR8.frameInfo('iceSlime', 'idle', 2, 0)?.astra && !DIR8.frameInfo('gobDrummer', 'idle', 2, 0)?.astra, '고블린 대장·들개·얼음 슬라임·북잡이는 그대로');
+// v2.39i 들판 둘째 무리 아홉 종: 다섯 동작 × 네 방향이 새 그림(검사 뒤쪽 astraWarmAll 이후에 다시 본다)
 // 같은 크기
 check(DIR8.setAstra(2) === 2, '같은 크기');
 f = DIR8.frameInfo('knight', 'idle', 2, 0);
