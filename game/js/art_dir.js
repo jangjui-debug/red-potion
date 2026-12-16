@@ -697,7 +697,7 @@ window.DIR8 = (() => {
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
-  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith'};
+  const FIELD2 = {skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog'};
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
