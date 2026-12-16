@@ -17591,7 +17591,7 @@
         const [x, y] = toScreen(m.x, m.y);
         if (m === sg.commander) {
           for (const [r, color] of [[19, C.bossRingOuter], [14, C.bossRingInner]]) {
-            cx.strokeStyle = color; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y, r, r * .5, 0, Math.PI * 2); cx.stroke();
+            cx.strokeStyle = color; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y, r, r * .5, 0, 0, Math.PI * 2); cx.stroke();   // v2.39e: 시작 각이 빠져 있어 사파리에서 오류(침공 대장이 있을 때 화면이 굳던 원인)
           }
         }
         if (m.sapDig) {   // 굴착 흙더미 + 진행 고리

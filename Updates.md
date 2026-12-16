@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.39e | 2026-12-16 | Fix: siege commander ring called `ellipse` with too few arguments (real cause of the phone black screen) | `game/v2.30_변경내역.md` |
 | v2.39d | 2026-12-16 | Game loop survives errors and shows them in an on-screen box (phone debugging) | `game/v2.30_변경내역.md` |
 | v2.39c | 2026-12-16 | Main game with the new castle no longer loads the raid mob/boss sheets (13 → 5 sheets) | `game/v2.30_변경내역.md` |
 | v2.39b | 2026-12-16 | New art style loads sheets on demand instead of all 13 at once (phone black screen) | `game/v2.30_변경내역.md` |
