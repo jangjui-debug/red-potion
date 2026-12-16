@@ -28,6 +28,8 @@ UNITS = {
     'knight': dict(cell=192, ax=96, ay=184, stand=112, acts=ACTS, groups=GROUPS),
     'goblin': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
     'slime': dict(cell=128, ax=64, ay=120, stand=40, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
+    # 침공 역할 그림(6부 주문서). 폭탄병은 고블린과 같은 키 — 화약통을 든 자세라 서 있는 키는 조금 낮게 재진다
+    'bomber': dict(cell=128, ax=64, ay=120, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}),
 }
 ALIAS = {'hit': 'hitM'}
 # 키를 재는 기준 프레임(검을 든 프레임은 키가 크게 재진다): 번호, 또는 'mid'(가운데 값). 피격은 젖힌 자세라 조금 보정.
