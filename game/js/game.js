@@ -9243,7 +9243,7 @@
     const shooter = src?.allyTarget || src?.adventurer || src?.ref;
     if (m.siege && inCommand(m) && (shooter?.c?.range ?? guildClasses[shooter?.cls]?.range) >= 4)
       amount = Math.max(1, Math.round(amount * SU().boss.aura.rangedTakenMul));
-    if ((m.heroFinish || m.floodRole === 'captain') && (src?.facility || src?.adventurer || src?.skel || src?.allyTarget)) amount = Math.min(amount, m.hp - 1);
+    if (m.heroFinish && (src?.facility || src?.adventurer || src?.skel || src?.allyTarget)) amount = Math.min(amount, m.hp - 1);
     m.hp -= amount; m.hitT = 0.15;
     if (m.siege?.commander === m && m.hp < 0) m.hp = 0;
     m.hitFlashT = m.hitFlashMax = src && src.heavy ? 0.068 : 0.052;
@@ -10003,7 +10003,7 @@
         if (m.nest && D.NESTS[m.nest]) applySortieTier(m, D.NESTS[m.nest].side);
         if (m.nest && saved.floodIndex != null) applyFloodStats(m, saved.floodIndex, saved.hordeId == null);
         else if (m.nest && saved.elite) setSiegeCaptain(m, m.nest);
-        if (saved.commander || m.floodRole === 'captain' && sg.guideWave == null) armCommander(m, true);
+        if (saved.commander && m.floodRole !== 'captain') armCommander(m, true);
         if (saved.squadId != null) m.squad = sg.squads?.[saved.squadId];
         if (saved.retreat && sg.rallies?.[saved.flankSide || side]) m.retreat = saved.retreat;
         if (saved.routed) m.routed = true;
@@ -14651,6 +14651,16 @@
       if (S.p.target === m) S.p.target = null;
     }
   }
+  function breakMorale(sg) {   // v0.54 범람 대장 처치 → 졸개 전원 도주(v2.35o 되살림)
+    if(S.world.lastStand?.active && defenseFront(sg,S.world))return;
+    for (const m of sg.mons)
+      if (!m.dead && m.nest === sg.outbreak.key && m.floodRole === 'grunt') beginFlight(m);
+    if (!frontAway()) {
+      S.moraleDimUntil = S.t + .3;
+      SFX.moraleDrop();
+    }
+    say(`⚑ ${NEST_DIRECTIONS[sg.side]}문 대장 처치 · 졸개 도주!`, 'gold');
+  }
   function floodRoom(sg) {
     let living = 0, reserved = 0, sideReserved = 0;
     for (const front of S.sieges) {
@@ -14776,7 +14786,8 @@
         Object.assign(m, { nest: key, flood: true, floodIndex: i, hordeId: part.id, hordeStep: 0, gathering: true });
         applySortieTier(m, sg.side);
         applyFloodStats(m, i);
-        if (troop.role === 'captain' && sg.guideWave == null) armCommander(m);
+        // v2.35o 주인 결정: 범람 대장은 옛 방식(잡으면 졸개 전원 도주). 새 지휘·사기 붕괴는 일반 침공 대장만.
+        if (wave.captain && troop.role === 'grunt' && !(S.world.lastStand?.active && defenseFront(sg,S.world))) beginFlight(m);
       }
       if (part.charged || part.spawned < part.count) continue;
       const troops = sg.mons.filter(m => !m.dead && m.fleeLeft == null && m.hordeId === part.id);
@@ -18938,6 +18949,7 @@
       if (m.elite && !m.siege.outbreak.captain) {
         m.siege.outbreak.captain = true;
         resolveThreat(m.siege, true);
+        if (m.floodRole === 'captain') breakMorale(m.siege);
       }
     }
     if (m.fieldPack && S.fieldEvent) S.fieldEvent.killed++;
