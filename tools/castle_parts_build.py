@@ -20,6 +20,8 @@ SHEETS = {
     'parts_gate': [('gate_big', 2.9), ('gate_big_broken', 2.9), ('gate_small', 1.75), ('gate_small_broken', 1.75), ('portcullis', 1.0)],
     'parts_barbican': [('barb', 1.25), ('barb_corner', 1.6), ('barb_pillar', .6), ('barb_pillar2', .6), ('barb_crack', 1.25)],
     'parts_outer': [('pal', 1.2), ('pal_broken', 1.2), ('pal_corner', 1.35), ('stake', .8), ('stake_broken', .6), ('outpost', 2.0)],
+    # 뒷면 판(성 안쪽에서 본 모습): 북·서벽과 북·서문용. 톱니가 먼 쪽 가장자리에 있다(주인 12-16 '고고', codex9_backwall)
+    '../codex9_backwall/parts_back': [('wall_back', 2.0), ('wall_back_crack', 2.0), ('wall_back_ruin', 2.0), ('gate_small_back', 1.75), ('gate_small_back_broken', 1.75)],
     'parts_ground': [('g_moat', 1.0), ('g_moat_edge', 1.0), ('g_bridge', 1.0), ('g_floor', 1.0), ('g_road', 1.0), ('g_stake', 1.0)],
 }
 

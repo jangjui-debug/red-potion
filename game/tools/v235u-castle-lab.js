@@ -65,14 +65,14 @@ check(a.towers.reduce((n, t) => n + t.kills, 0) === a.stats.killed - 0 || a.towe
 // 3-3. 그림 조각(3걸음): 묶음 그림 정보와 실제 파일, 놓이는 조각 이름이 전부 있는지
 const CP = CASTLE_PARTS, png = readFile(root + '/' + CP.file, 'binary');
 const pw = (png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19]) >>> 0, ph = (png[20] << 24 | png[21] << 16 | png[22] << 8 | png[23]) >>> 0;
-check(Object.keys(CP.parts).length === 34 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 34개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
+check(Object.keys(CP.parts).length === 39 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 39개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
 check(png.length < 900 * 1024, '묶음 그림 900KB 미만(' + Math.round(png.length / 1024) + 'KB)');
 const pieces5 = CastleLab.artPieces(L, G5), pieces1 = CastleLab.artPieces(L, G1);
-check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');
+check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'gate_small_back_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');
 const cnt = (list, n) => list.filter(p => p.name === n).length;
-check(cnt(pieces5, 'tower') === 4 && cnt(pieces5, 'chi') === 16 && cnt(pieces5, 'gate_big') === 1 && cnt(pieces5, 'gate_small') === 3, '망루 4 · 치 16 · 큰 문 1 · 작은 문 3');
+check(cnt(pieces5, 'tower') === 4 && cnt(pieces5, 'chi') === 16 && cnt(pieces5, 'gate_big') === 1 && cnt(pieces5, 'gate_small') === 1 && cnt(pieces5, 'gate_small_back') === 2, '망루 4 · 치 16 · 큰 문 1 · 작은 문 1(남) · 뒷면 작은 문 2(북·서)');
 check(cnt(pieces1, 'pal') === 0 && cnt(pieces5, 'pal') > 80 && cnt(pieces1, 'low') === 9 && cnt(pieces5, 'low') === 13, '목책·옹성 조각은 단계가 되어야 생김(낮은 돌 조각: 성 안 받침 9 + 옹성 날개 4)');
-check(cnt(pieces5, 'mid') > 30 && cnt(pieces5, 'wall') > 30 && CP.parts.mid[3] < CP.parts.wall[3] && CP.parts.mid[3] > CP.parts.low[3], '앞쪽(남·동) 벽은 중간 높이 조각');
+check(cnt(pieces5, 'mid') > 30 && cnt(pieces5, 'wall_back') > 30 && cnt(pieces5, 'wall') === 0 && CP.parts.mid[3] < CP.parts.wall[3] && CP.parts.mid[3] > CP.parts.low[3], '앞쪽(남·동) 벽은 중간 높이 조각 · 뒤쪽(북·서) 벽은 성 안쪽 면이 보이는 뒷면 판');
 // 벽 칸이 빠짐없이 조각으로 덮인다(성벽 테두리 2칸 두께)
 const covered = new Set(); for (const p of pieces5) for (let y = p.rect[1]; y <= p.rect[3]; y++) for (let x = p.rect[0]; x <= p.rect[2]; x++) covered.add(x + ',' + y);
 let bare5 = 0; for (let y = -1; y <= 36; y++) for (let x = -1; x <= 49; x++) if (at(G5, x, y) === T.WALL && !covered.has(x + ',' + y)) bare5++;

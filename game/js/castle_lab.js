@@ -497,12 +497,12 @@
     // a..b 칸을 2칸짜리 조각으로 채운다(skip 구간은 건너뜀, 홀수로 남으면 마지막 조각을 한 칸 겹침)
     const fill = (a, b, skip, fn) => { for (const [p, q] of skip ? [[a, skip[0] - 1], [skip[1] + 1, b]] : [[a, b]]) { let c = p; for (; c + 1 <= q; c += 2) fn(c); if (c === q) fn(Math.max(p, q - 1)); } };
     const gate = id => L.gates.find(g => g.id === id).rect, T2 = B.wallThick - 1;
-    fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add('wall', [x, 0, x + 1, T2]));                       // 북벽(뒤, 높음)
-    fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add('wall', [0, y, T2, y + 1], true));                   // 서벽(뒤, 높음)
+    fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add('wall_back', [x, 0, x + 1, T2]));                  // 북벽(뒤, 높음 — 성 안쪽 면이 보이는 뒷면 판)
+    fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add('wall_back', [0, y, T2, y + 1], true));              // 서벽(뒤, 높음)
     fill(2, B.w - 3, [gate('south')[0], gate('south')[2]], x => add('mid', [x, B.h - 2, x + 1, B.h - 1]));             // 남벽(앞, 중간 높이)
     fill(2, B.h - 3, [gate('east')[1], gate('east')[3]], y => add('mid', [B.w - 2, y, B.w - 1, y + 1], true));         // 동벽(앞, 중간 높이)
     for (const b of L.bastions) add(b.type === 'corner' ? 'tower' : 'chi', b.rect, false);
-    for (const s of G.structs) if (s.type === 'gate') add(s.gate === 'east' ? 'gate_big' : 'gate_small', gate(s.gate), s.gate === 'east' || s.gate === 'west', { struct: s });
+    for (const s of G.structs) if (s.type === 'gate') add(s.gate === 'east' ? 'gate_big' : s.gate === 'south' ? 'gate_small' : 'gate_small_back', gate(s.gate), s.gate === 'east' || s.gate === 'west', { struct: s });
     // 내성(1칸 두께): 낮은 덧벽 조각으로 두른다
     const kx1 = K.x + K.w - 1, ky1 = K.y + K.h - 1;
     fill(K.x, kx1, null, x => { add('barb', [x, K.y, x + 1, K.y], false, { lift: .3 }); add('barb', [x, ky1, x + 1, ky1], false, { lift: .3 }); });
