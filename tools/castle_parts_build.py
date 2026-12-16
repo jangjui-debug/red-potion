@@ -102,7 +102,7 @@ def lower_wall(im, keep=.62):
 SQUARE = ('wall', 'low', 'tower', 'chi', 'gate_', 'outpost', 'mount', 'g_')
 
 # 건물(한 장에 한 채, codex11_buildings): 이름과 정면(남쪽 면) 길이(칸). 그릴 너비는 정면 길이에 맞춰 정하고, 깊이는 그림이 나온 대로 둔다
-BUILDINGS = [('b_shop', 8, 'codex12_buildings2'), ('b_forge', 8, 'codex12_buildings2'), ('b_alchemy', 7, 'codex12_buildings2'), ('b_guild', 7, 'codex12_buildings2'),
+BUILDINGS = [('b_shop', 8, 'codex12_buildings2'), ('b_forge', 8, 'codex17_forge2'), ('b_alchemy', 7, 'codex12_buildings2'), ('b_guild', 7, 'codex12_buildings2'),
              ('b_trade', 8, 'codex13_buildings3'), ('b_barracks', 8, 'codex13_buildings3'), ('b_command', 9, 'codex13_buildings3'), ('b_homes', 10, 'codex13_buildings3'),
              ('b_platform', 2, 'codex13_buildings3'), ('b_annex', 5, 'codex13_buildings3')]   # 돌 노대(지붕 포대 받침)와 낮은 덧채는 여러 건물이 같이 쓴다
 BSRC = os.path.join(ROOT, 'art-source/astra_knight')   # 틀 그림(guide_*.png, 1칸 144픽셀)에 맞춰 그린 것. codex11 은 밑변이 0.22로 누워 못 씀
