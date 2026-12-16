@@ -103,6 +103,11 @@
       const i = idx(x + OX, y + OY); tile[i] = b.type === 'block' ? T.BLOCK : T.STONE; height[i] = b.type === 'block' ? 1.1 : .8;
     }
     if ((opts || {}).inner !== false) for (const d of L.potionDepots || []) for (let y = d.palletRect[1]; y <= d.palletRect[3]; y++) for (let x = d.palletRect[0]; x <= d.palletRect[2]; x++) { const i = idx(x + OX, y + OY); tile[i] = T.PALLET; height[i] = .12; }
+    const bld = new Int8Array(GW * GH).fill(-1);   // 건물 본채가 선 칸 → buildings 번호(안 세운 터·부속 마당은 -1, 낮은 돌담)
+    if ((opts || {}).inner !== false && L.buildings) {
+      for (let i = 0; i < tile.length; i++) if (tile[i] === T.BLOCK) height[i] = L.yardH;
+      L.buildings.forEach((b, k) => { if (b.yard || lv < b.unlockLv) return; for (let y = b.rect[1]; y <= b.rect[3]; y++) for (let x = b.rect[0]; x <= b.rect[2]; x++) { const i = idx(x + OX, y + OY); if (tile[i] === T.BLOCK) { height[i] = b.h; bld[i] = k; } } });
+    }
     if ((opts || {}).inner !== false && L.weaponDepot) { const c = L.weaponDepot.court;   // 무기고 마당: 안쪽은 낮은 바닥(적은 못 들어옴), 동·서 가장자리는 낮은 돌담
       for (let y = c[1]; y <= c[3]; y++) for (let x = c[0]; x <= c[2]; x++) { const i = idx(x + OX, y + OY); if (x === c[0] || x === c[2]) height[i] = .5; else { tile[i] = T.COURT; height[i] = .05; } } }
     // 목책(칸마다 따로 부서짐)
@@ -111,7 +116,7 @@
       if (inRect(core, x, y) || tile[idx(gx, gy)] === T.WALL) continue;
       if (outDist(x, y) === pal.dist[0]) addStruct({ type: 'palisade', name: '목책', hp: L.wall.palisadeHp[lv - 1], reduce: 0, shield: 0 }, [[x, y]]);
     }
-    return { tile, height, struct, structs, addStruct, layers: { stakes, moat, pal, barb } };
+    return { bld, tile, height, struct, structs, addStruct, layers: { stakes, moat, pal, barb } };
   }
 
   // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
@@ -659,7 +664,7 @@
       if (G.tile[i] === T.PALLET) { items.push([x + y + 1, 6, x, y, sim.tierMap[i]]); continue; }
       if (G.tile[i] === T.COURT) continue;
       if (art && (G.tile[i] === T.WALL || G.tile[i] === T.STONE || (s && (s.type === 'gate' || s.type === 'palisade')))) continue;   // 그림 조각이 대신 그린다
-      if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : [x + y + 1, 0, x, y, G.height[i], '#8a7a62', '#6b5d4a', '#54493a']); }   // 가건물(3부에서 실제 건물로)
+      if (G.tile[i] === T.BLOCK) { const bk = sim.blocks[sim.blockOf[i]]; items.push(bk && bk.scorched ? [x + y + 1, 0, x, y, G.height[i], '#4b453d', '#39342d', '#2b2722'] : G.bld[i] >= 0 ? [x + y + 1, 0, x, y, G.height[i], sim.L.buildings[G.bld[i]].roof, '#7b766c', '#5f5a52'] : [x + y + 1, 0, x, y, G.height[i], '#8c8470', '#716a5a', '#585245']); }   // 가건물(3부에서 실제 건물로)
       else if (solid(G.tile[i])) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
       else if (s && s.hp > 0) items.push(s.type === 'device' ? [x + y + 1, 0, x, y, s.device === 'chain' ? (s.open ? .12 : .9) : .6, s.device === 'chain' ? '#3d4654' : '#6a5a40', s.device === 'chain' ? '#2c333f' : '#4f432f', s.device === 'chain' ? '#20262f' : '#3a3122', s]
         : [x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
@@ -736,6 +741,12 @@
       }
     }
     drawBeams(g, sim, P, tw, th);
+    if (sim.depots.length && tw >= 11) {   // 건물 이름표(시험판용): 세운 건물은 이름, 아직 터인 곳은 흐리게
+      g.font = 'bold ' + Math.max(10, Math.round(tw * .42)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const b of sim.L.buildings) { if (b.id === 'well' && tw < 20) continue; const built = sim.lv >= b.unlockLv, [px, py] = P((b.rect[0] + b.rect[2] + 1) / 2, (b.rect[1] + b.rect[3] + 1) / 2), y = py - (b.yard || !built ? sim.L.yardH : b.h) * th * 2 - (b.yard ? tw * .9 : 0);
+        const text = built ? b.name : (b.lot || b.name) + ' (' + b.unlockLv + '단계)', w = g.measureText(text).width + 10, hh = Math.max(14, tw * .6);
+        g.fillStyle = built ? 'rgba(18,16,14,.72)' : 'rgba(18,16,14,.4)'; g.fillRect(px - w / 2, y - hh / 2, w, hh); g.fillStyle = built ? '#f0e6d0' : '#b5ab98'; g.fillText(text, px, y); }
+    }
     for (const s of sim.shots) {
       const i = idx(Math.floor(s.x0 - .01) + OX, Math.floor(s.y0 - .01) + OY), h = (art ? ART_H[s.kind] : G.height[i] || .2) * th, [ax, ay] = P(s.x0, s.y0), [bx, by] = P(s.x1, s.y1);
       g.globalAlpha = Math.max(0, s.life / .22); g.strokeStyle = s.color; g.lineWidth = Math.max(1.5, tw / 14); g.beginPath(); g.moveTo(ax, ay - h); g.lineTo(bx, by - th * .3); g.stroke();

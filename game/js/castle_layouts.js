@@ -77,6 +77,22 @@
         { id: 'baffle_w', type: 'stone', rect: [4, 15, 5, 20] },                                                                   // 서문 안쪽 격벽
       ],
       // 길목에 놓는 것: 살아 있는 동안 길찾기에 flowCost 칸만큼 돌아가는 값으로 더해진다(무한 벽이 아님 → 다 막아도 가장 약한 곳을 부수러 간다)
+      // 건물 11기(3부 + 보충). rect = 본채 바닥, unlockLv = 그 성벽 단계부터 세워짐(그 전에는 돌담 안 생활 마당), h = 높이(칸), roof = 지붕 색(빨강 금지)
+      buildings: [
+        { id: 'shop', name: '물약 상점', block: 'A', rect: [34, 10, 41, 15], door: [40, 13], unlockLv: 1, h: 1.25, roof: '#3f7f7a', roofSlot: 49 },
+        { id: 'trade', name: '종족 교역소', block: 'A', rect: [34, 4, 41, 8], door: [41, 6], unlockLv: 3, h: 1.3, roof: '#5d6a78', lot: '좌판 마당' },
+        { id: 'forge', name: '대장간', block: 'B', rect: [34, 20, 41, 24], door: [40, 22], unlockLv: 1, h: 1.1, roof: '#4a4f58', roofSlot: 50 },
+        { id: 'barracks', name: '수비대 병영', block: 'B', rect: [34, 29, 41, 31], door: [41, 30], unlockLv: 2, h: 1.25, roof: '#566270', lot: '연병장' },
+        { id: 'guild', name: '길드 본부', block: 'C', rect: [25, 10, 31, 15], door: [31, 15], unlockLv: 1, h: 1.5, roof: '#2f4266', roofSlot: 51 },
+        { id: 'alchemy', name: '연금술 가마방', block: 'D', rect: [25, 20, 31, 25], door: [31, 20], unlockLv: 1, h: 1.15, roof: '#4d7f6a', roofSlot: 52 },
+        { id: 'command', name: '방어 지휘소', block: 'E', rect: [12, 4, 20, 7], door: [19, 7], unlockLv: 1, h: 1.5, roof: '#59606b' },
+        { id: 'homes', name: '구출 주민 숙소', block: 'F', rect: [11, 28, 20, 31], door: [19, 28], unlockLv: 2, h: 1.25, roof: '#6a7280', lot: '텃밭' },
+        { id: 'well', name: '생명의 우물', block: 'keep', rect: [13, 17, 14, 18], unlockLv: 1, h: .5, roof: '#3f8f8a' },
+        { id: 'depot_priv', name: '개인 물약 야적장', block: 'keep', rect: [9, 12, 18, 15], unlockLv: 1, yard: true },
+        { id: 'depot_pub', name: '공용 물약 야적장', block: 'keep', rect: [9, 20, 18, 23], unlockLv: 3, yard: true },
+        { id: 'armory', name: '무기 적재함', block: 'B', rect: [34, 25, 41, 28], door: [41, 27], unlockLv: 1, yard: true },
+      ],
+      yardH: .45,   // 본채가 아닌 블록 칸(부속 마당·쪽문 통로·아직 안 세운 터)의 돌담 높이
       // 무기 적재함(3부 보충 나 부): 블록 B 한가운데(대장간과 병영 사이) 노천 무기고. 거치대 18칸, 좋은 것부터 북동쪽 줄에. 위 6개만 빛기둥
       weaponDepot: { court: [34, 25, 41, 28], storageCap: 18, zeroWeight: true, maxBeams: 6,
         rackRows: [{ y: 25, cols: [40, 39, 38, 37, 36, 35] }, { y: 27, cols: [40, 39, 38, 37, 36, 35] }, { y: 28, cols: [40, 39, 38, 37, 36, 35] }],

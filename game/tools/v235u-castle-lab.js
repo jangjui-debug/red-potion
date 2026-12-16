@@ -162,6 +162,15 @@ check(sumT(tiersOf(DP, 0)) === 0 && tiersOf(DP, 0).stage === 0 && tiersOf(DP, 1)
 { const base = runIn({ lv: 1, count: 300, sides: ['east'], seed: 3, allies: true, pick: { 33: 'barricade', 31: 'barricade', 39: 'trap' } }, 400);
   check(base.stats.scorched.includes('B') === !base.armory.lit, '블록 B가 그을리면 그 판 동안 빛기둥과 무장 보너스가 꺼짐'); }
 
+// 3-9. 건물 자리(3부 1걸음의 앞부분): 건물 본채는 높게, 부속 마당·안 세운 터는 낮은 돌담 — 막힌 칸은 그대로
+{ const g1 = CastleLab.buildGrid(L, 1, {}), g3 = CastleLab.buildGrid(L, 3, {}), g0 = CastleLab.buildGrid(L, 3, { inner: false }), I = (x, y) => (y + OY) * GW + x + OX, B = id => L.buildings.findIndex(b => b.id === id), near = (a, b) => Math.abs(a - b) < 1e-4;
+  check(L.buildings.length === 12 && L.buildings.filter(b => !b.yard && b.block !== 'keep').length === 8 && L.buildings.every(b => !/^#(?:[c-f].[0-5].[0-5].)$/i.test(b.roof || '')), '건물 표: 시가지 8채 + 우물 + 야적장 2 + 무기 적재함');
+  check(g1.bld[I(36, 12)] === B('shop') && g1.bld[I(38, 23)] === B('forge') && g1.bld[I(27, 12)] === B('guild') && g1.bld[I(27, 22)] === B('alchemy') && g1.bld[I(15, 5)] === B('command'), '1단계부터 서는 5채');
+  check(g1.bld[I(36, 5)] === -1 && g1.bld[I(36, 30)] === -1 && g1.bld[I(15, 29)] === -1 && near(g1.height[I(36, 30)], L.yardH) && g3.bld[I(36, 5)] === B('trade') && g3.bld[I(36, 30)] === B('barracks') && g3.bld[I(15, 29)] === B('homes'), '병영·숙소는 2단계, 교역소는 3단계부터(그 전에는 낮은 돌담 마당)');
+  check(near(g3.height[I(27, 6)], L.yardH) && near(g3.height[I(27, 29)], L.yardH) && near(g3.height[I(36, 9)], L.yardH) && near(g3.height[I(27, 12)], 1.5), '수레 마당·약초 마당·쪽문 통로는 낮게, 길드 본부는 높게');
+  let same = true; for (let i = 0; i < g1.tile.length; i++) if (g1.tile[i] !== g3.tile[i] && g1.tile[i] === T.BLOCK) same = false;
+  check(same && g1.tile[I(36, 5)] === T.BLOCK && g0.bld[I(36, 12)] === -1, '안 세운 터도 막힌 칸(길찾기는 성벽 단계와 무관) · 1부 조건에는 건물 없음'); }
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');
