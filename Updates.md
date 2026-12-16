@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.36w | 2026-12-16 | New-castle test: bomber redrawn in blue-grey, goblin slinger added, raid sprites packed into one file per race | `game/v2.30_변경내역.md` |
 | v2.36v | 2026-12-16 | Part 7 design added (building action strips, one-tap resupply, building-to-defence links); no code change | `game/v2.30_변경내역.md` |
 | v2.36u | 2026-12-16 | New-castle test: goblin bomber sprite (Codex) replaces the yellow marker for gate breakers; part 6 owner decisions recorded | `game/v2.30_변경내역.md` |
 | v2.36t | 2026-12-16 | New-castle test: bombers from the east and north gates blow up on the first structure they reach; part 6 design (raids per race, enemy art order) added | `game/v2.30_변경내역.md` |

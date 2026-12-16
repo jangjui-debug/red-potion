@@ -183,6 +183,50 @@
     "sheet": "all",
     "at": 4
    }
-  }
+  },
+  "file": "raid_goblin.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "slinger": {
+  "cell": 128,
+  "ax": 64,
+  "ay": 120,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "file": "raid_goblin.png",
+  "ox": 1024,
+  "oy": 0
  }
 }

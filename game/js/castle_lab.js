@@ -655,7 +655,7 @@
     const gm = window.DIR_ASTRA_META && window.DIR_ASTRA_META.goblin;   // 몹은 새 화풍 고블린 그림(v2.35t)을 빌려 쓴다
     if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/goblin_all.png'; }
     // 역할별 제 그림(6부 주문서): 있으면 그 역할은 색 마름모 없이 제 그림으로. 없으면 고블린 + 마름모
-    for (const [role, unit] of Object.entries(ROLE_UNIT)) { const um = window.DIR_ASTRA_META && window.DIR_ASTRA_META[unit]; if (!um) continue; const im = new Image(), e = ART.roles[role] = { meta: um, img: im, ready: false }; im.onload = () => { e.ready = true; }; im.src = 'art/px/dir_astra/' + unit + '_all.png'; }
+    for (const [role, unit] of Object.entries(ROLE_UNIT)) { const um = window.DIR_ASTRA_META && window.DIR_ASTRA_META[unit]; if (!um) continue; const im = new Image(), e = ART.roles[role] = { meta: um, img: im, ready: false }; im.onload = () => { e.ready = true; }; im.src = 'art/px/dir_astra/' + (um.file || unit + '_all.png'); }
   }
   function artPieces(L, G) {
     const B = L.bounds, K = B.keep, out = [];
@@ -742,8 +742,9 @@
     const own = ART.roles[m.role] && ART.roles[m.role].ready ? ART.roles[m.role] : null, meta = own ? own.meta : ART.gobMeta, sheet = own ? own.img : ART.gob, act = meta.acts[m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle'];
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
     const frame = Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (m.tier === 'high' ? 1.75 : 1.45) : m.big ? .95 : .6) * tw / 76;
-    if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, frame * c, (act.at * 5 + row) * c, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
-    else g.drawImage(sheet, frame * c, (act.at * 5 + row) * c, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
+    const sx0 = meta.ox || 0, sy0 = meta.oy || 0;
+    if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, sx0 + frame * c, sy0 + (act.at * 5 + row) * c, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
+    else g.drawImage(sheet, sx0 + frame * c, sy0 + (act.at * 5 + row) * c, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
   }
   const ART_H = { tower: 6.3, munru: 4.6, wall_heavy: 4.4, wall_chi: 4.4, outer_ground: .6, choke: .9, alley_trap: .2, plaza_plinth: 1.5, roof_perch: 1.4, keep_wall: 1.6 };   // 그림 조각 꼭대기 높이(칸 높이 th 배수) — 포대 표시가 올라갈 곳
   function groundLayer(L, G) {
