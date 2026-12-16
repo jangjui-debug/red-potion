@@ -121,7 +121,8 @@
 
   // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
   const ROLE_COL = { breacher: '#ffd23f', ranged: '#6fd3ff', raider: '#c58bff', boss: '#B040FF' };
-  const ROLE_UNIT = { breacher: 'bomber', ranged: 'slinger', brute: 'ogre', raider: 'wolfrider' };   // 역할 → 새 화풍 유닛 이름(tools/astra_knight_build.py 의 UNITS). 그림이 생기는 대로 켜진다   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
+  const ROLE_UNIT = { breacher: 'bomber', ranged: 'slinger', brute: 'ogre', raider: 'wolfrider' };   // 역할 → 새 화풍 유닛 이름(tools/astra_knight_build.py 의 UNITS). 그림이 생기는 대로 켜진다
+  const SIDE_UNIT = { north: { swarm: 'skeleton', ranged: 'skelarcher' } };   // 문 방향 = 종족(주인 12-16): 그 문으로 온 역할의 그림. 없는 역할은 ROLE_UNIT(고블린 종족)으로   // 역할 표식(머리 위 마름모). 빨강은 안 쓴다
   function flow(G, L, trapMap, P) {   // P = 가중치 묶음(없으면 기본). 파쇄병은 저지물 값을 낮춘 둘째 흐름장을 쓴다
     const { tile, struct, structs } = G, dist = new Float64Array(GW * GH).fill(1e9), K = L.bounds.keep;   // 64비트: 32비트로 두면 반올림 때문에 일부 칸이 펼쳐지지 않는다
     const moat = G.layers.moat, stakes = G.layers.stakes;
@@ -648,14 +649,14 @@
 
   // ───────── 그림 조각(3걸음): 코덱스 성벽 그림을 격자에 맞춰 놓는다 ─────────
   // 조각 그림은 아래 가운데가 '차지하는 칸들의 앞 모서리'에 오게 그린다. 반대 방향 벽은 좌우 반전.
-  const ART = { img: null, ready: false, on: true, forG: null, pieces: null, ground: null, roles: {} };
+  const ART = { img: null, ready: false, on: true, forG: null, pieces: null, ground: null, files: {}, units: {} };
   function loadArt() {
     const meta = window.CASTLE_PARTS; if (ART.img || !meta || typeof Image === 'undefined') return;
     ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file;
     const gm = window.DIR_ASTRA_META && window.DIR_ASTRA_META.goblin;   // 몹은 새 화풍 고블린 그림(v2.35t)을 빌려 쓴다
     if (gm) { ART.gobMeta = gm; ART.gob = new Image(); ART.gob.onload = () => { ART.gobReady = true; }; ART.gob.src = 'art/px/dir_astra/' + (gm.file || 'goblin_all.png'); }
-    // 역할별 제 그림(6부 주문서): 있으면 그 역할은 색 마름모 없이 제 그림으로. 없으면 고블린 + 마름모
-    for (const [role, unit] of Object.entries(ROLE_UNIT)) { const um = window.DIR_ASTRA_META && window.DIR_ASTRA_META[unit]; if (!um) continue; const im = new Image(), e = ART.roles[role] = { meta: um, img: im, ready: false }; im.onload = () => { e.ready = true; }; im.src = 'art/px/dir_astra/' + (um.file || unit + '_all.png'); }
+    // 역할별 제 그림(6부 주문서): 있으면 그 역할은 색 마름모 없이 제 그림으로. 없으면 고블린 + 마름모. 같은 묶음 파일은 그림 하나만 읽는다(펼친 메모리가 크다)
+    for (const unit of new Set([...Object.values(ROLE_UNIT), ...Object.values(SIDE_UNIT).flatMap(o => Object.values(o))])) { const um = window.DIR_ASTRA_META && window.DIR_ASTRA_META[unit]; if (!um) continue; const src = 'art/px/dir_astra/' + (um.file || unit + '_all.png'); let f = ART.files[src]; if (!f) { f = ART.files[src] = { img: new Image(), ready: false }; f.img.onload = () => { f.ready = true; }; f.img.src = src; } ART.units[unit] = { meta: um, f }; }
   }
   function artPieces(L, G) {
     const B = L.bounds, K = B.keep, out = [];
@@ -738,8 +739,9 @@
   // 바닥은 한 번만 그려 두고 통째로 붙인다(칸 3,800개를 매 프레임 그리지 않게)
   const GTW = 48;
   const MOB_ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // 화면 기준 동·남동·남·남서·서·북서·북·북동 → [줄, 반전] (art_dir.js 와 같음)
+  function ownArt(m) { const u = ART.units[(SIDE_UNIT[m.side] || {})[m.role] || ROLE_UNIT[m.role]]; return u && u.f.ready ? u : null; }   // 그 문 종족의 그림 → 없으면 고블린 종족 그림 → 없으면 null(고블린 + 마름모)
   function drawMob(g, m, px, py, tw, time) {
-    const own = ART.roles[m.role] && ART.roles[m.role].ready ? ART.roles[m.role] : null, meta = own ? own.meta : ART.gobMeta, sheet = own ? own.img : ART.gob, want = m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want];   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
+    const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, want = m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want];   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
     const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
     const sx0 = meta.ox || 0, nr = meta.rows ? 3 : 5, rr = meta.rows ? meta.rows[row] : row, sy0 = (meta.oy || 0) + (act.at * nr + rr) * c;   // rows: 3줄만 실린 묶음(정면·옆·뒤)
@@ -854,7 +856,7 @@
             g.globalAlpha = .95; g.lineWidth = Math.max(3, tw * .16); g.beginPath(); g.ellipse(px, py, R9 * tw / 2, R9 * th / 2, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, m.charge / need)); g.stroke(); g.globalAlpha = 1; }
           const w = tw * 1.6, top = py - tw * 1.75; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2 - 1, top - 1, w + 2, 7); g.fillStyle = '#B040FF'; g.fillRect(px - w / 2, top, w * Math.max(0, m.hp) / m.max, 5); }
         if (art && ART.gobReady && tw >= 12) { drawMob(g, m, px, py, tw, sim.stats.time);
-          if (ROLE_COL[m.role] && !(ART.roles[m.role] && ART.roles[m.role].ready)) { const q = Math.max(2, tw * .09), yy = py - tw * .66; g.fillStyle = ROLE_COL[m.role]; g.strokeStyle = '#1a1410'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, yy - q); g.lineTo(px + q, yy); g.lineTo(px, yy + q); g.lineTo(px - q, yy); g.closePath(); g.fill(); g.stroke(); }
+          if (ROLE_COL[m.role] && !ownArt(m)) { const q = Math.max(2, tw * .09), yy = py - tw * .66; g.fillStyle = ROLE_COL[m.role]; g.strokeStyle = '#1a1410'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, yy - q); g.lineTo(px + q, yy); g.lineTo(px, yy + q); g.lineTo(px - q, yy); g.closePath(); g.fill(); g.stroke(); }
           continue; }
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : ROLE_COL[m.role] || (m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a');
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();

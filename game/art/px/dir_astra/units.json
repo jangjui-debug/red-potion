@@ -261,6 +261,78 @@
   "ox": 2048,
   "oy": 1152
  },
+ "skeleton": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 150,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 1
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 2
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "raid_undead.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "skelarcher": {
+  "cell": 160,
+  "ax": 80,
+  "ay": 150,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 1
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 2
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "raid_undead.png",
+  "ox": 1280,
+  "oy": 0
+ },
  "slinger": {
   "cell": 128,
   "ax": 64,
