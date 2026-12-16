@@ -1,0 +1,360 @@
+// 새 성 외곽 시험판(2026-12-16, 설계_새성_1부_외곽 1걸음): 색 도형으로 그린 46×36 성에 몹 무리를 보내
+// 다리·옹성으로 몰리는지, 포대 30자리가 어떻게 겹치는지 폰에서 먼저 본다. 게임 규칙·저장과는 따로 돈다.
+// 수치(몹 체력·문 부수는 속도 등)는 시험용 첫 값이다. 밸런스는 나중.
+(() => {
+  'use strict';
+  const OX = 10, OY = 10, GW = 68, GH = 56;                    // 로컬 칸 -10..57 × -10..45 를 격자 0..67 × 0..55 로
+  const T = { GRASS: 0, STAKE: 1, MOAT: 2, BRIDGE: 3, FLOOR: 4, YARD: 5, KEEP: 6, WALL: 7, ROAD: 8 };
+  const TOWERS = {   // 지금 게임 포대 1단계 값(data.js DEFENSE)에서 가져온 것
+    archer:   { name: '석궁', dmg: 8, every: 1.1, range: 7.5, color: '#8fd3ff' },
+    magic:    { name: '마법', dmg: 12, every: 2.5, range: 7.5, splash: 1.45, color: '#b89cff' },
+    catapult: { name: '투석', dmg: 20, every: 3.2, range: 9.5, splash: 1.4, fly: .5, color: '#d8c8a0' },
+    ballista: { name: '쇠뇌', dmg: 14, every: 3, range: 8, pierce: 3, width: .8, big: 1.5, color: '#9fe0c0' },
+    oil:      { name: '기름', dmg: 5, every: 14, range: 1.6, duration: 3, tick: 1, color: '#ffd36a' },
+  };
+  const DEFAULT_TOWER = { tower: 'catapult', munru: 'oil', wall_heavy: 'ballista', wall_chi: 'archer', outer_ground: 'magic' };
+  const MOB = { hp: 40, speed: 3.5, bigHp: 400, bigSpeed: 2.2, bigShare: .08, hit: 3, hitEvery: 2, perTile: 5, wade: 4 };   // wade: 다리가 막혔을 때 도랑으로 뛰어들기까지 참는 시간(초)
+
+  function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const idx = (gx, gy) => gy * GW + gx;
+  const inGrid = (gx, gy) => gx >= 0 && gy >= 0 && gx < GW && gy < GH;
+  const inRect = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+  const distRect = (r, x, y) => Math.max(r[0] - x, x - r[2], r[1] - y, y - r[3], 0);   // 체비쇼프 거리(칸)
+
+  // 배치표 → 격자(바닥 종류, 높이, 부술 수 있는 구조물)
+  function buildGrid(L, lv) {
+    const B = L.bounds, K = B.keep, core = [0, 0, B.w - 1, B.h - 1];
+    const tile = new Uint8Array(GW * GH), height = new Float32Array(GW * GH), struct = new Int16Array(GW * GH).fill(-1), structs = [];
+    const layer = type => { const o = L.outerLayers.find(x => x.type === type); return o && lv >= o.unlockLv ? o : null; };
+    const stakes = layer('stakes'), moat = layer('moat'), pal = layer('palisade');
+    const eastGate = L.gates.find(g => g.id === 'east'), barb = eastGate.barbican && lv >= eastGate.barbican.unlockLv ? eastGate.barbican : null;
+    const outDist = (x, y) => Math.min(distRect(core, x, y), distRect(L.bulge, x, y));
+    const sideOf = (x, y) => x > B.w - 1 ? (y < 0 ? (x - (B.w - 1) > -y ? 'east' : 'north') : y > B.h - 1 ? (x - (B.w - 1) > y - (B.h - 1) ? 'east' : 'south') : 'east')
+      : x < 0 ? (y < 0 ? (-x > -y ? 'west' : 'north') : y > B.h - 1 ? (-x > y - (B.h - 1) ? 'west' : 'south') : 'west') : y < 0 ? 'north' : 'south';
+    const along = (side, x, y) => side === 'east' || side === 'west' ? y : x;
+    const within = (range, v) => range && v >= range[0] && v <= range[1];
+    const addStruct = (s, cells) => { s.id = structs.length; s.max = s.hp; s.cells = cells; structs.push(s); for (const [x, y] of cells) struct[idx(x + OX, y + OY)] = s.id; return s; };
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = gx - OX, y = gy - OY, i = idx(gx, gy);
+      if (inRect(core, x, y)) {
+        const edge = x < B.wallThick || y < B.wallThick || x > B.w - 1 - B.wallThick || y > B.h - 1 - B.wallThick;
+        if (edge) { tile[i] = T.WALL; height[i] = (x <= 1 || y <= 1) && !(x >= B.w - 2 || y >= B.h - 2) ? 3 : (x >= B.w - 2 || y >= B.h - 2) && !(x <= 1 || y <= 1) ? 1 : 2; }
+        else if (inRect([K.x, K.y, K.x + K.w - 1, K.y + K.h - 1], x, y)) {
+          const kEdge = x === K.x || y === K.y || x === K.x + K.w - 1 || y === K.y + K.h - 1;
+          tile[i] = kEdge ? T.WALL : T.KEEP; if (kEdge) height[i] = x === K.x + K.w - 1 || y === K.y + K.h - 1 ? 1 : 2;
+        } else tile[i] = (y >= 16 && y <= 19 && x > K.x + K.w - 1) || (x >= 21 && x <= 24) ? T.ROAD : T.FLOOR;
+        continue;
+      }
+      const d = outDist(x, y), side = sideOf(x, y), a = along(side, x, y);
+      tile[i] = T.GRASS;
+      if (moat && d >= moat.dist[0] && d <= moat.dist[1]) tile[i] = within(moat.bridge[side], a) ? T.BRIDGE : T.MOAT;
+      else if (stakes && d >= stakes.dist[0] && d <= stakes.dist[1]) tile[i] = within(stakes.gap[side], a) ? T.GRASS : T.STAKE;
+      else if (d < (moat ? moat.dist[0] : 4) && within(moat?.bridge[side] || null, a)) tile[i] = T.ROAD;
+    }
+    // 바깥으로 튀어나온 탑·치
+    for (const b of L.bastions) for (let y = b.rect[1]; y <= b.rect[3]; y++) for (let x = b.rect[0]; x <= b.rect[2]; x++) {
+      const i = idx(x + OX, y + OY); tile[i] = T.WALL;
+      const front = x >= B.w - 2 || y >= B.h - 2;
+      height[i] = b.type === 'corner' ? (front ? 2.4 : 4) : (front ? 1.5 : 3.4);
+    }
+    // 옹성(덧벽 ㄷ자, 입구 2칸)
+    if (barb) for (let y = barb.rect[1]; y <= barb.rect[3]; y++) for (let x = barb.rect[0]; x <= barb.rect[2]; x++) {
+      const i = idx(x + OX, y + OY);
+      if (inRect(barb.yard, x, y) || inRect(barb.mouth, x, y)) tile[i] = T.YARD;
+      else { tile[i] = T.WALL; height[i] = 1.2; }
+    }
+    // 문(부술 수 있음)
+    for (const g of L.gates) {
+      const cells = []; for (let y = g.rect[1]; y <= g.rect[3]; y++) for (let x = g.rect[0]; x <= g.rect[2]; x++) cells.push([x, y]);
+      const hp = Math.round(L.wall.gateHp[lv - 1] * g.hpMul);
+      addStruct({ type: 'gate', gate: g.id, name: g.name, hp, reduce: g.id === 'east' && barb ? barb.dmgReduce : 0, shield: 0 }, cells);
+      for (const [x, y] of cells) { tile[idx(x + OX, y + OY)] = T.ROAD; height[idx(x + OX, y + OY)] = 0; }
+    }
+    { const g = K.gate, cells = []; for (let y = g[1]; y <= g[3]; y++) for (let x = g[0]; x <= g[2]; x++) cells.push([x, y]);
+      addStruct({ type: 'keepGate', name: '내성문', hp: L.wall.keepGateHp[lv - 1], reduce: 0, shield: 0 }, cells);
+      for (const [x, y] of cells) { tile[idx(x + OX, y + OY)] = T.ROAD; height[idx(x + OX, y + OY)] = 0; } }
+    // 목책(칸마다 따로 부서짐)
+    if (pal) for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = gx - OX, y = gy - OY;
+      if (inRect(core, x, y) || tile[idx(gx, gy)] === T.WALL) continue;
+      if (outDist(x, y) === pal.dist[0]) addStruct({ type: 'palisade', name: '목책', hp: L.wall.palisadeHp[lv - 1], reduce: 0, shield: 0 }, [[x, y]]);
+    }
+    return { tile, height, struct, structs, layers: { stakes, moat, pal, barb } };
+  }
+
+  // 내성 한가운데에서 거꾸로 퍼지는 길 값(작을수록 목표에 가까움). 살아 있는 구조물은 '부수는 데 드는 시간'만큼 비싸다.
+  function flow(G, L) {
+    const { tile, struct, structs } = G, dist = new Float64Array(GW * GH).fill(1e9), K = L.bounds.keep;   // 64비트: 32비트로 두면 반올림 때문에 일부 칸이 펼쳐지지 않는다
+    const moat = G.layers.moat, stakes = G.layers.stakes;
+    const cost = i => { let c = tile[i] === T.MOAT ? moat.cost : tile[i] === T.STAKE ? 1 / (1 - stakes.slow) : 1;
+      const s = struct[i] >= 0 ? structs[struct[i]] : null; if (s && s.hp > 0) c += s.type === 'gate' ? 14 : s.type === 'keepGate' ? 9 : 5; return c; };
+    const heap = []; const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k > 0) { const p = k - 1 >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let m = k; const l = 2 * k + 1, r = l + 1; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const cx = K.x + (K.w >> 1), cy = K.y + (K.h >> 1);
+    for (const [x, y] of [[cx - 1, cy - 1], [cx, cy - 1], [cx - 1, cy], [cx, cy]]) { const i = idx(x + OX, y + OY); dist[i] = 0; push(0, i); }
+    while (heap.length) {
+      const [d, i] = pop(); if (d > dist[i]) continue;
+      const gx = i % GW, gy = (i / GW) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = gx + dx, ny = gy + dy; if (!inGrid(nx, ny)) continue;
+        const n = idx(nx, ny); if (tile[n] === T.WALL) continue;
+        if (dx && dy && (tile[idx(gx + dx, gy)] === T.WALL || tile[idx(gx, gy + dy)] === T.WALL)) continue;   // 모서리 끼어들기 금지
+        const nd = d + cost(i) * (dx && dy ? 1.414 : 1);
+        if (nd < dist[n]) { dist[n] = nd; push(nd, n); }
+      }
+    }
+    return dist;
+  }
+
+  function createSim(L, opts = {}) {
+    const lv = Math.max(1, Math.min(5, opts.lv || 1)), rand = rng(opts.seed || 1), count = opts.count || 300;
+    const sides = opts.sides || ['east'], withTowers = opts.towers !== false, spawnOver = opts.spawnOver ?? 18, wade = opts.wade ?? MOB.wade;
+    const G = buildGrid(L, lv); let dist = flow(G, L);
+    const occ = new Uint16Array(GW * GH), mobs = [], shots = [], pools = [];
+    const kind = k => L.slotKinds[k];
+    const towers = withTowers ? L.defenseSlots.filter(s => lv >= s.unlockLv).map(s => {
+      const type = opts.fill?.[s.kind] || DEFAULT_TOWER[s.kind], base = TOWERS[type], cx = (s.rect[0] + s.rect[2] + 1) / 2, cy = (s.rect[1] + s.rect[3] + 1) / 2;
+      const t = { slot: s, type, x: cx, y: cy, cool: rand() * base.every, fired: 0, active: false, range: base.range, dmg: base.dmg, every: base.every, splash: base.splash || 0, pierce: base.pierce || 0, shotsFired: 0 };
+      if (s.kind === 'tower') t.range *= 1 + L.wall.towerRange[lv - 1];
+      if (s.kind === 'munru') { t.dmg *= 1.25; if (type === 'oil') t.range += .6; }
+      if (s.kind === 'wall_chi' && t.pierce) t.pierce += 3;
+      if (s.kind === 'outer_ground') t.every /= 1.2;
+      return t;
+    }) : [];
+    const stats = { time: 0, spawned: 0, killed: 0, leaked: 0, viaBridge: 0, viaMoat: 0, peakZone: L.killZones.map(() => 0), peakActive: 0, gateDown: {}, result: null, structHits: 0 };
+    const portcullis = L.gates.filter(g => g.portcullis && lv >= 3).map(g => ({ gate: g.id, cool: 0, every: lv >= 5 ? 30 : 45, drops: 0 }));
+    const SPAWN = { east: () => [56 + rand() * 1.5, 4 + rand() * 28], west: () => [-9.5 + rand() * 1.5, 4 + rand() * 28], north: () => [8 + rand() * 30, -9.5 + rand() * 1.5], south: () => [8 + rand() * 30, 43.5 + rand() * 1.5] };
+    let toSpawn = count, spawnAcc = 0, dirty = false;
+    function spawn() {
+      const side = sides[stats.spawned % sides.length], [x, y] = SPAWN[side](), big = rand() < MOB.bigShare;
+      mobs.push({ x, y, hp: big ? MOB.bigHp : MOB.hp, max: big ? MOB.bigHp : MOB.hp, big, speed: (big ? MOB.bigSpeed : MOB.speed) * (.9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0 });
+      stats.spawned++; toSpawn--;
+    }
+    const tileAt = (x, y) => { const gx = Math.floor(x) + OX, gy = Math.floor(y) + OY; return inGrid(gx, gy) ? idx(gx, gy) : -1; };
+    function hurt(m, dmg) {
+      if (m.dead) return;
+      const i = tileAt(m.x, m.y);
+      if (i >= 0 && G.tile[i] === T.MOAT) dmg *= 1 + G.layers.moat.vuln;
+      m.hp -= dmg; if (m.hp <= 0) { m.dead = true; stats.killed++; }
+    }
+    function hitStruct(s, dmg) {
+      dmg *= 1 - s.reduce; stats.structHits++;
+      if (s.shield > 0) { const a = Math.min(s.shield, dmg); s.shield -= a; dmg -= a; }
+      s.hp -= dmg;
+      if (s.hp <= 0) { s.hp = 0; dirty = true; if (s.type === 'gate') stats.gateDown[s.gate] = stats.time; if (s.type === 'keepGate' && !stats.result) stats.result = { type: 'breach', time: stats.time }; }
+    }
+    function dropPortcullis(p) {
+      const s = G.structs.find(x => x.type === 'gate' && x.gate === p.gate); if (!s || s.hp <= 0 || p.cool > 0) return false;
+      const g = L.gates.find(x => x.id === p.gate), r = [g.rect[0] - 2, g.rect[1] - 2, g.rect[2] + 2, g.rect[3] + 2];
+      for (const m of mobs) if (!m.dead && inRect(r, Math.floor(m.x), Math.floor(m.y))) { hurt(m, m.max * (m.big ? .08 : .20)); m.stun = 1.5; }
+      s.shield = Math.round(s.max * .5); p.cool = p.every; p.drops++; p.flash = .6; return true;
+    }
+    function step(dt) {
+      if (stats.result) return;
+      stats.time += dt;
+      // 등장: spawnOver 초에 걸쳐 흘러 들어온다
+      if (toSpawn > 0) { spawnAcc += dt * count / Math.max(.1, spawnOver); while (spawnAcc >= 1 && toSpawn > 0) { spawn(); spawnAcc--; } }
+      if (dirty) { dist = flow(G, L); dirty = false; }
+      occ.fill(0);
+      for (const m of mobs) if (!m.dead) { const i = tileAt(m.x, m.y); if (i >= 0) occ[i]++; }
+      for (const m of mobs) {
+        if (m.dead) continue;
+        if (m.stun > 0) { m.stun -= dt; continue; }
+        const gx = Math.floor(m.x) + OX, gy = Math.floor(m.y) + OY, i = idx(gx, gy), here = dist[i];
+        const t = G.tile[i];
+        if (!m.crossed && (t === T.MOAT || t === T.BRIDGE)) { m.crossed = true; t === T.BRIDGE ? stats.viaBridge++ : stats.viaMoat++; }
+        if (t === T.STAKE) hurt(m, m.max * G.layers.stakes.dotPct * dt);
+        if (m.dead) continue;
+        if (here < .5) { m.dead = true; stats.leaked++; continue; }   // 내성 한가운데 도착(내성문이 뚫린 뒤)
+        // 다음 칸: 목표에 더 가까운 이웃 가운데 자리가 남은 가장 좋은 칸
+        let best = -1, bestD = here, alt = -1, altD = here;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = gx + dx, ny = gy + dy; if (!inGrid(nx, ny)) continue;
+          const n = idx(nx, ny); if (G.tile[n] === T.WALL) continue;
+          if (dx && dy && (G.tile[idx(gx + dx, gy)] === T.WALL || G.tile[idx(gx, gy + dy)] === T.WALL)) continue;
+          const d = dist[n]; if (d >= here) continue;
+          if (d < bestD) { bestD = d; best = n; }
+          // 옆으로 비켜 가기: 도랑으로는 한참 기다린 뒤에만 뛰어든다(그래야 다리 앞에 뭉친다)
+          if (occ[n] < MOB.perTile && d < altD && (G.tile[n] !== T.MOAT || t === T.MOAT || m.wait > wade)) { altD = d; alt = n; }
+        }
+        if (best < 0) continue;
+        const sid = G.struct[best], s = sid >= 0 ? G.structs[sid] : null;
+        if (s && s.hp > 0) {   // 앞이 막혀 있으면 부순다
+          m.attacking = true; m.hitCool -= dt;
+          if (m.hitCool <= 0) { m.hitCool += MOB.hitEvery; hitStruct(s, MOB.hit * (m.big ? 4 : 1)); }
+          continue;
+        }
+        m.attacking = false;
+        const next = occ[best] < MOB.perTile ? best : alt;
+        if (next < 0) { m.wait += dt; continue; }               // 앞이 꽉 찼다 — 기다린다(뒤에 쌓인다)
+        m.wait = 0;
+        const nx = next % GW - OX + .5 + m.ox * .7, ny = ((next / GW) | 0) - OY + .5 + m.oy * .7;
+        let sp = m.speed; if (t === T.MOAT) sp *= 1 - G.layers.moat.slow; else if (t === T.STAKE) sp *= 1 - G.layers.stakes.slow;
+        const vx = nx - m.x, vy = ny - m.y, len = Math.hypot(vx, vy) || 1, mv = Math.min(len, sp * dt);
+        m.x += vx / len * mv; m.y += vy / len * mv; m.moved += mv;
+        const j = tileAt(m.x, m.y); if (j !== i && j >= 0) { occ[i]--; occ[j]++; }
+      }
+      // 내리닫이: 문 앞 2칸에 15마리 이상이면 떨어진다
+      for (const p of portcullis) {
+        p.cool = Math.max(0, p.cool - dt); if (p.flash) p.flash = Math.max(0, p.flash - dt);
+        if (p.cool > 0) continue;
+        const g = L.gates.find(x => x.id === p.gate), r = [g.rect[0] - 2, g.rect[1] - 2, g.rect[2] + 2, g.rect[3] + 2];
+        let n = 0; for (const m of mobs) if (!m.dead && inRect(r, Math.floor(m.x), Math.floor(m.y))) n++;
+        if (n >= 15) dropPortcullis(p);
+      }
+      // 포대: 사거리 안에 적이 있는 포대 가운데 '목표에 가장 가까운 적'을 노리는 순서로 최대 14개만 쏜다
+      const ready = [];
+      for (const t of towers) {
+        t.cool -= dt; t.active = false; if (t.fired > 0) t.fired -= dt;
+        let target = null, td = 1e9; const r2 = t.range * t.range;
+        for (const m of mobs) { if (m.dead) continue; const dx = m.x - t.x, dy = m.y - t.y; if (dx * dx + dy * dy > r2) continue; const i = tileAt(m.x, m.y), d = i >= 0 ? dist[i] : 1e9; if (d < td) { td = d; target = m; } }
+        if (target) ready.push([td, t, target]);
+      }
+      ready.sort((a, b) => a[0] - b[0]);
+      const act = ready.slice(0, L.maxActiveTowers); stats.peakActive = Math.max(stats.peakActive, act.length);
+      for (const [, t, target] of act) {
+        t.active = true; if (t.cool > 0) continue;
+        t.cool = t.every; t.fired = .18; t.shotsFired++;
+        const base = TOWERS[t.type];
+        if (t.type === 'oil') { pools.push({ x: target.x, y: target.y, r: t.range, left: base.duration, tick: 0, dmg: t.dmg, every: base.tick }); continue; }
+        shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, life: .22, splash: t.splash, color: base.color });
+        if (t.splash) { for (const m of mobs) if (!m.dead && Math.hypot(m.x - target.x, m.y - target.y) <= t.splash) hurt(m, t.dmg); }
+        else if (t.pierce) {
+          const dx = target.x - t.x, dy = target.y - t.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len; let left = t.pierce;
+          const line = mobs.filter(m => !m.dead).map(m => { const px = m.x - t.x, py = m.y - t.y, along = px * ux + py * uy; return [along, Math.abs(px * uy - py * ux), m]; }).filter(a => a[0] > 0 && a[0] <= t.range && a[1] <= base.width).sort((a, b) => a[0] - b[0]);
+          for (const [, , m] of line) { if (left-- <= 0) break; hurt(m, t.dmg * (m.big ? base.big : 1)); }
+        } else hurt(target, t.dmg);
+      }
+      for (const p of pools) { p.left -= dt; p.tick -= dt; if (p.tick <= 0) { p.tick += p.every; for (const m of mobs) if (!m.dead && Math.hypot(m.x - p.x, m.y - p.y) <= p.r) hurt(m, p.dmg); } }
+      for (let k = pools.length - 1; k >= 0; k--) if (pools[k].left <= 0) pools.splice(k, 1);
+      for (const s of shots) s.life -= dt;
+      for (let k = shots.length - 1; k >= 0; k--) if (shots[k].life <= 0) shots.splice(k, 1);
+      // 살상 구역에 몇 마리가 뭉쳤나
+      L.killZones.forEach((z, k) => { let n = 0; for (const m of mobs) if (!m.dead && inRect(z.rect, Math.floor(m.x), Math.floor(m.y))) n++; if (n > stats.peakZone[k]) stats.peakZone[k] = n; });
+      if (!stats.result && toSpawn <= 0 && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
+    }
+    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, step, dropPortcullis, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+  }
+
+  // ───────── 화면(쿼터뷰, 색 도형) ─────────
+  let ui = null;
+  const COLORS = { [T.GRASS]: '#52683f', [T.STAKE]: '#8a6f3f', [T.MOAT]: '#4a3a29', [T.BRIDGE]: '#b09a6a', [T.FLOOR]: '#77705f', [T.YARD]: '#8c8470', [T.KEEP]: '#6a5f7a', [T.ROAD]: '#a39672', [T.WALL]: '#3c4250' };
+  const VIEWS = { all: { name: '전체', at: [22.5, 17.5], span: 78 }, east: { name: '문 앞', span: 30 }, close: { name: '가까이', span: 16 } };
+  function open() {
+    if (ui) return;
+    const L = window.CASTLE_LAYOUTS.rect46x36;
+    const root = document.createElement('div');
+    root.id = 'castle-lab';
+    root.style.cssText = 'position:fixed;inset:0;z-index:99990;background:#161a15;color:#f0e6d0;font:14px/1.3 Galmuri11,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none';
+    const bar = (pos) => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;left:0;right:0;' + pos + ';display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:rgba(18,16,14,.86);z-index:2'; return d; };
+    const canvas = document.createElement('canvas'); canvas.id = 'castle-lab-view'; canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    const top = bar('top:0'), bottom = bar('bottom:0'), info = document.createElement('div');
+    info.style.cssText = 'flex:1 1 100%;font-size:13px;white-space:pre-wrap';
+    root.append(canvas, top, bottom); document.body.appendChild(root);
+    const state = { lv: 1, count: 300, sides: ['east'], view: 'east', speed: 1, sim: null, cam: null, drag: null, last: 0, fps: 60, raf: 0 };
+    const btn = (parent, label, fn, group) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.group = group || '';
+      b.style.cssText = 'min-width:44px;min-height:40px;padding:0 9px;border:1px solid #73624b;border-radius:4px;background:#2c241b;color:#f0e6d0;font:inherit'; b.onclick = () => { fn(b); mark(); }; parent.appendChild(b); return b; };
+    const marks = [];
+    const radio = (parent, group, items, get, set) => items.forEach(([label, value]) => { const b = btn(parent, label, () => set(value), group); marks.push(() => { const on = JSON.stringify(get()) === JSON.stringify(value); b.style.borderColor = on ? '#e2b96d' : '#73624b'; b.style.background = on ? '#584430' : '#2c241b'; }); });
+    function mark() { for (const m of marks) m(); }
+    btn(top, '✕ 닫기', close);
+    btn(top, '▶ 다시', restart);
+    radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
+    radio(bottom, 'side', [['동', ['east']], ['북', ['north']], ['남', ['south']], ['서', ['west']], ['사방', ['east', 'north', 'south', 'west']]], () => state.sides, v => { state.sides = v; restart(); });
+    radio(bottom, 'count', [['100', 100], ['300', 300], ['600', 600]], () => state.count, v => { state.count = v; restart(); });
+    radio(bottom, 'view', Object.entries(VIEWS).map(([k, v]) => [v.name, k]), () => state.view, v => { state.view = v; state.cam = null; });
+    radio(bottom, 'speed', [['×1', 1], ['×3', 3]], () => state.speed, v => { state.speed = v; });
+    bottom.appendChild(info);
+    function restart() { state.sim = createSim(L, { lv: state.lv, count: state.count, sides: state.sides, seed: 7 }); state.cam = null; }
+    function resize() { const r = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(root.clientWidth * r); canvas.height = Math.round(root.clientHeight * r); state.cam = null; }
+    function camera() {
+      if (state.cam) return state.cam;
+      const v = VIEWS[state.view], side = state.sides.length === 1 ? state.sides[0] : 'east', out = state.view === 'close' ? 3 : 1;
+      const focus = state.view === 'all' ? v.at : ({ east: [45 + out, 17.5], north: [22.5, -out], south: [22.5, 35 + out], west: [-out, 17.5] })[side];
+      const tw = Math.max(6, Math.min(canvas.width, canvas.height * 1.6) / v.span * 2), th = tw / 2;
+      const cx = canvas.width / 2 - (focus[0] - focus[1]) * tw / 2, cy = canvas.height / 2 - (focus[0] + focus[1]) * th / 2;
+      return state.cam = { tw, th, cx, cy };
+    }
+    canvas.onpointerdown = e => { state.drag = [e.clientX, e.clientY]; canvas.setPointerCapture?.(e.pointerId); };
+    canvas.onpointermove = e => { if (!state.drag) return; const r = canvas.width / root.clientWidth, c = camera(); c.cx += (e.clientX - state.drag[0]) * r; c.cy += (e.clientY - state.drag[1]) * r; state.drag = [e.clientX, e.clientY]; };
+    canvas.onpointerup = canvas.onpointercancel = () => { state.drag = null; };
+    function paint() {
+    draw(canvas, state.sim, camera());
+    const s = state.sim.stats, total = s.viaBridge + s.viaMoat, gate = state.sim.G.structs.filter(x => x.type === 'gate' && state.sides.includes(x.gate)).map(x => x.name + ' ' + Math.round(x.hp / x.max * 100) + '%').join(' · ');
+    info.textContent = (s.result ? (s.result.type === 'held' ? '🛡 막아냄 ' : '💥 내성 돌파 ') + s.result.time.toFixed(0) + '초   ' : '') + '시간 ' + s.time.toFixed(0) + '초 · 살아 있음 ' + state.sim.alive() + ' · 처치 ' + s.killed + '/' + state.count
+      + '\n' + gate + ' · 다리로 ' + (total ? Math.round(s.viaBridge / total * 100) : 0) + '% · 쏘는 포대 ' + state.sim.towers.filter(t => t.active).length + '/' + state.sim.towers.length + ' · ' + Math.round(state.fps) + 'fps';
+    }
+    function frame(now) {
+      if (!ui) return;
+      const dt = Math.min(.05, (now - (state.last || now)) / 1000); state.last = now;
+      if (dt > 0) state.fps += (1 / dt - state.fps) * .05;
+      for (let k = 0; k < state.speed; k++) state.sim.step(dt);
+      paint();
+      state.raf = requestAnimationFrame(frame);
+    }
+    ui = { root, canvas, state, resize, paint, restart };
+    window.addEventListener('resize', resize);
+    resize(); restart(); mark(); state.raf = requestAnimationFrame(frame);
+  }
+  function close() { if (!ui) return; cancelAnimationFrame(ui.state.raf); window.removeEventListener('resize', ui.resize); ui.root.remove(); ui = null; }
+
+  function draw(canvas, sim, cam) {
+    const g = canvas.getContext('2d'), { tw, th, cx, cy } = cam, G = sim.G, L = sim.L;
+    const P = (x, y) => [(x - y) * tw / 2 + cx, (x + y) * th / 2 + cy];
+    g.fillStyle = '#161a15'; g.fillRect(0, 0, canvas.width, canvas.height);
+    const diamond = (x, y, lift) => { const [ax, ay] = P(x, y), [bx, by] = P(x + 1, y), [c1, c2] = P(x + 1, y + 1), [dx, dy] = P(x, y + 1); g.beginPath(); g.moveTo(ax, ay - lift); g.lineTo(bx, by - lift); g.lineTo(c1, c2 - lift); g.lineTo(dx, dy - lift); g.closePath(); };
+    // 바닥
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = idx(gx, gy), t = G.tile[i]; if (t === T.WALL) continue;
+      const x = gx - OX, y = gy - OY, [sx, sy] = P(x + .5, y + .5);
+      if (sx < -tw || sy < -th || sx > canvas.width + tw || sy > canvas.height + th) continue;
+      g.fillStyle = COLORS[t]; diamond(x, y, 0); g.fill();
+      if (t === T.STAKE && tw >= 14) { g.strokeStyle = '#3a2c18'; g.lineWidth = Math.max(1, tw / 24); g.beginPath(); for (const [ox, oy] of [[.3, .3], [.7, .5], [.4, .75]]) { const [px, py] = P(x + ox, y + oy); g.moveTo(px, py); g.lineTo(px, py - th * .45); } g.stroke(); }
+    }
+    for (const z of L.killZones) { g.fillStyle = 'rgba(255,235,60,.16)'; g.strokeStyle = 'rgba(255,240,90,.6)'; g.lineWidth = 1.5; const [ax, ay] = P(z.rect[0], z.rect[1]), [bx, by] = P(z.rect[2] + 1, z.rect[1]), [c1, c2] = P(z.rect[2] + 1, z.rect[3] + 1), [dx, dy] = P(z.rect[0], z.rect[3] + 1); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(c1, c2); g.lineTo(dx, dy); g.closePath(); g.fill(); g.stroke(); }
+    for (const p of sim.pools) { const [px, py] = P(p.x, p.y); g.fillStyle = 'rgba(255,211,106,.35)'; g.beginPath(); g.ellipse(px, py, p.r * tw / 2 * 1.41, p.r * th / 2 * 1.41, 0, 0, 7); g.fill(); }
+    // 세울 것들을 깊이 순서로: 벽·구조물·몹·포대
+    const items = [];
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = idx(gx, gy), x = gx - OX, y = gy - OY, sid = G.struct[i], s = sid >= 0 ? G.structs[sid] : null;
+      if (G.tile[i] === T.WALL) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
+      else if (s && s.hp > 0) items.push([x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
+    }
+    for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
+    for (const t of sim.towers) items.push([t.x + t.y + .6, 2, t]);
+    items.sort((a, b) => a[0] - b[0]);
+    for (const it of items) {
+      if (it[1] === 0) {
+        const [, , x, y, h, top, left, right, s] = it, lift = h * th, [ax, ay] = P(x, y + 1), [bx, by] = P(x + 1, y + 1), [c1, c2] = P(x + 1, y);
+        if (bx < -tw * 2 || by - lift > canvas.height + th * 2 || ax > canvas.width + tw * 2 || by < -th * 6) continue;
+        g.fillStyle = left; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(bx, by - lift); g.lineTo(ax, ay - lift); g.closePath(); g.fill();
+        g.fillStyle = right; g.beginPath(); g.moveTo(bx, by); g.lineTo(c1, c2); g.lineTo(c1, c2 - lift); g.lineTo(bx, by - lift); g.closePath(); g.fill();
+        g.fillStyle = top; diamond(x, y, lift); g.fill();
+        if (s && s.hp < s.max && (s.type !== 'palisade' || tw >= 14)) { const [px, py] = P(x + .5, y + .5), w = tw * .8; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, py - lift - th * .9, w, 3); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, py - lift - th * .9, w * s.hp / s.max, 3); }
+      } else if (it[1] === 1) {
+        const m = it[2], [px, py] = P(m.x, m.y), r = (m.big ? .46 : .27) * tw / 2;
+        if (px < -tw || py < -tw || px > canvas.width + tw || py > canvas.height + tw) continue;
+        g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
+        g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
+        if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else {
+        const t = it[2], i = idx(Math.floor(t.x - .01) + OX, Math.floor(t.y - .01) + OY), h = (G.height[i] || .2) * th, [px, py] = P(t.x, t.y), r = Math.max(4, tw * .32);
+        g.globalAlpha = t.active ? 1 : .55; g.fillStyle = TOWERS[t.type].color; g.strokeStyle = t.fired > 0 ? '#ffffff' : '#11141a'; g.lineWidth = t.fired > 0 ? 3 : 1.5;
+        g.beginPath(); g.ellipse(px, py - h - r * .5, r, r * .62, 0, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+        if (tw >= 18) { g.fillStyle = '#11141a'; g.font = 'bold ' + Math.round(r * .9) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(t.slot.id), px, py - h - r * .5); }
+      }
+    }
+    for (const s of sim.shots) {
+      const i = idx(Math.floor(s.x0 - .01) + OX, Math.floor(s.y0 - .01) + OY), h = (G.height[i] || .2) * th, [ax, ay] = P(s.x0, s.y0), [bx, by] = P(s.x1, s.y1);
+      g.globalAlpha = Math.max(0, s.life / .22); g.strokeStyle = s.color; g.lineWidth = Math.max(1.5, tw / 14); g.beginPath(); g.moveTo(ax, ay - h); g.lineTo(bx, by - th * .3); g.stroke();
+      if (s.splash) { g.fillStyle = s.color; g.beginPath(); g.ellipse(bx, by, s.splash * tw / 2 * 1.41, s.splash * th / 2 * 1.41, 0, 0, 7); g.globalAlpha *= .35; g.fill(); }
+      g.globalAlpha = 1;
+    }
+    for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
+  }
+
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, T, OX, OY, GW, GH, TOWERS, MOB, draw, get ui() { return ui; } };
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
+})();

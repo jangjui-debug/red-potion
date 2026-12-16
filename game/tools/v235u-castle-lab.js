@@ -1,0 +1,60 @@
+// game/에서 jsc tools/v235u-castle-lab.js -- .
+// 새 성 외곽 시험판(설계_새성_1부_외곽 1걸음): 배치표가 설계서와 맞는지, 몹이 다리·옹성으로 몰리는지, 본편은 안 건드리는지.
+const root = arguments[0] || '.';
+let fails = 0;
+function check(ok, label) { if (!ok) { fails++; print('FAIL ' + label); } }
+globalThis.window = globalThis;
+load(root + '/js/castle_layouts.js'); load(root + '/js/castle_lab.js');
+const L = CASTLE_LAYOUTS.rect46x36, T = CastleLab.T, OX = CastleLab.OX, OY = CastleLab.OY, GW = CastleLab.GW;
+const at = (G, x, y) => G.tile[(y + OY) * GW + x + OX];
+
+// 1. 배치표
+check(L.bounds.w === 46 && L.bounds.h === 36 && L.bounds.wallThick === 2, '성 46×36 · 벽 두께 2');
+check(L.gates.length === 4 && L.gates.find(g => g.id === 'east').rect.join() === '44,16,45,19', '문 4곳 · 동문 4칸');
+check(L.bastions.filter(b => b.type === 'corner').length === 4 && L.bastions.filter(b => b.type === 'chi').length === 16, '모서리 망루 4 · 치 16');
+check(L.defenseSlots.length === 30 && new Set(L.defenseSlots.map(s => s.id)).size === 30, '방어 자리 30곳');
+const byKind = {}; for (const s of L.defenseSlots) byKind[s.kind] = (byKind[s.kind] || 0) + 1;
+check(JSON.stringify(byKind) === JSON.stringify({ tower: 4, munru: 4, wall_heavy: 6, wall_chi: 12, outer_ground: 4 }), '자리 종류별 수 4·4·6·12·4');
+check([1, 2, 3, 4, 5].map(lv => L.defenseSlots.filter(s => s.unlockLv <= lv).length).join() === '12,18,24,28,30', '단계별 열리는 자리 12/18/24/28/30');
+check(L.defenseSlots.every(s => L.slotKinds[s.kind]) && L.maxActiveTowers === 14, '자리 종류 표 · 동시 사격 상한 14');
+// 자리끼리 겹치지 않고, 바깥 보루는 벽 위가 아니다(설계서 27·28 겹침을 고친 것)
+const rectHit = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+let overlap = 0; L.defenseSlots.forEach((a, i) => L.defenseSlots.forEach((b, j) => { if (i < j && rectHit(a.rect, b.rect)) overlap++; }));
+check(overlap === 0, '방어 자리끼리 안 겹침');
+const G5 = CastleLab.buildGrid(L, 5), G1 = CastleLab.buildGrid(L, 1);
+check(L.defenseSlots.filter(s => s.kind === 'outer_ground').every(s => at(G5, s.rect[0], s.rect[1]) !== T.WALL && at(G5, s.rect[2], s.rect[3]) !== T.WALL), '바깥 보루 4곳은 벽과 안 겹침');
+check(L.defenseSlots.filter(s => s.kind !== 'outer_ground' && s.kind !== 'munru').every(s => at(G5, s.rect[0], s.rect[1]) === T.WALL), '탑·치·포대 자리는 벽 위');
+
+// 2. 격자: 단계에 따라 겹이 생긴다
+check(at(G1, 49, 5) === T.MOAT && at(G1, 49, 17) !== T.YARD && at(G1, 47, 15) !== T.WALL, '1단계: 도랑은 있고 옹성은 없음');
+check(at(G5, 49, 17) === T.YARD && at(G5, 49, 15) === T.WALL && at(G5, 47, 17) === T.YARD, '2단계부터 옹성(입구 2칸)');
+check(at(G5, 22, -5) === T.BRIDGE && at(G5, 30, -5) === T.MOAT && at(G5, -5, 17) === T.BRIDGE, '다리는 문 앞에만');
+check(G1.structs.filter(s => s.type === 'palisade').length === 0 && G5.structs.filter(s => s.type === 'palisade').length > 150, '목책은 3단계부터');
+check(G5.structs.filter(s => s.type === 'gate').length === 4 && G5.structs.find(s => s.gate === 'west').max === Math.round(880 * 1.35) && G5.structs.find(s => s.gate === 'east').reduce === .25, '문 내구도: 서문 +35% · 동문 옹성 -25%');
+
+// 3. 굴려 보기(같은 씨앗 = 같은 결과)
+function run(opts, secs) { const sim = CastleLab.createSim(L, opts); for (let t = 0; t < secs && !sim.stats.result; t += 1 / 30) sim.step(1 / 30); return sim; }
+const a = run({ lv: 5, count: 300, sides: ['east'], seed: 3 }, 240), b = run({ lv: 5, count: 300, sides: ['east'], seed: 3 }, 240);
+check(a.stats.killed === b.stats.killed && a.stats.time === b.stats.time, '같은 씨앗이면 같은 결과');
+check(a.stats.spawned === 300 && a.stats.killed + a.stats.leaked + a.alive() === 300, '마릿수 보존');
+check(a.stats.result && a.stats.result.type === 'held' && a.stats.killed === 300, '5단계 포대 30개: 동쪽 300마리를 막아냄');
+check(a.stats.peakZone[0] >= 60 && a.stats.peakZone[1] >= 30, '동문 다리 앞·옹성 안마당에 뭉침(' + a.stats.peakZone.slice(0, 2).join('/') + ')');
+check(a.stats.viaBridge > a.stats.viaMoat, '다리로 건넌 수가 도랑보다 많음(' + a.stats.viaBridge + ' 대 ' + a.stats.viaMoat + ')');
+check(a.stats.peakActive <= 14 && a.portcullis.find(p => p.gate === 'east').drops >= 1, '동시 사격 14 이하 · 내리닫이 작동');
+const bare = run({ lv: 5, count: 300, sides: ['east'], seed: 3, towers: false }, 400);
+check(bare.stats.result && bare.stats.result.type === 'breach' && bare.stats.gateDown.east > 60, '포대가 없으면 뚫림(문이 버티는 시간 ' + Math.round(bare.stats.gateDown.east || 0) + '초)');
+const low = run({ lv: 1, count: 300, sides: ['east'], seed: 3 }, 240);
+check(low.towers.length === 12 && low.stats.result && low.stats.result.type === 'breach', '1단계(자리 12)로는 300마리에 뚫림');
+// 아무도 영영 갇히지 않는다: 사방 600마리, 끝난 뒤 남은 몹은 전부 길이 이어진 칸에 있다
+const four = run({ lv: 5, count: 600, sides: ['east', 'north', 'south', 'west'], seed: 5 }, 300);
+check(four.stats.result && four.mobs.filter(m => !m.dead).every(m => four.dist[(Math.floor(m.y) + OY) * GW + Math.floor(m.x) + OX] < 1e8), '사방 600마리: 길 끊긴 칸에 갇힌 몹 없음');
+check(four.stats.peakZone.slice(2).every(n => n >= 15), '북·남·서 다리에도 뭉침(' + four.stats.peakZone.slice(2).join('/') + ')');
+
+// 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
+const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
+check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');
+check(game.includes('window.CastleLab?.covering?.()'), '시험판이 덮는 동안 게임 멈춤');
+check(!/GAME\.|localStorage|\bS\./.test(lab), '시험판은 게임 상태·저장을 건드리지 않음');
+check(CastleLab.covering() === false, '열기 전에는 덮지 않음');
+print(fails ? 'FAIL ' + fails + '건' : 'v235u-castle-lab 통과');
+if (fails) quit(1);

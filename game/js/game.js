@@ -36889,11 +36889,11 @@
     const elapsed = Math.max(0, (now - last) / 1000 || 0);
     last = now;
     if (gfx?.previewing || window.gfxPreview) { requestAnimationFrame(frame); return; }
+    if (window.CastleLab?.covering?.()) { requestAnimationFrame(frame); return; }   // 새 성 외곽 시험판이 화면을 덮는 동안 게임은 멈춘다
     const slow=S?.world.localActor?.twoFight?.slowUntil>S?.world.t?D.TWO_BUTTON.visual.slowScale:1;
     update(Math.min(.05, elapsed)*slow, elapsed*slow);
     // v2.22 최적화: 길드 본부 화면이 덮고 있으면 게임은 계속 돌리되 그리기·화면 갱신은 쉰다
-    if (window.GuildHQ?.covering?.()) { requestAnimationFrame(frame); return; }
-    draw();
+    if (window.GuildHQ?.covering?.()) { requestAnimationFrame(frame); return; }    draw();
     if(viewerHorde()?.on) {window.HordeControls?.refresh(now,S.world);UI.updateInvasion?.(S.world);requestAnimationFrame(frame);return;}
     window.HordeControls?.leaveEscape();
     if (inPrologue(S?.world.localActor)) {

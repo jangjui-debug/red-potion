@@ -1,0 +1,69 @@
+// 새 성 설계 1부(외곽): docs/design/설계_새성_1부_외곽_안티.md 의 표를 데이터로 옮긴 것(2026-12-16).
+// 좌표는 성벽 북서 바깥 모서리 칸이 (0,0)인 로컬 칸. x가 커지면 동쪽, y가 커지면 남쪽. rect = [x0, y0, x1, y1](끝 칸 포함).
+// 지금 본성(38×38)은 건드리지 않는다. 이 표는 시험판(js/castle_lab.js)이 읽고, 나중에 본편이 같은 표를 읽게 한다.
+(() => {
+  'use strict';
+  const slot = (id, name, rect, kind, unlockLv) => ({ id, name, rect, kind, unlockLv });
+  window.CASTLE_LAYOUTS = {
+    rect46x36: {
+      name: '직사각형 46×36',
+      // 내성은 서쪽 뒤로 물려 동문~내성 깊이 24칸(설계 질문 1의 추천 답). 한가운데로 바꾸려면 keep.x 만 16으로.
+      bounds: { w: 46, h: 36, wallThick: 2, outerMargin: 8, keep: { x: 7, y: 11, w: 14, h: 14, gate: [20, 17, 20, 18] } },
+      // 성벽 단계 1~5: 문·내성문 내구도, 목책·말뚝 내구도(0 = 아직 없음)
+      wall: { gateHp: [360, 490, 620, 750, 880], keepGateHp: [180, 245, 310, 375, 440], palisadeHp: [0, 0, 220, 380, 540], towerRange: [.10, .15, .20, .20, .30] },
+      gates: [
+        { id: 'east', name: '동문', rect: [44, 16, 45, 19], hpMul: 1, portcullis: true,
+          // 옹성: 2단계에 생김. 안마당에 가두고 동문이 받는 피해 -25%. 입구는 정면 2칸.
+          barbican: { unlockLv: 2, rect: [46, 13, 49, 22], yard: [46, 15, 48, 20], mouth: [49, 17, 49, 18], dmgReduce: .25 } },
+        { id: 'north', name: '북문', rect: [22, 0, 23, 1], hpMul: 1, portcullis: true },
+        { id: 'south', name: '남문', rect: [22, 34, 23, 35], hpMul: 1, portcullis: true },
+        { id: 'west', name: '서문', rect: [0, 17, 1, 18], hpMul: 1.35, portcullis: false },   // 통철갑 뒷문: 내리닫이 대신 내구도 +35%
+      ],
+      // 바깥으로 1칸 튀어나온 탑: 모서리 망루 4(3×3), 치 16(2×2 — 문 양옆 주포대 포함)
+      bastions: [
+        { type: 'corner', rect: [-1, -1, 1, 1] }, { type: 'corner', rect: [44, -1, 46, 1] }, { type: 'corner', rect: [44, 34, 46, 36] }, { type: 'corner', rect: [-1, 34, 1, 36] },
+        ...[8, 15, 29, 36].flatMap(x => [{ type: 'chi', rect: [x, -1, x + 1, 0] }, { type: 'chi', rect: [x, 35, x + 1, 36] }]),
+        ...[7, 14, 20, 27].flatMap(y => [{ type: 'chi', rect: [45, y, 46, y + 1] }, { type: 'chi', rect: [-1, y, 0, y + 1] }]),
+      ],
+      // 바깥 3겹(성벽에서의 거리, 칸). 동문 옹성 앞은 2칸 불룩하게 밀려 나간다(bulge).
+      outerLayers: [
+        { layer: 1, type: 'stakes', dist: [7, 8], unlockLv: 2, slow: .30, dotPct: .03, gap: { east: [15, 20], north: [21, 24], south: [21, 24], west: [16, 19] } },
+        { layer: 2, type: 'moat', dist: [4, 6], unlockLv: 1, cost: 6 /* 길찾기 비용: 설계서 2.8로는 절반이 도랑으로 건너서 올림 */, slow: .50, vuln: .20, bridge: { east: [16, 19], north: [22, 23], south: [22, 23], west: [17, 18] } },
+        { layer: 3, type: 'palisade', dist: [3, 3], unlockLv: 3 },
+      ],
+      bulge: [46, 12, 47, 23],
+      // 무리가 뭉쳐 터지는 자리(표시·측정용)
+      killZones: [
+        { id: 1, name: '동문 다리·목책 앞', rect: [50, 16, 53, 19] }, { id: 2, name: '동문 옹성 안마당', rect: [46, 15, 48, 20] },
+        { id: 3, name: '북문 다리', rect: [22, -6, 23, -3] }, { id: 4, name: '남문 다리', rect: [22, 38, 23, 41] }, { id: 5, name: '서문 다리', rect: [-6, 17, -3, 18] },
+      ],
+      // 방어 자리 30곳. kind: tower(모서리 망루) · munru(문루) · wall_heavy(주포대·옹성) · wall_chi(돌출 치) · outer_ground(바깥 보루)
+      // 27·28은 설계서 좌표(49..50)가 옹성 앞벽과 겹쳐 목책 선(50..51)으로 한 칸 옮겼다.
+      slotKinds: {
+        tower: { name: '탑 위', allow: ['catapult', 'ballista', 'archer', 'magic'], note: '사거리 +10~30%' },
+        munru: { name: '문루', allow: ['oil', 'herb', 'magic', 'archer'], note: '피해·회복 +25%, 장판 +0.6칸' },
+        wall_heavy: { name: '주포대·옹성', allow: ['archer', 'ballista', 'saw', 'magic', 'catapult', 'oil'], note: '덩치·병기 +15%' },
+        wall_chi: { name: '돌출 치', allow: ['archer', 'ballista', 'saw', 'magic', 'catapult'], note: '관통 +3, 사다리 적 +20%' },
+        outer_ground: { name: '바깥 보루', allow: ['oil', 'herb', 'saw', 'archer', 'magic'], note: '공속 +20%, 맞으면 멈춤' },
+      },
+      defenseSlots: [
+        slot(1, '북동 대망루', [44, -1, 46, 1], 'tower', 1), slot(2, '남동 대망루', [44, 34, 46, 36], 'tower', 1),
+        slot(3, '북서 망루', [-1, -1, 1, 1], 'tower', 1), slot(4, '남서 망루', [-1, 34, 1, 36], 'tower', 1),
+        slot(5, '동문 대문루', [44, 17, 45, 18], 'munru', 1), slot(6, '북문 소문루', [22, 0, 23, 1], 'munru', 1),
+        slot(7, '남문 소문루', [22, 34, 23, 35], 'munru', 1), slot(8, '서문 암문루', [0, 17, 1, 18], 'munru', 1),
+        slot(9, '동문 북측 주포대', [45, 14, 46, 15], 'wall_heavy', 1), slot(10, '동문 남측 주포대', [45, 20, 46, 21], 'wall_heavy', 1),
+        slot(11, '동문 옹성 북포대', [48, 13, 49, 14], 'wall_heavy', 2), slot(12, '동문 옹성 남포대', [48, 21, 49, 22], 'wall_heavy', 2),
+        slot(13, '서문 북측 주포대', [-1, 14, 0, 15], 'wall_heavy', 2), slot(14, '서문 남측 주포대', [-1, 20, 0, 21], 'wall_heavy', 2),
+        slot(15, '동북 돌출 치', [45, 7, 46, 8], 'wall_chi', 2), slot(16, '동남 돌출 치', [45, 27, 46, 28], 'wall_chi', 2),
+        slot(17, '북서 외곽 치', [8, -1, 9, 0], 'wall_chi', 4), slot(18, '북동 외곽 치', [36, -1, 37, 0], 'wall_chi', 4),
+        slot(19, '북문 서측 치', [15, -1, 16, 0], 'wall_chi', 3), slot(20, '북문 동측 치', [29, -1, 30, 0], 'wall_chi', 3),
+        slot(21, '남서 외곽 치', [8, 35, 9, 36], 'wall_chi', 4), slot(22, '남동 외곽 치', [36, 35, 37, 36], 'wall_chi', 4),
+        slot(23, '남문 서측 치', [15, 35, 16, 36], 'wall_chi', 3), slot(24, '남문 동측 치', [29, 35, 30, 36], 'wall_chi', 3),
+        slot(25, '서북 돌출 치', [-1, 7, 0, 8], 'wall_chi', 5), slot(26, '서남 돌출 치', [-1, 27, 0, 28], 'wall_chi', 5),
+        slot(27, '동문 다리 북보루', [50, 14, 51, 15], 'outer_ground', 1), slot(28, '동문 다리 남보루', [50, 20, 51, 21], 'outer_ground', 1),
+        slot(29, '북문 다리 전초보루', [24, -3, 25, -2], 'outer_ground', 3), slot(30, '남문 다리 전초보루', [24, 37, 25, 38], 'outer_ground', 3),
+      ],
+      maxActiveTowers: 14,   // 폰 성능: 동시에 쏘는 포대 상한
+    },
+  };
+})();
