@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.38y | 2026-12-16 | Field wolf and boar drawn at 0.8× | `game/v2.30_변경내역.md` |
 | v2.38x | 2026-12-16 | New-style test: field wolf, boar, skeleton soldier reuse the raid art (new file `field2.png`) | `game/v2.30_변경내역.md` |
 | v2.38w | 2026-12-16 | New-style test: wizard hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
 | v2.38v | 2026-12-16 | New-style test: crossbow hero sprites (5 directions, 6 actions) | `game/v2.30_변경내역.md` |
