@@ -229,7 +229,7 @@
         t.cool = t.every; t.fired = .18; t.shotsFired++;
         const base = TOWERS[t.type];
         if (t.type === 'oil') { pools.push({ x: target.x, y: target.y, r: t.range, left: base.duration, tick: 0, dmg: t.dmg, every: base.tick, by: t }); continue; }
-        shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, life: .22, splash: t.splash, color: base.color });
+        shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, life: .22, splash: t.splash, color: base.color, kind: t.slot.kind });
         if (t.splash) { for (const m of mobs) if (!m.dead && Math.hypot(m.x - target.x, m.y - target.y) <= t.splash) hurt(m, t.dmg, t); }
         else if (t.pierce) {
           const dx = target.x - t.x, dy = target.y - t.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len; let left = t.pierce;
@@ -271,6 +271,8 @@
     function mark() { for (const m of marks) m(); }
     btn(top, '✕ 닫기', close);
     btn(top, '▶ 다시', restart);
+    loadArt();
+    { const b = btn(top, '그림', () => { ART.on = !ART.on; }); marks.push(() => { b.textContent = ART.on ? '그림 켬' : '그림 끔'; }); }
     radio(top, 'lv', [1, 2, 3, 4, 5].map(n => ['성벽 ' + n, n]), () => state.lv, v => { state.lv = v; restart(); });
     radio(bottom, 'side', [['동', ['east']], ['북', ['north']], ['남', ['south']], ['서', ['west']], ['사방', ['east', 'north', 'south', 'west']]], () => state.sides, v => { state.sides = v; restart(); });
     radio(bottom, 'count', [['100', 100], ['300', 300], ['600', 600]], () => state.count, v => { state.count = v; restart(); });
@@ -333,18 +335,96 @@
   }
   function close() { if (!ui) return; cancelAnimationFrame(ui.state.raf); window.removeEventListener('resize', ui.resize); ui.root.remove(); ui = null; }
 
+  // ───────── 그림 조각(3걸음): 코덱스 성벽 그림을 격자에 맞춰 놓는다 ─────────
+  // 조각 그림은 아래 가운데가 '차지하는 칸들의 앞 모서리'에 오게 그린다. 반대 방향 벽은 좌우 반전.
+  const ART = { img: null, ready: false, on: true, forG: null, pieces: null, ground: null };
+  function loadArt() {
+    const meta = window.CASTLE_PARTS; if (ART.img || !meta || typeof Image === 'undefined') return;
+    ART.img = new Image(); ART.img.onload = () => { ART.ready = true; }; ART.img.src = meta.file;
+  }
+  function artPieces(L, G) {
+    const B = L.bounds, K = B.keep, out = [];
+    const add = (name, rect, flip, extra) => out.push(Object.assign({ name, rect, flip: !!flip, key: (rect[0] + rect[2] + 1) / 2 + (rect[1] + rect[3] + 1) / 2 }, extra));
+    // a..b 칸을 2칸짜리 조각으로 채운다(skip 구간은 건너뜀, 홀수로 남으면 마지막 조각을 한 칸 겹침)
+    const fill = (a, b, skip, fn) => { for (const [p, q] of skip ? [[a, skip[0] - 1], [skip[1] + 1, b]] : [[a, b]]) { let c = p; for (; c + 1 <= q; c += 2) fn(c); if (c === q) fn(Math.max(p, q - 1)); } };
+    const gate = id => L.gates.find(g => g.id === id).rect, T2 = B.wallThick - 1;
+    fill(2, B.w - 3, [gate('north')[0], gate('north')[2]], x => add('wall', [x, 0, x + 1, T2]));                       // 북벽(뒤, 높음)
+    fill(2, B.h - 3, [gate('west')[1], gate('west')[3]], y => add('wall', [0, y, T2, y + 1], true));                   // 서벽(뒤, 높음)
+    fill(2, B.w - 3, [gate('south')[0], gate('south')[2]], x => add('low', [x, B.h - 2, x + 1, B.h - 1]));             // 남벽(앞, 낮음)
+    fill(2, B.h - 3, [gate('east')[1], gate('east')[3]], y => add('low', [B.w - 2, y, B.w - 1, y + 1], true));         // 동벽(앞, 낮음)
+    for (const b of L.bastions) add(b.type === 'corner' ? 'tower' : 'chi', b.rect, false);
+    for (const s of G.structs) if (s.type === 'gate') add(s.gate === 'east' ? 'gate_big' : 'gate_small', gate(s.gate), s.gate === 'east' || s.gate === 'west', { struct: s });
+    // 내성(1칸 두께): 낮은 덧벽 조각으로 두른다
+    const kx1 = K.x + K.w - 1, ky1 = K.y + K.h - 1;
+    fill(K.x, kx1, null, x => { add('barb', [x, K.y, x + 1, K.y], false, { lift: .3 }); add('barb', [x, ky1, x + 1, ky1], false, { lift: .3 }); });
+    fill(K.y + 1, ky1 - 1, null, y => add('barb', [K.x, y, K.x, y + 1], true, { lift: .3 }));
+    fill(K.y + 1, ky1 - 1, [K.gate[1], K.gate[3]], y => add('barb', [kx1, y, kx1, y + 1], true, { lift: .3 }));
+    const barb = G.layers.barb;
+    if (barb) {   // 옹성: 양 날개는 낮은 벽 덩어리, 앞벽은 덧벽
+      const r = barb.rect, m = barb.mouth;
+      for (const y of [r[1], r[3] - 1]) for (let x = r[0]; x + 1 <= r[2]; x += 2) add('low', [x, y, x + 1, y + 1], false);
+      fill(r[1] + 2, r[3] - 2, [m[1], m[3]], y => add('barb', [r[2], y, r[2], y + 1], true, { lift: .3 }));
+    }
+    // 목책: 2칸씩 묶어 한 조각(둘 중 하나가 부서지면 부서진 그림, 둘 다면 사라짐)
+    const pal = new Map(); for (const s of G.structs) if (s.type === 'palisade') pal.set(s.cells[0][0] + ',' + s.cells[0][1], s);
+    const at = (x, y) => pal.get(x + ',' + y);
+    for (const s of pal.values()) {
+      const [x, y] = s.cells[0], alongY = at(x, y - 1) || at(x, y + 1), alongX = at(x - 1, y) || at(x + 1, y), odd = v => ((v % 2) + 2) % 2;
+      if (alongY) { if (!odd(y) && at(x, y + 1)) add('pal', [x, y, x, y + 1], false, { lift: .3, group: [s, at(x, y + 1)] }); else if (!(odd(y) && at(x, y - 1))) add('pal', [x, y, x, y], false, { lift: .15, group: [s] }); }
+      else if (alongX) { if (!odd(x) && at(x + 1, y)) add('pal', [x, y, x + 1, y], true, { lift: .3, group: [s, at(x + 1, y)] }); else if (!(odd(x) && at(x - 1, y))) add('pal', [x, y, x, y], true, { lift: .15, group: [s] }); }
+      else add('pal', [x, y, x, y], false, { lift: .15, group: [s] });
+    }
+    return out;
+  }
+  function drawPart(g, img, meta, cam, name, rect, flip, lift) {
+    const m = meta.parts[name], w = m[4] * cam.tw, h = w * m[3] / m[2];
+    const lx = (rect[0] - rect[3] - 1) * cam.tw / 2 + cam.cx, rx = (rect[2] + 1 - rect[1]) * cam.tw / 2 + cam.cx, by = (rect[2] + rect[3] + 2) * cam.th / 2 + cam.cy - (lift || 0) * cam.th;
+    const cx = (lx + rx) / 2;
+    if (cx + w < 0 || cx - w > g.canvas.width || by < 0 || by - h > g.canvas.height) return;
+    if (flip) { g.save(); g.translate(cx, 0); g.scale(-1, 1); g.drawImage(img, m[0], m[1], m[2], m[3], -w / 2, by - h, w, h); g.restore(); }
+    else g.drawImage(img, m[0], m[1], m[2], m[3], cx - w / 2, by - h, w, h);
+  }
+  // 바닥은 한 번만 그려 두고 통째로 붙인다(칸 3,800개를 매 프레임 그리지 않게)
+  const GTW = 48;
+  const ART_H = { tower: 6.3, munru: 4.6, wall_heavy: 4.4, wall_chi: 4.4, outer_ground: .6 };   // 그림 조각 꼭대기 높이(칸 높이 th 배수) — 포대 표시가 올라갈 곳
+  function groundLayer(L, G) {
+    const meta = window.CASTLE_PARTS, c = document.createElement('canvas'), tw = GTW, th = GTW / 2;
+    c.width = (GW + GH) * tw / 2 + tw; c.height = (GW + GH) * th / 2 + th * 3;
+    const g = c.getContext('2d'), cam = { tw, th, cx: (GH + OX - OY) * tw / 2 + tw / 2, cy: th * 2 + (OX + OY) * th / 2 }, moat = G.layers.moat;
+    const TILE = { [T.MOAT]: 'g_moat', [T.BRIDGE]: 'g_bridge', [T.STAKE]: 'g_stake', [T.FLOOR]: 'g_floor', [T.YARD]: 'g_road', [T.ROAD]: 'g_road', [T.KEEP]: 'g_floor', [T.WALL]: 'g_floor' };
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const t = G.tile[idx(gx, gy)], x = gx - OX, y = gy - OY, sx = (x - y) * tw / 2 + cam.cx, sy = (x + y) * th / 2 + cam.cy;
+      const shade = ((gx * 7 + gy * 13) % 5) - 2;
+      g.fillStyle = t === T.GRASS ? 'rgb(' + (70 + shade * 2) + ',' + (94 + shade * 3) + ',' + (52 + shade * 2) + ')' : COLORS[t];
+      g.beginPath(); g.moveTo(sx, sy - .5); g.lineTo(sx + tw / 2 + .5, sy + th / 2); g.lineTo(sx, sy + th + .5); g.lineTo(sx - tw / 2 - .5, sy + th / 2); g.closePath(); g.fill();
+      const name = TILE[t]; if (!name) continue;
+      const m = meta.parts[name], w = tw * 1.04, h = w * m[3] / m[2];
+      g.drawImage(ART.img, m[0], m[1], m[2], m[3], sx - w / 2, sy + th / 2 - h / 2, w, h);
+      if (t === T.KEEP) { g.fillStyle = 'rgba(90,70,130,.28)'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + tw / 2, sy + th / 2); g.lineTo(sx, sy + th); g.lineTo(sx - tw / 2, sy + th / 2); g.closePath(); g.fill(); }
+    }
+    // 말뚝은 바닥에 같이 그려 둔다(성 쪽이 아니라 바깥을 향하게: 동·북쪽 띠는 반전)
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) if (G.tile[idx(gx, gy)] === T.STAKE && (gx + gy) % 2 === 0) {
+      const x = gx - OX, y = gy - OY; drawPart(g, ART.img, meta, cam, 'stake', [x, y, x, y], x > L.bounds.w || y < 0, .1);
+    }
+    return { canvas: c, cam };
+  }
+
   // 자리 표시가 놓이는 화면 좌표(벽 위면 벽 높이만큼 올라간다)
   function slotPos(G, s, cam) {
-    const x = (s.rect[0] + s.rect[2] + 1) / 2, y = (s.rect[1] + s.rect[3] + 1) / 2, h = (G.height[idx(Math.floor(x - .01) + OX, Math.floor(y - .01) + OY)] || .2) * cam.th, r = Math.max(4, cam.tw * .32);
+    const x = (s.rect[0] + s.rect[2] + 1) / 2, y = (s.rect[1] + s.rect[3] + 1) / 2, r = Math.max(4, cam.tw * .32);
+    const h = (ART.ready && ART.on ? ART_H[s.kind] : G.height[idx(Math.floor(x - .01) + OX, Math.floor(y - .01) + OY)] || .2) * cam.th;
     return [(x - y) * cam.tw / 2 + cam.cx, (x + y) * cam.th / 2 + cam.cy - h - r * .5, r];
   }
   function draw(canvas, sim, cam, sel) {
     const g = canvas.getContext('2d'), { tw, th, cx, cy } = cam, G = sim.G, L = sim.L;
+    const art = ART.ready && ART.on ? ART : null, meta = window.CASTLE_PARTS;
+    if (art && art.forG !== G) { art.forG = G; art.pieces = artPieces(L, G); art.ground = groundLayer(L, G); }
     const P = (x, y) => [(x - y) * tw / 2 + cx, (x + y) * th / 2 + cy];
     g.fillStyle = '#161a15'; g.fillRect(0, 0, canvas.width, canvas.height);
     const diamond = (x, y, lift) => { const [ax, ay] = P(x, y), [bx, by] = P(x + 1, y), [c1, c2] = P(x + 1, y + 1), [dx, dy] = P(x, y + 1); g.beginPath(); g.moveTo(ax, ay - lift); g.lineTo(bx, by - lift); g.lineTo(c1, c2 - lift); g.lineTo(dx, dy - lift); g.closePath(); };
     // 바닥
-    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+    if (art) { const k = tw / GTW, gc = art.ground; g.imageSmoothingEnabled = true; g.drawImage(gc.canvas, cx - gc.cam.cx * k, cy - gc.cam.cy * k, gc.canvas.width * k, gc.canvas.height * k); }
+    else for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy), t = G.tile[i]; if (t === T.WALL) continue;
       const x = gx - OX, y = gy - OY, [sx, sy] = P(x + .5, y + .5);
       if (sx < -tw || sy < -th || sx > canvas.width + tw || sy > canvas.height + th) continue;
@@ -357,9 +437,11 @@
     const items = [];
     for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
       const i = idx(gx, gy), x = gx - OX, y = gy - OY, sid = G.struct[i], s = sid >= 0 ? G.structs[sid] : null;
+      if (art && (G.tile[i] === T.WALL || (s && s.type !== 'keepGate'))) continue;   // 그림 조각이 대신 그린다
       if (G.tile[i] === T.WALL) items.push([x + y + 1, 0, x, y, G.height[i], '#596273', '#444c5b', '#333a47']);
       else if (s && s.hp > 0) items.push([x + y + 1, 0, x, y, s.type === 'palisade' ? .7 : s.type === 'keepGate' ? 1 : .9, s.type === 'palisade' ? '#7a5a34' : '#c9a85a', s.type === 'palisade' ? '#5c4226' : '#a0803c', s.type === 'palisade' ? '#463219' : '#7c6230', s]);
     }
+    if (art) for (const p of art.pieces) items.push([p.key, 4, p]);
     for (const m of sim.mobs) if (!m.dead) items.push([m.x + m.y, 1, m]);
     for (const t of sim.towers) items.push([t.x + t.y + .6, 2, t]);
     const used = new Set(sim.towers.map(t => t.slot.id));
@@ -379,20 +461,26 @@
         g.fillStyle = m.stun > 0 ? '#9fc4d8' : m.big ? '#b8742a' : m.attacking ? '#c9a020' : '#e3c23a';
         g.beginPath(); g.ellipse(px, py - r * .9, r, r * 1.25, 0, 0, 7); g.fill();
         if (tw >= 20) { g.strokeStyle = '#3a2c10'; g.lineWidth = 1; g.stroke(); }
+      } else if (it[1] === 4) {   // 그림 조각(문·목책은 상태에 따라 다른 그림)
+        const p = it[2]; let name = p.name;
+        if (p.struct && p.struct.hp <= 0) name += '_broken';
+        if (p.group) { const alive = p.group.reduce((n, s) => n + (s.hp > 0), 0); if (!alive) continue; if (alive < p.group.length || p.group.some(s => s.hp < s.max * .5)) name = 'pal_broken'; }
+        drawPart(g, art.img, meta, cam, name, p.rect, p.flip, p.lift);
+        const s = p.struct; if (s && s.hp > 0 && s.hp < s.max) { const [px, py] = P((p.rect[0] + p.rect[2] + 1) / 2, (p.rect[1] + p.rect[3] + 1) / 2), w = tw * 1.8, top = py - th * 5; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2, top, w, 4); g.fillStyle = s.shield > 0 ? '#8fd3ff' : '#e9c46a'; g.fillRect(px - w / 2, top, w * s.hp / s.max, 4); }
       } else if (it[1] === 3) {   // 빈 자리: 잠긴 자리는 회색, 비워 둔 자리는 금색 테
         const s = it[2], [sx, sy, r] = slotPos(G, s, cam), locked = sim.lv < s.unlockLv;
         g.strokeStyle = locked ? 'rgba(150,150,150,.55)' : 'rgba(226,185,109,.9)'; g.lineWidth = 1.5; g.setLineDash([3, 3]);
         g.beginPath(); g.ellipse(sx, sy, r, r * .62, 0, 0, 7); g.stroke(); g.setLineDash([]);
         if (tw >= 18) { g.fillStyle = locked ? 'rgba(170,170,170,.7)' : '#e2b96d'; g.font = Math.round(r * .8) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(s.id), sx, sy); }
       } else {
-        const t = it[2], i = idx(Math.floor(t.x - .01) + OX, Math.floor(t.y - .01) + OY), h = (G.height[i] || .2) * th, [px, py] = P(t.x, t.y), r = Math.max(4, tw * .32);
+        const t = it[2], i = idx(Math.floor(t.x - .01) + OX, Math.floor(t.y - .01) + OY), h = (art ? ART_H[t.slot.kind] : G.height[i] || .2) * th, [px, py] = P(t.x, t.y), r = Math.max(4, tw * .32);
         g.globalAlpha = t.active ? 1 : .55; g.fillStyle = TOWERS[t.type].color; g.strokeStyle = t.fired > 0 ? '#ffffff' : '#11141a'; g.lineWidth = t.fired > 0 ? 3 : 1.5;
         g.beginPath(); g.ellipse(px, py - h - r * .5, r, r * .62, 0, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
         if (tw >= 18) { g.fillStyle = '#11141a'; g.font = 'bold ' + Math.round(r * .9) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(t.slot.id), px, py - h - r * .5); }
       }
     }
     for (const s of sim.shots) {
-      const i = idx(Math.floor(s.x0 - .01) + OX, Math.floor(s.y0 - .01) + OY), h = (G.height[i] || .2) * th, [ax, ay] = P(s.x0, s.y0), [bx, by] = P(s.x1, s.y1);
+      const i = idx(Math.floor(s.x0 - .01) + OX, Math.floor(s.y0 - .01) + OY), h = (art ? ART_H[s.kind] : G.height[i] || .2) * th, [ax, ay] = P(s.x0, s.y0), [bx, by] = P(s.x1, s.y1);
       g.globalAlpha = Math.max(0, s.life / .22); g.strokeStyle = s.color; g.lineWidth = Math.max(1.5, tw / 14); g.beginPath(); g.moveTo(ax, ay - h); g.lineTo(bx, by - th * .3); g.stroke();
       if (s.splash) { g.fillStyle = s.color; g.beginPath(); g.ellipse(bx, by, s.splash * tw / 2 * 1.41, s.splash * th / 2 * 1.41, 0, 0, 7); g.globalAlpha *= .35; g.fill(); }
       g.globalAlpha = 1;
@@ -405,6 +493,6 @@
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, get ui() { return ui; } };
+  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();

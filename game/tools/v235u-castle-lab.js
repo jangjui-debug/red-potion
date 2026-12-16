@@ -61,6 +61,21 @@ const none = run({ lv: 5, count: 300, sides: ['east'], seed: 3, pick: Object.fro
 check(none.towers.length === 0 && none.stats.result.type === 'breach', '전부 비우면 뚫림');
 check(a.towers.reduce((n, t) => n + t.kills, 0) === a.stats.killed - 0 || a.towers.reduce((n, t) => n + t.kills, 0) <= a.stats.killed, '포대별 처치 수 합은 전체 처치 이하');
 
+// 3-3. 그림 조각(3걸음): 묶음 그림 정보와 실제 파일, 놓이는 조각 이름이 전부 있는지
+const CP = CASTLE_PARTS, png = readFile(root + '/' + CP.file, 'binary');
+const pw = (png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19]) >>> 0, ph = (png[20] << 24 | png[21] << 16 | png[22] << 8 | png[23]) >>> 0;
+check(Object.keys(CP.parts).length === 33 && Object.values(CP.parts).every(m => m[0] >= 0 && m[1] >= 0 && m[0] + m[2] <= pw && m[1] + m[3] <= ph && m[4] > 0), '조각 33개가 묶음 그림(' + pw + '×' + ph + ') 안에 있음');
+check(png.length < 900 * 1024, '묶음 그림 900KB 미만(' + Math.round(png.length / 1024) + 'KB)');
+const pieces5 = CastleLab.artPieces(L, G5), pieces1 = CastleLab.artPieces(L, G1);
+check(pieces5.every(p => CP.parts[p.name]) && ['gate_big_broken', 'gate_small_broken', 'pal_broken'].every(n => CP.parts[n]), '놓이는 조각 이름이 모두 묶음에 있음');
+const cnt = (list, n) => list.filter(p => p.name === n).length;
+check(cnt(pieces5, 'tower') === 4 && cnt(pieces5, 'chi') === 16 && cnt(pieces5, 'gate_big') === 1 && cnt(pieces5, 'gate_small') === 3, '망루 4 · 치 16 · 큰 문 1 · 작은 문 3');
+check(cnt(pieces1, 'pal') === 0 && cnt(pieces5, 'pal') > 80 && cnt(pieces5, 'low') > cnt(pieces1, 'low'), '목책·옹성 조각은 단계가 되어야 생김');
+// 벽 칸이 빠짐없이 조각으로 덮인다(성벽 테두리 2칸 두께)
+const covered = new Set(); for (const p of pieces5) for (let y = p.rect[1]; y <= p.rect[3]; y++) for (let x = p.rect[0]; x <= p.rect[2]; x++) covered.add(x + ',' + y);
+let bare5 = 0; for (let y = -1; y <= 36; y++) for (let x = -1; x <= 49; x++) if (at(G5, x, y) === T.WALL && !covered.has(x + ',' + y)) bare5++;
+check(bare5 === 0, '그림 없는 벽 칸 없음(' + bare5 + ')');
+
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
 check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');
