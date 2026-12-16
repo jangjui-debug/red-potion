@@ -41,6 +41,105 @@
   const FENCE_LO = F1.center - F1.halfStage1, FENCE_HI = F1.center + F1.halfStage1;
   const roadC = (i) => { const a = LOCAL_TOWN.x1 + 2, b = 24; return i <= a ? 7 : i >= b ? 5 : 7 + (5 - 7) * (i - a) / (b - a); };
   let tiles = [];
+  // v2.38 새 성(시험): 설정의 [새 성으로 바꾸기(시험)]를 켠 기기에서만, 옛 마을 자리에 새 성 배치(castle_layouts.js)를 놓는다.
+  // 격자 한 칸 = 들판 한 칸. 성 본체의 왼쪽 위 = (BX, BY). 방어·침공은 아직 시험 화면에만 있다(1걸음: 서 있고 걸어 다니기까지).
+  const NC = (() => {
+    let on = false;
+    try { on = localStorage.getItem('rp_new_castle') === '1'; } catch (_) {}
+    const C = window.CastleLab, L = window.CASTLE_LAYOUTS?.rect46x36;
+    if (!on || !C || !L || !window.CASTLE_PARTS) return { on: false };
+    const lv = 5, sim = C.createSim(L, { lv, raid: false, count: 0 }), G = sim.G, T = C.T, { OX, OY, GW, GH } = C, B = L.bounds;
+    const BX = F1.center - (B.w >> 1), BY = F1.center - (B.h >> 1), GX0 = BX - OX, GY0 = BY - OY;
+    const gi = (x, y) => (y + OY) * GW + x + OX;   // 성 좌표(본체 왼쪽 위가 0,0) → 격자 번호
+    const gateOf = id => L.gates.find(g => g.id === id).rect, within = (v, a, b) => v >= a && v <= b;
+    // 목책은 침공 때 부수고 들어오는 것이라 빈틈이 없다. 평소에 드나들 수 있게 네 성문 길목의 목책만 연다.
+    const gap = (x, y) => (x > B.w - 1 && within(y, gateOf('east')[1], gateOf('east')[3])) || (x < 0 && within(y, gateOf('west')[1], gateOf('west')[3])) ||
+      (y < 0 && within(x, gateOf('north')[0], gateOf('north')[2])) || (y > B.h - 1 && within(x, gateOf('south')[0], gateOf('south')[2]));
+    for (const s of G.structs) if (s.type === 'palisade' && s.cells.every(([x, y]) => gap(x, y))) s.ncGap = true;
+    const SOLID = new Set([T.WALL, T.BLOCK, T.STONE, T.PALLET, T.COURT, T.MOAT]);
+    const well = L.buildings.find(b => b.id === 'well')?.artRect;
+    const open = new Uint8Array(GW * GH);   // 0 막힘 · 1 성 바닥(걸을 수 있음) · 2 풀밭(들판 그대로)
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const i = gy * GW + gx, t = G.tile[i], s = G.struct[i] >= 0 ? G.structs[G.struct[i]] : null, x = gx - OX, y = gy - OY;
+      if (SOLID.has(t) || (s && s.type === 'palisade' && !s.ncGap) || (well && within(x, well[0], well[2]) && within(y, well[1], well[3]))) open[i] = 0;
+      else open[i] = t === T.GRASS ? 2 : 1;
+    }
+    Object.assign(F1.town, { x0: BX, y0: BY, x1: BX + B.w - 1, y1: BY + B.h - 1 });   // '성 안' 판정은 성벽 본체
+    const K = B.keep, sp = [K.x + K.w + 1.5, K.gate[1] + 1];   // 시작 자리: 내성문 바로 밖 큰길
+    F1.spawn[0] = BX + sp[0]; F1.spawn[1] = BY + sp[1];
+    const GROUND = { [T.MOAT]: 'g_moat', [T.BRIDGE]: 'g_bridge', [T.STAKE]: 'g_stake', [T.FLOOR]: 'g_floor', [T.YARD]: 'g_road', [T.ROAD]: 'g_road', [T.KEEP]: 'g_floor', [T.WALL]: 'g_floor', [T.STONE]: 'g_floor', [T.BLOCK]: 'g_floor', [T.PALLET]: 'g_floor', [T.COURT]: 'g_floor' };
+    const meta = window.CASTLE_PARTS, parts = meta.parts;
+    let items = null;
+    function overlay(rows) {   // 들판 바닥표에 성 칸을 덮어쓴다
+      for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+        const o = open[gy * GW + gx], row = rows[GY0 + gy]; if (!row) continue;
+        if (o === 2) { if (G.struct[gy * GW + gx] < 0 && row[GX0 + gx] !== 'water') continue; row[GX0 + gx] = 'grass'; continue; }
+        row[GX0 + gx] = o ? 'ncfloor' : 'ncwall';
+      }
+    }
+    function paint(g, i, j, sx, sy) {   // 바닥 조각에 성 바닥 한 칸(등각 64×32)
+      const gx = i - GX0, gy = j - GY0, name = gx >= 0 && gy >= 0 && gx < GW && gy < GH ? GROUND[G.tile[gy * GW + gx]] : null, img = C.ART.img;
+      if (!name || !C.ART.ready) return;
+      const m = parts[name], w = 64 * 1.04, h = w * m[3] / m[2];
+      g.drawImage(img, m[0], m[1], m[2], m[3], sx + 32 - w / 2, sy + 16 - h / 2, w, h);
+    }
+    // 그림 조각의 화면 자리(성 좌표 원점이 화면 0,0일 때): [가운데 x, 바닥 y, 폭, 높이]
+    function box(name, rect, flip, lift, slice) {
+      const m = parts[name], w = m[4] * 64, h = w * m[3] / m[2];
+      const lx = (rect[0] - rect[3] - 1) * 32, rx = (rect[2] + 1 - rect[1]) * 32, by = (rect[2] + rect[3] + 2) * 16 - (lift || 0) * 32;
+      let cxp = (lx + rx) / 2;
+      if (m[5] != null) cxp = (rect[2] - rect[3]) * 32 + ((flip ? m[5] : 1 - m[5]) - .5) * w;
+      return slice ? [cxp - w / 2 + (slice[0] + slice[1]) / 2 * w, by, (slice[1] - slice[0]) * w, h, cxp - w / 2] : [cxp, by, w, h, cxp - w / 2];
+    }
+    const worldOf = (X, Y) => [BX + (X / 32 + Y / 16) / 2, BY + (Y / 16 - X / 32) / 2];
+    function build() {
+      const out = [], put = (o, bx) => { const [x, y] = worldOf(bx[0], bx[1]); out.push(Object.assign(o, { kind: 'nc', x, y, hw: bx[2] / 2, topH: bx[3], left: bx[4], w: bx[2], h: bx[3] })); };
+      for (const p of C.artPieces(L, G)) {
+        if (!parts[p.name] || (p.group && p.group.every(s => s.ncGap))) continue;
+        put({ part: p.name, flip: p.flip, slice: p.slice || null, depth: p.key + BX + BY, cover: p.bld != null ? .3 : .22 }, box(p.name, p.rect, p.flip, p.lift, p.slice));
+      }
+      const art = (name, x, y, depth) => { if (parts[name]) put({ part: name, flip: false, slice: null, depth: depth + BX + BY }, box(name, [x, y, x, y])); };
+      for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+        const i = gy * GW + gx, x = gx - OX, y = gy - OY, t = G.tile[i];
+        if (t === T.PALLET) art('yard' + (sim.tierMap[i] | 0), x, y, x + y + 1);
+        else if (t === T.STAKE && (gx + gy) % 2 === 0 && parts.stake) put({ part: 'stake', flip: x > B.w || y < 0, slice: null, depth: x + y + 1 + BX + BY, cover: 1 }, box('stake', [x, y, x, y], x > B.w || y < 0, .1));
+      }
+      for (const r of sim.armory.racks) { const t0 = r.item && r.item.type; art('rack_' + (!t0 ? 'empty' : ['greatsword', 'sword', 'spear', 'shield', 'armor'].includes(t0) ? t0 : 'belt'), r.x, r.y, r.x + r.y + 1); }
+      for (const d of sim.depots) { if (!d.open || !parts.dock_desk) continue; const r = d.def.dockRect; art('dock_desk', r[0], r[3], r[0] + r[3] + 1); }
+      return out.sort((a, b) => a.depth - b.depth);
+    }
+    function visible() {   // 화면에 걸치는 조각만(깊이 순)
+      items ||= build();
+      const [ox, oy] = toScreen(BX, BY), out = [];
+      for (const it of items) { const l = ox + it.left - (it.slice ? it.slice[0] * it.w / (it.slice[1] - it.slice[0]) : 0), [sx, sy] = toScreen(it.x, it.y); if (sx + it.hw < -8 || sx - it.hw > VW + 8 || sy < -8 || sy - it.topH > VH + 8) continue; out.push(it); }
+      return out;
+    }
+    function drawItem(it, a) {
+      const img = C.ART.img; if (!C.ART.ready) return;
+      const m = parts[it.part], [sx, sy] = toScreen(it.x, it.y), x0 = Math.round(sx - it.hw), y0 = Math.round(sy - it.topH);
+      cx.globalAlpha = a;
+      if (it.slice) cx.drawImage(img, m[0] + it.slice[0] * m[2], m[1], (it.slice[1] - it.slice[0]) * m[2], m[3], x0, y0, Math.ceil(it.w) + 1, it.h);
+      else if (it.flip) { cx.save(); cx.translate(Math.round(sx), 0); cx.scale(-1, 1); cx.drawImage(img, m[0], m[1], m[2], m[3], -it.hw, y0, it.w, it.h); cx.restore(); }
+      else cx.drawImage(img, m[0], m[1], m[2], m[3], x0, y0, it.w, it.h);
+      cx.globalAlpha = 1;
+    }
+    const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
+    function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 2, y + uy * 2]; }
+    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, loadArt() { C.loadArt(); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
+  })();
+  if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
+    const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
+    document.addEventListener('click', e => {
+      if (!e.target?.closest?.('[data-new-castle]')) return;
+      try {
+        window.GAME?.saveGame?.();
+        localStorage.setItem('rp_new_castle', NC.on ? '0' : '1');
+        if (!NC.on && !(Number(localStorage.getItem('rp_astra_knight')) > 0)) localStorage.setItem('rp_astra_knight', '1');   // 주인 12-16: 새 성을 켜면 새 화풍 캐릭터도 같이
+        location.reload();
+      } catch (_) {}
+    });
+    document.addEventListener('DOMContentLoaded', mark); mark();
+  }
   let worldTiles, minimapBase;
   const WIDE_TILE_CACHE = new Map();      // v2.19 넓은 땅 바닥표(최근 3곳)
   let groundWarmJob = null;               // v2.19 화면 밖에서 조금씩 미리 굽는 바닥 조각
@@ -127,6 +226,7 @@
         tiles.push(row);
       }
       finishWorldTiles();
+      if (NC.on) NC.overlay(tiles);
       worldTiles = tiles.slice();
       return;
     }
@@ -244,7 +344,7 @@
   const gateTiles = (i, center) => i === center - 1 || i === center;
   function worldTile(i, j, layout) {
     const { x0, y0, x1, y1 } = F1.town, center = F1.center;
-    if (i >= x0 && i <= x1 && j >= y0 && j <= y1) return layout[j - y0][i - x0];
+    if (!NC.on && i >= x0 && i <= x1 && j >= y0 && j <= y1) return layout[j - y0][i - x0];
     const x=i-center,y=j-center,r=Math.hypot(x,y),edge=F1.rules.bands[2];
     if(r>edge) return r>edge+6?'farFog':y<x?'rockEdge':'forestEdge';
     const u=x/edge,v=y/edge,patch=patchNoise(i,j,313);
@@ -338,13 +438,14 @@
   }
   let curMapRegion = 1;
   genTiles(1);
+  if (NC.on) NC.loadArt();
   const tileAt = (x, y) => {
     const i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || j >= tiles.length || i >= tiles[j].length) return null;
     if (curMapRegion === 1 && AREA < F1.size && (i < FENCE_LO || j < FENCE_LO || i >= FENCE_HI || j >= FENCE_HI)) return null;
     return tiles[j][i];
   };
-  const BLOCKED = Object.fromEntries([...EDGE_TILE, 'landmarkBase', 'water', 'twall', 'tbld'].map(k => [k, true]));
+  const BLOCKED = Object.fromEntries([...EDGE_TILE, 'landmarkBase', 'water', 'twall', 'tbld', 'ncwall'].map(k => [k, true]));
   function inSanctumLocal(x,y) {
     const s=D.INNER_SANCTUM, p=s.pocket;
     return (x>=s.x0 && x<=s.x1 && y>=s.y0 && y<=s.y1) ||
@@ -366,7 +467,7 @@
     return g.dx ? i === edge && gateTiles(j, g.y) : j === edge && gateTiles(i, g.x);
   }
   function castleWallTile(i, j, ignoreBreach = false) {
-    if (curMapRegion !== 1) return false;
+    if (curMapRegion !== 1 || NC.on) return false;   // 새 성(시험)의 벽은 바닥표가 막는다
     const lo = F1.town.x0, hi = F1.town.x1;
     if (i < lo || i > hi || j < lo || j > hi) return false;
     const side = S?.world?.walls?.[1]?.wallBreach;
@@ -444,6 +545,7 @@
   const OLD_TOWN3 = {x0:F1.center-13,y0:F1.center-13,x1:F1.center+12,y1:F1.center+12};
   function migrateTownPosition(x,y,hero=false) {
     if (curMapRegion !== 1 || !Number.isFinite(x) || !Number.isFinite(y)) return restoreFieldPosition(x,y);
+    if (NC.on) return NC.inGrid(x, y) && !walkable(x, y) ? F1.spawn.slice() : walkable(x, y) ? [x, y] : restoreFieldPosition(x, y);   // 새 성(시험): 벽 속에 저장된 자리는 광장으로
     if (insideCastle(x,y,OLD_TOWN3)) {
       if (hero && Math.hypot(x-F1.center-1.5,y-F1.center-1.5)<=2.5) return F1.spawn;
       return restoreFieldPosition(x,y);
@@ -598,6 +700,7 @@
   }
   function paintLinkTile(g, i, j, sx, sy, ox, oy, deco) {
     const k = tiles[j][i];
+    if (k === 'ncfloor' || k === 'ncwall') { if (!paintPixelFieldTile(g, 'grass', i, j, sx + 32, sy + 16)) g.drawImage(SPRITES.tiles.grass, sx, sy); NC.paint(g, i, j, sx, sy); return; }
     if (k === 'tsanctum' && PX.tile(g,'redspring_sanctum',i,j,sx+32,sy+16,fieldVariant(i,j)%3)) return;
     if (k === 'tplanks') {
       // Four boards follow the long edge of the isometric tile.
@@ -4765,7 +4868,9 @@
     };
     const designs=config.version?basinSquads(w,config,h,allowed):config.outer?config.groups.map(g=>({...g,type:'squad'})):config.groups.map(([x,y,kind,count])=>({x,y,kind,count}));
     for(const design of designs) {
-      const {x,y,slots,strongholdId}=design,camp=w.strongholds?.[strongholdId],packId=h.groups.length;
+      let {x,y}=design;
+      if(NC.on && !design.slots && NC.inGrid(x,y)) [x,y]=NC.pushOut(x,y);   // 새 성(시험): 성 외곽 자리에 걸린 들판 무리는 바깥으로
+      const {slots,strongholdId}=design,camp=w.strongholds?.[strongholdId],packId=h.groups.length;
       const group={x,y,members:[],state:'idle',asleep:!!config.wakeRadius};
       if(slots) Object.assign(group,{id:design.id,strongholdId,type:design.type,wave:design.wave,rank:design.rank || camp?.rank,formation:design.formation,idleShape:design.idleShape});
       if(config.outer)Object.assign(group,{id:design.id,type:'squad',name:design.nest,level:design.level,tier:design.tier,rewardMul:design.rewardMul,respawnWait:design.respawnWait});
@@ -7101,7 +7206,7 @@
       if (region==='swamp' || region==='taiga') PX.whenReady?.().then(()=>{if (curMapRegion===region) drawGround(region);});
     }
     S.mons = []; resetClassCombat(); fx.length = projs.length = drops.length = 0; S.skels.length = 0;
-    S.stage = 1; AREA = F1.halfStage1 * 2;
+    S.stage = 1; AREA = NC.on ? F1.size : F1.halfStage1 * 2;   // 새 성(시험)은 외곽이 옛 1단계 울타리 안을 다 차지해서 처음부터 넓은 들판
     p.moving=false; p.lastStep=S.t; p.ashFooting=null; p.stoneSkin=false; S.ashShocks=[]; S.steppeFight=null; S.chiefGateHeld=false; S.steppePacks = null;
     if (dest.meadow) {
       AREA = dest.meadow.size;
@@ -7875,7 +7980,7 @@
         spawnMon(kind, x, y).hitPack = group;
       }
     };
-    S.stage = 1; AREA = F1.halfStage1 * 2; zoomFrom = 0;
+    S.stage = 1; AREA = NC.on ? F1.size : F1.halfStage1 * 2; zoomFrom = 0;
     S.hard = false;
     if (curMapRegion !== 1) { genTiles(1); drawGround(1); curMapRegion = 1; }
     commanderRoutes();
@@ -34211,9 +34316,9 @@
     const pDepth = p.x + p.y;
     const fieldItem = (kind, pos, hw, topH) => ({ kind, x: pos.x, y: pos.y, depth: pos.x + pos.y, hw, topH });
     const outpostItems = activeHome() ? S.homeProps : (!currentWorld().meadow && currentWorld().legacy && !S.tower && !S.cave && !S.pass) ? [
-      ...(basinDefense(S.world)?SIDES.map(side=>({...fieldItem('roadPost',D.FORTIFY.roadSlots[side],54,70),side})):[]),
+      ...(basinDefense(S.world)&&!NC.on?SIDES.map(side=>({...fieldItem('roadPost',D.FORTIFY.roadSlots[side],54,70),side})):[]),
       // v2.04 성문 안쪽 봉화대(침공 예고·행군 중 켜짐, 비상 귀환을 쓰면 꺼진 모습)와 경보 종(성문이 맞는 동안 울림)
-      ...(basinDefense(S.world)?SIDES.flatMap(side=>{
+      ...(basinDefense(S.world)&&!NC.on?SIDES.flatMap(side=>{
         const g=castle().gates[side],report=marchReports(S.world).find(r=>r.side===side);
         const at=l=>({x:g.x-g.dx*1.8-g.dy*l,y:g.y-g.dy*1.8+g.dx*l});
         return [{...fieldItem('pixelProp',at(2.2),48,100),asset:'castle/signal_beacon_'+(!report?'0':S.world.localActor.beacons?.includes(report.id)?'used':'lit')},
@@ -34221,8 +34326,8 @@
       }):[]),
       ...D.FORTIFY.pilotSides.filter(pilotSide).flatMap(side => wedgePoints(side).map((pos,i) =>
         ({...fieldItem('wedge',pos,26,40),side,flank:i ? 1 : -1}))),
-      ...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
-      ...(shadowTown || buildTownMapItems()).map(it => ({ ...it, village: true })),
+      ...(NC.on ? NC.visible() : [...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
+      ...(shadowTown || buildTownMapItems()).map(it => ({ ...it, village: true }))]),
       ...(shadowForest || visibleForestProps()),
       ...(S.region===1 && !S.hard ? [D.HOMELANDS.spring_hollow.parentLink].map(link=>({
         ...fieldItem('campProp',{x:link.parentAt[0],y:link.parentAt[1]},40,80),asset:link.parentArt
@@ -34411,7 +34516,8 @@
         const [osx, osy] = toScreen(it.x, it.y);
         const occ = it.depth>pDepth && !p.dead && (osx + it.hw > pL && osx - it.hw < pR && osy > pT && (osy - it.topH) < pB);
         const a = occ && it.kind !== 'npc' ? (it.cover ?? 0.22) : 1;
-        if (it.kind==='homeChest') drawStorageChest(it,a);
+        if (it.kind==='nc') NC.drawItem(it, a);
+        else if (it.kind==='homeChest') drawStorageChest(it,a);
         else if (it.kind==='homeNpc') drawHomeNpc(it,p,tt);
         else if (it.kind==='campProp' && it.asset.startsWith('npc/') && own3d(it.asset.slice(4,-5))) drawHomeNpc(it,p,tt,a);
         else if (it.kind==='campProp' && it.ruined) drawRuin(it.asset,...toScreen(it.x,it.y),it.ruinArt);
@@ -34436,7 +34542,7 @@
         if (n.kind==='homeChest' && dist(p,n)<=2.2) label(n.x,n.y,38,'개인 금고함 · [E/클릭]','#c8a668');
         if ((n.kind==='homeNpc' || n.kind==='campProp' && n.name) && dist(p,n)<=3) label(n.x,n.y,n.topH+4,n.name+' · [E/클릭]','#ffe5a2');
       }
-      if (hasVillage()) drawTownSpotOverlays(tt, p);
+      if (hasVillage() && !NC.on) drawTownSpotOverlays(tt, p);
     } else if (S.pass) {
       const [psx, psy] = toScreen(p.x, p.y);
       const pL = psx - 16, pR = psx + 16, pT = psy - 56, pB = psy + 2;

@@ -942,6 +942,6 @@
     for (const p of sim.portcullis) if (p.flash > 0) { const gt = L.gates.find(x => x.id === p.gate), [px, py] = P((gt.rect[0] + gt.rect[2] + 1) / 2, (gt.rect[1] + gt.rect[3] + 1) / 2); g.fillStyle = 'rgba(160,220,255,' + (p.flash / .6 * .7) + ')'; g.beginPath(); g.ellipse(px, py, tw * 2.2, th * 2.2, 0, 0, 7); g.fill(); }
   }
 
-  window.CastleLab = { open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, rackLayout, GEAR_SETS, flow, get ui() { return ui; } };
+  window.CastleLab = { loadArt, solid, open, close, covering: () => !!ui, createSim, buildGrid, allSlots, T, OX, OY, GW, GH, TOWERS, MOB, draw, slotPos, ART, artPieces, depotTiers, rackLayout, GEAR_SETS, flow, get ui() { return ui; } };
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => { if (e.target?.closest?.('[data-castle-lab]')) open(); });
 })();

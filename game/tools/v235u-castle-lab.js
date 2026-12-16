@@ -256,7 +256,7 @@ for (const lv of [1, 2, 3, 4, 5]) for (const w of L.raids[lv].waves) for (const 
 
 // 4. 본편 연결: 설정 단추 하나, 게임 규칙은 그대로
 const html = readFile(root + '/index.html'), game = readFile(root + '/js/game.js'), lab = readFile(root + '/js/castle_lab.js');
-check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/game.js') < html.indexOf('js/castle_lab.js'), '설정에 [새 성 외곽(시험)] 단추 · 읽는 순서');
+check(/data-castle-lab/.test(html) && html.indexOf('js/castle_layouts.js') < html.indexOf('js/castle_lab.js') && html.indexOf('js/castle_lab.js') < html.indexOf('js/game.js') && /data-new-castle/.test(html) && /rp_new_castle/.test(game), '설정에 [새 성 외곽(시험)]·[새 성으로 바꾸기(시험)] 단추 · 읽는 순서(성 배치가 game.js 앞)');
 check(game.includes('window.CastleLab?.covering?.()'), '시험판이 덮는 동안 게임 멈춤');
 check(!/GAME\.|localStorage|\bS\./.test(lab), '시험판은 게임 상태·저장을 건드리지 않음');
 check(CastleLab.covering() === false, '열기 전에는 덮지 않음');
