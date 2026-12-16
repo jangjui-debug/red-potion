@@ -227,11 +227,47 @@
       const [x, y] = SPAWN[side](), brute = role === 'brute', boss = role === 'boss', R0 = ROLES[role] || { hpMul: 1, spdMul: 1 }, hp = brute ? MOB.bigHp : MOB.hp * (tier === 'high' ? R0.hpMul5 : R0.hpMul);
       const m = { x, y, role, side, hp, max: hp, big: brute || boss, boss, tier, speed: (brute ? MOB.bigSpeed : MOB.speed * R0.spdMul) * (boss ? 1 : .9 + rand() * .2), stun: 0, hitCool: rand() * MOB.hitEvery, crossed: false, attacking: false, wait: 0, moving: false, fx: -1, fy: 0, ox: rand() - .5, oy: rand() - .5, dead: false, moved: 0, look: rand() * .25, tgt: null, charge: 0, chargeOn: null, taunt: 0, slowT: 0, aura: false };
       mobs.push(m);
-      if (boss) { bosses.push(m); m.bstat = stats.boss = { tier, hp, side, slams: 0, heroSlams: 0, downAt: null, shocked: 0 }; stats.bosses.push(m.bstat); }   // 대장은 마릿수에 안 센다. 5단계는 중간 물결에도 1기(주인 12-16)
+      if (boss) { bosses.push(m); m.bstat = stats.boss = { tier, hp, side, slams: 0, heroSlams: 0, downAt: null, shocked: 0, uniques: 0, breaks: 0 }; stats.bosses.push(m.bstat); if (uqOn && UQ[side]) m.uq = { cd: UQ[side].first, st: null, t: 0 }; }   // 대장은 마릿수에 안 센다. 5단계는 중간 물결에도 1기(주인 12-16)
       else stats.spawned++;
       stats.roles[role] = (stats.roles[role] || 0) + 1;
     }
     const bosses = [], pops = [], SUICIDE = new Set(useRoles && L.raids ? L.raids.suicideSides || [] : []); let auraT = 0, shock = null;
+    // 16부 작업 1: 대장 고유 공격 공통 틀(예고 → 타격 → 뒤처리, 예고를 끊으면 2.2초 무방비). 피해는 성문 강타 1회(slamDmg)에 대한 비율.
+    // 문마다 다른 모양(화약통 3개·소환·돌진·균열)은 작업 3~5에서 fire를 갈아 끼운다 — 지금은 겨눈 자리 둘레 r칸을 한 번 때리는 공통 타격.
+    const UQ = { east: { first: 4, cd: 10, range: 5.5, wind: 1.5, rec: .75, vuln: .25, r: 2.2, gate: 1.1, struct: .9, hero: .24, guard: .36 },
+      north: { first: 5, cd: 13, range: 5, wind: 1.8, rec: 1, vuln: .3, r: 3.5, gate: .35, struct: .35, hero: .21, guard: .25 },
+      south: { first: 3.5, cd: 9.5, range: 6, wind: 1.4, rec: 1.3, vuln: .4, r: 2.2, gate: .85, struct: 1.1, hero: .27, guard: .45 },
+      west: { first: 4.5, cd: 11.5, range: 6.5, wind: 1.6, rec: 1.25, vuln: .35, r: 2, gate: 1.35, struct: 1.6, hero: .36, guard: .55 } };
+    const UQ_STAG = 2.2, UQ_STAG_DMG = .5, UQ_PTS = { hit: 20, special: 65, tower: 5, specialEvery: 3.5 }, uqOn = opts.unique !== false;
+    function uqTry(m, tx, ty) {   // 쿨다운이 끝났고 겨눌 곳이 사거리 안이면 예고를 시작한다(성문 강타·기사 반격보다 먼저)
+      const q = m.uq, U = q && UQ[m.side]; if (!U || q.st || q.cd > 0 || Math.hypot(tx - m.x, ty - m.y) > U.range) return false;
+      q.st = 'wind'; q.t = U.wind; q.need = U.wind; q.ax = tx; q.ay = ty; q.barMax = q.nextMax || 100; q.bar = q.barMax; q.nextMax = 0; m.charge = 0; m.chargeOn = null; m.fx = tx - m.x || m.fx; m.fy = ty - m.y || m.fy; return true;
+    }
+    function uqFire(m) {
+      const U = UQ[m.side], q = m.uq, D = m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg; m.bstat.uniques++; pops.push({ x: q.ax, y: q.ay, t: .35 });
+      const seen = new Set();
+      for (let y = Math.floor(q.ay - U.r); y <= q.ay + U.r; y++) for (let x = Math.floor(q.ax - U.r); x <= q.ax + U.r; x++) { const j = tileAt(x + .5, y + .5), sid = j >= 0 ? G.struct[j] : -1; if (sid < 0 || seen.has(sid) || Math.hypot(x + .5 - q.ax, y + .5 - q.ay) > U.r) continue; seen.add(sid); const s = G.structs[sid]; if (s.hp > 0 && !s.open) hitStruct(s, D * (s.type === 'gate' || s.type === 'keepGate' ? U.gate : U.struct)); }
+      for (const u of units) if (!u.dead && Math.hypot(u.x - q.ax, u.y - q.ay) <= U.r) hitUnit(u, D * (u.hero ? U.hero : U.guard));
+      q.st = 'rec'; q.t = U.rec; q.cd = U.cd;
+    }
+    function uqStep(m, dt) {   // true면 대장은 이 틱에 다른 일을 하지 않는다
+      const q = m.uq; if (!q) return false;
+      if (!q.st) { q.cd -= dt; return false; }
+      m.attacking = false; m.moving = false; q.t -= dt;
+      if (q.st === 'wind') { if (q.t <= 0) uqFire(m); }
+      else if (q.t <= 0) q.st = null;
+      return true;
+    }
+    function uqHurt(m, dmg, by) {   // 예고 중에 맞으면 저지 막대가 깎이고, 다 깎이면 공격이 취소되고 2.2초 무방비. 뒤처리·무방비 중에는 더 아프다
+      const q = m.uq, U = UQ[m.side];
+      if (q.st === 'stag') return dmg * (1 + UQ_STAG_DMG);
+      if (q.st === 'rec') return dmg * (1 + U.vuln);
+      if (q.st === 'wind' && by) {
+        let pts = 0; if (by.hero) { if (!(by.spAt > stats.time)) { by.spAt = stats.time + UQ_PTS.specialEvery; pts = UQ_PTS.special; } else pts = UQ_PTS.hit; } else if (by.hx === undefined) pts = UQ_PTS.tower;
+        if ((q.bar -= pts) <= 0) { q.st = 'stag'; q.t = UQ_STAG; q.cd = U.cd; q.nextMax = q.barMax === 100 ? 150 : 0; m.bstat.breaks++; }   // 끊은 다음 한 번은 막대가 150
+      }
+      return dmg;
+    }
     function bossDown(m) {   // 대장이 쓰러지면 8칸 안의 적이 피해를 입고 3초간 휘청인다(달아나지는 않는다)
       const B = ROLES.boss; m.bstat.downAt = stats.time; shock = { x: m.x, y: m.y, t: .7 };
       for (const o of mobs) { o.aura = false; if (o.dead || o.boss || Math.hypot(o.x - m.x, o.y - m.y) > B.shockR) continue; o.slowT = 3; m.bstat.shocked++; hurt(o, B.shockDmg); }
@@ -344,6 +380,7 @@
       const i = tileAt(m.x, m.y);
       if (i >= 0 && G.tile[i] === T.MOAT) dmg *= 1 + G.layers.moat.vuln;
       if (m.boss && by && by.hero) m.taunt = 3;   // 기사가 치면 대장은 문 대신 기사를 노린다
+      if (m.uq) dmg = uqHurt(m, dmg, by);
       m.hp -= dmg; if (m.hp <= 0) { m.dead = true; if (m.boss) bossDown(m); else stats.killed++; if (by) by.kills++; }
     }
     function hitStruct(s, dmg) {
@@ -418,7 +455,9 @@
         }
         if (m.boss) {   // 대장: 기사에게 맞으면 3초간 기사 쪽으로 예고 고리를 돌린다
           if (m.taunt > 0) m.taunt -= dt;
+          if (uqStep(m, dt)) continue;
           const h = m.taunt > 0 ? units.find(u => u.hero && !u.dead) : null;
+          if (h && uqTry(m, h.x, h.y)) continue;
           if (h && Math.hypot(h.x - m.x, h.y - m.y) <= 3) { m.attacking = true; m.moving = false; m.fx = h.x - m.x; m.fy = h.y - m.y; if (m.chargeOn !== 'hero') { m.chargeOn = 'hero'; m.charge = 0; } m.charge += dt;
             if (m.charge >= 1.5) { m.charge = 0; m.bstat.heroSlams++; if (Math.hypot(h.x - m.x, h.y - m.y) <= ROLES.boss.slamR + .5) hitUnit(h, (m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg) * .3); }
             continue; }
@@ -446,7 +485,7 @@
         const sid = G.struct[best], s = sid >= 0 ? G.structs[sid] : null;
         if (s && s.hp > 0 && !s.open) {   // 앞이 막혀 있으면 부순다
           m.attacking = true; m.moving = false; m.hitCool -= dt; m.fx = best % GW - OX + .5 - m.x; m.fy = ((best / GW) | 0) - OY + .5 - m.y;
-          if (m.boss) { m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; m.bstat.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
+          if (m.boss) { if (uqTry(m, m.x + m.fx, m.y + m.fy)) continue; m.chargeOn = 'gate'; m.charge += dt; if (m.charge >= ROLES.boss.chargeSec) { m.charge = 0; m.bstat.slams++; hitStruct(s, m.tier === 'high' ? ROLES.boss.slamDmg5 : ROLES.boss.slamDmg); } continue; }   // 1.8초 예고 뒤 내려찍기
           if (m.role === 'breacher' && SUICIDE.has(m.side)) {   // 폭탄병: 구조물에 닿는 순간 터진다(구조물 180, 곁의 아군은 그 1/4). 닿기 전에 잡으면 아무 일도 없다
             const B = ROLES.breacher; hitStruct(s, B.suicideDmg); stats.breachHits++; stats.suicides++; pops.push({ x: m.x, y: m.y, t: .35 });
             for (const u of units) if (!u.dead && Math.hypot(u.x - m.x, u.y - m.y) <= 1.8) hitUnit(u, B.suicideDmg * (L.raids.suicideSplash != null ? L.raids.suicideSplash : .25));
@@ -528,7 +567,7 @@
       if (!stats.result && !pending() && mobs.every(m => m.dead)) stats.result = { type: stats.leaked ? 'breach' : 'held', time: stats.time };
       if (stats.result && raid && !stats.outcome) settle();
     }
-    return { L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, rally, get rallyCool() { return rallyCool; }, get shock() { return shock; }, pops, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
+    return { UQ, hurt, L, lv, G, mobs, towers, shots, pools, stats, portcullis, raidInfo, callNow, rally, get rallyCool() { return rallyCool; }, get shock() { return shock; }, pops, step, dropPortcullis, setTower, slots, chokes, traps, bells, units, blocks, blockOf, depots, setPotions, tierMap, armory, setGear, toggleChains, get chainCool() { return chainCool; }, get dist() { return dist; }, alive: () => mobs.reduce((n, m) => n + !m.dead, 0), left: () => toSpawn };
   }
 
   // ───────── 화면(쿼터뷰, 색 도형) ─────────
@@ -742,9 +781,9 @@
   const MOB_ROWS = [[2, true], [1, true], [0, false], [1, false], [2, false], [3, false], [4, false], [3, true]];   // 화면 기준 동·남동·남·남서·서·북서·북·북동 → [줄, 반전] (art_dir.js 와 같음)
   function ownArt(m) { const u = ART.units[(SIDE_UNIT[m.side] || {})[m.role] || ROLE_UNIT[m.role]]; return u && u.f.ready ? u : null; }   // 그 문 종족의 그림 → 없으면 고블린 종족 그림 → 없으면 null(고블린 + 마름모)
   function drawMob(g, m, px, py, tw, time) {
-    const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, casting = m.boss && m.charge > 0 && meta.acts.spec, want = casting ? 'spec' : m.stun > 0 ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want] || casting;   // 대장이 기를 모으는 동안은 고유 동작 첫 장(예고 자세)   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
+    const own = ownArt(m), meta = own ? own.meta : ART.gobMeta, sheet = own ? own.f.img : ART.gob, uq = m.uq && m.uq.st, casting = (uq === 'wind' || uq === 'rec') && meta.acts.spec, prep = m.boss && m.charge > 0 && !casting, want = casting ? 'spec' : m.stun > 0 || uq === 'stag' ? 'hitM' : m.attacking ? 'atkA' : m.moving ? 'walk' : 'idle', act = meta.acts[want] || meta.acts.walk, still = !meta.acts[want] || casting || prep;   // 대장이 기를 모으는 동안은 고유 동작 첫 장(예고 자세)   // 묶음에는 서 있기가 없다 → 걷기 첫 칸
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
-    const frame = still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (BOSS_K[(SIDE_UNIT[m.side] || {}).boss] || .78) * (m.tier === 'high' ? 1.2 : 1) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
+    const frame = casting ? (uq === 'rec' ? 1 : 0) : prep && meta.acts.atkA ? 2 : still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (BOSS_K[(SIDE_UNIT[m.side] || {}).boss] || .78) * (m.tier === 'high' ? 1.2 : 1) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
     const sx0 = meta.ox || 0, nr = meta.rows ? 3 : 5, rr = meta.rows ? meta.rows[row] : row, sy0 = (meta.oy || 0) + (act.at * nr + rr) * c;   // rows: 3줄만 실린 묶음(정면·옆·뒤)
     if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, sx0 + frame * c, sy0, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
     else g.drawImage(sheet, sx0 + frame * c, sy0, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
@@ -852,6 +891,11 @@
       } else if (it[1] === 1) {
         const m = it[2], [px, py] = P(m.x, m.y), r = (m.boss ? .8 : m.big ? .46 : .27) * tw / 2;
         if (px < -tw || py < -tw || px > canvas.width + tw || py > canvas.height + tw) continue;
+        if (m.uq && m.uq.st) { const q = m.uq, [ax, ay] = P(q.ax, q.ay), U = sim.UQ[m.side], R7 = U.r * 1.41;
+          if (q.st === 'wind') { const k = 1 - Math.max(0, q.t) / q.need; g.setLineDash([tw * .18, tw * .12]); g.strokeStyle = '#FF9F1C'; g.lineWidth = Math.max(2, tw * .07); g.beginPath(); g.ellipse(ax, ay, R7 * tw / 2, R7 * th / 2, 0, 0, 7); g.stroke(); g.setLineDash([]);
+            g.fillStyle = '#FFF3B0'; g.globalAlpha = .3; g.beginPath(); g.ellipse(ax, ay, R7 * tw / 2 * k, R7 * th / 2 * k, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+            const w = tw * 1.6, top = py - tw * 1.75 - 9; g.fillStyle = '#1a1410'; g.fillRect(px - w / 2 - 1, top - 1, w + 2, 7); g.fillStyle = '#FFE9A8'; g.fillRect(px - w / 2, top, w * Math.max(0, q.bar) / q.barMax, 5); }
+          else if (q.st === 'stag') { g.strokeStyle = '#FFFDF0'; g.globalAlpha = .5 + .4 * Math.sin(sim.stats.time * 18); g.lineWidth = Math.max(2, tw * .08); g.beginPath(); g.ellipse(px, py, tw * .7, th * .7, 0, 0, 7); g.stroke(); g.globalAlpha = 1; } }
         if (m.boss) { const R9 = sim.L.enemyRoles.boss.slamR * 1.41, need = m.chargeOn === 'hero' ? 1.5 : sim.L.enemyRoles.boss.chargeSec;
           if (m.charge > 0) { g.strokeStyle = m.chargeOn === 'hero' ? '#B040FF' : '#FFA000'; g.globalAlpha = .35; g.lineWidth = Math.max(2, tw * .08); g.beginPath(); g.ellipse(px, py, R9 * tw / 2, R9 * th / 2, 0, 0, 7); g.stroke();
             g.globalAlpha = .95; g.lineWidth = Math.max(3, tw * .16); g.beginPath(); g.ellipse(px, py, R9 * tw / 2, R9 * th / 2, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, m.charge / need)); g.stroke(); g.globalAlpha = 1; }

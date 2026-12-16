@@ -1,0 +1,44 @@
+// game/에서 jsc tools/v238m-boss-unique.js -- .
+// 16부 작업 1: 대장 고유 공격 공통 틀 — 예고 뒤 타격, 뒤처리 중 더 아픔, 예고를 끊으면 2.2초 무방비, 끊은 다음 막대는 150.
+const root = arguments[0] || '.';
+let fails = 0;
+function check(ok, label) { if (!ok) { fails++; print('FAIL ' + label); } }
+globalThis.window = globalThis;
+load(root + '/js/castle_layouts.js'); load(root + '/js/castle_lab.js');
+const L = CASTLE_LAYOUTS.rect46x36;
+const bossOnly = lv => Object.assign({}, L, { raids: Object.assign({}, L.raids, { [lv]: { reward: L.raids[lv].reward, waves: [{ dur: 10, groups: [{ gate: 'E', delay: 0, count: 20, mix: { swarm: 1 }, boss: lv >= 5 ? 'high' : 'mid' }] }] } }) }), LB = bossOnly(3);
+const go = (sim, secs, until) => { for (let i = 0; i < secs * 30 && !sim.stats.result && !(until && until(sim)); i++) sim.step(1 / 30); return sim; };
+const bossOf = s => s.mobs.find(m => m.boss && !m.dead);
+
+// 1. 막는 이 없이: 대장이 문 앞에서 고유 공격을 쓴다
+const a = go(CastleLab.createSim(LB, { raid: true, lv: 3, seed: 7, towers: false }), 600);
+check(a.stats.boss && a.stats.boss.uniques >= 1, '3단계 대장이 고유 공격을 씀(' + (a.stats.boss && a.stats.boss.uniques) + '번)');
+// 2. 끄면 예전 그대로
+const off = go(CastleLab.createSim(LB, { raid: true, lv: 3, seed: 7, towers: false, unique: false }), 600);
+check(off.stats.boss && off.stats.boss.uniques === 0 && off.stats.boss.slams >= 2, 'unique:false면 고유 공격 없이 강타만');
+// 3. 상태 기계: 예고 → 뒤처리 → 평소
+const s = go(CastleLab.createSim(LB, { raid: true, lv: 3, seed: 7, towers: false }), 600, x => { const b = bossOf(x); return b && b.uq.st === 'wind'; });
+const b = bossOf(s);
+check(!!b && b.uq.st === 'wind' && b.uq.bar === 100, '예고 시작 · 저지 막대 100');
+if (b) {
+  const U = s.UQ[b.side], hp0 = b.hp;
+  // 예고 중 기사의 타격: 첫 타는 특수(65), 다음은 기본(20) 두 번 → 끊김
+  const hero = { hero: true, kills: 0, hx: 0 }, hurtVia = s.hurt;
+  check(typeof hurtVia === 'function', '시험용 hurt 노출');
+  hurtVia(b, 1, hero); check(b.uq.bar === 35, '특수 1타 = 65점(남은 ' + b.uq.bar + ')');
+  hurtVia(b, 1, hero); check(b.uq.bar === 15 && b.uq.st === 'wind', '기본 1타 = 20점');
+  hurtVia(b, 1, hero); check(b.uq.st === 'stag' && b.bstat.breaks === 1 && b.bstat.uniques === 0, '막대를 다 깎으면 공격 취소 · 무방비');
+  const h1 = b.hp; hurtVia(b, 10, hero); check(Math.abs(h1 - b.hp - 15) < 1e-6, '무방비 중 받는 피해 +50%');
+  let t = 0; while (b.uq.st === 'stag' && t < 5) { s.step(1 / 30); t += 1 / 30; }
+  check(Math.abs(t - 2.2) < .1, '무방비 2.2초(' + t.toFixed(2) + ')');
+  check(b.uq.cd > U.cd - .2, '끊긴 뒤 쿨다운 다시 시작');
+  const heal = x => { for (const st of x.G.structs) st.hp = st.max; };   // 두 번째 예고까지 문이 버티게
+  go(s, 60, x => (heal(x), b.dead || b.uq.st === 'wind'));
+  check(b.dead || b.uq.barMax === 150, '끊은 다음 한 번은 막대 150');
+  if (!b.dead) { const n0 = b.bstat.uniques; go(s, 10, x => (heal(x), b.uq.st === 'rec')); check(b.uq.st === 'rec' && b.bstat.uniques === n0 + 1, '안 끊으면 예고 뒤 타격 → 뒤처리');
+    const h2 = b.hp; hurtVia(b, 10, null); check(Math.abs(h2 - b.hp - 10 * (1 + U.vuln)) < 1e-6, '뒤처리 중 받는 피해 +' + U.vuln * 100 + '%'); }
+}
+// 4. 수비대가 있어도 끝까지 돈다(다섯 단계)
+for (const lv of [3, 4, 5]) { const d = go(CastleLab.createSim(L, { raid: true, lv, seed: 11, allies: true }), 900); check(!!d.stats.result && d.stats.bosses.length >= 1, lv + '단계 방어전이 끝까지 돎'); }
+print(fails ? 'v238m 실패 ' + fails : 'v238m-boss-unique 통과 · 고유 공격 ' + a.stats.boss.uniques + '번');
+if (fails) quit(1);
