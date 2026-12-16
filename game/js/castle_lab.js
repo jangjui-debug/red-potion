@@ -838,8 +838,8 @@
       }
     }
     drawBeams(g, sim, P, tw, th);
-    { const ri = sim.raidInfo && sim.raidInfo(), list = ri && !sim.stats.result ? (ri.spawning ? ri.now : ri.next) : null;
-      if (list) { const B = sim.L.bounds, OUT = { east: [B.w + 9, B.h / 2, -1, 0], west: [-9, B.h / 2, 1, 0], north: [B.w / 2, -9, 0, 1], south: [B.w / 2, B.h + 9, 0, -1] }, beat = ri.spawning ? 1 : .55 + .45 * Math.abs(Math.sin(sim.stats.time * 4));
+    { const ri = sim.raidInfo && sim.raidInfo(), list = ri && !sim.stats.result && !ri.spawning ? ri.next : null;   // 들어오는 중에는 안 그린다(무리를 가림)
+      if (list) { const B = sim.L.bounds, OUT = { east: [B.w + 9, B.h / 2, -1, 0], west: [-9, B.h / 2, 1, 0], north: [B.w / 2, -9, 0, 1], south: [B.w / 2, B.h + 9, 0, -1] }, beat = .5 + .4 * Math.abs(Math.sin(sim.stats.time * 4));
         for (const f of list) { const o = OUT[f.side], n = f.count >= 80 ? 3 : f.count >= 50 ? 2 : 1; g.globalAlpha = beat; g.fillStyle = f.boss ? '#B040FF' : '#FFA000'; g.strokeStyle = '#1a1410'; g.lineWidth = Math.max(1, tw * .06);
           for (let k = 0; k < n; k++) { const bx = o[0] + o[2] * k * 1.6, by = o[1] + o[3] * k * 1.6, [ax, ay] = P(bx + o[2] * 1.4, by + o[3] * 1.4), [l1, l2] = P(bx - o[3] * 1.3, by - o[2] * 1.3), [r1, r2] = P(bx + o[3] * 1.3, by + o[2] * 1.3);
             g.beginPath(); g.moveTo(ax, ay); g.lineTo(l1, l2); g.lineTo(r1, r2); g.closePath(); g.fill(); g.stroke(); }
