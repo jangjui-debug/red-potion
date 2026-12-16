@@ -683,5 +683,48 @@
   "file": "raid_boss.png",
   "ox": 0,
   "oy": 0
+ },
+ "bearboss": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 110,
+    "sheet": "all",
+    "at": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 70,
+    "imp": 3,
+    "sheet": "all",
+    "at": 1
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 2
+   },
+   "spec": {
+    "n": 2,
+    "ms": 600,
+    "imp": 1,
+    "sheet": "all",
+    "at": 3
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "raid_boss2.png",
+  "ox": 0,
+  "oy": 0
  }
 }
