@@ -78,6 +78,13 @@ window.NCInvasion = (() => {
     env.onEnd?.(st, result, ended);
     return st;
   }
+  // v2.40r 싸우던 판을 접어 둔다(분지를 떠날 때): 저장 복원과 같은 규칙 — 공격 문 95점, 휴전 0초. 점수·연승은 그대로.
+  function shelve(world) {
+    const st = state(world); if (st.phase === 'idle') return st;
+    for (const g of st.attack) st.threat[g] = C.restore;
+    st.phase = 'idle'; st.phaseT = 0; st.attack = []; st.truceRemainSec = 0;
+    return st;
+  }
   function add(world, gate, points) {
     const st = state(world);
     if (st.phase !== 'idle' || !(points > 0)) return;
@@ -110,5 +117,5 @@ window.NCInvasion = (() => {
     }
     return world.ncInvasion = st;
   }
-  return { C, GATES, gateOfKind, stageOf, state, tick, finish, add, onKill, onGroupCleared, save, load, fresh };
+  return { C, GATES, gateOfKind, stageOf, state, tick, finish, shelve, add, onKill, onGroupCleared, save, load, fresh };
 })();

@@ -54,6 +54,8 @@ window.NCDefense = (() => {
   function repair(st, P) { for (const g of GATES) { const o = ensure(st, P)[g]; o.hp = P.gates[g].hpMax; o.broken = false; } }
   // v2.40h 판이 끝났을 때: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝(절반)으로 닫힌 채 수리를 기다린다. 돌려주는 값: 뚫린 문 목록
   function settle(st, P) { const out = []; for (const g of GATES) { const o = ensure(st, P)[g]; if (o.hp <= 0 || o.broken) { o.broken = true; o.hp = Math.max(o.hp, Math.round(P.gates[g].hpMax * W.tempDoor)); out.push(g); } else o.hp = P.gates[g].hpMax; } return out; }
+  // v2.40r 정산 없이 끝난 판(저장을 읽을 때, 분지를 떠날 때)의 뒷정리: 체력 0인데 뚫림 표시가 없는 문만 임시 문짝으로. 다른 값은 건드리지 않는다.
+  function mend(st, P) { for (const g of GATES) { const o = ensure(st, P)[g]; if (o.hp <= 0 && !o.broken) { o.broken = true; o.hp = Math.round(P.gates[g].hpMax * W.tempDoor); } o.pal.up = false; o.pal.hp = 0; } }
   const brokenGates = (st, P) => GATES.filter(g => ensure(st, P)[g].broken);
   // 지금 길을 막는 것: 세운 목책(체력이 남은 동안). 성문은 평소 열려 있고, 닫는 것(침공 중 문 닫기)은 closed 로 넘긴다.
   function barrierAt(st, P, x, y, closed) {
@@ -167,11 +169,16 @@ window.NCDefense = (() => {
     return P.guards;
   }
   // 공격 문이 하나면 4명 다, 둘이면 2명씩. focus(부 공격 문 집중)이면 둘째 문에 4명.
-  function guardGoal(st, P, g) {
-    const atk = st.attack || []; if (!atk.length) return P.guardPosts[g.post];
-    if (atk.length === 1 || st.guardFocus) return P.guardSpots[st.guardFocus && atk[1] ? atk[1] : atk[0]][g.i];
-    return P.guardSpots[atk[g.i % 2]][g.i >> 1];
+  // v2.40r(안티 22부): 양문이면 제 보초 자리에서 가까운 문으로 2명씩(성을 가로지르지 않게). guardFocus 1 = 첫째 문에 4명, 2 = 둘째 문에 4명.
+  function guardGate(st, P, g) {
+    const atk = st.attack || []; if (!atk.length) return null;
+    if (atk.length === 1) return [atk[0], g.i];
+    const f = st.guardFocus | 0; if (f) return [atk[f === 2 ? 1 : 0], g.i];
+    const dist = (q, gate) => Math.hypot(P.guardPosts[q.post][0] - P.gates[gate].x, P.guardPosts[q.post][1] - P.gates[gate].y);
+    const order = (P.guards || [g]).slice().sort((a, b) => (dist(a, atk[0]) - dist(a, atk[1])) - (dist(b, atk[0]) - dist(b, atk[1])) || a.i - b.i), k = Math.max(0, order.indexOf(g));
+    return k < 2 ? [atk[0], k] : [atk[1], k - 2];
   }
+  function guardGoal(st, P, g) { const a = guardGate(st, P, g); return a ? P.guardSpots[a[0]][a[1]] : P.guardPosts[g.post]; }
   // env: { fight, deploy, lv, raiders:[], path(x0,y0,x1,y1)→[[x,y]…], hit(m, dmg, g), t }
   function tickGuards(st, P, dt, env = {}) {
     if (!P.guards) return [];
@@ -193,19 +200,21 @@ window.NCDefense = (() => {
         continue;
       }
       const gd = Math.hypot(goal[0] - g.x, goal[1] - g.y);
-      if (gd < .12) { if (!env.deploy) { const d = P.gates[g.post].dir; g.fx = -d[0]; g.fy = -d[1]; } else { const d = P.gates[(st.attack || [])[0] || g.post].dir; g.fx = d[0]; g.fy = d[1]; } continue; }
+      if (gd < .12) { if (!env.deploy) { const d = P.gates[g.post].dir; g.fx = -d[0]; g.fy = -d[1]; } else { const d = P.gates[(guardGate(st, P, g) || [g.post])[0]].dir; g.fx = d[0]; g.fy = d[1]; } continue; }
       const key = goal[0].toFixed(1) + ',' + goal[1].toFixed(1);
       if (g.key !== key || !g.path) { g.key = key; g.path = (env.path && env.path(g.x, g.y, goal[0], goal[1])) || []; }
       while (g.path.length && Math.hypot(g.path[0][0] - g.x, g.path[0][1] - g.y) < .25) g.path.shift();
       const to = g.path.length ? g.path[0] : goal, dx = to[0] - g.x, dy = to[1] - g.y, dd = Math.hypot(dx, dy) || 1, s = Math.min(dd, (env.deploy ? GUARD.run : GUARD.walk) * dt);
-      g.x += dx / dd * s; g.y += dy / dd * s; g.fx = dx / dd; g.fy = dy / dd; g.moving = true;
+      const nx = g.x + dx / dd * s, ny = g.y + dy / dd * s;
+      if (env.walk && !env.walk(nx, ny)) { g.path = null; g.key = ''; continue; }   // 길찾기가 실패해도 벽을 뚫고 걷지 않는다(다음 틱에 길을 다시 찾는다)
+      g.x = nx; g.y = ny; g.fx = dx / dd; g.fy = dy / dd; g.moving = true;
     }
     return P.guards;
   }
   // 침공군 m 이 붙잡힐 경비병: 나와 있는 살아 있는 경비병 가운데 가장 가까운 한 명. 한 명이 동시에 붙잡는 수는 block 마리까지.
   function guardFoe(P, m, reach, maxD = 9) {
     let best = null, bd = Math.min(reach, maxD);
-    for (const g of P.guards || []) { if (g.dead > 0 || !g.out) continue; const q = Math.hypot(g.x - m.x, g.y - m.y); if (q < bd && (m.ncGuard === g.i || g.eng < GUARD.block)) { bd = q; best = g; } }
+    for (const g of P.guards || []) { if (g.dead > 0 || !g.out) continue; const q = Math.hypot(g.x - m.x, g.y - m.y); if (q < bd && g.eng < GUARD.block) { bd = q; best = g; } }   // v2.40r 이미 붙어 있던 놈도 상한을 넘기지 못한다
     if (best) { best.eng++; m.ncGuard = best.i; } else m.ncGuard = null;
     return best;
   }
@@ -230,5 +239,5 @@ window.NCDefense = (() => {
     }
     return near(P.keep, 1.6) ? { breach: true } : { path: P.keep };
   }
-  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, canChase, GUARD, guardBase, initGuards, guardGoal, tickGuards, guardFoe, hurtGuard, guardsUp, barrierAt, tick, pathCheck };
+  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, mend, brokenGates, canChase, guardGate, GUARD, guardBase, initGuards, guardGoal, tickGuards, guardFoe, hurtGuard, guardsUp, barrierAt, tick, pathCheck };
 })();

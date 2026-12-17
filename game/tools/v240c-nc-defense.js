@@ -123,4 +123,14 @@ for (const g of D.GATES) {
   D.dropPalisade(st, P, 'east'); m.ncLeg = 2; Object.assign(m, at(1.5));
   check(!D.canChase(st, P, m, at(-2)) && D.canChase(st, P, m, at(2.5)), '닫힌 성문 너머 상대는 못 쫓는다');
   D.hitGate(st, P, 'east', 9e9); check(D.canChase(st, P, m, at(-2)), '뚫린 문은 쫓아 들어간다'); D.repair(st, P); }
+// 15. v2.40r 접어 두기와 뒷정리: 공격 문 95점·휴전 0초·점수 그대로, mend 는 멀쩡한 값을 바꾸지 않는다
+{ D.repair(st, P); const o = st.gates; o.east.hp = P.gates.east.hpMax - 250; o.west.broken = true; o.west.hp = 200; o.north.hp = 0; o.north.broken = false; D.raisePalisade(st, P, 'south');
+  D.mend(st, P);
+  check(o.east.hp === P.gates.east.hpMax - 250 && !o.east.broken, 'mend: 부분 피해 문은 그대로', o.east);
+  check(o.west.hp === 200 && o.west.broken, 'mend: 깎인 임시 문짝은 그대로', o.west);
+  check(o.north.broken && o.north.hp === Math.round(P.gates.north.hpMax * D.W.tempDoor), 'mend: 체력 0인데 표시 없는 문만 임시 문짝', o.north);
+  check(!o.south.pal.up, 'mend: 목책은 내린다');
+  const sc = st.defenseScore, ws = st.winStreak; st.phase = 'fight'; st.attack = ['east']; st.threat.east = 100; NCInvasion.shelve(W);
+  check(st.phase === 'idle' && st.threat.east === NCInvasion.C.restore && st.truceRemainSec === 0 && st.defenseScore === sc && st.winStreak === ws && !st.attack.length, 'shelve: 95점·휴전 0초·점수 그대로', [st.phase, st.threat.east, st.truceRemainSec]);
+  st.threat.east = 0; for (const g of D.GATES) { o[g].broken = false; } D.repair(st, P); }
 print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));

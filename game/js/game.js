@@ -2865,7 +2865,7 @@
     for (const [id,left] of Object.entries(d.sluiceTimers || {})) S.world.sluiceTimers[id]=S.t+Math.max(0,Math.min(50,left));
     const destination = (d.v >= 14 && D.worldRegion(d.regionId)) || D.worldRegion(d.region);
     Object.assign(S.world.bld,d.bld || {});
-    if (NC.on) { NCInvasion.load(S.world, d.ncInvasion); if (NC.def) { for (const g of NCDefense.GATES) NCDefense.dropPalisade(S.world.ncInvasion, NC.def, g); NCDefense.settle(S.world.ncInvasion, NC.def); } } else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
+    if (NC.on) { NCInvasion.load(S.world, d.ncInvasion); if (NC.def) { NCDefense.mend(S.world.ncInvasion, NC.def); NC.def.raid = null; NC.def.guards = null; } ncBarHide(); } else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
     applySaveToActor(p,d,S.world);
     if (d.statSchema !== D.STATS.schema && p.lv > 1) say('새 능력치 체계 적용 · 성안 능력치 창에서 무료 재분배 가능', 'gold');
     if (d.walls) {
@@ -7228,6 +7228,7 @@
   }
   function moveRegion(region, hard, quiet, arrival, firstField=false) {
     if (demo && (D.worldRegion(region)?.id !== 'basin' || hard)) return demoLocked();
+    if (NC.on) ncShelve();   // v2.40r 떠나는 순간 침공을 접는다(updateFront 는 바깥 땅에서 돌지 않는다)
     const p = S.p, dest = D.worldRegion(region);
     if(S.world.viewParty && (p.sim || S.world.instances.size))return false;
     S.world.mireHazards=[]; p.mistUntil=0; p.mireDot=null;
@@ -7995,7 +7996,7 @@
     };
     const openingSeed=(options?.prologue || options?.selection) && !options.skipPrologue && options.seed==null
       ? globalThis.crypto?.getRandomValues(new Uint32Array(1))[0] : undefined;
-    S.world=createWorld(S,options?.seed ?? openingSeed ?? 152);
+    S.world=createWorld(S,options?.seed ?? openingSeed ?? 152); if (NC.on) { ncBarHide(); if (NC.def) { NC.def.raid = null; NC.def.guards = null; } }
     const world=S.world;
     S.players.set('local',createActorObject(cls,gender,options,world,tutorial));
     if (options?.horde) return;
@@ -14494,7 +14495,7 @@
     if (active) { updateGuildDispatch(dt); updateCave(dt); if (!frontAway()) updateFieldEvent(dt); }
     // v2.40a 새 성 침공(17부 작업 1·2): 성문 4곳 위협도만 먼저 돈다. 물결을 내보내는 작업 4가 붙을 때까지 live=false(100점에서 기다림)
     // v2.40n 안티 20부 고칠 것 4: 굴·탑뿐 아니라 무리 던전·주인이 굴 안인 때도 '자리 비움'. 다른 땅으로 떠나면 싸우던 판은 물러난 것으로 끝낸다(돌아왔을 때 빈 들판을 보고 승리로 치지 않게).
-    if (NC.on && NC.def && S.region !== 1 && S.world.ncInvasion && S.world.ncInvasion.phase !== 'idle') NCInvasion.finish(S.world, 'timeout', { onEnd: ncRaidEnd });
+    if (NC.on && NC.def && (S.region !== 1 || S.hard)) ncShelve();
     if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: ncAway(), paused: !ncAway() && frontClock(dt) === 0, live: NC.def && NCInvasion.live !== false, onWarn: ncRaidWarn, onFight: ncRaidStart, onEnd: ncRaidEnd });
     if (NC.on && NC.def && S.region === 1 && !S.hard && !ncAway()) { updateNcDefense(dt); updateNcRaid(dt); }
     else if (ncBarEl && !ncBarEl.hidden) { ncBarEl.hidden = true; ncBarKey = ''; }   // 분지 밖·던전 안에서는 침공 띠를 숨긴다
@@ -14504,9 +14505,9 @@
     const st = NCInvasion.state(S.world);
     for (let i = NC.shots.length - 1; i >= 0; i--) if ((NC.shots[i].t += dt) >= NC.shots[i].life) NC.shots.splice(i, 1);
     // v2.40p 19부 작업 1·2: 경비병 4명. 예고 때 [수비대]를 눌렀거나 전투가 시작되면 공격 문 안쪽으로 달려간다(주인 결정 ①: 안 눌러도 전투 시작엔 자동).
-    if (!NC.def.guards) NCDefense.initGuards(NC.def, Math.max(1, ...S.world.players.map(a => a.lv | 0)), walkable);
+    if (!NC.def.guards) NCDefense.initGuards(NC.def, Math.max(1, ...(S.players?.values ? [...S.players.values()] : S.world.players).map(a => a.lv | 0)), walkable);
     const gDeploy = st.phase === 'fight' || st.phase === 'warn' && !!st.guardCall;
-    NCDefense.tickGuards(st, NC.def, dt, { fight: st.phase === 'fight', deploy: gDeploy, t: S.t, raiders: gDeploy ? ncRaiders() : [], path: (a, b, c, d) => findPath(a, b, c, d, true), hit: (m, dmg) => hurtMon(m, dmg, { facility: true }) });
+    NCDefense.tickGuards(st, NC.def, dt, { fight: st.phase === 'fight', deploy: gDeploy, t: S.t, raiders: gDeploy ? ncRaiders() : [], walk: walkable, path: (a, b, c, d) => findPath(a, b, c, d, true), hit: (m, dmg) => hurtMon(m, dmg, { facility: true }) });
     const targets = S.mons.filter(m => targetable(m) && NC.inGrid(m.x, m.y));
     if (!targets.length) { NCDefense.tick(st, NC.def, dt, {}); return; }
     NCDefense.tick(st, NC.def, dt, { targets, fire(t, m, near) {
@@ -14519,13 +14520,23 @@
   const NC_GATE_NAME = { east: '동문', west: '서문', north: '북문', south: '남문' };
   // v2.40o 한 프레임에 여러 번 불려도 S.mons 는 한 번만 훑는다(안티 20부 성능 1)
   let ncRdAt = -1, ncRdSrc = null, ncRd = [];
-  const ncRaiders = () => { if (ncRdAt !== S.t || ncRdSrc !== S.mons) { ncRdAt = S.t; ncRdSrc = S.mons; ncRd = S.mons.filter(m => m.ncRaid && !m.dead); } return ncRd; };
+  const ncRaiders = () => { if (ncRdAt !== S.t || ncRdSrc !== S.mons) { ncRdAt = S.t; ncRdSrc = S.mons; ncRd = S.mons.filter(m => m.ncRaid && !m.dead && m.hp > 0); } return ncRd; };
+  // v2.40r(안티 22부 버그 1): 분지를 떠나면 싸우던 판을 접어 둔다 — 공격 문 95점·휴전 0초(저장 복원과 같은 규칙). 도망쳐서 이기거나 공짜 휴전을 얻지 못한다.
+  function ncBarHide() { if (ncBarEl) ncBarEl.hidden = true; ncBarKey = ''; ncBarMode = ''; ncBarBtns = null; }
+  function ncShelve() {
+    ncBarHide(); if (!NC.on || !NC.def) return;
+    const st = NCInvasion.state(S.world); if (st.phase === 'idle') return;
+    for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;
+    NCInvasion.shelve(S.world); NCDefense.mend(st, NC.def);
+    NC.def.raid = null; NC.def.sweep = true; NC.def.guards = null; ncRdAt = -1;
+    st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = 0; S.ncLook = null;
+  }
   function ncRaidWarn(st) { say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
   function ncRaidStart(st) { NCDefense.startRaid(NC.def, st); say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
   function ncRaidEnd(st, result, gates) {
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
-    NC.def.sweep = true; st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = false; S.ncLook = null;
+    NC.def.sweep = true; st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = 0; S.ncLook = null;
     NC.def.guards = null;   // 다음 갱신 때 지금 레벨로 다시 세운다(전원 체력 가득, 보초 자리)
     for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);
     // v2.40h 17부 작업 8: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝으로 닫힌 채 [수리]를 기다린다
@@ -14583,7 +14594,7 @@
     if (act === 'look') { const i = ((S.ncLook?.i ?? -1) + 1) % st.attack.length, d = NC.def.gates[st.attack[i]]; S.ncLook = { x: d.x, y: d.y, i, until: S.t + 4 }; }
     else if (act === 'guard') {   // v2.40p 무료. 예고 때 누르면 경비병이 미리 달려가 자리를 잡는다. 양문이면 한 번 더 눌러 둘째 문에 4명 집중.
       if (!st.guardCall) { st.guardCall = true; say('수비대 출동 — 경비병이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 안쪽에 선다', 'gold'); }
-      else if (st.attack.length > 1) { st.guardFocus = !st.guardFocus; say(st.guardFocus ? '수비대 4명을 ' + NC_GATE_NAME[st.attack[1]] + '에 집중' : '수비대를 두 문에 2명씩', 'gold'); }
+      else if (st.attack.length > 1) { st.guardFocus = ((st.guardFocus | 0) + 1) % 3; say(st.guardFocus ? '수비대 4명을 ' + NC_GATE_NAME[st.attack[st.guardFocus - 1]] + '에 집중' : '수비대를 두 문에 2명씩', 'gold'); }
     }
     else if (act === 'rally') { if (!st.rally) { st.rally = true; say('집결 — 모험가들이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + '으로 모인다', 'gold'); } }
     else if (act === 'palisade') {
@@ -14632,21 +14643,21 @@
     const put = (b, t, on, dis) => { if (!b) return; if (b.textContent !== t) b.textContent = t; const c = on ? 'on' : ''; if (b.dataset.ncr !== 'look' && b.className !== c) b.className = c; if (b.disabled !== !!dis) b.disabled = !!dis; };
     if (ncBarBtns) {
       put(ncBarBtns[0], '⚠ ' + text, false, false);
-      put(ncBarBtns[1], (st.guardFocus && st.attack[1] ? NC_GATE_NAME[st.attack[1]] + ' ' : '수비 ') + gUp + '/4', gOn, false);
+      put(ncBarBtns[1], (st.guardFocus && st.attack[1] ? NC_GATE_NAME[st.attack[st.guardFocus - 1]] + ' ' : '수비 ') + gUp + '/4', gOn, false);
       put(ncBarBtns[2], st.rally ? '집결 중' : '집결', st.rally, false);
       put(ncBarBtns[3], palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G', palUp, !palUp && gold < NC_PREP.palisade);
       put(ncBarBtns[4], st.boostAll ? '포대 2배' : '포대 ' + NC_PREP.turret + 'G', st.boostAll, !st.boostAll && gold < NC_PREP.turret);
     }
   }
   function updateNcRaid(dt) {
-    ncBar(); ncRallyTick();
+    ncRdAt = -1; ncBar(); ncRallyTick();   // v2.40r 포대·경비병이 방금 잡은 놈이 목록에 남지 않게 여기서 다시 센다
     const st = NCInvasion.state(S.world), R = NC.def.raid;
     if (NC.def.sweep && st.phase === 'idle') { NC.def.sweep = false; for (let i = S.mons.length - 1; i >= 0; i--) if (S.mons[i].ncRaid) partApi.removeProp(S.mons[i]); }   // 몬스터 갱신 고리 밖에서 한 번 더 치운다(멀리 있어 갱신이 안 도는 것까지)
     if (st.phase !== 'fight' || !R || R.result) return;
     const raiders = ncRaiders();
     const res = NCDefense.raidTick(NC.def, dt, { alive: S.mons.reduce((n, m) => n + (m.dead ? 0 : 1), 0), raiders: raiders.length, spawn(kind, gate, at) {
       const [x, y] = walkable(at[0], at[1]) ? at : NC.def.gates[gate].out, m = spawnMon(kind, x, y);
-      m.ncRaid = gate; m.ncLeg = 0; m.noRespawn = true;
+      m.ncRaid = gate; m.ncLeg = 0; m.noRespawn = true; ncRdAt = -1;
     } });
     if (res === 'win') NCInvasion.finish(S.world, 'win', { onEnd: ncRaidEnd });
   }
@@ -14869,7 +14880,7 @@
     }
   }
   const frontAway = () => !!(S.cave || S.tower);
-  const ncAway = () => frontAway() || !!S.world?.activeInstance || !!(S.world?.localActor || S.p)?.caveId;
+  const ncAway = () => frontAway() || !!S.world?.activeInstance || !!S.world?.horde?.cave || !!(S.world?.localActor || S.p)?.caveId;
   const caveFlows = () => S.p.lv >= (demo ? 4 : D.CAVE.minLv) && S.stage >= 2 && S.region === 1 && !S.hard;
   // v2.06c: 거점 넘침·연합 침공은 Lv5 전에도 온다. 그때도 성문 수비대와 기동대가 움직이게 한다(굴 범람 자체는 여전히 Lv5부터).
   const defenseOn = () => caveFlows() || S.stage >= 2 && S.region === 1 && !S.hard && S.sieges.some(sg => sg.invasion);
@@ -36476,7 +36487,7 @@
     topUp: p=>{ if (!(p.inv?.red>0) || p.hp>=p.maxhp) return false; if (p.twoOptions?.enabled && HordeTrial.twoActive(p,S.world)) return !!HordeTrial.potionNow(p,S.world); if ((p.autoCd||0)>0) return false; const ok=!!drink('red',true,false,p); if (ok) p.autoCd=D.AUTO_POT.every; return ok; },   // v2.22j 자동 사냥: 싸움 사이 물약으로 채우기
     invading: ()=>{ let n=0; for(const sg of S.world.sieges||[]) if(sg.invasion) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) n++; if(NC.on && NC.def && ncCallAll(NCInvasion.state(S.world))) n+=Math.max(1,ncRaiders().length); return n; },
     rallyPoint: p=>ncRallyPoint(p),
-    sieges: ()=>{ const out=[]; for(const sg of S.world.sieges||[]) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) out.push(m); if(NC.on && NC.def) for(const m of ncRaiders()) out.push(m); return out; },
+    sieges: ()=>{ const out=[]; for(const sg of S.world.sieges||[]) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) out.push(m); if(NC.on && NC.def) for(const m of ncRaiders()) if(!m.dead && m.hp>0) out.push(m); return out; },
     strongholds: ()=>Object.values(S.world.strongholds||{}).map(c=>({id:c.id,x:c.x,y:c.y,ratio:c.pop/(D.STRONGHOLD_FRONT.tiers[c.tier]?.cap||1),fallen:c.fallUntil>S.world.t})),
     tidyGear: (p,sellAll)=>{   // 장비 가방 정리: 대표·잠금 장비는 그대로, 좋은 것(벼린·빛나는·지금보다 나은 것)은 금고에, 나머지는 판다
       if(!KnightGear.supported(p) || !Array.isArray(p.gearBag)) return null;

@@ -20,7 +20,7 @@ check(gs[0].max === 164 && gs[0].atk === 8, '5레벨 기준 체력 164·공격 8
 D.tickGuards(st, P, .1, {}); check(gs.every(g => !g.moving && Math.hypot(g.x - P.guardPosts[g.post][0], g.y - P.guardPosts[g.post][1]) < .01), '평시엔 보초 자리에 선다');
 // 한 문 침공: 4명이 그 문 안쪽으로 간다(길찾기로)
 st.phase = 'fight'; st.attack = ['east'];
-const env = { fight: true, deploy: true, raiders: [], path: (a, b, c, d) => T.findPath(a, b, c, d, true), hit(m, dmg) { m.hp -= dmg; hits++; } }; let hits = 0, off = 0;
+const env = { fight: true, deploy: true, walk: T.walkable, raiders: [], path: (a, b, c, d) => T.findPath(a, b, c, d, true), hit(m, dmg) { m.hp -= dmg; hits++; } }; let hits = 0, off = 0;
 for (let i = 0; i < 400; i++) { D.tickGuards(st, P, .05, env); for (const g of gs) if (!T.walkable(g.x, g.y)) off++; }
 check(gs.every(g => Math.hypot(g.x - P.guardSpots.east[g.i][0], g.y - P.guardSpots.east[g.i][1]) < .2), '20초 안에 4명이 동문 안쪽 자리에 선다', gs.map(g => [+g.x.toFixed(1), +g.y.toFixed(1)]));
 check(off === 0, '가는 동안 막힌 칸을 밟지 않는다', off);
@@ -40,7 +40,13 @@ for (let i = 0; i < 7; i++) D.tickGuards(st, P, .1, env); check(!(gs[2].dead > 0
 // 두 문: 2명씩, 집중이면 둘째 문에 4명
 st.attack = ['east', 'west']; const near = (g, gate) => P.guardSpots[gate].some(p => p === D.guardGoal(st, P, g));
 check(gs.filter(g => near(g, 'east')).length === 2 && gs.filter(g => near(g, 'west')).length === 2, '양문이면 2명씩');
-st.guardFocus = true; check(gs.every(g => near(g, 'west')), '집중이면 둘째 문에 4명'); st.guardFocus = false;
+check(near(gs.find(g => g.post === 'east'), 'east') && near(gs.find(g => g.post === 'west'), 'west'), '양문이면 제 보초 자리에서 가까운 문으로 간다');
+st.guardFocus = 1; check(gs.every(g => near(g, 'east')), '집중 1이면 첫째 문에 4명');
+st.guardFocus = 2; check(gs.every(g => near(g, 'west')), '집중 2이면 둘째 문에 4명'); st.guardFocus = 0;
+// 3마리 상한은 붙어 있던 놈이 다시 물어도 넘지 않는다
+{ D.tickGuards(st, P, .01, env); const ms2 = [0, 1, 2, 3, 4].map(i => ({ x: gs[1].x + .2, y: gs[1].y + .2, ncGuard: gs[1].i })); const h2 = ms2.filter(m => D.guardFoe({ guards: [gs[1]] }, m, 1.6)).length; check(h2 === 3, '붙어 있던 5마리가 다시 물어도 3마리', h2); }
+// 길이 없으면 벽을 뚫고 걷지 않는다
+{ const g = gs[3], x0 = g.x, y0 = g.y; g.path = null; g.key = ''; st.attack = ['east']; let bad = 0; for (let i = 0; i < 100; i++) { D.tickGuards(st, P, .05, { ...env, path: () => null }); if (!T.walkable(g.x, g.y)) bad++; } check(bad === 0, '길찾기가 실패해도 막힌 칸에 들어가지 않는다', bad); st.attack = ['east', 'west']; }
 // 끝나면 전원 복구
 D.hurtGuard(P, gs[0], 9999); st.phase = 'idle'; st.attack = []; D.tickGuards(st, P, .1, { fight: false, deploy: false });
 check(D.guardsUp(P) === 4 && gs.every(g => g.hp === g.max), '침공이 끝나면 4명 전원 체력 가득');
