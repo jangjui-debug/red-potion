@@ -61,4 +61,37 @@ for (const g of D.GATES) {
 { const v = GAME.ncDefense(), html = readFile(root + '/index.html');
   check(v && v.blocked.length === 0 && Object.keys(v.gates).length === 4, 'GAME.ncDefense()', v && v.blocked);
   check(html.indexOf('js/nc_defense.js') > html.indexOf('js/nc_invasion.js') && html.indexOf('js/nc_defense.js') < html.indexOf('js/game.js'), 'index.html 실림 순서'); }
+// 10. 물결 표(작업 4): 단계별 마릿수, 양문 60%, 문마다 제 종족만, 세 무리
+{ const N = NCInvasion, r = rng(7);
+  for (let s = 1; s <= 5; s++) for (const g of D.GATES) {
+    const w = D.waveFor(g, s, 1, r), kinds = new Set(D.W.mix[g].map(q => q[0]));
+    check(w.length === D.W.total[s - 1] && w.every(q => kinds.has(q.kind) && N.gateOfKind(q.kind) === g), g + ' ' + s + '단계 물결 ' + w.length + '마리·제 종족', [...new Set(w.map(q => q.kind))]);
+    check(w.every((q, i) => !i || q.at >= w[i - 1].at) && w[w.length - 1].at < 60, g + ' ' + s + '단계 60초 안에 다 나온다', w[w.length - 1].at);
+  }
+  check(D.waveFor('east', 5, .6, r).length === 54, '양문이면 문마다 60%(5단계 54마리)');
+  // 11. 한 판 굴리기: 몹이 문 밖 → 목책 → 성문 → 내성문 순서로 가고, 다 잡으면 이긴다
+  const w = {}, s2 = N.state(w); D.ensure(s2, P); s2.attack = ['east']; s2.phase = 'fight'; s2.defenseScore = 0;
+  const R = D.startRaid(P, s2, rng(9)), mobs = []; let peak = 0;
+  check(R.total === 36 && R.stage === 1, '1단계 동문 36마리', [R.total, R.stage]);
+  for (let t = 0; t < 400 && !R.result; t++) {
+    D.raidTick(P, .1, { alive: mobs.filter(m => !m.dead).length, raiders: mobs.filter(m => !m.dead).length, spawn: (kind, gate, at) => mobs.push({ kind, ncRaid: gate, x: at[0], y: at[1] }) });
+    peak = Math.max(peak, mobs.filter(m => !m.dead).length);
+    if (t === 350) for (const m of mobs) m.dead = true;
+  }
+  check(mobs.length === 36 && mobs.every(m => T.walkable(m.x, m.y)), '36마리가 걸을 수 있는 칸에 나온다', mobs.filter(m => !T.walkable(m.x, m.y)).length);
+  D.raidTick(P, .1, { alive: 0, raiders: 0, spawn() {} });
+  check(R.result === 'win', '다 잡으면 승리', R.result);
+  // 상한: 지도에 150마리가 있으면 내보내기를 미룬다
+  { const R2 = D.startRaid(P, s2, rng(9)); let n = 0; for (let t = 0; t < 100; t++) D.raidTick(P, .1, { alive: 150, raiders: 1, spawn() { n++; } }); check(n === 0 && R2.queue.length === 36, '몹 상한 150에서는 기다린다', n); }
+  // 걷는 순서
+  const m = { ncRaid: 'west', x: P.gates.west.out[0] - 3, y: P.gates.west.out[1] }, seen = []; let guard = 0;
+  D.raisePalisade(s2, P, 'west');
+  while (guard++ < 4000) {
+    const goal = D.raiderGoal(s2, P, m); const k = goal.hit || (goal.breach ? 'breach' : goal.path ? 'path' : 'go'); if (seen[seen.length - 1] !== k) seen.push(k);
+    if (goal.breach) break;
+    if (goal.hit === 'palisade') D.hitPalisade(s2, P, 'west', 40); else if (goal.hit === 'gate') D.hitGate(s2, P, 'west', 40);
+    else { const to = goal.go || goal.path, dd = Math.hypot(to[0] - m.x, to[1] - m.y) || 1, st3 = Math.min(dd, .3); m.x += (to[0] - m.x) / dd * st3; m.y += (to[1] - m.y) / dd * st3; }
+  }
+  check(seen.join() === 'go,palisade,go,gate,go,path,breach', '침공군 순서: 모임 → 목책 → 성문 → 내성문', seen);
+  D.repair(s2, P); P.raid = null; }
 print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));

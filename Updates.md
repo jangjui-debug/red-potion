@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40d | 2026-12-17 | New-castle invasions are live: waves gather outside the threatened gate, break it and run for the keep (win/lose/timeout, far field sleeps); beast stronghold buildings redrawn | `game/v2.30_변경내역.md` |
 | v2.40c | 2026-12-17 | New-style dungeon entrances (8) and orc/undead stronghold buildings; knights now show greatsword-warrior or lancer art by weapon (greatsword attack redrawn as an overhead cleave); classes renamed 양손검 전사 / 창기사; new-castle gates, palisades and 8 wall turrets now exist in the live game (turrets shoot enemies that reach the walls) | `game/v2.30_변경내역.md` |
 | v2.40b | 2026-12-17 | New-style camp and graveyard props (tents, fences, banners, graves — Codex 71), goblin stronghold buildings (Codex 72), javelin raider, and greatsword warrior + lancer hero art (3 directions; not hireable yet) | `game/v2.30_변경내역.md` |
 | v2.40a | 2026-12-17 | Realistic field props (trees, bushes, flowers, rocks — Codex 70) in the new style; new-castle invasion logic part 1–2 (gate threat gauges, not yet live) | `game/v2.30_변경내역.md` |

@@ -32,6 +32,10 @@ SHEETS = {
     'codex73_orcundhold/und_mausoleum.png': (2.8, ['stronghold/und_mausoleum_0', 'stronghold/und_mausoleum_full', 'stronghold/und_mausoleum_ruined']),
     'codex73_orcundhold/und_small.png': (1.2, ['stronghold/und_crypt_hut_0', 'stronghold/und_crypt_hut_ruined', 'stronghold/und_soul_brazier_0', 'stronghold/und_soul_brazier_full', 'stronghold/und_soul_brazier_ruined']),
     'codex73_orcundhold/und_bell.png': (2.7, ['stronghold/und_bell_tower_0', 'stronghold/und_bell_tower_full', 'stronghold/und_bell_tower_ruined']),
+    # v2.40d 야수 거점(코덱스 78)
+    'codex78_beasthold/bst_den.png': (2.4, ['stronghold/bst_alpha_den_0', 'stronghold/bst_alpha_den_full', 'stronghold/bst_alpha_den_ruined']),
+    'codex78_beasthold/bst_small.png': (1.0, ['stronghold/bst_burrow_0', 'stronghold/bst_burrow_ruined', 'stronghold/bst_thorn_hedge_0', 'stronghold/bst_thorn_hedge_ruined']),
+    'codex78_beasthold/bst_rock.png': (2.5, ['stronghold/bst_howl_rock_0', 'stronghold/bst_howl_rock_full', 'stronghold/bst_howl_rock_ruined']),
     # v2.40c 던전 입구 8종(코덱스 77)
     'codex77_entrances/ent_a.png': (2.6, ['entrances/cave', 'entrances/crypt']),
     'codex77_entrances/ent_b.png': (2.6, ['entrances/den', 'entrances/fort']),
@@ -44,7 +48,7 @@ SCALE = {'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_hea
 # 옛 그림의 기준점(art_px.js). 이 이름들은 밑동 가운데가 아니라 옛 그림에서 기준점이 놓인 비율 그대로 새 그림에 옮긴다(울타리처럼 비스듬한 것 때문)
 ANCHOR_OLD = {'hide_tent': (56, 94), 'campfire': (56, 94), 'spear_heap': (56, 94), 'bone_heap': (56, 94), 'orc_palisade': (38, 53), 'orc_skull_banner': (25, 72), 'torch': (17, 50), 'iron_fence': (56, 94), 'grave_0': (25, 49), 'grave_1': (25, 49), 'grave_2': (25, 49), 'grave_arch': (56, 94)}
 for _n, _a in (('gob_boss_pavilion', (90, 148)), ('gob_tent', (56, 94)), ('gob_scrap_fence', (48, 64)), ('gob_watchtower', (56, 118)),
-                ('orc_war_hall', (96, 154)), ('orc_bunk', (56, 94)), ('orc_spike_wall', (48, 68)), ('orc_watchtower', (56, 120)),
+                ('bst_alpha_den', (96, 150)), ('bst_burrow', (56, 96)), ('bst_thorn_hedge', (48, 66)), ('bst_howl_rock', (56, 118)), ('orc_war_hall', (96, 154)), ('orc_bunk', (56, 94)), ('orc_spike_wall', (48, 68)), ('orc_watchtower', (56, 120)),
                 ('und_mausoleum', (96, 156)), ('und_crypt_hut', (56, 94)), ('und_soul_brazier', (56, 94)), ('und_bell_tower', (56, 120))):
     for _s in ('0', 'full', 'ruined'): ANCHOR_OLD['stronghold/%s_%s' % (_n, _s)] = _a
 def clean(im):

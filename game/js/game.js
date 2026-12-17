@@ -14490,8 +14490,8 @@
     if (S.sieges.length || S.siegeDefense.shots.length || S.siegeDefense.oil) updateSiege(dt);
     if (active) { updateGuildDispatch(dt); updateCave(dt); if (!frontAway()) updateFieldEvent(dt); }
     // v2.40a 새 성 침공(17부 작업 1·2): 성문 4곳 위협도만 먼저 돈다. 물결을 내보내는 작업 4가 붙을 때까지 live=false(100점에서 기다림)
-    if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: frontAway(), paused: !frontAway() && frontClock(dt) === 0, live: NCInvasion.live === true });
-    if (NC.on && NC.def && S.region === 1 && !S.hard && !frontAway()) updateNcDefense(dt);
+    if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: frontAway(), paused: !frontAway() && frontClock(dt) === 0, live: NC.def && NCInvasion.live !== false, onWarn: ncRaidWarn, onFight: ncRaidStart, onEnd: ncRaidEnd });
+    if (NC.on && NC.def && S.region === 1 && !S.hard && !frontAway()) { updateNcDefense(dt); updateNcRaid(dt); }
   }
   // v2.40c 새 성 포대(17부 작업 3): 늘 켜져 있고(주인 결정 3), 성 외곽 격자 안으로 들어온 적만 쏜다(들판 무리를 성벽에서 사냥하지 않게).
   function updateNcDefense(dt) {
@@ -14505,6 +14505,56 @@
       for (const o of near) facilityHit(o, Math.round(t.dmg * .6), true, t.type);
     } });
   }
+  // v2.40d 침공 물결(17부 작업 4): 예고 → 물결이 문 밖에 모여 목책·성문을 치고, 뚫리면 내성문으로 달린다.
+  const NC_GATE_NAME = { east: '동문', west: '서문', north: '북문', south: '남문' };
+  const ncRaiders = () => S.mons.filter(m => m.ncRaid && !m.dead);
+  function ncRaidWarn(st) { say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
+  function ncRaidStart(st) { NCDefense.startRaid(NC.def, st); say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
+  function ncRaidEnd(st, result, gates) {
+    for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
+    if (NC.def.raid) NC.def.raid.result ||= result;
+    NC.def.sweep = true;
+    NCDefense.repair(st, NC.def); for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);   // 결과 처리·수리비는 작업 8. 그때까지는 끝나면 바로 고쳐 둔다
+    say(result === 'win' || result === 'bossWin' ? '🛡 침공을 막아 냈다 (' + (gates || []).map(g => NC_GATE_NAME[g]).join('·') + ')' : result === 'lose' ? '💥 내성문까지 밀렸다 — 침공군이 물러간다' : '침공군이 물러갔다', 'gold');
+  }
+  function updateNcRaid(dt) {
+    const st = NCInvasion.state(S.world), R = NC.def.raid;
+    if (NC.def.sweep && st.phase === 'idle') { NC.def.sweep = false; for (let i = S.mons.length - 1; i >= 0; i--) if (S.mons[i].ncRaid) partApi.removeProp(S.mons[i]); }   // 몬스터 갱신 고리 밖에서 한 번 더 치운다(멀리 있어 갱신이 안 도는 것까지)
+    if (st.phase !== 'fight' || !R || R.result) return;
+    const raiders = ncRaiders();
+    const res = NCDefense.raidTick(NC.def, dt, { alive: S.mons.reduce((n, m) => n + (m.dead ? 0 : 1), 0), raiders: raiders.length, spawn(kind, gate, at) {
+      const [x, y] = walkable(at[0], at[1]) ? at : NC.def.gates[gate].out, m = spawnMon(kind, x, y);
+      m.ncRaid = gate; m.ncLeg = 0; m.noRespawn = true;
+    } });
+    if (res === 'win') NCInvasion.finish(S.world, 'win', { onEnd: ncRaidEnd });
+  }
+  // 침공군 한 마리: 싸울 상대(m.target)가 없을 때만 여기서 움직인다. true 를 돌려주면 평소 AI를 건너뛴다.
+  function ncRaidStep(m, dt) {
+    const st = NCInvasion.state(S.world), W = NCDefense.W, goal = NCDefense.raiderGoal(st, NC.def, m);
+    m.homeX = m.x; m.homeY = m.y;   // 제자리로 돌아가려는 줄(leash)이 행군을 끌어당기지 않게
+    if (goal.breach) { NCInvasion.finish(S.world, 'lose', { onEnd: ncRaidEnd }); return true; }
+    if (goal.hit) {
+      m.state = 'idle'; faceTo(m, { x: goal.at[0], y: goal.at[1] });
+      if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) {
+        m.ncHitCd = W.structEvery; const dmg = Math.max(1, Math.round((m.d.atk || 10) * W.structDmg));
+        if (goal.hit === 'gate') NCDefense.hitGate(st, NC.def, m.ncRaid, dmg); else NCDefense.hitPalisade(st, NC.def, m.ncRaid, dmg);
+        m.atkAnimT = S.t; fx.push({ type: 'bang', x: goal.at[0], y: goal.at[1], t: 0, life: .25 });
+      }
+      return true;
+    }
+    let to = goal.go;
+    if (goal.path) {   // 성 안: 내성문 앞까지 길찾기 한 번, 그 길을 따라 걷는다
+      if (!m.ncPath || (!m.ncPath.length && S.t - (m.ncPathAt || 0) > 1)) { m.ncPath = findPath(m.x, m.y, goal.path[0], goal.path[1], true); m.ncPathAt = S.t; }
+      while (m.ncPath.length && Math.hypot(m.ncPath[0][0] - m.x, m.ncPath[0][1] - m.y) < .3) m.ncPath.shift();
+      to = m.ncPath[0] || goal.path;
+    }
+    m.state = 'chase'; faceTo(m, { x: to[0], y: to[1] });
+    const dx = to[0] - m.x, dy = to[1] - m.y, dd = Math.hypot(dx, dy) || 1, s = Math.min(dd, Math.min(m.d.spd || 2.5, 3.2) * dt), nx = m.x + dx / dd * s, ny = m.y + dy / dd * s;
+    if (walkable(nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(nx, m.y)) m.x = nx; else if (walkable(m.x, ny)) m.y = ny;
+    return true;
+  }
+  // 침공 중 먼 들판은 쉰다(폰 성능: 살아 움직이는 몹을 150 안쪽으로)
+  const ncAsleep = m => NC.on && NC.def && NC.def.raid && !NC.def.raid.result && !m.ncRaid && !m.target && S.world.ncInvasion?.phase === 'fight' && Math.hypot(m.x - F1.center, m.y - F1.center) > NCDefense.W.sleepBeyond;
   // 포대 사격 줄(성벽 위 4칸 높이에서 나간다)과 다친 성문·세운 목책의 체력 띠
   function drawNcDefense() {
     if (!NC.on || !NC.def || S.region !== 1) return;
@@ -19184,7 +19234,7 @@
       guildXp(adventurer,d.xp || (m.towerMob ? D.MONSTERS[m.kind].xp : 0));
       if (m.siege && dist(p,m)<=12 && !p.dead) m.playerHit=true;
     }
-    m.dead = true; m.deadAt = S.t; m.respawnT = (m.raid || m.siege || m.fieldPack) ? 1e9 : (m.huntRespawn ?? D.FIELD.respawn)*(m.escortPackActive ? D.FIELD_ESCORT.respawn : 1); m.state = 'dead';
+    m.dead = true; m.deadAt = S.t; m.respawnT = (m.raid || m.siege || m.fieldPack || m.ncRaid) ? 1e9 : (m.huntRespawn ?? D.FIELD.respawn)*(m.escortPackActive ? D.FIELD_ESCORT.respawn : 1); m.state = 'dead';
     if (m.retreat && heroKill) {
       const point = m.siege.rallies[frontSide(m)];
       if (dist(m, point) <= D.SIEGE_PLANS.retreat.rallyRadius) point.chased++;
@@ -20502,7 +20552,7 @@
     const step = Math.min(push.left, dt), x = m.x + push.ux * push.speed * step, y = m.y + push.uy * push.speed * step;
     // Check both crossed tile edges, including a diagonal across a blocked corner.
     if (walkable(x, y) && walkable(x, m.y) && walkable(m.x, y) &&
-        (!inTown(x, y) || inTown(m.x, m.y) || m.intruder)) {
+        (!inTown(x, y) || inTown(m.x, m.y) || m.intruder || m.ncRaid)) {
       m.x = x; m.y = y;
     }
     push.left -= step;
@@ -22006,13 +22056,13 @@
       if ((p.target && p.target.dead) || (!p.target && p._chainNext)) {
         p.target = null; p._chainNext = false;
         // v0.30 연속 사냥: 치던 몬스터가 죽으면 가까운 몬스터(4칸 안)를 이어서 침. 땅을 눌러 이동하면 멈춤
-        if (!two && p.chain !== false && !p.moveTo && !p.dead && !safeTown(p)) p.target = nearestMon(p, D.CHAIN.range, m => !m.dead && (!inTown(m.x, m.y) || m.outerIntruder || m.intruder) && !m.asleep);
+        if (!two && p.chain !== false && !p.moveTo && !p.dead && !safeTown(p)) p.target = nearestMon(p, D.CHAIN.range, m => !m.dead && (!inTown(m.x, m.y) || m.outerIntruder || m.intruder || m.ncRaid) && !m.asleep);
       }
       // 붙은 몬스터 자동 공격: 싸우던 중이면 멈춰 섰을 때 사거리 안 몬스터를 이어서 친다
       if (p.target && !p.target.dead) p.fightT = S.t;
       else if (!two && !p.target && !p.moving && !p.moveTo && !p.talkTo && !sequence && p.chain !== false && !p.dead && p.castT <= 0 &&
           p.fightT != null && S.t - p.fightT < D.CHAIN.rejoin && !safeTown(p))
-        p.target = nearestMon(p, playerRange(p) + D.CHAIN.reach, m => !m.dead && (!inTown(m.x, m.y) || m.outerIntruder || m.intruder) && !m.asleep) || null;
+        p.target = nearestMon(p, playerRange(p) + D.CHAIN.reach, m => !m.dead && (!inTown(m.x, m.y) || m.outerIntruder || m.intruder || m.ncRaid) && !m.asleep) || null;
       if (p.haul) {
         if (p.tech.barrel) rollBarrel(p,dt);
         if (D.skillOpen(p.cls,'passive2',p.lv)) tickPot(p,dt);
@@ -22408,6 +22458,7 @@
       }
     }
     if (m.supplyCart || m.bossProp || (m.dungeonAdd && S.cave?.fight?.action?.guard === m)) { m.hitT = Math.max(0, m.hitT - dt); return; }
+    if (!m.dead && curMapRegion === 1 && ncAsleep(m)) { m.hitT = Math.max(0, m.hitT - dt); return; }   // v2.40d 침공 중 먼 들판은 쉰다
     if (!m.dead) {
       const pushed = m.heroPush && stepHeroPush(m, dt);
       if (D.PARRY.on && m.staggerUntil > S.t && !m.dungeonBoss) {
@@ -22469,7 +22520,7 @@
     if (m.boneSlow > 0) m.boneSlow -= dt;
     if (m.slowT > 0) m.slowT -= dt;
     // 몬스터는 마을(안전지대)에 들어오지 못한다: 들어와 있으면 가장 가까운 울타리 밖으로 밀려남
-    if (!m.siege && inTown(m.x, m.y)) {
+    if (!m.siege && !m.ncRaid && inTown(m.x, m.y)) {
       const ex = [[TOWN.x0 - 0.3 - m.x, 0], [TOWN.x1 + 1.3 - m.x, 0], [0, TOWN.y0 - 0.3 - m.y], [0, TOWN.y1 + 1.3 - m.y]]
         .sort((u, v) => Math.hypot(u[0], u[1]) - Math.hypot(v[0], v[1]))[0];
       const l = Math.hypot(ex[0], ex[1]) || 1, st = Math.min(l, d.spd * 1.5 * dt);
@@ -22519,6 +22570,7 @@
       m.state = 'chase'; m.target = p; m.engagedT = 0;
       fx.push({ type: 'bang', x: m.x, y: m.y, t: 0, life: 0.6 });
     }
+    if (m.ncRaid && NC.on && (!m.target || m.target.dead || dist(m, m.target) > 7 || inTown(m.target.x, m.target.y) !== inTown(m.x, m.y))) { m.target = null; if (ncRaidStep(m, dt)) return; }   // v2.40d 침공군 행군
     if (m.siege) {
       if (m.siege.sanctumFallen || m.withdrawAt<=S.t || m.outerIntruder && !m.intruder && m.outerLimitAt<=S.t) {
         m.target=null;
@@ -37753,7 +37805,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
+    devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
     repairJobs, orderTownRepair, facilityOpen, townUnderAttack, startFieldEvent,

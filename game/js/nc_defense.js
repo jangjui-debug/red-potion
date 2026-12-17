@@ -90,5 +90,71 @@ window.NCDefense = (() => {
       return true;
     });
   }
-  return { C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, barrierAt, tick, pathCheck };
+  // ── 17부 작업 4: 침공 물결 ──────────────────────────────────────────────
+  // 문마다 종족이 정해져 있다(동=고블린, 북=해골, 남=야수, 서=오크). mix = [종, 몫] — 단계가 오르면 뒤쪽(센 종) 몫이 는다.
+  const W = {
+    total: [36, 48, 60, 75, 90],       // 단일 문 한 판의 마릿수(1~5단계). 양문이면 문마다 60%(NCInvasion.C.dualShare)
+    batches: 3, gap: 14, burst: .35,   // 세 무리로 나눠 14초 간격, 한 무리 안에서는 0.35초에 한 마리
+    cap: 150,                          // 지도 전체 살아 있는 몹이 이 수를 넘으면 내보내기를 미룬다(폰 초당 30장 상한 170 미만)
+    sleepBeyond: 35,                   // 침공 중 성 한가운데에서 이 칸 수보다 먼 들판 몹은 쉰다
+    structDmg: .12, structEvery: 1.5,  // 구조물(목책·성문)을 칠 때: 공격력의 12%, 1.5초마다
+    mix: {
+      east: [['goblin', 6], ['rockGob', 2], ['bomber', 1], ['wolfrider', 1]],
+      north: [['skelSoldier', 6], ['skelarcher', 2], ['ghoul', 2]],
+      south: [['wolf', 5], ['wilddog', 3], ['boar', 2], ['bigbear', 1]],
+      west: [['orc', 6], ['orcSpear', 2], ['orcShield', 1], ['ogre', 1]],
+    },
+  };
+  // 한 문의 물결 표: [{ at:초, kind }] (시간순). 같은 seed 면 같은 표. 센 종의 몫은 단계마다 15%씩 는다.
+  function waveFor(gate, stage, share = 1, rand = Math.random) {
+    const n = Math.max(3, Math.round(W.total[Math.max(1, Math.min(5, stage)) - 1] * share)), mix = W.mix[gate];
+    const weights = mix.map(([k, w], i) => i === 0 ? w : w * (1 + .15 * (stage - 1))), sum = weights.reduce((a, b) => a + b, 0), out = [];
+    for (let i = 0; i < n; i++) {
+      let r = rand() * sum, k = 0; while (k < mix.length - 1 && (r -= weights[k]) > 0) k++;
+      const b = Math.min(W.batches - 1, Math.floor(i * W.batches / n)), first = Math.ceil(b * n / W.batches);
+      out.push({ at: b * W.gap + (i - first) * W.burst, kind: mix[k][0] });
+    }
+    return out;
+  }
+  // 침공 한 판(저장하지 않는다: 도중에 끄면 NCInvasion.save 가 그 문을 95점으로 되돌린다)
+  function startRaid(P, st, rand = Math.random) {
+    const stage = NCInvasion.stageOf(st.defenseScore), share = st.attack.length > 1 ? NCInvasion.C.dualShare : 1;
+    P.raid = { t: 0, stage, queue: [], spawned: 0, killed: 0, total: 0, result: null };
+    for (const g of st.attack) for (const w of waveFor(g, stage, share, rand)) P.raid.queue.push({ at: w.at, kind: w.kind, gate: g });
+    P.raid.queue.sort((a, b) => a.at - b.at); P.raid.total = P.raid.queue.length;
+    return P.raid;
+  }
+  // env: { alive:지도 전체 살아 있는 몹 수, raiders:살아 있는 침공군 수, spawn(kind, gate, [x,y]) }. 돌려주는 값: null(계속) | 'win'
+  function raidTick(P, dt, env) {
+    const R = P.raid; if (!R || R.result) return R ? R.result : null;
+    R.t += dt; let alive = env.alive;
+    while (R.queue.length && R.queue[0].at <= R.t && alive < W.cap) {
+      const q = R.queue.shift(), d = P.gates[q.gate], k = R.spawned++, side = (k % 5 - 2) * .8, back = (k % 3) * .9;
+      env.spawn(q.kind, q.gate, [d.out[0] + d.dir[0] * back - d.dir[1] * side, d.out[1] + d.dir[1] * back + d.dir[0] * side]); alive++;
+    }
+    if (!R.queue.length && env.raiders === 0 && R.spawned > 0) R.result = 'win';
+    return R.result;
+  }
+  // 침공군 한 마리의 다음 할 일(게임이 이대로 걷게·치게 한다). leg: 0 모이는 자리 → 1 목책 → 2 성문 → 3 내성문.
+  // 돌려주는 값: { go:[x,y] } 걷기 | { hit:'palisade'|'gate', at:[x,y] } 치기 | { path:[x,y] } 성 안 길찾기로 내성문까지 | { breach:true } 내성문 닿음
+  function raiderGoal(st, P, m) {
+    const g = m.ncRaid, d = P.gates[g], o = ensure(st, P)[g], near = (p, r) => Math.hypot(m.x - p[0], m.y - p[1]) <= r;
+    m.ncLeg ||= 0;
+    if (m.ncLeg === 0) { if (!near(d.out, 2.2)) return { go: d.out }; m.ncLeg = 1; }
+    if (m.ncLeg === 1) {
+      const stop = [d.pal[0] + d.dir[0] * 1.1, d.pal[1] + d.dir[1] * 1.1];
+      if (o.pal.up && o.pal.hp > 0) return near(stop, 1.6) ? { hit: 'palisade', at: d.pal } : { go: stop };
+      if (!near(d.pal, 1.2)) return { go: d.pal }; m.ncLeg = 2;
+    }
+    if (m.ncLeg === 2) {
+      const front = [d.x + d.dir[0] * 1.6, d.y + d.dir[1] * 1.6];
+      if (o.hp > 0) return near(front, 1.7) ? { hit: 'gate', at: [d.x, d.y] } : { go: front };
+      // 뚫린 문: 문 축에서 벗어나 있으면(문 옆 벽 앞에 몰려 있으면) 먼저 옆으로 걸어 문 길에 선 다음 들어간다
+      const along = (m.x - d.x) * d.dir[0] + (m.y - d.y) * d.dir[1], ax = [d.x + d.dir[0] * along, d.y + d.dir[1] * along];
+      if (along > -.5 && !near(ax, .6)) return { go: ax };
+      if (!near(d.inside, 1.2)) return { go: d.inside }; m.ncLeg = 3;
+    }
+    return near(P.keep, 1.6) ? { breach: true } : { path: P.keep };
+  }
+  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, barrierAt, tick, pathCheck };
 })();
