@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.41j';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.41k';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
   const ss = window.sessionStorage, ls = window.localStorage;
@@ -37,7 +37,7 @@ window.MAP_TOUR = (() => {
     ss.setItem(BK, JSON.stringify({ at: Date.now(), data: o }));   // 용량이 모자라면 여기서 던진다 → 시작하지 않는다
   }
   // ---- 2) 순회 ----
-  const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8, reloadEvery: 120 };   // v2.41j 한 땅 안에서도 120번 걸을 때마다 페이지를 새로 열어 메모리를 비운다
+  const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8, reloadEvery: 60 };   // v2.41k 폰이 120걸음 안에도 꺼져서 60으로   // v2.41j 한 땅 안에서도 120번 걸을 때마다 페이지를 새로 열어 메모리를 비운다
   let run = null;
   const regionsToVisit = () => { const W = G().D.WORLD_REGIONS, legacy = ['basin', 'steppe', 'plateau', 'waste', 'taiga', 'swamp'];
     if (CFG.only) return CFG.only.filter(id => W[id]);   // 시험용
@@ -245,6 +245,7 @@ window.MAP_TOUR = (() => {
       Object.assign(run, { t0: rs.t0, legs: rs.legs, dropsCleared: rs.dropsCleared, list: rs.list, issues: rs.issues, done: rs.done, simT: rs.simT, saves: rs.saves, heroId: rs.heroId, crashes: rs.crashes || 0, reloads: (rs.reloads || 0) + 1 });
       if (rs.cfg) Object.assign(CFG, rs.cfg);
       run.seen = new Map(rs.seen.map(([k, i]) => [k, run.issues[i]]).filter(x => x[1]));
+      if (opts.crashed && rs.cur && !rs.reg) run.done.push({ name: rs.cur.regionName, pts: rs.cur.point + '/' + rs.cur.points + '(꺼져서 건너뜀)', reach: '-', kills: '-', fights: '-', saves: '-', mins: '-', mobs: '-', ms: '-' });
       if (opts.crashed && rs.cur) { run.region = rs.cur.region; run.regionName = rs.cur.regionName;
         note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → ' + (rs.reg ? '그 자리부터 한 번 더 이어 돔' : '이 땅 나머지는 건너뛰고 다음 땅부터'), 'crash' + rs.cur.region + (rs.reg ? 'a' : 'b')); }
       run.resumeReg = rs.reg || null;
@@ -275,7 +276,7 @@ window.MAP_TOUR = (() => {
       '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초 · 새로 연 횟수 ' + (r.reloads || 0) + (r.crashes ? ' · 꺼짐 ' + r.crashes : '') + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
-    if (partial) lines.push('', '꺼질 때 돌던 곳: ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 효과 ' + (G()?.fxCount ?? '?'));
+    if (partial) lines.push('', '꺼질 때 돌던 곳: ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 새 그림 큰 장 ' + (window.DIR8?.astraSlices?.sheets ?? '?') + '장(한 장 풀면 약 55MB) · 잘라 둔 칸 ' + (window.DIR8?.astraSlices?.mb ?? '?') + 'MB');
     if (r.dropsCleared) lines.push('바닥 아이템을 ' + r.dropsCleared + '개 치웠어요(쌓이면 무거워져서)');
     lines.push('', '땅별: 들른 곳 · 닿는 칸/걸을 칸 · 처치(싸움) · 체력 받쳐줌 · 걸린 게임 시간(분) · 최다 몹 · 가장 느린 걸음(ms)');
     for (const d of r.done) lines.push('  ' + d.name + ': ' + d.pts + ' · ' + d.reach + ' · ' + d.kills + '(' + d.fights + ') · ' + d.saves + ' · ' + d.mins + ' · ' + d.mobs + ' · ' + d.ms);
