@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.41d | 2026-12-17 | Map tour now walks every land corner to corner (18-cell grid, game pathfinding) at max level, auto-fighting nearby mobs; reports unreachable pockets, path failures, jumps, cave/boss entries | `game/v2.30_변경내역.md` |
 | v2.41c | 2026-12-17 | Map tour button: tap twice instead of a confirm dialog (the artifact viewer blocks confirm) | `game/v2.30_변경내역.md` |
 | v2.41b | 2026-12-17 | Test button 'full map tour (auto combat)': visits every open land, auto-hunts and walks at 16 points each, reports errors/stuck/wall-walking/slow steps, then restores the save | `game/v2.30_변경내역.md` |
 | v2.41a | 2026-12-17 | Demon castle on the world map: north-west Abyss peninsula with five locked lands, spire icon, eight named routes (map only, stage 1 task 1) | `game/v2.30_변경내역.md` |

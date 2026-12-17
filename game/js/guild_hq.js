@@ -1740,7 +1740,7 @@
     const b = e.target?.closest?.('[data-hq-tour]'); if (!b || !window.MAP_TOUR) return;
     if (window.MAP_TOUR.running) return toast('이미 순회 중이에요');
     // 아티팩트 화면은 confirm() 창을 막는다(주인 텔레그램 5559) → 단추를 한 번 더 누르면 시작
-    if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = '한 번 더 누르면 시작 (20분쯤 · 끝나면 저장은 원래대로)'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = '🧭 전 맵 순회(자동전투)'; }, 5100); return; }
+    if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = '한 번 더 누르면 시작 (만렙으로 땅마다 걸어서 · 오래 걸림 · 끝나면 저장은 원래대로)'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = '🧭 전 맵 순회(자동전투)'; }, 5100); return; }
     b._armAt = 0; b.textContent = '🧭 순회 준비 중…';
     if (!window.MAP_TOUR.backup()) return toast('저장을 떠 둘 자리가 모자라서 시작하지 않았어요');
     const id = st.viewing || leadersOf().find(a => !inRaid(a))?.id;

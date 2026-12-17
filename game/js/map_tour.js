@@ -1,4 +1,4 @@
-// v2.41b 전 맵 순회 시험(주인 텔레그램 5556·5557, 2026-12-17): 모험가 한 명이 갈 수 있는 땅을 모두 돌며
+// v2.41b 전 맵 순회 시험 · v2.41d 순간이동 대신 구석구석 걸어서(만렙)(주인 텔레그램 5556·5557, 2026-12-17): 모험가 한 명이 갈 수 있는 땅을 모두 돌며
 // 땅마다 구석구석(4x4 지점) 순간이동 → 자동 사냥으로 싸우기 → 다음 지점 쪽으로 걸어 보기를 하면서 오류·벽 위 걷기·멈춤·느림을 적는다.
 // 시작 전에 저장(localStorage)을 통째로 sessionStorage 에 떠 두고, 끝나면(또는 도중에 꺼져도 다음에 켤 때) 원래대로 되돌린다.
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
@@ -23,7 +23,7 @@ window.MAP_TOUR = (() => {
     ss.setItem(BK, JSON.stringify({ at: Date.now(), data: o }));   // 용량이 모자라면 여기서 던진다 → 시작하지 않는다
   }
   // ---- 2) 순회 ----
-  const CFG = { grid: 4, fight: 10, walk: 6, settle: 1, stuck: 4, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 22, maxSub: 6 };
+  const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8 };
   let run = null;
   const regionsToVisit = () => { const W = G().D.WORLD_REGIONS, legacy = ['basin', 'steppe', 'plateau', 'waste', 'taiga', 'swamp'];
     if (CFG.only) return CFG.only.filter(id => W[id]);   // 시험용
@@ -57,6 +57,7 @@ window.MAP_TOUR = (() => {
   // 한 시뮬 걸음 + 검사
   function step(p, dt) {
     const g = G(), s = S(), t0 = performance.now();
+    const pv = s.world.localActor, px = pv.x, py = pv.y;
     g.update(dt);
     const ms = performance.now() - t0;
     run.simT += dt;
@@ -64,6 +65,18 @@ window.MAP_TOUR = (() => {
     if (ms > CFG.slowMs) note('느림', '한 걸음 계산 ' + Math.round(ms) + 'ms 넘음', 'slow');
     const q = s.world.localActor || p;
     if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) { note('위치 오류', '좌표가 숫자가 아님'); return q; }
+    // v2.41d 걷다가 보스 문을 밟으면 보스전이 열린다 → 적고 닫은 뒤 원래 자리로, 그 둘레는 건너뜀
+    if (s.world.horde) {   // 동굴 입구를 밟으면 동굴로 들어간다 → 적고 나와서 몇 걸음 전 자리로, 그 둘레는 건너뜀
+      const back = (run.trail && run.trail[0]) || [px, py];
+      note('동굴 입구', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처 동굴 입구로 들어감(정상 동작, 나와서 건너뜀)', 'cave' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
+      try { g.dev.leaveHordeCave(q, s.world, false); } catch (e) { note('동굴 나오기 오류', String(e.message || e).slice(0, 120)); }
+      const a = s.world.localActor; a.x = back[0]; a.y = back[1]; a.target = a.moveTo = a.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return a; }
+    if (!(run.n = (run.n || 0) + 1) || run.n % 15 === 0) { (run.trail ||= []).push([q.x, q.y]); if (run.trail.length > 6) run.trail.shift(); }
+    if (s.steppeFight) { note('보스 문', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처를 밟아 보스전이 열림(정상 동작, 닫고 건너뜀)', 'boss' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
+      try { g.dev.endSteppeChief(false); } catch (e) { note('보스 닫기 오류', String(e.message || e).slice(0, 120)); }
+      q.x = px; q.y = py; q.target = q.moveTo = q.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; return q; }
+    if (!run.tp && Math.hypot(q.x - px, q.y - py) > 6) note('튐', '한 걸음에 ' + Math.round(Math.hypot(q.x - px, q.y - py)) + '칸 이동: (' + Math.floor(px) + ',' + Math.floor(py) + ') → (' + Math.floor(q.x) + ',' + Math.floor(q.y) + ')', 'jump' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
+    run.tp = false;
     if (!s.townScreen && !q.interior && !s.cave && !g.dev.walkable(q.x, q.y)) note('벽 위', '못 가는 칸 위에 서 있음 (' + Math.floor(q.x) + ',' + Math.floor(q.y) + ')', Math.floor(q.x / 4) + ',' + Math.floor(q.y / 4));
     const mobs = (s.mons || []).filter(m => !m.dead).length; if (mobs > run.maxMobs) run.maxMobs = mobs;
     if (mobs > CFG.manyMobs) note('몹 많음', '살아 있는 몹 ' + mobs + '마리(상한 ' + CFG.manyMobs + ')', 'many');
@@ -83,57 +96,90 @@ window.MAP_TOUR = (() => {
       panel();
     }
   }
+  // v2.41d 주인(텔레그램): 순간이동 말고, 오래 걸려도 땅 하나하나를 구석구석 실제로 걸어서 돌아보기. 만렙 모험가로.
+  // 땅마다: 도착 칸에서 걸을 수 있는 칸을 넘쳐 채우기(BFS)로 '닿는 칸'을 구하고, SP칸 바둑판마다 닿는 칸 하나를 들를 곳으로 삼는다.
+  // 가장 가까운 안 들른 곳으로 게임 길찾기(moveTo)로 걸어가며, 몹이 가까이 오면 붙잡아 싸운다(자동 전투).
   async function visitRegion(id) {
-    const g = G(), W = g.D.WORLD_REGIONS, before = S().region;
-    run.region = id; run.regionName = W[id].name; run.point = 0; run.points = 0; panel(true);
+    const g = G(), W = g.D.WORLD_REGIONS;
+    run.region = id; run.regionName = W[id].name; run.point = 0; run.points = 0; run.pct = 0; panel(true);
     let msg = '';
     try { msg = window.DEV_PANEL.goRegion(id); } catch (e) { note('이동 오류', String(e.message || e).slice(0, 160)); return; }
     if (/불가|사용/.test(msg || '')) { note('이동 실패', msg); return; }
     await frames(20);
-    const p0 = S().world.localActor, kills0 = p0.kills || 0, saves0 = run.saves;
-    const N = g.tiles.length || 64, fr = CFG.grid === 1 ? [.5] : Array.from({ length: CFG.grid }, (_, i) => .06 + .88 * i / (CFG.grid - 1));
-    // 실제로 걸을 수 있는 칸의 테두리 상자(울타리 안 들판처럼 지도 일부만 열린 땅도 구석까지)
-    let x0 = N, y0 = N, x1 = 0, y1 = 0; const sc = Math.max(2, Math.floor(N / 128));
-    for (let y = 0; y < N; y += sc) for (let x = 0; x < N; x += sc) if (g.dev.walkable(x + .5, y + .5)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 <= x0 || y1 <= y0) { note('땅 비어 있음', '걸을 수 있는 칸을 못 찾음'); return; }
-    const pts = [];
-    fr.forEach((fy, r) => { const row = fr.map(fx => [x0 + fx * (x1 - x0), y0 + fy * (y1 - y0)]); (r % 2 ? row.reverse() : row).forEach(q => pts.push(q)); });
-    const snapped = pts.map(([x, y]) => nearestWalk(x, y)).filter(Boolean);
-    run.points = snapped.length;
-    const start = [p0.x, p0.y];
-    for (let i = 0; i < snapped.length && !run.stop; i++) {
-      run.point = i + 1;
-      const [x, y] = snapped[i];
-      const route = g.dev.findPath ? g.dev.findPath(start[0], start[1], x, y, true) : [];
-      if (route === null) note('길 없음', '도착 지점에서 (' + Math.floor(x) + ',' + Math.floor(y) + ')까지 길찾기 실패', Math.floor(x / 16) + ',' + Math.floor(y / 16));
-      let p = S().world.localActor;
-      p.x = x; p.y = y; p.path = p.moveTo = p.target = null;
-      await simFor(CFG.settle);
-      // 자동 사냥으로 싸우기
-      p = S().world.localActor;
-      Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true });   // 순회는 야영지를 찾은 셈 친다(저장은 끝나면 되돌림)
-      let ok = false, why = ''; try { why = window.AutoHunt.canStart(p, g.huntApi()) || ''; ok = window.AutoHunt.start(p, S().world, g.huntApi(), 'here'); } catch (e) { note('자동 사냥 오류', String(e.message || e).slice(0, 160)); }
-      if (!ok) note('자동 사냥', '자동 사냥을 못 켬' + (why ? ': ' + why : ''), 'ahoff');
-      let last = [p.x, p.y], still = 0;
-      await simFor(CFG.fight, q => { const d = Math.hypot(q.x - last[0], q.y - last[1]); still = d < .05 ? still + 1 / 30 : 0; last = [q.x, q.y];
-        if (still > 8 && !(q.target && !q.target.dead)) { note('제자리', '자동 사냥 중 8초 넘게 안 움직이고 상대도 없음 (' + Math.floor(q.x) + ',' + Math.floor(q.y) + ')', Math.floor(q.x / 8) + ',' + Math.floor(q.y / 8)); still = -99; } });
-      try { window.AutoHunt.stop(S().world.localActor, S().world, g.huntApi()); } catch (_) {}
-      // 다음 지점 쪽으로 걸어 보기
-      const nx = snapped[i + 1] || snapped[0]; p = S().world.localActor;
-      const dx = nx[0] - p.x, dy = nx[1] - p.y, dl = Math.hypot(dx, dy) || 1, k = Math.min(1, 14 / dl);
-      const goal = nearestWalk(p.x + dx * k, p.y + dy * k, 4);
-      if (goal) {
-        p.target = null; p.moveTo = { x: goal[0], y: goal[1] };
-        let best = Math.hypot(goal[0] - p.x, goal[1] - p.y), since = 0;
-        await simFor(CFG.walk, q => { if (q.target && !q.target.dead) { since = 0; return; } const d = Math.hypot(goal[0] - q.x, goal[1] - q.y);
-          if (d < 1.2) return false;
-          if (d < best - .3) { best = d; since = 0; } else since += 1 / 30;
-          if (!q.moveTo && !q.path && d > 1.5) q.moveTo = { x: goal[0], y: goal[1] };
-          if (since > CFG.stuck) { note('막힘', (Math.floor(q.x)) + ',' + Math.floor(q.y) + ' → ' + Math.floor(goal[0]) + ',' + Math.floor(goal[1]) + ' 4초 넘게 못 다가감', Math.floor(q.x / 6) + ',' + Math.floor(q.y / 6)); return false; } });
-      }
+    let p = S().world.localActor; const kills0 = p.kills || 0, saves0 = run.saves, sim0 = run.simT;
+    const N = g.tiles.length || 64, wk = (x, y) => g.dev.walkable(x + .5, y + .5);
+    // 1) 닿는 칸 넘쳐 채우기
+    const reach = new Uint8Array(N * N), q = new Int32Array(N * N); let qh = 0, qt = 0, total = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (wk(x, y)) total++;
+    const sx = Math.floor(p.x), sy = Math.floor(p.y);
+    if (!wk(sx, sy)) note('벽 위', '도착 칸이 못 가는 칸 (' + sx + ',' + sy + ')', 'arrive');
+    const seed = wk(sx, sy) ? [sx, sy] : (nearestWalk(p.x, p.y) || []).map(Math.floor);
+    if (seed.length) { reach[seed[1] * N + seed[0]] = 1; q[qt++] = seed[1] * N + seed[0]; }
+    while (qh < qt) { const c = q[qh++], x = c % N, y = (c / N) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const k = ny * N + nx; if (!reach[k] && wk(nx, ny)) { reach[k] = 1; q[qt++] = k; } } }
+    const nReach = qt;
+    if (total - nReach > Math.max(30, total * .03)) {   // 따로 떨어진 섬(못 닿는 걸을 칸) 몇 군데 적기
+      const seen = new Uint8Array(N * N); let islands = 0;
+      for (let y = 0; y < N && islands < 6; y += 2) for (let x = 0; x < N && islands < 6; x += 2) { const k = y * N + x; if (reach[k] || seen[k] || !wk(x, y)) continue;
+        let h = 0, t = 0; q[t++] = k; seen[k] = 1; while (h < t) { const c = q[h++], cx = c % N, cy = (c / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const kk = ny * N + nx; if (!seen[kk] && !reach[kk] && wk(nx, ny)) { seen[kk] = 1; q[t++] = kk; } } }
+        if (t >= 20) { islands++; note('못 닿는 구역', '걸을 수 있는데 도착 칸에서 못 가는 덩어리 ' + t + '칸 (' + x + ',' + y + ' 근처)', 'isl' + x + ',' + y); } }
     }
+    // 2) 들를 곳: SP칸 바둑판마다 닿는 칸 하나(가운데에 가장 가까운 것)
+    const SP = CFG.spacing, B = Math.ceil(N / SP), wp = [];
+    for (let by = 0; by < B; by++) for (let bx = 0; bx < B; bx++) { const cx = bx * SP + SP / 2, cy = by * SP + SP / 2; let best = null, bd = 1e9;
+      for (let y = by * SP; y < Math.min(N, by * SP + SP); y++) for (let x = bx * SP; x < Math.min(N, bx * SP + SP); x++) if (reach[y * N + x]) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; best = [x + .5, y + .5]; } }
+      if (best) wp.push({ x: best[0], y: best[1], done: false }); }
+    run.points = wp.length;
+    const markNear = (x, y) => { for (const w of wp) if (!w.done && Math.abs(w.x - x) < CFG.touch && Math.abs(w.y - y) < CFG.touch) { w.done = true; run.point++; } };
+    markNear(p.x, p.y);
+    let fails = 0, kills = 0, fights = 0;   Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true }); const limit = run.simT + CFG.regionMax;
+    while (!run.stop && run.simT < limit) {
+      p = S().world.localActor;
+      let goal = null, gd = 1e9; for (const w of wp) if (!w.done) { const d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2; if (d < gd) { gd = d; goal = w; } }
+      if (!goal) break;
+      run.pct = Math.round(100 * run.point / Math.max(1, wp.length));
+      if (g.dev.findPath && g.dev.findPath(p.x, p.y, goal.x, goal.y, true) === null) note('길찾기 실패', '이어진 칸인데 길찾기가 못 찾음: (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ') → (' + Math.floor(goal.x) + ',' + Math.floor(goal.y) + ')', 'pf' + Math.floor(goal.x / 16) + ',' + Math.floor(goal.y / 16));
+      p.target = null; p.moveTo = { x: goal.x, y: goal.y };
+      let best = Math.hypot(goal.x - p.x, goal.y - p.y), since = 0, fightT = 0, cool = 0, arrived = false;
+      const ignore = run.ignore || (run.ignore = new WeakSet());
+      await simFor(CFG.legMax, c => {
+        markNear(c.x, c.y);
+        if (run.bossHit) { run.bossHit = false; for (const w of wp) if (!w.done && run.avoid.some(([ax, ay]) => Math.hypot(w.x - ax, w.y - ay) < 6)) { w.done = true; run.point++; } arrived = true; return false; }
+        if (goal.done) { arrived = true; return false; }
+        // 자동 전투: 몹이 가까이 오면 그 자리에서 자동 사냥을 켜 싸우고, 다 잡거나 CFG.fightMax초가 지나면 끄고 다시 걷는다
+        if (fightT > 0) {
+          fightT += 1 / 30;
+          const near = (S().mons || []).some(m => !m.dead && m.hp > 0 && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 < CFG.engage ** 2);
+          if (!near || fightT > CFG.fightMax) { try { window.AutoHunt.stop(c, S().world, g.huntApi()); } catch (_) {} fightT = 0; cool = 3; c.target = null; c.moveTo = { x: goal.x, y: goal.y }; }
+          since = 0; return;
+        }
+        if (cool > 0) cool -= 1 / 30;
+        else if ((S().mons || []).some(m => !m.dead && m.hp > 0 && (m.x - c.x) ** 2 + (m.y - c.y) ** 2 < CFG.engage ** 2)) {
+          let ok = false, why = ''; try { why = window.AutoHunt.canStart(c, g.huntApi()) || ''; ok = window.AutoHunt.start(c, S().world, g.huntApi(), 'here'); } catch (e) { note('자동 사냥 오류', String(e.message || e).slice(0, 160)); }
+          if (ok) { fightT = 1 / 30; fights++; since = 0; return; }
+          note('자동 사냥', '자동 사냥을 못 켬' + (why ? ': ' + why : ''), 'ahoff'); cool = 20;
+        }
+        const d = Math.hypot(goal.x - c.x, goal.y - c.y);
+        if (d < best - .3) { best = d; since = 0; } else since += 1 / 30;
+        if (!c.moveTo && !c.path && d > 1) c.moveTo = { x: goal.x, y: goal.y };
+        if (since > CFG.stuck) return false;
+      });
+      try { window.AutoHunt.stop(S().world.localActor, S().world, g.huntApi()); } catch (_) {}
+      if (run.stop) break;
+      p = S().world.localActor;
+      if (!arrived && !goal.done) {
+        goal.done = true; run.point++; fails++;
+        note('막힘', '(' + Math.floor(p.x) + ',' + Math.floor(p.y) + ')에서 (' + Math.floor(goal.x) + ',' + Math.floor(goal.y) + ')로 ' + CFG.stuck + '초 넘게 못 다가감', Math.floor(goal.x / 12) + ',' + Math.floor(goal.y / 12));
+        if (fails >= 3) {   // 세 번 내리 막히면 다음 곳 근처로 옮겨 놓고 계속
+          let nx = null, nd = 1e9; for (const w of wp) if (!w.done) { const d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2; if (d < nd) { nd = d; nx = w; } }
+          if (nx) { run.tp = true; p.x = nx.x; p.y = nx.y; p.path = p.moveTo = p.target = null; note('옮겨 놓음', '세 번 내리 막혀 (' + Math.floor(nx.x) + ',' + Math.floor(nx.y) + ')로 옮겨 계속', 'tp' + Math.floor(nx.x / 24) + ',' + Math.floor(nx.y / 24)); }
+          fails = 0;
+        }
+      } else fails = 0;
+    }
+    if (run.simT >= limit) note('시간 다 됨', '한 땅 ' + Math.round(CFG.regionMax / 60) + '분(게임 시간)을 넘겨 ' + run.point + '/' + wp.length + '곳에서 멈춤');
     const p1 = S().world.localActor;
-    run.done.push({ name: run.regionName, pts: run.points, kills: (p1.kills || 0) - kills0, saves: run.saves - saves0, mobs: run.maxMobs, ms: Math.round(run.worstMs) });
+    run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: (p1.kills || 0) - kills0, fights, saves: run.saves - saves0, mins: ((run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0;
   }
   async function start(opts = {}) {
@@ -141,6 +187,7 @@ window.MAP_TOUR = (() => {
     if (!G()?.S?.world?.localActor) return '게임이 아직 준비되지 않았어요';
     if (!window.DEV_PANEL?.goRegion || !window.AutoHunt) return '순회에 필요한 기능이 없어요';
     if (!opts.backedUp) { try { backup(); } catch (e) { return '저장을 떠 둘 자리가 모자라서 시작하지 않았어요'; } }
+    try { const mx = G().D.MAX_LV; const p = S().world.localActor; if (p.lv < mx) window.DEV_PANEL.setLevel(mx, p); } catch (e) { console.warn('만렙 실패', e); }   // 시험용 만렙(끝나면 저장은 되돌림)
     const list = regionsToVisit();
     run = { t0: Date.now(), list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false };
     const unhook = hookErrors();
@@ -160,8 +207,8 @@ window.MAP_TOUR = (() => {
       '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초' + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
-    lines.push('', '땅별: 지점 · 처치 · 체력 받쳐줌 · 최다 몹 · 가장 느린 걸음(ms)');
-    for (const d of r.done) lines.push('  ' + d.name + ': ' + d.pts + ' · ' + d.kills + ' · ' + d.saves + ' · ' + d.mobs + ' · ' + d.ms);
+    lines.push('', '땅별: 들른 곳 · 닿는 칸/걸을 칸 · 처치(싸움) · 체력 받쳐줌 · 걸린 게임 시간(분) · 최다 몹 · 가장 느린 걸음(ms)');
+    for (const d of r.done) lines.push('  ' + d.name + ': ' + d.pts + ' · ' + d.reach + ' · ' + d.kills + '(' + d.fights + ') · ' + d.saves + ' · ' + d.mins + ' · ' + d.mobs + ' · ' + d.ms);
     return lines.join('\n');
   }
   function finish() {
