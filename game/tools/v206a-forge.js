@@ -17,7 +17,7 @@ const G = GAME, D = DATA, K = KnightGear;
 // 0. 버전 제목 · 불변 규칙 · 새 강화 표 단조 증가 확인
 const indexHtml = readFile(root + '/index.html');
 check(indexHtml.includes('<title>붉은 물약 v2.16</title>') && indexHtml.includes('<h1>붉은 물약 v2.16</h1>'), 'index.html 제목 v2.07a');
-check(D.MAX_LV === 54, '최대 레벨 30 불변 → 54(v2.35d 새 땅)');
+check(D.MAX_LV === 60, '최대 레벨 30 불변 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계)');
 near(D.TWO_BUTTON.gap, 0.25, 1e-9, '두 단추 탭 간격 0.25초 불변');
 check(D.GEAR.stone.armor.name === '방어구 강화 주문서', '방어구 강화 주문서 명칭 통일');
 

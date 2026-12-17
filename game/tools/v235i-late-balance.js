@@ -11,5 +11,5 @@ ok(W.saltflat.outerHorde.loop!==base.loop && W.saltflat.outerHorde.loop.killGold
 ok(D.MONOLITH_BOSS.hp===29500 && D.SKYRIDGE_BOSS.hp===36000,'후반 보스 체력');
 ok(CaveRooms.config.saltflat_mine.bossHp===2.3 && CaveRooms.config.skyridge_bastion.bossHp===2.75 && CaveRooms.config.monolith_vault.bossHp===2.25,'던전 보스 체력');
 const src=readFile(root+'/js/auto_hunt.js');
-ok(/p\.lv >= Math\.min\(DATA\.MAX_LV, b\.level \+ AIM\.bossLv\)/.test(src) && D.SKYRIDGE_BOSS.level+D.AUTO_HUNT.aims.boss.bossLv>D.MAX_LV,'만렙이면 폭풍군주 자동 도전');
+ok(/p\.lv >= Math\.min\(DATA\.MAX_LV, b\.level \+ AIM\.bossLv\)/.test(src) && D.SKYRIDGE_BOSS.level+D.AUTO_HUNT.aims.boss.bossLv<=D.MAX_LV,'폭풍군주 자동 도전 레벨이 상한 안(v2.41m 상한 60: 54+3=57)');
 print('v235i-late-balance 통과 · 단언 '+n+'개');

@@ -10,7 +10,7 @@ function start(){
   const p=G.S.p;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};if(p.prologue)p.prologue.done=true;return p;
 }
 // 레벨·티어
-ok(D.MAX_LV===54 && D.XP_NEXT.length===53 && D.XP_NEXT[29]===D.STATS.xpNext50[29] && D.XP_NEXT[48]===D.STATS.xpNext50[48] && D.XP_NEXT.every((x,i)=>!i || x>D.XP_NEXT[i-1]),'레벨 상한 54·경험치표 이어짐');
+ok(D.MAX_LV===60 && D.XP_NEXT.length===59 && D.XP_NEXT[29]===D.STATS.xpNext50[29] && D.XP_NEXT[48]===D.STATS.xpNext50[48] && D.XP_NEXT.every((x,i)=>!i || x>D.XP_NEXT[i-1]),'레벨 상한 60(v2.41m)·경험치표 이어짐');
 ok(DATA.GEAR_TIER_TABLE[5]?.prefix==='백금 ' && DATA.HQ_WORKSHOP.salvage.tier[5]===14,'5티어 백금');
 const R=D.WORLD_REGIONS.saltflat,W=R.wide,K=['brineCrab','saltHarpooner','brineHound','crystalCaller','wreckBrute'];
 ok(W.size===512 && W.holds.length===9 && R.levels.entry===38 && R.levels.boss===43,'소금벌 크기·레벨');
@@ -54,10 +54,10 @@ ok(cfg?.kind==='delve' && cfg.tier===5 && cfg.maxDepth===4 && D.DELVE_DUNGEON_BY
   for(let i=0;i<16000 && G.S.steppeFight;i++){p.hp=p.maxhp;if(Math.hypot(p.x-b.arena[0],p.y-b.arena[1])>6)[p.x,p.y]=[b.arena[0]+1,b.arena[1]];const c=G.S.steppeFight;if(i%30===0)F.hurtMon(c.m,Math.ceil(c.m.max*.02),{ref:p,primary:true});G.update(dt);}
   ok(p.regions.jungle.bossFirst && p.regions.saltflat.open,'고목 수호자 뒤 소금벌 열림');
 }
-// 레벨 54까지 오름
+// 최고 레벨까지 오름(v2.41m 54 → 60)
 {
-  const p=start();G.dev.setLevel?G.dev.setLevel(53):(p.lv=53);p.xp=0;
-  G.gainXp?G.gainXp(p,D.XP_NEXT[52]+10):(p.xp=D.XP_NEXT[52]);
-  ok(p.lv<=54,'상한 54 '+p.lv);
+  const p=start();G.dev.setLevel?G.dev.setLevel(59):(p.lv=59);p.xp=0;
+  G.gainXp?G.gainXp(p,D.XP_NEXT[58]+10):(p.xp=D.XP_NEXT[58]);
+  ok(p.lv<=60,'상한 60 '+p.lv);
 }
 print('v235d-saltflat 통과 · 단언 '+n+'개');

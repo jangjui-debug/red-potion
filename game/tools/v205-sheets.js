@@ -19,7 +19,7 @@ const G = GAME, D = DATA;
 const indexHtml = readFile(root + '/index.html');
 check(indexHtml.includes('<title>붉은 물약 v2.16</title>') && indexHtml.includes('<h1>붉은 물약 v2.16</h1>'), 'index.html 제목 v2.07a');
 check(indexHtml.includes('id="home-bar-hint"') && indexHtml.includes('id="forge-back-equip"') && indexHtml.includes('id="shop-to-equip"'), 'v2.05e 신규 마크업 존재');
-check(D.MAX_LV === 54, '최대 레벨 30 유지 → 54(v2.35d 새 땅)');
+check(D.MAX_LV === 60, '최대 레벨 30 유지 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계)');
 near(D.TWO_BUTTON.gap, 0.25, 1e-9, '두 단추 탭 간격 0.25초 유지');
 
 // DOM classList · 이벤트 리스너 심 보강 (JSC 환경에서 UI.init 전체 구동)
