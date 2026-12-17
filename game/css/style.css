@@ -7097,3 +7097,14 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 .def-post-seat.on { outline: 2px solid #ffd266; }
 .def-post-list { display: grid; gap: 4px; margin-top: 4px; }
 .def-post-pick small { opacity: .75; }
+
+/* v2.40e 새 성 침공 예고 띠 + 준비 단추(빨강 안 씀: 호박색 바탕 + 종족색 테두리) */
+#nc-raid-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 96vw; pointer-events: none; }
+#nc-raid-bar[hidden] { display: none; }
+#nc-raid-bar button { pointer-events: auto; font: inherit; cursor: pointer; }
+#nc-raid-bar .ncr-band { background: #b9731a; color: #fff6dc; border: 2px solid var(--ncr, #d6b25e); border-radius: 6px; padding: 5px 14px; font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.45); }
+#nc-raid-bar .ncr-btns { display: flex; gap: 4px; }
+#nc-raid-bar .ncr-btns button { background: #2b2620; color: #f1e3c0; border: 1px solid #8a6a2c; border-radius: 5px; padding: 6px 10px; font-size: 13px; min-width: 68px; min-height: 34px; }
+#nc-raid-bar .ncr-btns button.on { background: #6a4a12; color: #ffe9a8; border-color: #e0b24a; }
+#nc-raid-bar .ncr-btns button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 600px) { #nc-raid-bar { top: 96px; } #nc-raid-bar .ncr-band { font-size: 13px; padding: 5px 10px; } }

@@ -64,7 +64,7 @@ window.NCDefense = (() => {
     if (!(dt > 0)) return 0;
     const targets = env.targets || []; let shots = 0;
     for (const g of GATES) for (const t of P.gates[g].turrets) {
-      t.cd = Math.max(0, t.cd - dt * (st.boostGate === g ? C.boost : 1));
+      t.cd = Math.max(0, t.cd - dt * (st.boostGate === g || st.boostAll ? C.boost : 1));
       if (t.cd > 0 || !targets.length) continue;
       let best = null, bd = t.range;
       for (const m of targets) { const d = Math.hypot(m.x - t.x, m.y - t.y); if (d <= bd) { bd = d; best = m; } }

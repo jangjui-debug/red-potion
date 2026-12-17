@@ -136,6 +136,8 @@
       if (d < bd && dist(m, at) < F.siegeR && !(s.skip['s' + m.id] > w.t)) { bd = d; best = m; }
     }
     if (best) return { x: best.x, y: best.y, id: 's' + best.id, siege: true };
+    const rp = api.rallyPoint?.(p);   // v2.40e 새 성: 침공군이 아직 안 보이면 공격받는 문 안쪽에 선다
+    if (rp) return { x: rp.x, y: rp.y, id: null, rest: true };
     const camp = (api.strongholds?.() || []).filter(c => !c.fallen && c.ratio >= F.campRatio && dist(c, at) < F.campR && !(s.skip['c' + c.id] > w.t)).sort((a, b) => b.ratio - a.ratio)[0];   // 성 가까운 거점이 넘치기 직전이면
     if (camp) {
       const mine = list.filter(m => m.camp === camp.id);

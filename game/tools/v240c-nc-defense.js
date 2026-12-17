@@ -94,4 +94,16 @@ for (const g of D.GATES) {
   }
   check(seen.join() === 'go,palisade,go,gate,go,path,breach', '침공군 순서: 모임 → 목책 → 성문 → 내성문', seen);
   D.repair(s2, P); P.raid = null; }
+// 12. v2.40e 집결: '성 방어' 목적은 예고부터, 나머지는 [집결]이나 문 체력 절반 아래에서 부른다
+{ const api = GAME.huntApi(), p = GAME.S.p; D.repair(st, P); const keep = p.autoHunt;
+  st.phase = 'idle'; st.attack = []; check(api.rallyPoint(p) === null, '평소엔 집결 자리 없음');
+  st.phase = 'warn'; st.attack = ['east']; st.rally = false; p.autoHunt = { aim: 'xp' };
+  check(api.rallyPoint(p) === null, '다른 목적은 예고만으로는 안 부른다');
+  p.autoHunt.aim = 'defend'; const r1 = api.rallyPoint(p);
+  check(r1 && r1.gate === 'east' && T.walkable(r1.x, r1.y) && Math.hypot(r1.x - P.gates.east.x, r1.y - P.gates.east.y) < 8, "'성 방어' 목적은 예고부터 공격받는 문에 선다", r1);
+  p.autoHunt.aim = 'xp'; st.rally = true; check(!!api.rallyPoint(p) && api.invading() >= 1, '[집결]을 누르면 모두 부른다');
+  st.rally = false; D.hitGate(st, P, 'east', P.gates.east.hpMax * .6); check(!!api.rallyPoint(p), '문 체력이 절반 아래면 부른다');
+  p.cls0 = p.cls; const melee = api.rallyPoint({ ...p, cls: 'knight', autoHunt: { aim: 'defend' } }), far = api.rallyPoint({ ...p, cls: 'archer', autoHunt: { aim: 'defend' } });
+  check(melee && far, '근접·원거리 자리');
+  D.repair(st, P); st.phase = 'idle'; st.attack = []; p.autoHunt = keep; }
 print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));
