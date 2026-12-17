@@ -1,0 +1,64 @@
+// v2.40c 새 성 방어 구조물(17부 작업 3) 검사: 성문 4곳 체력 · 목책 4곳 · 포대 8자리(문마다 2곳) · 발사 · 길 막힘 0건 · 저장.
+// 사용: game/에서 jsc tools/v240c-nc-defense.js -- .
+const root = arguments[0] || '.', originalLoad = load;
+globalThis.withNewCastle = true;
+globalThis.load = path => {
+  if (!path.endsWith('/js/game.js')) return originalLoad(path);
+  (0, eval)(readFile(path).replace('  window.GAME = {', '  window.T = { findPath, walkable, NC };window.GAME = {'));
+};
+load(root + '/tools/headless-engine.js');
+let fails = 0; const check = (ok, msg, extra) => { if (!ok) { fails++; print('FAIL ' + msg + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); } };
+Math.random = rng(2403);
+GAME.newGame('knight', 'male'); GAME.unlockStage(2, true);
+const NC = T.NC, D = NCDefense, P = NC.def, W = GAME.S.world, st = NCInvasion.state(W);
+check(NC.on && P, '새 성이 켜지면 자리 표가 생긴다');
+// 1. 성문 4곳 체력
+const gates = D.ensure(st, P);
+check(D.GATES.every(g => gates[g].hp === P.gates[g].hpMax && P.gates[g].hpMax >= 500), '성문 4곳 체력 가득', D.GATES.map(g => gates[g].hp));
+check(D.GATES.every(g => P.gates[g].cells.length >= 2 && P.gates[g].cells.every(([x, y]) => T.walkable(x + .5, y + .5))), '성문 칸은 평소 걸을 수 있다');
+// 2. 목책 4곳: 문 밖 길목에 칸이 있고, 평소엔 열려 있다
+check(D.GATES.every(g => P.gates[g].palCells.length >= 2), '문 앞 목책 칸 4곳', D.GATES.map(g => P.gates[g].palCells.length));
+check(D.GATES.every(g => P.gates[g].palCells.every(([x, y]) => T.walkable(x + .5, y + .5))), '목책 길목은 평소 걸을 수 있다');
+// 3. 포대 8자리: 문마다 2곳, 문 밖 모이는 자리가 사거리 안
+const turrets = D.GATES.flatMap(g => P.gates[g].turrets);
+check(turrets.length === 8 && D.GATES.every(g => P.gates[g].turrets.length === 2), '포대 8자리(문마다 2곳)', D.GATES.map(g => P.gates[g].turrets.length));
+for (const g of D.GATES) { const d = P.gates[g]; for (const t of d.turrets) { const far = Math.hypot(t.x - d.out[0], t.y - d.out[1]), mid = Math.hypot(t.x - (d.x + d.dir[0] * 4), t.y - (d.y + d.dir[1] * 4)); check(mid <= t.range, g + ' 포대 ' + t.slot + ' 가 문 앞 길목을 덮는다', [mid.toFixed(1), t.range]); check(far <= t.range + 4, g + ' 포대 ' + t.slot + ' 사거리와 모이는 자리', [far.toFixed(1), t.range]); } }
+// 4. 길 막힘 0건: 네 성문 밖 자리 ↔ 내성문 앞
+const walk = (x, y) => T.walkable(x, y) && !D.barrierAt(st, P, x, y);
+check(D.GATES.every(g => T.walkable(...P.gates[g].out)), '모이는 자리는 걸을 수 있는 들판', D.GATES.filter(g => !T.walkable(...P.gates[g].out)));
+check(D.pathCheck(P, walk).length === 0, '길 막힘 0건(평소)', D.pathCheck(P, walk));
+// 5. 발사: 문 앞 길목에 선 적을 그 문의 두 포대가 쏜다. 다른 문 포대는 쏘지 않는다.
+for (const g of D.GATES) {
+  const d = P.gates[g]; for (const t of turrets) { t.cd = 0; t.fired = 0; }
+  const foe = { x: d.x + d.dir[0] * 4, y: d.y + d.dir[1] * 4 }, hits = [];
+  D.tick(st, P, .1, { targets: [foe], fire: (t, m) => hits.push(t.slot) });
+  check(hits.length === 2 && d.turrets.every(t => hits.includes(t.slot)), g + ' 문 포대 2곳 발사', hits);
+  let n = 0; for (let i = 0; i < 300; i++) n += D.tick(st, P, .1, { targets: [foe], fire() {} });
+  st.boostGate = g; for (const t of turrets) t.cd = 0; let nb = 0; for (let i = 0; i < 300; i++) nb += D.tick(st, P, .1, { targets: [foe], fire() {} }); st.boostGate = null;
+  check(n >= 16 && nb >= n * 1.7, g + ' 30초 발사 수와 [포대] 2배', [n, nb]);
+}
+check(D.tick(st, P, 1, { targets: [] }) === 0, '적이 없으면 쏘지 않는다');
+// 6. 목책 세우기: 그 문만 막히고, 부수면 다시 열린다
+for (const g of D.GATES) {
+  check(D.raisePalisade(st, P, g) && !D.raisePalisade(st, P, g), g + ' 목책 세우기(두 번은 안 됨)');
+  check(D.pathCheck(P, walk).join() === g, g + ' 목책을 세우면 그 문만 막힌다', D.pathCheck(P, walk));
+  D.hitPalisade(st, P, g, 300); check(st.gates[g].pal.up && st.gates[g].pal.hp === P.gates[g].palMax - 300, g + ' 목책 피해');
+  D.hitPalisade(st, P, g, 9999); check(!st.gates[g].pal.up && D.pathCheck(P, walk).length === 0, g + ' 목책이 부서지면 길이 열린다');
+}
+// 7. 닫힌 성문은 체력이 남은 동안 막고, 뚫리면 열린다
+{ const closed = ['west'], w2 = (x, y) => T.walkable(x, y) && !D.barrierAt(st, P, x, y, closed);
+  check(D.pathCheck(P, w2).join() === 'west', '닫은 서문만 막힘', D.pathCheck(P, w2));
+  check(D.hitGate(st, P, 'west', 400) === P.gates.west.hpMax - 400, '성문 피해');
+  D.hitGate(st, P, 'west', 99999); check(st.gates.west.hp === 0 && D.pathCheck(P, w2).length === 0, '뚫린 문은 지나간다'); }
+// 8. 저장: 문 체력이 남고, 상한을 넘는 값·깨진 값은 바로잡는다
+{ D.hitGate(st, P, 'east', 250); D.raisePalisade(st, P, 'north');
+  const saved = JSON.parse(JSON.stringify(NCInvasion.save(W))), w3 = {}; NCInvasion.load(w3, saved); const g3 = D.ensure(w3.ncInvasion, P);
+  check(g3.east.hp === P.gates.east.hpMax - 250 && g3.west.hp === 0 && g3.north.pal.up && g3.north.pal.hp === P.gates.north.palMax, '저장·불러오기 뒤 문·목책 체력', g3);
+  const w4 = {}; NCInvasion.load(w4, Object.assign({}, saved, { gates: { east: { hp: 1e9 }, west: 'x', north: { hp: -5, pal: { up: true, hp: 0 } } } })); const g4 = D.ensure(w4.ncInvasion, P);
+  check(g4.east.hp === P.gates.east.hpMax && g4.west.hp === P.gates.west.hpMax && g4.north.hp === 0 && !g4.north.pal.up && g4.south.hp === P.gates.south.hpMax, '깨진 저장 바로잡기', g4);
+  D.repair(st, P); D.dropPalisade(st, P, 'north'); check(D.GATES.every(g => st.gates[g].hp === P.gates[g].hpMax), '일괄 수리'); }
+// 9. 본게임 창구와 실림 순서
+{ const v = GAME.ncDefense(), html = readFile(root + '/index.html');
+  check(v && v.blocked.length === 0 && Object.keys(v.gates).length === 4, 'GAME.ncDefense()', v && v.blocked);
+  check(html.indexOf('js/nc_defense.js') > html.indexOf('js/nc_invasion.js') && html.indexOf('js/nc_defense.js') < html.indexOf('js/game.js'), 'index.html 실림 순서'); }
+print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));

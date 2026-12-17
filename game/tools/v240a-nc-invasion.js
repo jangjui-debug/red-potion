@@ -106,7 +106,7 @@ check([0, 1, 2, 4, 5, 8, 9, 13, 14, 30].map(N.stageOf).join('') === '1122334455'
 { const game = readFile(root + '/js/game.js'), html = readFile(root + '/index.html');
   check(html.indexOf('js/nc_invasion.js') > 0 && html.indexOf('js/nc_invasion.js') < html.indexOf('js/game.js'), 'index.html 에 game.js 앞에 실림');
   check(/ncInvasion: NC\.on \? NCInvasion\.save\(S\.world\) : S\.world\.ncInvasionKeep/.test(game), '저장: 끈 동안에는 읽은 그대로');
-  check(/if \(NC\.on\) NCInvasion\.load\(S\.world, d\.ncInvasion\); else S\.world\.ncInvasionKeep = d\.ncInvasion/.test(game), '불러오기');
+  check(/if \(NC\.on\) \{ NCInvasion\.load\(S\.world, d\.ncInvasion\);[^\n]*\} else S\.world\.ncInvasionKeep = d\.ncInvasion/.test(game), '불러오기');
   check(/NCInvasion\.onKill\(S\.world, m\)/.test(game) && /NCInvasion\.tick\(S\.world, dt/.test(game), '처치·시간 연결');
   check(/function startSiege\(list, opts = \{\}\) \{\s*if \(NC\.on\) return false;/.test(game), '새 성에서는 옛 습격을 띄우지 않음'); }
 

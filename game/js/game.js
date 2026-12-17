@@ -70,6 +70,7 @@
     const GROUND = { [T.MOAT]: 'g_moat', [T.BRIDGE]: 'g_bridge', [T.STAKE]: 'g_stake', [T.FLOOR]: 'g_floor', [T.YARD]: 'g_road', [T.ROAD]: 'g_road', [T.KEEP]: 'g_floor', [T.WALL]: 'g_floor', [T.STONE]: 'g_floor', [T.BLOCK]: 'g_floor', [T.PALLET]: 'g_floor', [T.COURT]: 'g_floor' };
     const meta = window.CASTLE_PARTS, parts = meta.parts;
     let items = null;
+    const def = window.NCDefense ? NCDefense.plan(L, sim, BX, BY) : null, shots = [];   // v2.40c 17부 작업 3: 성문·목책·포대 자리 표
     function overlay(rows) {   // 들판 바닥표에 성 칸을 덮어쓴다
       for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
         const o = open[gy * GW + gx], row = rows[GY0 + gy]; if (!row) continue;
@@ -95,8 +96,9 @@
     function build() {
       const out = [], put = (o, bx) => { const [x, y] = worldOf(bx[0], bx[1]); out.push(Object.assign(o, { kind: 'nc', x, y, hw: bx[2] / 2, topH: bx[3], left: bx[4], w: bx[2], h: bx[3] })); };
       for (const p of C.artPieces(L, G)) {
-        if (!parts[p.name] || (p.group && p.group.every(s => s.ncGap))) continue;
-        put({ part: p.name, flip: p.flip, slice: p.slice || null, depth: p.key + BX + BY, cover: p.bld != null ? .3 : .22 }, box(p.name, p.rect, p.flip, p.lift, p.slice));
+        if (!parts[p.name]) continue;
+        const gapPiece = !!(p.group && p.group.every(s => s.ncGap));   // 문 앞 길목 목책: 평소엔 안 그리고, 세웠을 때만(v2.40c)
+        put({ gapPiece, part: p.name, flip: p.flip, slice: p.slice || null, depth: p.key + BX + BY, cover: p.bld != null ? .3 : .22 }, box(p.name, p.rect, p.flip, p.lift, p.slice));
       }
       // v2.39o 건물이 아직 안 선 블록 자투리(막힌 칸인데 그림이 없어 안 보이는 벽이었다): 길 쪽 가장자리에 낮은 돌담을 둘러 '빈 터'로 보이게 한다.
       if (parts.barb) {
@@ -121,7 +123,8 @@
     function visible() {   // 화면에 걸치는 조각만(깊이 순)
       items ||= build();
       const [ox, oy] = toScreen(BX, BY), out = [];
-      for (const it of items) { const l = ox + it.left - (it.slice ? it.slice[0] * it.w / (it.slice[1] - it.slice[0]) : 0), [sx, sy] = toScreen(it.x, it.y); if (sx + it.hw < -8 || sx - it.hw > VW + 8 || sy < -8 || sy - it.topH > VH + 8) continue; out.push(it); }
+      const gs = items.some(it => it.gapPiece) && def ? S.world?.ncInvasion?.gates : null;
+      for (const it of items) { if (it.gapPiece) { if (!gs) continue; it.gate ||= NCDefense.GATES.reduce((a, g) => Math.hypot(def.gates[g].x - it.x, def.gates[g].y - it.y) < Math.hypot(def.gates[a].x - it.x, def.gates[a].y - it.y) ? g : a); if (!gs[it.gate]?.pal?.up) continue; } const l = ox + it.left - (it.slice ? it.slice[0] * it.w / (it.slice[1] - it.slice[0]) : 0), [sx, sy] = toScreen(it.x, it.y); if (sx + it.hw < -8 || sx - it.hw > VW + 8 || sy < -8 || sy - it.topH > VH + 8) continue; out.push(it); }
       return out;
     }
     function drawItem(it, a) {
@@ -156,7 +159,7 @@
     const npcItems = () => npcList ||= [...spots().filter(s => s.npc), ...EXTRA_NPC.map(([id, look, x, y, face, folk]) => { const c = nearOpen(x, y); return { id, look, folk, face, at: c, x: BX + c[0], y: BY + c[1] }; })].map(s => ({ kind: 'npc', spot: s, x: s.x, y: s.y, depth: s.x + s.y, hw: 12, topH: 46, village: true }));
     const inGrid = (x, y) => x >= GX0 - 2 && y >= GY0 - 2 && x < GX0 + GW + 2 && y < GY0 + GH + 2;
     function pushOut(x, y) { const c = F1.center + .5, d = Math.hypot(x - c, y - c) || 1, ux = (x - c) / d, uy = (y - c) / d; while (inGrid(x, y)) { x += ux; y += uy; } return [x + ux * 7, y + uy * 7]; }   // 성문 앞 길목과 돌계단에서 떨어지게 넉넉히
-    return { on: true, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(true); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
+    return { on: true, def, shots, L, G, sim, lv, BX, BY, GX0, GY0, overlay, paint, visible, drawItem, inGrid, pushOut, spots, npcItems, blockCenter, loadArt() { C.loadArt(true); C.ART.img?.addEventListener?.('load', () => { chunkCache.clear(); }); } };
   })();
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
@@ -2862,7 +2865,7 @@
     for (const [id,left] of Object.entries(d.sluiceTimers || {})) S.world.sluiceTimers[id]=S.t+Math.max(0,Math.min(50,left));
     const destination = (d.v >= 14 && D.worldRegion(d.regionId)) || D.worldRegion(d.region);
     Object.assign(S.world.bld,d.bld || {});
-    if (NC.on) NCInvasion.load(S.world, d.ncInvasion); else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
+    if (NC.on) { NCInvasion.load(S.world, d.ncInvasion); if (NC.def) NCDefense.ensure(S.world.ncInvasion, NC.def); } else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
     applySaveToActor(p,d,S.world);
     if (d.statSchema !== D.STATS.schema && p.lv > 1) say('새 능력치 체계 적용 · 성안 능력치 창에서 무료 재분배 가능', 'gold');
     if (d.walls) {
@@ -14488,6 +14491,38 @@
     if (active) { updateGuildDispatch(dt); updateCave(dt); if (!frontAway()) updateFieldEvent(dt); }
     // v2.40a 새 성 침공(17부 작업 1·2): 성문 4곳 위협도만 먼저 돈다. 물결을 내보내는 작업 4가 붙을 때까지 live=false(100점에서 기다림)
     if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: frontAway(), paused: !frontAway() && frontClock(dt) === 0, live: NCInvasion.live === true });
+    if (NC.on && NC.def && S.region === 1 && !S.hard && !frontAway()) updateNcDefense(dt);
+  }
+  // v2.40c 새 성 포대(17부 작업 3): 늘 켜져 있고(주인 결정 3), 성 외곽 격자 안으로 들어온 적만 쏜다(들판 무리를 성벽에서 사냥하지 않게).
+  function updateNcDefense(dt) {
+    const st = NCInvasion.state(S.world);
+    for (let i = NC.shots.length - 1; i >= 0; i--) if ((NC.shots[i].t += dt) >= NC.shots[i].life) NC.shots.splice(i, 1);
+    const targets = S.mons.filter(m => targetable(m) && NC.inGrid(m.x, m.y));
+    if (!targets.length) { NCDefense.tick(st, NC.def, dt, {}); return; }
+    NCDefense.tick(st, NC.def, dt, { targets, fire(t, m, near) {
+      NC.shots.push({ type: t.type, fx: t.x, fy: t.y, tx: m.x, ty: m.y, t: 0, life: t.type === 'ballista' ? .16 : .22 });
+      facilityHit(m, t.dmg, false, t.type);
+      for (const o of near) facilityHit(o, Math.round(t.dmg * .6), true, t.type);
+    } });
+  }
+  // 포대 사격 줄(성벽 위 4칸 높이에서 나간다)과 다친 성문·세운 목책의 체력 띠
+  function drawNcDefense() {
+    if (!NC.on || !NC.def || S.region !== 1) return;
+    const st = S.world.ncInvasion; if (!st) return;
+    cx.save();
+    for (const sh of NC.shots) {
+      const k = Math.min(1, sh.t / sh.life), [ax, ay0] = toScreen(sh.fx, sh.fy), [bx, by] = toScreen(sh.tx, sh.ty), ay = ay0 - 96;
+      const hx = ax + (bx - ax) * k, hy = ay + (by - 14 - ay) * k, tx0 = ax + (bx - ax) * Math.max(0, k - .35), ty0 = ay + (by - 14 - ay) * Math.max(0, k - .35);
+      cx.strokeStyle = sh.type === 'ballista' ? '#d9e6dc' : '#cfe4f2'; cx.lineWidth = sh.type === 'ballista' ? 3 : 2; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(tx0, ty0); cx.lineTo(hx, hy); cx.stroke();
+    }
+    const gates = st.gates || {}, bar = (x, y, lift, v, col) => { const [sx, sy] = toScreen(x, y); if (sx < -60 || sx > VW + 60 || sy < -60 || sy > VH + 160) return; cx.fillStyle = 'rgba(12,14,18,.78)'; cx.fillRect(sx - 27, sy - lift - 1, 54, 7); cx.fillStyle = col; cx.fillRect(sx - 26, sy - lift, 52 * Math.max(0, Math.min(1, v)), 5); };
+    for (const g of NCDefense.GATES) {
+      const d = NC.def.gates[g], o = gates[g]; if (!o) continue;
+      if (o.hp < d.hpMax || st.phase !== 'idle') bar(d.x, d.y, 150, o.hp / d.hpMax, o.hp / d.hpMax > .35 ? '#8fc08a' : '#e0a040');
+      if (o.pal && o.pal.up) bar(d.pal[0], d.pal[1], 58, o.pal.hp / d.palMax, '#c9a46a');
+    }
+    cx.restore();
   }
   function updateAwayFront(dt,scene=S.cave || S.tower) {
     withOutdoorMap(scene,()=>{
@@ -22898,7 +22933,7 @@
     } else if (p.hitT > 0 && U.hitL) act = 'hitL';
     else if (p.moving) act = (p.haste1T > 0 || p.haste2T > 0) && U.run ? 'run' : 'walk';
 
-    const wUnit = p.fieldWeapon>0 ? knightWeaponUnit(p.fieldWeapon, p) : null;
+    const wUnit = (p.fieldWeapon>0 && knightWeaponUnit(p.fieldWeapon, p)) || astraArmUnit(p);
     const unit = DIR8.shapeUnit((wUnit && DIR8.has(wUnit, act) && DIR8.genderUnit(wUnit, p.gender, act)) || DIR8.heroUnit(p.cls, p.gender, act), p.look?.shape|0, act);
     if (!DIR8.has(unit, act)) return false;
     const {n, ms, imp = Math.floor(n / 2)} = DIR8.unitActs(unit)[act];
@@ -24050,6 +24085,14 @@
     const unit=units?.[p.fieldWeapon];
     return unit && DIR8.UNITS[unit]?unit:null;
   }
+  // v2.40c 새 화풍: 양손검을 든 기사 모험가(무기 0번)는 양손검 전사 그림으로. 창(1번)은 knightP → 창기사 그림(art_dir.js astraUnit), 검·방패(2번)는 기사 그림.
+  function astraArmUnit(p){
+    if(p.cls!=='knight' || !window.DIR8?.astra) return null;
+    // 든 무기는 들판 전투가 쓰는 값 그대로(0 양손검 · 1 창 · 2 검·방패). 그 값이 없을 때만 장비 종류를 본다.
+    const w=S.world?.fieldHorde && HordeTrial.fieldKnight(p,S.world) ? HordeTrial.weaponOf(p,S.world) : ({greatsword:0,spear:1,sword:2})[p.gear?.weapon?.kind] ?? -1;
+    const u=w===0 ? 'berserker' : w===1 ? 'lancer' : null;
+    return u && DIR8.astraHas(u) ? u : null;
+  }
   function knightWeaponUnit(weapon,p){
     if(p.cls==='crossbow'||p.cls==='wizard')return p.fieldWeapon>0?rangedWeaponUnit(p):null;
     const u=weapon===2?'knightS':weapon===1?'knightP':null;return u && p.cls==='knight' && DIR8.style==='old' && DIR8.UNITS[u] ? u : null;}
@@ -24083,7 +24126,7 @@
     } else if (p.moving) act = (p.haste1T > 0 || p.haste2T > 0) && U.run ? 'run' : 'walk';
     else if (U.hitL && p.hdHurtT0 != null && tt - p.hdHurtT0 < Math.max(.11, U.hitL.n * U.hitL.ms / 1000)) act = 'hitL';
 
-    const kw = d8WeaponUnit || (p.ally && p.fieldWeapon>0 ? knightWeaponUnit(p.fieldWeapon, p) : null);
+    const kw = d8WeaponUnit || (p.ally && p.fieldWeapon>0 && knightWeaponUnit(p.fieldWeapon, p)) || astraArmUnit(p);
     const unit = DIR8.shapeUnit(kw && p.cls==='knight' && DIR8.has(kw, act) ? DIR8.genderUnit(kw, p.gender, act) : (p.fieldWeapon>0 && DIR8.genderUnit(rangedWeaponUnit(p), p.gender, act)) || DIR8.heroUnit(p.cls, p.gender, act), p.look?.shape|0, act);
     if (!DIR8.has(unit, act)) return false;
     const {n, ms, imp = Math.floor(n / 2)} = DIR8.unitActs(unit)[act];
@@ -31793,7 +31836,7 @@
       cx.save();
       cx.translate(x,y);cx.scale(sc,sc);cx.translate(-x,-y);
       const prevWu=d8WeaponUnit,prevDead=m.dead;
-      d8WeaponUnit=knightWeaponUnit(m.fieldWeapon||0,m);
+      d8WeaponUnit=knightWeaponUnit(m.fieldWeapon||0,m) || astraArmUnit(m);
       if(resting) {m.dead=true;m.deadAt=m.deadDrawT0=m.downAt ?? w.t;}
       try {
         drawn=drawNewHero(m,resting?.45:1,w.t,false) || heroOn(m) && drawHDHero(m,resting?'die':heroSpritePose(m,w.t,false),resting?.45:1,w.t);
@@ -34642,6 +34685,7 @@
     if (shade) cx.restore();
     const frontSet = focus && frontActors.length ? new Set(frontActors.map(it => it.e)) : null;
     drawSiegeProps(frontSet);   // v2.34p
+    drawNcDefense();   // v2.40c 새 성 포대 사격 줄·성문 체력 띠(성벽 그림 위에)
     if (focus) {
       for (const it of frontActors) if (it.e !== focus) drawActor(it);
       const target = frontActors.find(it => it.e === focus);
@@ -37709,7 +37753,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
+    devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
     repairJobs, orderTownRepair, facilityOpen, townUnderAttack, startFieldEvent,

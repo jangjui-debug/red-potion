@@ -25,11 +25,27 @@ SHEETS = {
     'codex72_gobhold/gob_pavilion.png': (2.9, ['stronghold/gob_boss_pavilion_0', 'stronghold/gob_boss_pavilion_full', 'stronghold/gob_boss_pavilion_ruined']),
     'codex72_gobhold/gob_tent.png': (1.25, ['stronghold/gob_tent_0', 'stronghold/gob_tent_ruined', 'stronghold/gob_scrap_fence_0', 'stronghold/gob_scrap_fence_ruined']),
     'codex72_gobhold/gob_watchtower.png': (2.7, ['stronghold/gob_watchtower_0', 'stronghold/gob_watchtower_full', 'stronghold/gob_watchtower_ruined']),
+    # v2.40c 오크·언데드 거점 건물(코덱스 73)
+    'codex73_orcundhold/orc_hall.png': (2.8, ['stronghold/orc_war_hall_0', 'stronghold/orc_war_hall_full', 'stronghold/orc_war_hall_ruined']),
+    'codex73_orcundhold/orc_small.png': (1.25, ['stronghold/orc_bunk_0', 'stronghold/orc_bunk_ruined', 'stronghold/orc_spike_wall_0', 'stronghold/orc_spike_wall_ruined']),
+    'codex73_orcundhold/orc_tower.png': (2.7, ['stronghold/orc_watchtower_0', 'stronghold/orc_watchtower_full', 'stronghold/orc_watchtower_ruined']),
+    'codex73_orcundhold/und_mausoleum.png': (2.8, ['stronghold/und_mausoleum_0', 'stronghold/und_mausoleum_full', 'stronghold/und_mausoleum_ruined']),
+    'codex73_orcundhold/und_small.png': (1.2, ['stronghold/und_crypt_hut_0', 'stronghold/und_crypt_hut_ruined', 'stronghold/und_soul_brazier_0', 'stronghold/und_soul_brazier_full', 'stronghold/und_soul_brazier_ruined']),
+    'codex73_orcundhold/und_bell.png': (2.7, ['stronghold/und_bell_tower_0', 'stronghold/und_bell_tower_full', 'stronghold/und_bell_tower_ruined']),
+    # v2.40c 던전 입구 8종(코덱스 77)
+    'codex77_entrances/ent_a.png': (2.6, ['entrances/cave', 'entrances/crypt']),
+    'codex77_entrances/ent_b.png': (2.6, ['entrances/den', 'entrances/fort']),
+    'codex77_entrances/ent_c.png': (3.0, ['entrances/lookout', 'entrances/mine']),
+    'codex77_entrances/ent_d.png': (3.3, ['entrances/spire', 'entrances/watch']),
 }
+# 기준점을 그림 안 비율로 직접 정하는 것(던전 입구: 문 한가운데 문턱. 옛 그림은 둥근 땅 받침이 있어 비율을 옮기면 건물이 땅에 묻힌다)
+ANCHOR_FRAC = {'entrances/cave': (.57, .97), 'entrances/crypt': (.60, .95), 'entrances/den': (.56, .97), 'entrances/fort': (.62, .97), 'entrances/lookout': (.60, .97), 'entrances/mine': (.56, .93), 'entrances/spire': (.56, .98), 'entrances/watch': (.53, .97)}
 SCALE = {'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_heap': .62}   # 조각별 손질 배수(코덱스가 요청보다 크게·작게 그린 것)
 # 옛 그림의 기준점(art_px.js). 이 이름들은 밑동 가운데가 아니라 옛 그림에서 기준점이 놓인 비율 그대로 새 그림에 옮긴다(울타리처럼 비스듬한 것 때문)
 ANCHOR_OLD = {'hide_tent': (56, 94), 'campfire': (56, 94), 'spear_heap': (56, 94), 'bone_heap': (56, 94), 'orc_palisade': (38, 53), 'orc_skull_banner': (25, 72), 'torch': (17, 50), 'iron_fence': (56, 94), 'grave_0': (25, 49), 'grave_1': (25, 49), 'grave_2': (25, 49), 'grave_arch': (56, 94)}
-for _n, _a in (('gob_boss_pavilion', (90, 148)), ('gob_tent', (56, 94)), ('gob_scrap_fence', (48, 64)), ('gob_watchtower', (56, 118))):
+for _n, _a in (('gob_boss_pavilion', (90, 148)), ('gob_tent', (56, 94)), ('gob_scrap_fence', (48, 64)), ('gob_watchtower', (56, 118)),
+                ('orc_war_hall', (96, 154)), ('orc_bunk', (56, 94)), ('orc_spike_wall', (48, 68)), ('orc_watchtower', (56, 120)),
+                ('und_mausoleum', (96, 156)), ('und_crypt_hut', (56, 94)), ('und_soul_brazier', (56, 94)), ('und_bell_tower', (56, 120))):
     for _s in ('0', 'full', 'ruined'): ANCHOR_OLD['stronghold/%s_%s' % (_n, _s)] = _a
 def clean(im):
     im = im.convert('RGBA'); a = im.split()[3].point(lambda v: 255 if v >= 200 else 0)
@@ -69,7 +85,8 @@ for sheet, (k, names) in SHEETS.items():
         # 밑동 기준점: 맨 아래 6% 줄에서 불투명한 화소의 가운데
         base = a.crop((0, h - max(2, h // 16), w, h)).getbbox(); ax = (base[0] + base[2]) // 2 if base else w // 2
         ay = h - 2
-        if name in ANCHOR_OLD:
+        if name in ANCHOR_FRAC: ax = round(ANCHOR_FRAC[name][0] * w); ay = round(ANCHOR_FRAC[name][1] * h)
+        elif name in ANCHOR_OLD:
             ob = Image.open(os.path.join(OLD, name + '.png') if '/' not in name else os.path.join(OLD, '..', name + '.png')).convert('RGBA').getbbox(); oa = ANCHOR_OLD[name]
             ax = round((oa[0] - ob[0]) / (ob[2] - ob[0]) * w); ay = round((oa[1] - ob[1]) / (ob[3] - ob[1]) * h)
         pad = Image.new('RGBA', (w + 2, h + 2), (0, 0, 0, 0)); pad.paste(q, (1, 1))

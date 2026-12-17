@@ -1,0 +1,94 @@
+// v2.40c 새 성 방어 구조물(17부 작업 3): 성문 4곳 체력 · 문 앞 목책 4곳 · 포대 8자리(문마다 2곳) · 길 막힘 검사.
+// 설계: docs/design/설계_새성_17부_본편3걸음_침공_안티.md 10절 작업 3. 자리는 새로 정하지 않고 성 배치(castle_layouts.js)와 시험판 셈(CastleLab.createSim)이 가진 것을 쓴다.
+// 체력은 세계(world.ncInvasion.gates) 한 벌에 저장된다. 포대의 쿨타임처럼 저장하지 않는 값은 자리 표(plan)에 둔다. 화면·그림은 여기 없다(셈만).
+// 숫자는 처음 값이다 — 밸런스는 나중에 한꺼번에.
+window.NCDefense = (() => {
+  'use strict';
+  const GATES = ['east', 'south', 'north', 'west'];
+  const DIR = { east: [1, 0], west: [-1, 0], north: [0, -1], south: [0, 1] };
+  const TURRET_SLOTS = { east: [9, 10], west: [13, 14], north: [19, 20], south: [23, 24] };   // 문 좌우 성벽 위 자리(주포대·치)
+  const C = { boost: 2, palisadeHp: 660, reach: 2.5 };   // [포대] 단추: 그 문 포대 연사 2배(주인 결정 3) · 목책 체력(시험판 5단계 목책 한 칸)
+  // 자리 표: 성 좌표(본체 왼쪽 위 0,0)를 세계 좌표로 옮긴다. sim = CastleLab.createSim(L, { lv:5, raid:false, count:0 })
+  function plan(L, sim, BX, BY) {
+    const P = { gates: {}, keep: null, BX, BY };
+    const K = L.bounds.keep; P.keep = [BX + K.gate[0] + 1.5, BY + K.gate[1] + .5];   // 내성문 바로 밖
+    for (const g of GATES) {
+      const r = L.gates.find(q => q.id === g).rect, [dx, dy] = DIR[g], s = sim.G.structs.find(q => q.type === 'gate' && q.gate === g);
+      const cx = (r[0] + r[2] + 1) / 2, cy = (r[1] + r[3] + 1) / 2;
+      // 문 앞 목책: 평소에 열어 둔 길목 칸(ncGap). 본게임 NC가 표시해 두지 않았으면(검사) 같은 규칙으로 찾는다.
+      const along = (x, y) => dx ? y >= r[1] && y <= r[3] && (dx > 0 ? x > r[2] : x < r[0]) : x >= r[0] && x <= r[2] && (dy > 0 ? y > r[3] : y < r[1]);
+      const cells = []; for (const q of sim.G.structs) if (q.type === 'palisade' && q.cells.every(([x, y]) => along(x, y))) for (const c of q.cells) cells.push(c);
+      const far = cells.reduce((m, [x, y]) => Math.max(m, Math.abs(dx ? x + .5 - cx : y + .5 - cy)), 4);
+      P.gates[g] = {
+        id: g, dir: [dx, dy], hpMax: Math.round(s ? s.hp : 1000), palMax: C.palisadeHp,
+        x: BX + cx, y: BY + cy, cells: cellsOf(r).map(([x, y]) => [BX + x, BY + y]),
+        palCells: cells.map(([x, y]) => [BX + x, BY + y]),
+        pal: cells.length ? [BX + cells.reduce((s, c) => s + c[0] + .5, 0) / cells.length, BY + cells.reduce((s, c) => s + c[1] + .5, 0) / cells.length] : [BX + cx + dx * 4, BY + cy + dy * 4],   // 목책 한가운데
+        out: [BX + cx + dx * (far + 3), BY + cy + dy * (far + 3)],   // 목책 너머 들판: 물결이 모여 들어오는 자리
+        inside: [BX + cx - dx * 3, BY + cy - dy * 3],                 // 문 안쪽: 수비대가 서는 자리
+        turrets: sim.towers.filter(t => TURRET_SLOTS[g].includes(t.slot.id)).map(t => ({ slot: t.slot.id, gate: g, type: t.type, x: BX + t.x, y: BY + t.y, range: Math.max(t.range, Math.hypot(t.x - (cx + dx * 4), t.y - (cy + dy * 4)) + C.reach),   // 문 좌우 포대는 제 문 앞 길목을 반드시 덮는다(북·남문 치는 문에서 7칸 떨어져 있다)
+           dmg: t.dmg, every: t.every, splash: t.splash || 0, pierce: t.pierce || 0, cd: 0, fired: 0 })),
+      };
+    }
+    return P;
+  }
+  const cellsOf = r => { const out = []; for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) out.push([x, y]); return out; };
+  // 저장 묶음(world.ncInvasion)의 gates 를 자리 표에 맞춰 채운다. 없던 문은 가득, 있던 값은 상한 안으로.
+  function ensure(st, P) {
+    st.gates ||= {};
+    for (const g of GATES) {
+      const d = P.gates[g], o = st.gates[g] && typeof st.gates[g] === 'object' ? st.gates[g] : {};
+      const hp = Number.isFinite(o.hp) ? Math.max(0, Math.min(d.hpMax, o.hp)) : d.hpMax;
+      const pal = o.pal && typeof o.pal === 'object' ? o.pal : {};
+      st.gates[g] = { hp, pal: { up: !!pal.up && pal.hp > 0, hp: Number.isFinite(pal.hp) ? Math.max(0, Math.min(d.palMax, pal.hp)) : 0 } };
+    }
+    return st.gates;
+  }
+  function hitGate(st, P, g, dmg) { const o = ensure(st, P)[g]; o.hp = Math.max(0, o.hp - Math.max(0, dmg)); return o.hp; }
+  function hitPalisade(st, P, g, dmg) { const o = ensure(st, P)[g].pal; if (!o.up) return 0; o.hp = Math.max(0, o.hp - Math.max(0, dmg)); if (o.hp <= 0) o.up = false; return o.hp; }
+  function raisePalisade(st, P, g) { const o = ensure(st, P)[g].pal; if (o.up) return false; o.up = true; o.hp = P.gates[g].palMax; return true; }
+  function dropPalisade(st, P, g) { const o = ensure(st, P)[g].pal; o.up = false; o.hp = 0; }
+  function repair(st, P) { for (const g of GATES) { ensure(st, P)[g].hp = P.gates[g].hpMax; } }
+  // 지금 길을 막는 것: 세운 목책(체력이 남은 동안). 성문은 평소 열려 있고, 닫는 것(침공 중 문 닫기)은 closed 로 넘긴다.
+  function barrierAt(st, P, x, y, closed) {
+    const fx = Math.floor(x), fy = Math.floor(y), gates = ensure(st, P);
+    for (const g of GATES) {
+      const d = P.gates[g], o = gates[g];
+      if (o.pal.up && o.pal.hp > 0 && d.palCells.some(c => c[0] === fx && c[1] === fy)) return { gate: g, kind: 'palisade' };
+      if (closed && closed.includes(g) && o.hp > 0 && d.cells.some(c => c[0] === fx && c[1] === fy)) return { gate: g, kind: 'gate' };
+    }
+    return null;
+  }
+  // 포대: 늘 켜져 있고 사거리 안의 가장 가까운 적을 쏜다. env.targets = 쏠 수 있는 적 배열({x,y}), env.fire(포대, 적, 둘레 적들) = 피해·그림은 부르는 쪽이.
+  function tick(st, P, dt, env) {
+    if (!(dt > 0)) return 0;
+    const targets = env.targets || []; let shots = 0;
+    for (const g of GATES) for (const t of P.gates[g].turrets) {
+      t.cd = Math.max(0, t.cd - dt * (st.boostGate === g ? C.boost : 1));
+      if (t.cd > 0 || !targets.length) continue;
+      let best = null, bd = t.range;
+      for (const m of targets) { const d = Math.hypot(m.x - t.x, m.y - t.y); if (d <= bd) { bd = d; best = m; } }
+      if (!best) continue;
+      t.cd = t.every; t.fired++; shots++;
+      env.fire?.(t, best, t.splash ? targets.filter(m => m !== best && Math.hypot(m.x - best.x, m.y - best.y) <= t.splash) : []);
+    }
+    return shots;
+  }
+  // 길 막힘 검사: 각 성문 밖 자리에서 '그 문으로' 내성문 앞까지 걸어서 닿는가(다른 세 문으로 돌아 들어가는 길은 치지 않는다).
+  // walk(x,y) = 그 칸을 걸을 수 있는가(목책·닫힌 문 포함한 지금 상태). 돌려주는 값: 막힌 문 이름들.
+  function pathCheck(P, walk, pad = 14) {
+    const xs = [], ys = []; for (const g of GATES) { xs.push(P.gates[g].out[0]); ys.push(P.gates[g].out[1]); }
+    const x0 = Math.floor(Math.min(...xs)) - pad, y0 = Math.floor(Math.min(...ys)) - pad, w = Math.floor(Math.max(...xs)) + pad - x0 + 1, h = Math.floor(Math.max(...ys)) + pad - y0 + 1;
+    const free = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) free[y * w + x] = walk(x + x0 + .5, y + y0 + .5) ? 1 : 0;
+    const sx = Math.floor(P.keep[0]) - x0, sy = Math.floor(P.keep[1]) - y0;
+    return GATES.filter(g => {
+      const seen = new Uint8Array(w * h), q = [sx, sy], goal = (Math.floor(P.gates[g].out[1]) - y0) * w + Math.floor(P.gates[g].out[0]) - x0;
+      for (const o of GATES) if (o !== g) for (const [cx, cy] of [...P.gates[o].cells, ...P.gates[o].palCells]) seen[(cy - y0) * w + cx - x0] = 1;   // 다른 문과 그 목책 길목은 닫힌 셈(성벽과 목책 사이 둔덕으로 돌아오는 길도 치지 않는다)
+      if (!free[sy * w + sx]) return true;
+      seen[sy * w + sx] = 1;
+      for (let i = 0; i < q.length; i += 2) { const x = q[i], y = q[i + 1]; if (y * w + x === goal) return false; for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ax, ny = y + ay, k = ny * w + nx; if (nx < 0 || ny < 0 || nx >= w || ny >= h || seen[k] || !free[k]) continue; seen[k] = 1; q.push(nx, ny); } }
+      return true;
+    });
+  }
+  return { C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, barrierAt, tick, pathCheck };
+})();
