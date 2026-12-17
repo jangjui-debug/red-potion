@@ -85,6 +85,8 @@ UNITS['fmarshJavelineer'] = dict(cell=256, ax=128, ay=236, stand=114, acts=MOB_A
 UNITS['fcarapaceCrab'] = dict(cell=256, ax=128, ay=236, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='carapaceCrab')   # v2.40k 코덱스 93: 등딱지 높이 기사의 0.65배, 집게 때문에 넓은 칸
 UNITS['fjungleStalker'] = dict(cell=192, ax=96, ay=184, stand=87, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='jungleStalker')   # v2.40q 코덱스 97: 말아 올린 꼬리 끝까지 기사의 0.78배
 UNITS['fblowgunner'] = dict(cell=192, ax=96, ay=184, stand=106, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blowgunner')   # v2.40q 코덱스 98: 가면 꼭대기까지 기사의 0.95배
+UNITS['fwreckBrute'] = dict(cell=256, ax=128, ay=240, stand=148, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='wreckBrute')   # v2.40u 코덱스 101: 어깨 판자 끝까지 기사의 1.48배
+UNITS['fprismCaster'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='prismCaster')   # v2.40u 코덱스 102: 떠 있는 포탑, 바닥부터 꼭대기까지 기사와 같은 키
 UNITS['fthornBrute'] = dict(cell=256, ax=128, ay=240, stand=162, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='thornBrute')   # v2.40t 코덱스 99: 정수리 봉오리까지 기사의 1.45배
 UNITS['fbrineHound'] = dict(cell=192, ax=96, ay=184, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineHound')   # v2.40t 코덱스 100: 등 지느러미 끝까지 기사의 0.68배
 UNITS['fsulfurBomber'] = dict(cell=192, ax=96, ay=184, stand=66, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sulfurBomber')   # v2.40k 코덱스 94: 배주머니 끝까지 기사의 0.58배
@@ -139,6 +141,7 @@ PACKS = {
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
     'field18': dict(cols=[[['fcanyonRider']], [['ficeStag']]], acts=None, rows3=True),
     'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),
+    'field23': dict(cols=[[['fwreckBrute']], [['fprismCaster']]], acts=None, rows3=True),   # v2.40u 난파선 철갑거구 + 거석 투광기
     'field22': dict(cols=[[['fthornBrute']], [['fbrineHound']]], acts=None, rows3=True),   # v2.40t 가시 덩치 + 염수 아귀개
     'field21': dict(cols=[[['fjungleStalker']], [['fblowgunner']]], acts=None, rows3=True),   # v2.40q 밀림 표범 + 독침 사냥꾼
     'field20': dict(cols=[[['fcarapaceCrab']], [['fsulfurBomber']]], acts=None, rows3=True),   # v2.40k 갑각 늪게 + 유황 불씨벌레   # v2.40j 서리 숲트롤 + 습지 투창병   # v2.40i 협곡 늑대기수 + 얼음뿔 큰사슴   # v2.40g 묘지 미라 + 강철 방패잡이   # 사막: 전갈 + 모래 도적
