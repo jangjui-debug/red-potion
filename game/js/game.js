@@ -14599,6 +14599,17 @@
     const st = NCInvasion.state(S.world), W = NCDefense.W, goal = NCDefense.raiderGoal(st, NC.def, m);
     m.homeX = m.x; m.homeY = m.y;   // 제자리로 돌아가려는 줄(leash)이 행군을 끌어당기지 않게
     if (goal.breach) { NCInvasion.finish(S.world, 'lose', { onEnd: ncRaidEnd }); return true; }
+    // v2.40g 바로 앞에 선 파티원은 때린다(성문만 치고 지나가지 않게 — 치고받는 난전)
+    const reach = Math.min(m.d.range || 1, 1.2) + .45; let foe = null, fd = reach;
+    for (const a of S.world.players) { if (a.dead || a.hp <= 0 || a.interior || a.caveId) continue; const q = Math.hypot(a.x - m.x, a.y - m.y); if (q < fd) { fd = q; foe = a; } }
+    if (foe) {
+      m.state = 'idle'; faceTo(m, foe);
+      if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) {
+        m.ncHitCd = 1 / (m.d.aspd || 1); m.atkAnimT = S.t; m.attackAt = S.t;
+        hurtPlayer(D.dmg(m.d.atk || 10, 1, 1, foe.def || 0), m, false, { type: 'basic' }, foe);
+      }
+      return true;
+    }
     if (goal.hit) {
       m.state = 'idle'; faceTo(m, { x: goal.at[0], y: goal.at[1] });
       if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) {

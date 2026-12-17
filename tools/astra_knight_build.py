@@ -73,7 +73,9 @@ UNITS['fbison'] = dict(cell=256, ax=128, ay=236, stand=100, acts=MOB_ACTS, group
 UNITS['fraider'] = dict(cell=256, ax=128, ay=244, stand=152, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='raider')   # 세운 창끝까지 152 → 기수 머리는 약 134(기사의 1.2배)
 UNITS['fhound'] = dict(cell=160, ax=80, ay=146, stand=58, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='hound')   # 마른 사냥개: 들개보다 다리가 길다
 UNITS['fdesertScorpion'] = dict(cell=256, ax=128, ay=236, stand=96, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='desertScorpion')   # v2.40f 코덱스 81: 치켜든 꼬리 끝까지 96(기사의 0.85배), 옆으로 넓다
-UNITS['fsandBandit'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sandBandit')   # v2.40f 코덱스 82: 터번 꼭대기까지 112(기사와 같은 키)
+UNITS['fsandBandit'] = dict(cell=192, ax=96, ay=184, stand=108, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sandBandit')   # v2.40f 코덱스 82: 터번 꼭대기까지 112(기사와 같은 키)
+UNITS['fmummy'] = dict(cell=192, ax=96, ay=184, stand=114, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='mummy')   # v2.40g 코덱스 83: 마른 장신(기사의 1.02배)
+UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fraiderSpear'] = dict(cell=192, ax=96, ay=184, stand=106, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='raiderSpear')   # v2.40b 코덱스 68 투창 약탈자(말에서 내린 보병으로 그려 옴, 뾰족 모자 꼭대기까지 106)
 # v2.40b 코덱스 69: 주인공 넷째·다섯째(3방향 먼저 — 대각선·달리기는 다음 주문). 긴 무기를 가로로 뻗는 칸이 있어 칸 256.
 UNITS['greatsword'] = dict(cell=256, ax=128, ay=246, stand=104, acts={'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 65, 3), 'hitM': (2, 90, None), 'die': (6, 125, None)}, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 양손검 전사(기사의 1.05배, 5방향). 원본: codex69(앞·옆·뒤) + codex74(대각선·달리기) + codex76(내려베기로 다시 그린 공격). merge: greatsword.png 한 파일(4096×3840)
@@ -120,7 +122,8 @@ PACKS = {
     'field12': dict(cols=[[['framcrew']]], acts=None, rows3=True),   # 공성 망치조
     'field13': dict(cols=[[['fbison']], [['fraider']]], acts=None, rows3=True),   # 대초원: 들소 + 기마 약탈자(4096×3840)
     'field14': dict(cols=[[['fhound']], [['fraiderSpear']]], acts=None, rows3=True),   # 대초원: 사냥개 + 투창 약탈자
-    'field15': dict(cols=[[['fdesertScorpion']], [['fsandBandit']]], acts=None, rows3=True),   # 사막: 전갈 + 모래 도적
+    'field15': dict(cols=[[['fdesertScorpion']], [['fsandBandit']]], acts=None, rows3=True),
+    'field16': dict(cols=[[['fmummy']], [['fironShielder']]], acts=None, rows3=True),   # v2.40g 묘지 미라 + 강철 방패잡이   # 사막: 전갈 + 모래 도적
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크

@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40g | 2026-12-17 | Graveyard mummy and iron shielder get new-style sheets; castle raiders now strike party members standing in front of them | `game/v2.30_변경내역.md` |
 | v2.40f | 2026-12-17 | Desert scorpion and sand bandit get their own new-style sheets (first two other-land species with dedicated art) | `game/v2.30_변경내역.md` |
 | v2.40e | 2026-12-17 | Invasion warning band with 3 instant buttons (rally / palisade 60G / turrets 80G); auto-hunt parties gather at the attacked gate and can now actually hit raiders | `game/v2.30_변경내역.md` |
 | v2.40d | 2026-12-17 | New-castle invasions are live: waves gather outside the threatened gate, break it and run for the keep (win/lose/timeout, far field sleeps); beast stronghold buildings redrawn | `game/v2.30_변경내역.md` |
