@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40k | 2026-12-17 | Carapace crab and sulfur bomber get new-style sheets; all 12 species of design batches 1–2 are in | `game/v2.30_변경내역.md` |
 | v2.40j | 2026-12-17 | Frost troll and marsh javelineer get new-style sheets | `game/v2.30_변경내역.md` |
 | v2.40i | 2026-12-17 | Shell toad, stone spirit, canyon wolf rider (dark-armoured rider) and ice stag get new-style sheets | `game/v2.30_변경내역.md` |
 | v2.40h | 2026-12-17 | New-castle raid results: win rewards (tokens, gold, race materials, scroll chance, streak bonus); a breached gate becomes a half-health temporary door with an instant repair button | `game/v2.30_변경내역.md` |

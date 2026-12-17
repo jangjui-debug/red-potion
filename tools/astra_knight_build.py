@@ -82,6 +82,8 @@ UNITS['fcanyonRider'] = dict(cell=256, ax=128, ay=238, stand=152, acts=MOB_ACTS,
 UNITS['ficeStag'] = dict(cell=256, ax=128, ay=240, stand=164, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='iceStag')   # v2.40i 코덱스 90: 뿔 끝까지 기사의 1.45배
 UNITS['ffrostTroll'] = dict(cell=256, ax=128, ay=240, stand=172, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostTroll')   # v2.40j 코덱스 91: 구부정한 장신(기사의 1.55배)
 UNITS['fmarshJavelineer'] = dict(cell=256, ax=128, ay=236, stand=114, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='marshJavelineer')   # v2.40j 코덱스 92: 도마뱀 투창병(기사 키, 꼬리 때문에 넓은 칸)
+UNITS['fcarapaceCrab'] = dict(cell=256, ax=128, ay=236, stand=74, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='carapaceCrab')   # v2.40k 코덱스 93: 등딱지 높이 기사의 0.65배, 집게 때문에 넓은 칸
+UNITS['fsulfurBomber'] = dict(cell=192, ax=96, ay=184, stand=66, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sulfurBomber')   # v2.40k 코덱스 94: 배주머니 끝까지 기사의 0.58배
 UNITS['fraiderSpear'] = dict(cell=192, ax=96, ay=184, stand=106, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='raiderSpear')   # v2.40b 코덱스 68 투창 약탈자(말에서 내린 보병으로 그려 옴, 뾰족 모자 꼭대기까지 106)
 # v2.40b 코덱스 69: 주인공 넷째·다섯째(3방향 먼저 — 대각선·달리기는 다음 주문). 긴 무기를 가로로 뻗는 칸이 있어 칸 256.
 UNITS['greatsword'] = dict(cell=256, ax=128, ay=246, stand=104, acts={'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 65, 3), 'hitM': (2, 90, None), 'die': (6, 125, None)}, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 양손검 전사(기사의 1.05배, 5방향). 원본: codex69(앞·옆·뒤) + codex74(대각선·달리기) + codex76(내려베기로 다시 그린 공격). merge: greatsword.png 한 파일(4096×3840)
@@ -132,7 +134,8 @@ PACKS = {
     'field16': dict(cols=[[['fmummy']], [['fironShielder']]], acts=None, rows3=True),
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
     'field18': dict(cols=[[['fcanyonRider']], [['ficeStag']]], acts=None, rows3=True),
-    'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),   # v2.40j 서리 숲트롤 + 습지 투창병   # v2.40i 협곡 늑대기수 + 얼음뿔 큰사슴   # v2.40g 묘지 미라 + 강철 방패잡이   # 사막: 전갈 + 모래 도적
+    'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),
+    'field20': dict(cols=[[['fcarapaceCrab']], [['fsulfurBomber']]], acts=None, rows3=True),   # v2.40k 갑각 늪게 + 유황 불씨벌레   # v2.40j 서리 숲트롤 + 습지 투창병   # v2.40i 협곡 늑대기수 + 얼음뿔 큰사슴   # v2.40g 묘지 미라 + 강철 방패잡이   # 사막: 전갈 + 모래 도적
     'raid_goblin': dict(cols=[[['ogre']], [['bomber', 'slinger'], ['wolfrider']]], acts=PACK_ACTS, rows3=True),   # 동문 고블린 침공
     # 파일 수 한도 때문에 종족별로 꼭 나누지 않고 한 변 4096 안에서 합친다
     'raid_nw': dict(cols=[[['skeleton', 'skelarcher', 'orc'], ['orcjav', 'wraith']]], acts=PACK_ACTS, rows3=True),   # 북문 해골·망령 + 서문 오크
