@@ -4,6 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
+  const VER = 'v2.41g';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report';
   const ss = window.sessionStorage, ls = window.localStorage;
   const G = () => window.GAME, S = () => G()?.S;
@@ -215,7 +216,7 @@ window.MAP_TOUR = (() => {
   function reportText() {
     const r = run, mins = ((Date.now() - r.t0) / 60000).toFixed(1);
     const by = {}; for (const it of r.issues) (by[it.kind] ||= []).push(it);
-    const lines = ['붉은 물약 전 맵 순회 보고 · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
+    const lines = ['붉은 물약 전 맵 순회 보고 ' + VER + ' · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
       '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초' + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
@@ -240,7 +241,7 @@ window.MAP_TOUR = (() => {
       box.addEventListener('click', e => { if (e.target.closest('[data-tour-stop]')) { stop(); e.target.textContent = '끝내는 중…'; } });
       document.body.appendChild(box); }
     const nIss = run.issues.length;
-    box.innerHTML = '🧭 전 맵 순회 ' + (run.idx + 1) + '/' + run.list.length + ' · <b>' + (run.regionName || '') + '</b> · 지점 ' + run.point + '/' + run.points +
+    box.innerHTML = '🧭 순회 ' + VER + ' · ' + (run.idx + 1) + '/' + run.list.length + ' · <b>' + (run.regionName || '') + '</b> · 지점 ' + run.point + '/' + run.points +
       ' · 문제 <b style="color:' + (nIss ? '#ffd166' : '#9be37a') + '">' + nIss + '</b> <button data-tour-stop style="margin-left:6px;font-size:11px">그만</button>';
   }
   function showReport() {
