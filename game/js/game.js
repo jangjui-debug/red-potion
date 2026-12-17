@@ -38047,5 +38047,5 @@
       return {cls:p.cls,active:h.active,swings:h.totals.swings,maxZones,update:summary(updateMs),frame:summary(frameMs)};
     }finally{exitHorde();}
   }
-  window.GAME.dev = { tele: { circle: telegraphCircle, lane: telegraphLane }, set teleDemo(f) { teleDemo = f; }, settleBrewFront, wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel };
+  window.GAME.dev = { tele: { circle: telegraphCircle, lane: telegraphLane }, set teleDemo(f) { teleDemo = f; }, settleBrewFront, wizardBenchmark,guardTrial,fieldHordeEnabled, gainXp, refreshStats, statsFor, gateState, caveFlows, nestReady, beginOutbreak, makeFront, FRONT, stashRegion, moveRegion, freeToTravel, findPath, walkable };   // v2.41b findPath: 전 맵 순회 시험
 })();

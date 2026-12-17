@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.41b | 2026-12-17 | Test button 'full map tour (auto combat)': visits every open land, auto-hunts and walks at 16 points each, reports errors/stuck/wall-walking/slow steps, then restores the save | `game/v2.30_변경내역.md` |
 | v2.41a | 2026-12-17 | Demon castle on the world map: north-west Abyss peninsula with five locked lands, spire icon, eight named routes (map only, stage 1 task 1) | `game/v2.30_변경내역.md` |
 | v2.40v | 2026-12-17 | Raid fixes: chase is blocked by which side of a barrier each unit is on, guards fall back to a blocking line 3 cells out from the keep | `game/v2.30_변경내역.md` |
 | v2.40u | 2026-12-17 | Wreck brute and prism caster art (batch 3 complete, 6/6); demon-castle endgame design (part 25) arrived and its location and five questions were decided | `game/v2.30_변경내역.md` |

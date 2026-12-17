@@ -1727,6 +1727,7 @@
     return '<small class="hq-test-lb">시험 기능</small><div class="hq-pick hq-test"><button type="button" data-new-castle aria-pressed="' + nc + '">새 성 <span>' + (nc ? '켬' : '끔') + '</span></button>' +
       '<button type="button" data-hq-astra aria-pressed="' + (am > 0) + '">새 화풍 ' + (am > 0 ? '켬' : '끔') + '</button>' +
       '<button type="button" data-castle-lab>성문 방어전</button></div>' +
+      '<div class="hq-pick hq-test"><button type="button" data-hq-tour>🧭 전 맵 순회(자동전투)</button></div>' +   // v2.41b
       '<div class="hq-pick hq-test"><button type="button" data-hq-lite="light" aria-pressed="' + !!window.RP_LITE?.on + '">가볍게(폰) ' + (window.RP_LITE?.on ? '켬' : '끔') + '</button>' +
       '<button type="button" data-hq-lite="perf" aria-pressed="' + !!window.RP_LITE?.perf + '">속도 표시 ' + (window.RP_LITE?.perf ? '켬' : '끔') + '</button></div>';   // v2.39m
   }
@@ -1734,6 +1735,20 @@
     const b = e.target?.closest?.('[data-hq-astra]'); if (!b || !window.DIR8?.setAstra) return;
     const on = window.DIR8.setAstra(window.DIR8.astra > 0 ? 0 : 1) > 0;
     b.setAttribute('aria-pressed', on); b.textContent = '새 화풍 ' + (on ? '켬' : '끔');
+  });
+  document.addEventListener('click', async e => {   // v2.41b 전 맵 순회(주인 텔레그램 5556·5557): 모험가 한 명을 보기로 열고 모든 땅을 돌며 자동 사냥
+    const b = e.target?.closest?.('[data-hq-tour]'); if (!b || !window.MAP_TOUR) return;
+    if (window.MAP_TOUR.running) return toast('이미 순회 중이에요');
+    if (!confirm('모험가 한 명이 갈 수 있는 땅을 모두 돌며 땅마다 16곳에서 자동 사냥·걷기를 해 보고 오류를 적어요.\n20분쯤 걸리고, 끝나면 저장은 순회 전으로 되돌린 뒤 보고서를 띄워요.\n시작할까요?')) return;
+    if (!window.MAP_TOUR.backup()) return toast('저장을 떠 둘 자리가 모자라서 시작하지 않았어요');
+    const id = st.viewing || leadersOf().find(a => !inRaid(a))?.id;
+    if (!id) return toast('모험가가 없어요');
+    if (st.viewing !== id) await view(id);
+    for (let i = 0; i < 40 && st.viewing !== id; i++) await new Promise(r => setTimeout(r, 250));
+    if (st.viewing !== id) return toast('모험가를 불러오지 못했어요');
+    box.classList.add('hidden');
+    const r = await window.MAP_TOUR.start({ backedUp: true });
+    if (r !== true && r) toast(r);
   });
   document.addEventListener('click', e => {   // v2.39m 가볍게·속도 표시
     const b = e.target?.closest?.('[data-hq-lite]'); if (!b || !window.RP_LITE) return;
