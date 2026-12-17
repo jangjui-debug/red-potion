@@ -12,6 +12,7 @@ window.WORLD_MAP = (() => {
     [1255, 695, 135, 85],   // v2.35d 백염 소금벌
     [565, 845, 135, 70],   // v2.35f 별빛 거석원
     [1240, 245, 145, 95],   // v2.35g 구름마루 바람단구
+    [190, 165, 125, 105], [325, 250, 75, 55], [385, 115, 95, 42], [160, 380, 44, 34],   // v2.41a 심연 반도 본토 · 철벽령 지협 · 해골 해협 유빙 · 검은 파도 암초
   ];
   // --- 씨앗 고정 잡음 ---
   function hash(x, y) { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
@@ -71,7 +72,7 @@ window.WORLD_MAP = (() => {
         ? [reg[i-1], reg[i+1], reg[i-width], reg[i+width]] : [];
       const coast = neighbors.includes(-1), border = neighbors.some(n => n !== r);
       const gold = border && (active[r] || neighbors.some(n => active[n]));
-      const alpha = r < 0 || active[r] ? 1 : .42;
+      const alpha = r < 0 || active[r] ? 1 : REGIONS[r].siege || REGIONS[r].id === 'demon_castle' || REGIONS[r].id === 'siege_camp' ? .86 : .42;   // v2.41a 마왕의 땅은 잠겨 있어도 어둡게 보인다
       for (let k = 0; k < 3; k++) {
         let v = colors[i*3+k] * alpha + paper[k] * (1-alpha);
         if (coast) v *= .44;
@@ -92,6 +93,9 @@ window.WORLD_MAP = (() => {
     // --- 지형 그림 ---
     let seed = 11; const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0, seed / 4294967296);
     const G = {
+    // v2.41a 마왕성 첨탑(다른 아이콘의 두 배, 칠흑 + 청록 테두리)과 공성 야영지 천막. 빨강 없음.
+    spire(x, y) { g.fillStyle = '#12111c'; g.strokeStyle = '#48e5e0'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 15, y + 8); g.lineTo(x - 15, y - 4); g.lineTo(x - 10, y - 14); g.lineTo(x - 5, y - 4); g.lineTo(x, y - 24); g.lineTo(x + 5, y - 4); g.lineTo(x + 10, y - 14); g.lineTo(x + 15, y - 4); g.lineTo(x + 15, y + 8); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#8c52ff'; g.fillRect(x - 1, y - 8, 2, 5); },
+    tent(x, y) { g.fillStyle = '#d9d2c0'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 7, y + 4); g.lineTo(x - 7, y + 4); g.fill(); g.fillStyle = '#3a4660'; g.fillRect(x - 1, y - 1, 2, 5); },
       pine(x, y) { g.fillStyle = '#2f5a44'; g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 5, y + 3); g.lineTo(x - 5, y + 3); g.fill(); g.fillStyle = '#4a3a2a'; g.fillRect(x - 1, y + 3, 2, 3); },
       palm(x, y) { g.fillStyle = '#1f7a45'; g.beginPath(); g.arc(x, y - 3, 5, 0, 7); g.arc(x + 5, y, 4, 0, 7); g.arc(x - 5, y, 4, 0, 7); g.fill(); },
       grass(x, y) { g.strokeStyle = '#7d8a3c'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x - 2, y - 5); g.moveTo(x, y); g.lineTo(x, y - 6); g.moveTo(x + 4, y); g.lineTo(x + 2, y - 5); g.stroke(); },
@@ -137,6 +141,8 @@ window.WORLD_MAP = (() => {
       label(open[r.id] ? r.name : '🔒 ' + (r.hiddenName || r.name), x, y - 4, 22, '#fff7df');
     }
     g.globalAlpha = 1;
+    // v2.41a 마왕성 첨탑(이름 위에 크게 한 번)과 공성 야영지 천막
+    { const dc = DATA.WORLD_REGIONS.demon_castle, sc = DATA.WORLD_REGIONS.siege_camp; if (dc) { g.save(); g.translate(dc.at[0], dc.at[1] - 34); g.scale(1.7, 1.7); G.spire(0, 0); g.restore(); } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
     // 지금 만든 곳
     { const [x, y] = REGIONS[0].at;
       g.fillStyle = '#7a5a48'; g.fillRect(x - 13, y - 9, 26, 18); g.fillStyle = '#c9b9a0'; g.fillRect(x - 10, y - 6, 20, 12);
@@ -148,7 +154,7 @@ window.WORLD_MAP = (() => {
       label('북 · 잿빛 묘지', x, y - 30, 11, '#ffe9b8', true); label('남 · 늑대 숲과 들짐승 벌판', x, y + 58, 11, '#ffe9b8', true); }
     label('서리송곳 산맥', 700, 352, 11, '#e8e2d6', false); label('바람 고개', 770, 610, 11, '#e8e2d6', false); label('큰강', 985, 598, 11, '#cfe6f2', false);
     const sea = (t, x, y, s = 18) => { g.font = ART.canvasFont(s, 1, false); g.fillStyle = 'rgba(214,236,246,.55)'; g.fillText(t, x, y); };
-    sea('북 쪽  얼 음 바 다', 1250, 70); sea('동 쪽  큰 바 다', 1380, 320); sea('서 쪽  노 을 바 다', 150, 250); sea('안 쪽  바 다', 760, 815, 18); sea('남 쪽  더 운 바 다', 600, 960); sea('해 적  물 길', 1300, 760, 11);
+    sea('북 쪽  얼 음 바 다', 1250, 70); sea('동 쪽  큰 바 다', 1380, 320); sea('서 쪽  노 을 바 다', 82, 492, 15); sea('안 쪽  바 다', 760, 815, 18); sea('남 쪽  더 운 바 다', 600, 960); sea('해 적  물 길', 1300, 760, 11);
 
     { const x = 1500, y = 880; g.strokeStyle = '#e8d9b0'; g.fillStyle = '#e8d9b0'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 38, 0, 7); g.stroke();
       g.beginPath(); g.moveTo(x, y - 50); g.lineTo(x + 8, y); g.lineTo(x, y + 50); g.lineTo(x - 8, y); g.fill(); g.beginPath(); g.moveTo(x - 50, y); g.lineTo(x, y - 8); g.lineTo(x + 50, y); g.lineTo(x, y + 8); g.fill();

@@ -2066,7 +2066,7 @@ window.DATA = (() => {
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 29, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '벼랑의 철갑기수 처치 후 붉은 협곡 남쪽 길목으로 진입' });
   region('ice', '만년 빙원', '살얼음 응집체와 청빙 돌격기수가 몰려드는 얼음 벌판', [760,130], [232,240,247], 'ice', 30, 33, {
-    more: [[470,105],[1080,105]], camp: [12.5, 10.5], campName: '청빙 야영지',   // v2.19
+    more: [[610,105],[1080,105]], camp: [12.5, 10.5], campName: '청빙 야영지',   // v2.41a 서쪽 씨앗을 470→610: 그 자리는 얼어붙은 해골 해협이 된다   // v2.19
     dungeonSite: { name: '만년빙 거울 성채', dungeon: 'ice_citadel', label: '심층 10층', color: '#8be9fd', prop: 'props/elf_frost_arch', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.29a D3a 던전 입구(처음 자리)
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 30, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '불씨 화산지대 보스 처치 후 서리 침엽수림 동쪽 끝 길목으로 진입' });
@@ -2091,16 +2091,29 @@ window.DATA = (() => {
     dungeonSite: { name: '구름마루 풍차 요새', dungeon: 'skyridge_bastion', label: '광역 2층', color: '#8be9fd', prop: 'props/dwarf_gate_arch', at: [22.5,14.5], approach: [20.5,14.5] },
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 51, campRadius: 3.2, fire: [12, 11.8], nests: [] },
     condition: '별빛 거석원 보스(천문대장 성좌거신) 처치 후 잿빛 고원 동쪽 구름계단 산길로 진입' });
-  region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 55, 55,
-    { condition: '대초원 해안 항로 개방(안)' });
-  region('dragon', '용의 둥지 섬', '마지막 땅', [175,560], [118,78,96], 'volcano', 60, 60,
-    { condition: '군도 바깥 항로 개방(안)' });
+  region('coral', '산호 군도', '해골 해적과 바다뱀의 섬들', [1440,560], [118,184,126], 'palm', 54, 56,
+    { condition: '구름마루 보스 처치 후 대초원 해안 항로 개방 예정' });
+  region('dragon', '용의 둥지 섬', '마왕군과 서해 패권을 다투는 고룡과 비룡 무리의 화산섬', [175,560], [118,78,96], 'volcano', 59, 60,
+    { condition: '산호 군도 돌파 후 대양 항로 개방 예정 · 북쪽 검은 파도 초소와 연결' });
   region('lost', '사방봉인 환초', '동·서·북·남 네 수호자의 성소와 태초의 거신이 봉인된 고대 환초', [330, 770], [112, 146, 144], 'rock', 48, 50, {
     camp: [12.5, 10.5], campName: '봉인 나루 야영지',
     hiddenName: '???', raidOnly: true,
     altarSite: { name: '네 수호자의 제단', dungeon: 'four_altar', label: '필드 레이드 8~16인', color: '#73edce', prop: 'props/grave_arch', at: [22.5, 14.5], approach: [20.5, 14.5] },
     meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 48, campRadius: 3.5, fire: [12, 11.8], nests: [] },
     condition: '별빛 거석원 보스(천문대장 성좌거신) 처치 후 남서쪽 봉인 해협 항로 개방' });
+
+  // v2.41a 마왕성(1차 엔드 컨텐츠) 1단계 작업 1 — 북서 심연 반도의 다섯 땅. 안티 25·26부, 주인 결정 텔레그램 5538.
+  // 지금은 세계지도에만 있다(사냥터·야영지 맵은 26부 작업 4·5). 빨강을 쓰지 않는다(col 은 R < B).
+  region('iron_ridge', '재의 철벽령', '화산의 열기와 심연의 한기가 부딪혀 굳은 칠흑 현무암 협곡과 무쇠 저지선', [330,255], [54,48,72], 'rock', 56, 58,
+    { siege: 1, condition: '제1공성로 — 불씨 화산지대·구름마루 바람단구 보스 처치 후 화산 서쪽 검은 재 관문 개방(준비 중)' });
+  region('skull_strait', '얼어붙은 해골 해협', '검은 유빙과 난파선 뼈대가 엉겨 붙은 북쪽 해협, 불사 군단의 진격로', [465,120], [64,86,112], 'ice', 57, 59,
+    { siege: 2, hiddenName: '???', condition: '제2공성로 — 만년 빙원·구름마루 바람단구 보스 처치 후 빙원 서쪽 흑빙 해협길 개방(준비 중)' });
+  region('black_tide', '검은 파도 초소', '현무암 암초와 쇠사슬 부교로 묶인 마왕군 서해 보급 초소', [155,390], [46,68,88], 'rock', 60, 61,
+    { siege: 3, hiddenName: '???', condition: '제3공성로 — 네 수호자의 제단 제압과 용의 둥지 섬 돌파 후 서해 암초 항로 개방(준비 중)' });
+  region('siege_camp', '합동 공성 야영지', '마왕성 턱밑 언덕에 세운 길드 전진 보급 진지. 본성 창고와 물약 수레가 닿는다', [250,215], [44,54,74], 'none', 56, null,
+    { hiddenName: '???', condition: '세 갈래 전초 지대 중 한 곳을 돌파하면 세워진다(준비 중)' });
+  region('demon_castle', '심연 마왕성', '네 군단을 거느린 마왕의 다층 흑요석 거성', [185,170], [28,26,44], 'rock', 60, 65,
+    { more: [[125,120],[215,115]], condition: '합동 공성 야영지를 세운 뒤 외성 정문으로 역공성(준비 중)' });
 
   // 양방향 연결표. 좌표가 없는 길목·항로는 다음 버전용 배치안이다.
   function connect(a, b, name, from = {}, back = {}) {
@@ -2129,6 +2142,15 @@ window.DATA = (() => {
   connect('plateau', 'skyridge', '구름계단 산길', WIDE_LANDS.plateau.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.35g
   connect('steppe', 'coral', '대초원 해안 항로');
   connect('coral', 'dragon', '군도 바깥 항로');
+  // v2.41a 마왕성으로 가는 세 갈래 공성로(이름만 — 좌표는 사냥터 맵이 생길 때)
+  connect('volcano', 'iron_ridge', '검은 재 관문길');
+  connect('iron_ridge', 'siege_camp', '철벽 돌파로');
+  connect('siege_camp', 'demon_castle', '마왕성 외성 정문');
+  connect('ice', 'skull_strait', '흑빙 해협길');
+  connect('skull_strait', 'siege_camp', '백골 언덕길');
+  connect('dragon', 'black_tide', '서해 암초 항로');
+  connect('lost', 'black_tide', '봉인 해류 수송로');
+  connect('black_tide', 'siege_camp', '서해 상륙 비탈길');
   // v2.13 바깥 땅 물량 난전(두 단추): 각 땅의 둥지 표에서 무리를 만든다. 숫자는 전부 임시값(밸런스는 나중).
   // 파티 둥지는 옛 방식 그대로 둔다(수문 보급 마차는 그대로 두고 몬스터만 무리로 바꾼다). 무리 수는 둥지 마릿수 × scale(최소 minCount).
   // v2.16 넓은 바깥 땅 만들기. 거점 9곳(전초·마을·본거지 × 동·가운데·남 세 갈래), 거점을 잇는 길, 연못, 띠 둥지.
