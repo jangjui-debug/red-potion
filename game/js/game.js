@@ -1562,6 +1562,14 @@
           if (raw === 'dirt') return {kind:pick(['gravel_road','gravel_road','bone_dust']),family:'ash',noDetail:true};
           if (raw === 'ash' || raw === 'grass') return {kind:pick(['ash','ash_stubble','ash','ash_cracks']),family:'ash',noDetail:true};
         }
+        if (region === 'iron_ridge') {   // v2.41q 재의 철벽령(28부 7.1): 검은 재·식은 균열·그을린 땅, 청회색 자갈 군용 대로, 흑철 판석. 빨강 균열·용암 없음
+          const n=patchNoise(i,j,541);
+          if (raw === 'rockEdge') return {kind:'scree',family:'orcland',noDetail:true};
+          if (raw === 'rocky2') return {kind:'ash_cracks',family:'ash',noDetail:true};
+          if (raw === 'cobble') return {kind:'plaza',family:'cobble'};
+          if (raw === 'dirt' || raw === 'dirt2') return {kind:n<.75?'gravel_road':'bone_dust',family:'ash',noDetail:true};   // 청회색 ice:gravel_road 는 검은 재 위에서 얼어붙은 강처럼 보여 화산 자갈길로
+          if (raw === 'ash' || raw === 'grass') return {kind:n<.52?'ash':n<.74?'ash_cracks':n<.9?'scorched':'ash_stubble',family:'ash',noDetail:true};
+        }
         if (region === 'skyridge') {   // v2.35g 구름마루: 하얀 석회 자갈길·구름서리 스친 고산 풀결·석회 판석(안티 설계 1-7)
           const n=patchNoise(i,j,523);
           if (raw === 'cobble') return {kind:'plaza',family:'cobble'};
@@ -3239,7 +3247,7 @@
   const vaultSlots = actor => Math.max(D.VAULT_BOX.levels[actor.vault.lv].slots, actor.guildHq?.vaultSlots|0);   // v2.22i 길드 공용 창고면 길드 칸 수
   const storageNames = {red:'빨간 물약',orange:'주황 물약',blue:'파란 물약',green:'초록 물약',brave:'질풍 물약',
     jelly:'점액',fang:'송곳니',arrows:'화살',matWeapon:'무기 주문서',matArmor:'방어구 주문서',ore:'광석',essence:'정수',
-    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',saltBloom:'결정 소금꽃',starIron:'별빛 운석철',skyPlume:'창공 깃털석',sealCore:D.LAND_MATS.sealCore.name,gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
+    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',saltBloom:'결정 소금꽃',starIron:'별빛 운석철',skyPlume:'창공 깃털석',obsidianShard:'흑요석 파편',sealCore:D.LAND_MATS.sealCore.name,gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
   function logDepot(world,name,op,label,n) {
     if (!(n>0)) return;
     const log=world.depotShared.log;
@@ -5117,7 +5125,7 @@
     }
     candidates.sort((a,b)=>Number(b.g.state==='chase')-Number(a.g.state==='chase') || a.d-b.d);
     const awake=new Set();
-    let slots=h.layoutVersion===200?frontRules.caps.worldActiveCap-(h.siegeCount||0):D.HORDE.fieldCap;
+    let slots=h.layoutVersion===200?frontRules.caps.worldActiveCap-(h.siegeCount||0):S.region==='iron_ridge'?150:D.HORDE.fieldCap;   // v2.41q 철벽령 무리 상한 150 — 본거지 호위대·종지기 증원이 위에 얹혀도 160 안팎(28부 3.3, 폰 목표 150~170)
     for(const {g} of candidates){
       const cost=g.type==='camp' || g.holdId || g.wave?g.members.reduce((n,m)=>n+Number(!m.dead),0):g.members.length;
       if(cost>slots)continue;
@@ -7662,7 +7670,7 @@
     } else updateMon(m,dt);
     if (insideCamp(m.x,m.y)) { m.x = x; m.y = y; }
   }
-  const fieldBoss=()=>S.region==='lost' ? null : S.region==='skyridge' ? D.SKYRIDGE_BOSS : S.region==='monolith' ? D.MONOLITH_BOSS : S.region==='saltflat' ? D.SALT_BOSS : S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
+  const fieldBoss=()=>S.region==='lost' ? null : S.region==='iron_ridge' ? D.IRON_RIDGE_BOSS : S.region==='skyridge' ? D.SKYRIDGE_BOSS : S.region==='monolith' ? D.MONOLITH_BOSS : S.region==='saltflat' ? D.SALT_BOSS : S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
   function startSteppeChief() {
     const b=fieldBoss(), p=S.p;
     if (!b || activeHome() || !currentWorld().meadow || !freeToTravel()) return false;
@@ -7767,6 +7775,7 @@
       }
       if (S.region==='jungle' && p.regions.saltflat && !p.regions.saltflat.open) { p.regions.saltflat.open=true; say('깊은 밀림 동쪽 갯벌 물길이 열렸다. 백염 소금벌로 갈 수 있다.','gold'); }   // v2.35d
       if (S.region==='saltflat' && p.regions.monolith && !p.regions.monolith.open) { p.regions.monolith.open=true; say('소금벌 남쪽 고대 해안 석교가 열렸다. 별빛 거석원으로 갈 수 있다.','gold'); }   // v2.35f
+      if (S.region==='iron_ridge' && first && p.regions.siege_camp && !p.regions.siege_camp.open) { p.regions.siege_camp.open=true; say('철벽령 수문이 무너졌다. 마왕성 턱밑에 합동 공성 야영지를 세울 수 있다.','gold'); }   // v2.41q 28부 5.4(야영지 맵은 작업 5)
       if (S.region==='monolith' && first) {
         p.regions.skyridge.open=true;
         Object.assign(p.regions.lost,{open:true,arrived:true,campFound:true});
@@ -7988,7 +7997,7 @@
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
       id: 'local', gearOwner:options?.gearOwner, caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
-      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
+      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0,obsidianShard:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
       statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, statAuto: true, freeStatReset: 0, _statCls: cls, _statLv: 1,
       skillSchema: D.SKILL_MASTERY.schema, skillRanks: D.SKILL_MASTERY.emptyRanks(), skillPts: 0, freeSkillReset: 1, _skillLv: 1,
       hp: st.hp, maxhp: st.hp, mp: st.mp, maxmp: st.mp, powderMax: st.powderMax, atk: st.atk, def: st.def, critRate: critRateOf({ cls, lv: 1, statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, _statCls: cls }),
@@ -16412,7 +16421,7 @@
         if (kind==='snowWolf') { const [dx,dy]=[[5,0],[-5,0],[0,5],[0,-5]][f.adds.length%4]; m.x=m.homeX=f.m.homeX+dx; m.y=m.homeY=f.m.homeY+dy; }
         if (f.m.dungeonBoss.addScale != null) m.d={...m.d,atk:Math.round(m.d.atk*f.m.dungeonBoss.addScale)};
         if (kind==='marshSpawn') m.expiresAt=S.world.t+m.d.summonLife;
-        if (f.m.dungeonBoss===D.MONOLITH_BOSS) m.monolithAdd=true;
+        if (f.m.dungeonBoss===D.MONOLITH_BOSS || f.m.dungeonBoss===D.IRON_RIDGE_BOSS) m.monolithAdd=true;   // v2.41q 파성장 친위 증원도 제 종 그대로(28부 5.3)
         if (m.monolithAdd || kind==='marshSpawn' || kind==='ironOrc' || kind==='snowWolf') {
           Object.assign(m,{steppeNest:true,ashCalf:true,raid:true,noReward:true,target:S.p});
           f.adds.push(m); return m;
@@ -34743,7 +34752,7 @@
           return k && (!BLOCKED[k] || k === 'forestEdge' || k === 'rockEdge');
         }),
       ] : []),
-    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='skyridge' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : null);
+    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='skyridge' || curMapRegion==='iron_ridge' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : null);
     const passPropsSorted = S.pass ? PASS_PROPS.slice().sort((a, b) => (a.x + a.y) - (b.x + b.y)) : [];
 
     const actors=[];

@@ -19,6 +19,7 @@
   WIDE_THEME.jungle = { shore: 'reeds', items: [['broadleaf', .035, 42, 82], ['broadleaf_v2', .055, 42, 82], ['swamp_willow_0', .075, 42, 82], ['old_oak', .09, 42, 82], ['swamp_willow_1', .1, 42, 82], ['bush_0', .15, 24, 40], ['bush_1', .19, 24, 40], ['flower_1', .2, 24, 40], ['reeds', .22, 24, 40]] };   // v2.20 밀림
   WIDE_THEME.saltflat = { shore: 'rock_0', items: [['rock_2', .025, 26, 26], ['bone_heap', .04, 56, 60], ['dead_tree', .05, 42, 82], ['rock_0', .075, 26, 26], ['rock_1', .095, 26, 26]] };   // v2.35d 소금벌: 휑한 염전에 바위·난파 뼈대(새 그림 전 임시)
   WIDE_THEME.skyridge = { shore: 'rock_0', items: [['rock_1', .03, 26, 26], ['pine', .045, 42, 82], ['rock_2', .075, 26, 26], ['bush_0', .105, 24, 40], ['rock_0', .125, 26, 26]] };   // v2.35g 구름마루: 바위·소나무(새 그림 전 임시)
+  WIDE_THEME.iron_ridge = { shore: 'rock_0', items: [['rock_2', .025, 26, 26], ['dead_tree', .045, 42, 82], ['rock_0', .07, 26, 26], ['bone_heap', .085, 56, 60], ['rock_1', .105, 26, 26]] };   // v2.41q 철벽령: 검은 바위·고사목·뼈 더미(28부 7.2 밀도 약 11%, 새 소품 그림 전)
   WIDE_THEME.monolith = { shore: 'rock_0', items: [['rock_2', .03, 26, 26], ['rock_0', .06, 26, 26], ['old_oak', .068, 42, 82], ['bush_0', .095, 24, 40], ['rock_1', .12, 26, 26]] };   // v2.35f 거석원: 이끼 바위·고목(새 그림 전 임시)
   WIDE_THEME[2] = WIDE_THEME.plateau;
   // 들판 지역(초원·잿빛 고원·황무지·설림·늪)의 맵 끝(2026-12-05 맵 점검): 맵 밖 빈 면을 그 지역의 땅·나무·바위로 채운다.
@@ -33,6 +34,7 @@
     volcano:{kind:()=>'ash',flora:['props/rock_2','props/rock_0','props/dead_tree','props/rock_1','props/rock_2','props/bone_heap'],low:['props/rock_0','props/rock_1','props/rock_2'],near:.34,far:.46},   // v2.17
     jungle:{kind:()=>'grass',flora:['props/broadleaf','props/swamp_willow_0','props/old_oak','props/broadleaf_v1','props/swamp_willow_1','props/broadleaf_v2','props/bush_0','props/old_oak','props/broadleaf_v3','props/bush_1'],low:['props/bush_0','props/bush_1','props/reeds','props/flower_1'],near:.5,far:.6,rim:.5},   // v2.20 짙은 밀림
     skyridge:{kind:()=>'short_grass',flora:['props/rock_1','props/pine','props/rock_2','props/bush_0','props/rock_0'],low:['props/rock_1','props/bush_0'],near:.32,far:.44},   // v2.35g
+    iron_ridge:{kind:()=>'ash',flora:['props/rock_2','props/rock_0','props/dead_tree','props/rock_1','props/bone_heap'],low:['props/rock_0','props/rock_1','props/rock_2'],near:.34,far:.46},   // v2.41q
     monolith:{kind:()=>'grass_dark',flora:['props/rock_2','props/old_oak','props/rock_0','props/bush_0','props/rock_1'],low:['props/rock_0','props/bush_0'],near:.34,far:.46},   // v2.35f
     saltflat:{kind:()=>'sand',flora:['props/rock_0','props/bone_heap','props/dead_tree','props/rock_2','props/rock_1','props/bone_heap'],low:['props/rock_0','props/rock_1'],near:.28,far:.36},   // v2.35d
     desert:{kind:()=>'sand',flora:['props/rock_0','props/rock_2','props/dead_tree','props/rock_1','props/rock_2','props/bone_heap'],low:['props/rock_0','props/rock_1'],near:.3,far:.4},

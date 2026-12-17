@@ -1,0 +1,55 @@
+// game/에서 jsc tools/v241q-iron-ridge.js -- .
+// v2.41q 재의 철벽령 사냥터(28부): 화산 동쪽 검은 재 관문길로 들어가는 512칸 바깥 땅, 마왕군 무리, 깨어 있는 수 160, 수문장 강철 파성장, 흑요석 파편, 공성 야영지 열림.
+const root=arguments[0] || '.',dt=1/60;
+load(root+'/tools/party-engine.js');
+let n=0;const ok=(c,m)=>{n++;check(c,m);};
+function start(){
+  localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(241);
+  G.newGame('knight',null,{seed:241,selection:true});
+  const p=G.S.p;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};if(p.prologue)p.prologue.done=true;return p;
+}
+const R=D.WORLD_REGIONS.iron_ridge,W=R.wide,B=D.IRON_RIDGE_BOSS;
+const DEMON=['obsidianGuard','chainEnforcer','abyssMage','hexBellringer'],ALL=[...DEMON,'bronzeSentinel','lodestoneOrb','galeRider'];
+ok(W.size===512 && W.holds.length===9 && R.levels.entry===56,'철벽령 크기·거점·레벨');
+ok(D.WORLD_REGIONS.volcano.links.some(l=>l.to==='iron_ridge' && l.at) && R.links.some(l=>l.to==='volcano' && l.at),'검은 재 관문길 길목');
+ok(R.outerHorde && D.HQ_GUARD.roster.iron_ridge && D.HQ_GUARD.matByRegion.iron_ridge.key==='obsidianShard' && D.LAND_MATS.obsidianShard,'물량 난전·호위대·재료');
+ok(!W.ponds.length && !W.heatVents && W.pillars?.length>=10,'용암·분출구 없음(빨강 금지), 낙석 기둥 '+(W.pillars||[]).length);
+ok(B.kind==='ironBreaker' && B.phases.length===3 && R.boss.def===B && B.adds[0].includes('obsidianGuard'),'수문장 정의');
+ok(!/#(ff|e[0-9a-f]|d[0-9a-f])[0-4][0-9a-f][0-4][0-9a-f]/i.test(JSON.stringify(B.telegraphPalette)),'수문장 예고 색에 빨강 없음');
+{ const p=start(); ok(!p.regions.iron_ridge.open,'처음엔 닫힘'); }
+// 땅: 걸을 자리, 무리, 종, 깨어 있는 수
+{
+  const p=start();p.regions.iron_ridge.open=true;G.dev.moveRegion('iron_ridge',false,true,R.camp);for(let i=0;i<5;i++)G.update(dt);
+  ok(G.S.region==='iron_ridge','철벽령 들어감');
+  const h=G.S.world.fieldHorde;
+  ok(F.walkable(...R.camp) && F.walkable(...B.gate) && F.walkable(...B.arena),'야영지·수문장 자리 걸을 수 있음');
+  ok(h.groups.length>300,'무리 수 '+h.groups.length);
+  const kinds=new Set(h.groups.flatMap(g=>g.members.map(m=>m.kind)));
+  ok(ALL.every(k=>kinds.has(k)),'종 '+[...kinds].join('/'));
+  ok(!kinds.has('boneArchduke') && !kinds.has('blightBeast') && !kinds.has('cragIbex') && !kinds.has('tempestRoc'),'다음 전초용·구름마루 종은 안 나옴(28부 결정 ①)');
+  for(const k of DEMON) ok(DIR8.unitActs(k),'그림 '+k);
+  // 가장 붐비는 본거지 한가운데로 옮겨도 깨어 있는 수는 160 이하
+  let worst=0;
+  for(const hd of W.holds.filter(x=>x.tier==='hq')){ p.x=hd.at[0];p.y=hd.at[1]; for(let i=0;i<40;i++)G.update(.2); worst=Math.max(worst,h.active|0, G.S.mons.filter(m=>!m.dead && !m.canyonPillar).length); }   // 낙석 기둥(51개)은 몹 칸에 든 소품이라 뺀다
+  ok(worst<=160,'깨어 있는 몹(기둥 빼고) '+worst); print('본거지 한가운데 최대 깨어 있는 몹 '+worst);
+}
+// 수문장: 세 단계·친위 증원(제 종 그대로) → 첫 처치에 흑요석 파편 5, 공성 야영지 열림
+{
+  const p=start(),b=B;p.regions.iron_ridge.open=true;
+  G.dev.moveRegion('iron_ridge',false,true,R.camp);
+  [p.x,p.y]=b.gate;for(let i=0;i<5;i++)G.update(dt);
+  ok(G.S.steppeFight?.m.dungeonBoss===b && G.S.steppeFight.m.kind==='ironBreaker','파성장 보스전 시작');
+  let phase=0,adds=0,addKinds=new Set();const gold=p.gold;
+  for(let i=0;i<16000 && G.S.steppeFight;i++){
+    p.hp=p.maxhp;if(Math.hypot(p.x-b.arena[0],p.y-b.arena[1])>6)[p.x,p.y]=[b.arena[0]+1,b.arena[1]];
+    const c=G.S.steppeFight;phase=Math.max(phase,c.phase);const live=c.adds.filter(o=>!o.dead);adds=Math.max(adds,live.length);live.forEach(o=>addKinds.add(o.kind));
+    if(i%30===0)F.hurtMon(c.m,Math.ceil(c.m.max*.02),{ref:p,primary:true});
+    G.update(dt);
+  }
+  ok(!G.S.steppeFight && phase===2 && adds===5,'파성장 세 단계 '+phase+'/'+adds);
+  ok(addKinds.has('obsidianGuard') && addKinds.has('abyssMage'),'친위 증원이 제 종 '+[...addKinds]);
+  ok(p.regions.iron_ridge.bossFirst && p.gold-gold>=b.reward.gold && p.res.obsidianShard===5,'파성장 보상 흑요석 '+p.res.obsidianShard);
+  ok(p.regions.siege_camp.open,'공성 야영지 열림');
+  G.saveGame(); ok(G.loadGame() && G.S.p.res.obsidianShard===5 && G.S.p.regions.siege_camp.open,'저장 왕복');
+}
+print('v241q-iron-ridge 통과 · 단언 '+n+'개');
