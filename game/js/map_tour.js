@@ -67,12 +67,15 @@ window.MAP_TOUR = (() => {
     if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) { note('위치 오류', '좌표가 숫자가 아님'); return q; }
     // v2.41d 걷다가 보스 문을 밟으면 보스전이 열린다 → 적고 닫은 뒤 원래 자리로, 그 둘레는 건너뜀
     // v2.41e 땅 출구·성 안(마을 화면)·건물 안으로 들어가 다른 맵이 되면 → 적고 이 땅으로 되돌아와 몇 걸음 전 자리로, 그 둘레는 건너뜀
-    if (run.mapRef && !s.world.horde && (g.tiles !== run.mapRef || s.region !== run.regionKey || s.townScreen || q.interior)) {
+    const bigJump = !run.tp && Math.hypot(q.x - px, q.y - py) > 30;   // 같은 배열을 다시 채워 쓰는 맵도 있어 크기·큰 튐으로도 본다
+    if (run.mapRef && !s.world.horde && (g.tiles.length !== run.mapRef || s.region !== run.regionKey || s.townScreen || q.interior || bigJump)) {
       const back = (run.trail && run.trail[0]) || [px, py];
-      const what = s.townScreen ? '성/마을 화면으로 들어감' : q.interior ? '건물 안으로 들어감' : '다른 땅(' + (g.D.WORLD_REGIONS[s.region]?.name || s.region) + ')으로 넘어감';
+      const what = (s.pass ? '바람 고개 · ' : s.cave ? '동굴 · ' : s.tower ? '탑 · ' : '') + (s.townScreen ? '성/마을 화면으로 들어감' : q.interior ? '건물 안으로 들어감' : s.region !== run.regionKey ? '다른 땅(' + (g.D.WORLD_REGIONS[s.region]?.name || s.region) + ')으로 넘어감' : '다른 맵(' + g.tiles.length + '칸, (' + Math.floor(q.x) + ',' + Math.floor(q.y) + '))으로 넘어감');
       note('맵 바뀜', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처에서 ' + what + '(출구·문이면 정상, 되돌아와 건너뜀)', 'map' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
-      try { if (s.townScreen) g.exitTown(true); if (q.interior) q.interior = null; } catch (_) {}
-      if (g.tiles !== run.mapRef || S().region !== run.regionKey) { try { window.DEV_PANEL.goRegion(run.region); } catch (e) { note('되돌아오기 오류', String(e.message || e).slice(0, 120)); } run.mapRef = g.tiles; run.regionKey = S().region; }
+      const mode = s.pass ? '바람 고개' : s.cave ? '동굴' : s.tower ? '탑' : s.raid ? '레이드' : s.boss ? '보스' : '';
+      try { if (s.townScreen) g.exitTown(true); if (q.interior) q.interior = null; if (s.pass) g.dev.exitPass(1); if (s.cave && g.exitCave) g.exitCave(false); if (s.tower) g.dev.endTower(false); } catch (e) { note('되돌아오기 오류', mode + ' 나오기: ' + String(e.message || e).slice(0, 120)); }
+      if (g.tiles.length !== run.mapRef || S().region !== run.regionKey || bigJump) { try { window.DEV_PANEL.goRegion(run.region); if (g.tiles.length !== run.mapRef) { window.DEV_PANEL.goRegion(run.region === 'steppe' ? 'waste' : 'steppe'); window.DEV_PANEL.goRegion(run.region); } } catch (e) { note('되돌아오기 오류', String(e.message || e).slice(0, 120)); }   // 고향(하위 맵)에선 같은 땅으로 가기가 안 먹어 다른 땅을 한 번 거친다
+        if (g.tiles.length !== run.mapRef) note('되돌아오기 오류', '되돌아온 맵 크기가 다름 ' + g.tiles.length, 'backsize'); run.regionKey = S().region; }
       const a = S().world.localActor; a.x = back[0]; a.y = back[1]; a.target = a.moveTo = a.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return a; }
     if (s.world.horde) {   // 동굴 입구를 밟으면 동굴로 들어간다 → 적고 나와서 몇 걸음 전 자리로, 그 둘레는 건너뜀
       const back = (run.trail && run.trail[0]) || [px, py];
@@ -114,7 +117,7 @@ window.MAP_TOUR = (() => {
     try { msg = window.DEV_PANEL.goRegion(id); } catch (e) { note('이동 오류', String(e.message || e).slice(0, 160)); return; }
     if (/불가|사용/.test(msg || '')) { note('이동 실패', msg); return; }
     await frames(20);
-    run.mapRef = g.tiles; run.regionKey = S().region; run.trail = []; run.avoid = [];
+    run.mapRef = g.tiles.length; run.regionKey = S().region; run.trail = []; run.avoid = [];
     let p = S().world.localActor; const kills0 = p.kills || 0, saves0 = run.saves, sim0 = run.simT;
     const N = g.tiles.length || 64, wk = (x, y) => g.dev.walkable(x + .5, y + .5);
     // 1) 닿는 칸 넘쳐 채우기

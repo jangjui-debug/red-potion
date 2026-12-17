@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.41f | 2026-12-17 | Map tour detects cave/pass/tower sub-maps (size change or big jump) and exits them before returning | `game/v2.30_변경내역.md` |
 | v2.41e | 2026-12-17 | Map tour returns to the land when it walks through an exit/town/building and skips that spot | `game/v2.30_변경내역.md` |
 | v2.41d | 2026-12-17 | Map tour now walks every land corner to corner (18-cell grid, game pathfinding) at max level, auto-fighting nearby mobs; reports unreachable pockets, path failures, jumps, cave/boss entries | `game/v2.30_변경내역.md` |
 | v2.41c | 2026-12-17 | Map tour button: tap twice instead of a confirm dialog (the artifact viewer blocks confirm) | `game/v2.30_변경내역.md` |
