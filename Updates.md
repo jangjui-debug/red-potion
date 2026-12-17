@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40q | 2026-12-17 | Jungle stalker and blowgunner get their own new-style art (first two of monster batch 3) | `game/v2.30_변경내역.md` |
 | v2.40p | 2026-12-17 | New-castle gate guards (4 sentries: posts, deploy to the attacked gate, 20 s return from the barracks) and a free [수비 N/4] raid-bar button; owner decisions for parts 19/21 and the monster brief recorded | `game/v2.30_변경내역.md` |
 | v2.40o | 2026-12-17 | Raid review fixes, round 4: raid bar reuses its buttons (no vanished taps on phones), raiders counted once per frame and included in the active-mob cap | `game/v2.30_변경내역.md` |
 | v2.40n | 2026-12-17 | Raid review fixes, round 3: raid clock freezes inside dungeons, leaving the basin ends the raid as a retreat, bar hidden outside the basin, mid-fight saves load cleanly | `game/v2.30_변경내역.md` |
