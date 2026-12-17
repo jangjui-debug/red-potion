@@ -1563,13 +1563,14 @@
           if (raw === 'dirt') return {kind:pick(['gravel_road','gravel_road','bone_dust']),family:'ash',noDetail:true};
           if (raw === 'ash' || raw === 'grass') return {kind:pick(['ash','ash_stubble','ash','ash_cracks']),family:'ash',noDetail:true};
         }
-        if (region === 'iron_ridge') {   // v2.41q 재의 철벽령(28부 7.1): 검은 재·식은 균열·그을린 땅, 청회색 자갈 군용 대로, 흑철 판석. 빨강 균열·용암 없음
+        if (region === 'iron_ridge' || region === 'siege_camp') {   // v2.41s 공성 야영지도 같은 검은 재 · v2.41q 재의 철벽령(28부 7.1): 검은 재·식은 균열·그을린 땅, 청회색 자갈 군용 대로, 흑철 판석. 빨강 균열·용암 없음
           const n=patchNoise(i,j,541);
           if (raw === 'rockEdge') return {kind:'scree',family:'orcland',noDetail:true};
           if (raw === 'rocky2') return {kind:'ash_cracks',family:'ash',noDetail:true};
           if (raw === 'cobble') return {kind:'plaza',family:'cobble'};
           if (raw === 'dirt' || raw === 'dirt2') return {kind:n<.75?'gravel_road':'bone_dust',family:'ash',noDetail:true};   // 청회색 ice:gravel_road 는 검은 재 위에서 얼어붙은 강처럼 보여 화산 자갈길로
           if (raw === 'ash' || raw === 'grass') return {kind:n<.52?'ash':n<.74?'ash_cracks':n<.9?'scorched':'ash_stubble',family:'ash',noDetail:true};
+          if (raw !== 'water') return {kind:n<.6?'ash':n<.85?'ash_cracks':'scorched',family:'ash',noDetail:true};   // v2.41s 56칸 야영지 생성기의 풀·꽃·덤불도 재로
         }
         if (region === 'skyridge') {   // v2.35g 구름마루: 하얀 석회 자갈길·구름서리 스친 고산 풀결·석회 판석(안티 설계 1-7)
           const n=patchNoise(i,j,523);
@@ -1733,7 +1734,7 @@
     // 분지 들판과 같은 타일 시트·흙길 경계·꽃 장식을 한 번만 바닥에 굽는다.
     // 잿빛 고원(지역 2)도 옛 격자 타일 대신 타일 시트의 잿빛 줄(재·갈라진 재·마른 그루터기)로 굽는다(2026-12-04 맵 점검).
     const ashPlateau = region === 2 && pixelField() && PX.has('field_tiles');
-    if (ashPlateau || region==='swamp' || region==='taiga' || region==='waste' || region === 'steppe' && pixelField()) {
+    if (ashPlateau || region==='swamp' || region==='taiga' || region==='waste' || region==='siege_camp' || region === 'steppe' && pixelField()) {   // v2.41s 공성 야영지도 재료표로
       // 늪·설림도 타일 시트(변형 8장 + 경계 섞기 + 무늬 조각)를 먼저 쓴다(2026-12-04 맵 점검). 시트에 없는 종류(눈, 갈대 둘레 등)만 단순 타일로 그린다.
       const patchy = region==='swamp' || region==='taiga';
       const shown = raw => region==='taiga' && raw==='snow_forest_edge' ? 'snow' : raw;
@@ -7163,7 +7164,7 @@
     const destProgress = S.p.regions[dest.id], here = currentWorld();
     if (!destProgress.open || !destProgress.arrived || !destProgress.campFound ||
         !S.p.regions[here.id].campFound || (dest.legacy?.id === 2 && !S.p.bossWin1)) return false;
-    return !here.meadow ? inTown(S.p.x, S.p.y) : nearPoint(here.camp);
+    return !here.meadow ? inTown(S.p.x, S.p.y) : nearPoint(here.camp) || here.meadow.campRadius > 4 && insideCamp(S.p.x, S.p.y);   // v2.41s 공성 야영지는 넓은 반경 어디서나
   }
   function takeCoach(id) {
     if (demo && id !== 'basin') return demoLocked();
@@ -7192,6 +7193,12 @@
       else { cost.push('증표 ' + R.tokens); miss.push('증표 ' + Math.max(0, basinTokens(p)) + '/' + R.tokens + ' (또는 ' + N[R.alt] + ' ' + (p.res?.[R.alt] | 0) + '/' + R.altN + ')'); }
     }
     return { key, route: R, open: false, ok: !miss.length, miss, cost: cost.join(' + '), pay };
+  }
+  // v2.41s 공성 야영지 외성문 정찰: 짧은 한 줄만(26부 6-2). 2단계 역공성전 전까지는 확보한 공성로 수만 알려 준다
+  function siegeScout() {
+    const keys = Object.keys(D.DEMON_SIEGE_ROUTES), n = keys.filter(k => S.p.regions[D.DEMON_SIEGE_ROUTES[k].target]?.open).length;
+    const text = '심연 마왕성 외성 정문 · 확보한 공성로 ' + n + '/' + keys.length + '갈래 · 2단계에서 역공성전이 열립니다';
+    say(text, 'gold'); return text;
   }
   function siegeRouteFor(regionId) { return Object.keys(D.DEMON_SIEGE_ROUTES).find(k => D.DEMON_SIEGE_ROUTES[k].target === regionId) || null; }
   function openSiegeRoute(key) {
@@ -7671,7 +7678,7 @@
     } else updateMon(m,dt);
     if (insideCamp(m.x,m.y)) { m.x = x; m.y = y; }
   }
-  const fieldBoss=()=>S.region==='lost' ? null : S.region==='iron_ridge' ? D.IRON_RIDGE_BOSS : S.region==='skyridge' ? D.SKYRIDGE_BOSS : S.region==='monolith' ? D.MONOLITH_BOSS : S.region==='saltflat' ? D.SALT_BOSS : S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
+  const fieldBoss=()=>S.region==='lost' || S.region==='siege_camp' ? null : S.region==='iron_ridge' ? D.IRON_RIDGE_BOSS : S.region==='skyridge' ? D.SKYRIDGE_BOSS : S.region==='monolith' ? D.MONOLITH_BOSS : S.region==='saltflat' ? D.SALT_BOSS : S.region==='jungle' ? D.JUNGLE_TREANT : S.region==='ice' ? D.ICE_COLOSSUS : S.region==='volcano' ? D.VOLCANO_GIANT : S.region==='canyon' ? D.CANYON_RIDER : S.region==='desert' ? D.DESERT_KING : S.region==='swamp' ? D.SWAMP_MAW : S.region==='taiga' ? D.TAIGA_ALPHA : S.region==='waste' ? D.WASTE_WARLORD : S.region===2 ? D.BOSS2 : D.STEPPE_CHIEF;
   function startSteppeChief() {
     const b=fieldBoss(), p=S.p;
     if (!b || activeHome() || !currentWorld().meadow || !freeToTravel()) return false;
@@ -19113,7 +19120,11 @@
       pack.zone=hunt; S.steppePacks.push(pack);
     }
     if (here.meadow && startSteppeChief()) return;
-    if (here.meadow && !progress[here.id].campFound && nearPoint(here.camp)) {
+    if (here.id==='siege_camp') {   // v2.41s 외성문 원경 앞에 서면 정찰 한 줄(떠났다 오면 다시)
+      if (nearPoint(SIEGE_SCOUT_AT, 2.4)) { if (!S.siegeScoutSaid) { S.siegeScoutSaid = true; siegeScout(); } }
+      else if (!nearPoint(SIEGE_SCOUT_AT, 4)) S.siegeScoutSaid = false;
+    }
+    if (here.meadow && !progress[here.id].campFound && (nearPoint(here.camp) || here.id==='siege_camp')) {   // v2.41s 공성 야영지는 들어서면 바로
       progress[here.id].campFound = true;
       if (here.id==='plateau') openNorthTaiga(S.p);
       say((here.campName || '전초 야영지')+' 발견 · 세계지도(J)에서 역마차를 탈 수 있다.', 'gold');
@@ -31110,6 +31121,14 @@
     ['props/hide_tent',11.1,9.7], ['props/hide_tent',13.4,8.6], ['props/orc_supply_cart',14.6,11.2],
     ['props/campfire',...D.WORLD_REGIONS.desert.meadow.fire],
   ].map(([asset,x,y])=>({kind:'campProp',asset,x,y,depth:x+y,hw:50,topH:70})).sort((a,b)=>a.depth-b.depth);
+  // v2.41s 합동 공성 야영지: 모닥불 둘레 천막·보급 수레, 북서쪽 외성문 원경(정찰 자리 [14.5,14.5]), 동쪽 목책
+  const SIEGE_SCOUT_AT = [14.5, 14.5];
+  const siegeCampProps = [
+    ['props/hide_tent',21.2,22.4], ['props/hide_tent',27.6,21.8], ['props/hide_tent',20.6,28.4], ['props/hide_tent',28.2,28.8],
+    ['props/orc_supply_cart',26.8,25.2], ['props/orc_supply_cart',22.2,25.8],
+    ['props/grave_arch',...SIEGE_SCOUT_AT], ['props/orc_palisade',33.5,20.5], ['props/orc_palisade',33.5,29.5],
+    ['props/campfire',...D.WORLD_REGIONS.siege_camp.meadow.fire],
+  ].map(([asset,x,y])=>({kind:'campProp',asset,x,y,depth:x+y,hw:50,topH:70})).sort((a,b)=>a.depth-b.depth);
   function shadowProps(view,add) {
     const c=S.cave, L=c?.layout;
     const prop=(at,key,fallback)=>add(at,()=>PX.lookup(key) || fallback?.());
@@ -34759,7 +34778,7 @@
           return k && (!BLOCKED[k] || k === 'forestEdge' || k === 'rockEdge');
         }),
       ] : []),
-    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='skyridge' || curMapRegion==='iron_ridge' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : null);
+    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='siege_camp' ? siegeCampProps : curMapRegion==='skyridge' || curMapRegion==='iron_ridge' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : null);
     const passPropsSorted = S.pass ? PASS_PROPS.slice().sort((a, b) => (a.x + a.y) - (b.x + b.y)) : [];
 
     const actors=[];
@@ -38051,7 +38070,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens,   // v2.41o
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout,   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

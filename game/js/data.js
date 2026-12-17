@@ -2009,7 +2009,8 @@ window.DATA = (() => {
         { name: '북동 단층 병기고', at: [362.5, 24.5], mix: { obsidianGuard: 6, chainEnforcer: 3, abyssMage: 3 } },
         { name: '보루 뒤 종탑 터', at: [284.5, 224.5], mix: { hexBellringer: 2, obsidianGuard: 5, abyssMage: 5, chainEnforcer: 2 } },
         { name: '서남 잿더미 파편 구덩이', at: [36.5, 472.5], mix: { chainEnforcer: 2, lodestoneOrb: 10 } },
-        { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 } }] },
+        { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 } }],
+      east: { at: [508.5, 240.5], arrival: [505.5, 240.5] } },   // v2.41s 철벽 돌파로(수문장 첫 처치 뒤 합동 공성 야영지로)
   };
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
     more: [[1260,520]], camp: [13.5,10.5],
@@ -2149,7 +2150,9 @@ window.DATA = (() => {
   region('black_tide', '검은 파도 초소', '현무암 암초와 쇠사슬 부교로 묶인 마왕군 서해 보급 초소', [155,390], [46,68,88], 'rock', 60, 61,
     { siege: 3, hiddenName: '???', condition: '제3공성로 — 네 수호자의 제단 제압과 용의 둥지 섬 돌파 후 서해 암초 항로 개방(준비 중)' });
   region('siege_camp', '합동 공성 야영지', '마왕성 턱밑 언덕에 세운 길드 전진 보급 진지. 본성 창고와 물약 수레가 닿는다', [250,215], [44,54,74], 'none', 56, null,
-    { hiddenName: '???', condition: '세 갈래 전초 지대 중 한 곳을 돌파하면 세워진다(준비 중)' });
+    { hiddenName: '???', camp: [24.5, 24.5], campName: '합동 공성 야영지',   // v2.41s 26부 6절: 몹 없는 56칸 안전 야영지, 넓은 야영 반경
+      meadow: { size: 56, entry: [49.5, 40.5], maxLevel: 60, campRadius: 9, fire: [24, 25.8], nests: [] },
+      condition: '세 갈래 전초 지대 중 한 곳의 수문장을 쓰러뜨리면 세워진다(지금은 재의 철벽령 동쪽 끝)' });
   region('demon_castle', '심연 마왕성', '네 군단을 거느린 마왕의 다층 흑요석 거성', [185,170], [28,26,44], 'rock', 60, 65,
     { more: [[125,120],[215,115]], condition: '합동 공성 야영지를 세운 뒤 외성 정문으로 역공성(준비 중)' });
 
@@ -2191,7 +2194,7 @@ window.DATA = (() => {
   connect('coral', 'dragon', '군도 바깥 항로');
   // v2.41a 마왕성으로 가는 세 갈래 공성로(이름만 — 좌표는 사냥터 맵이 생길 때)
   connect('volcano', 'iron_ridge', '검은 재 관문길', WIDE_LANDS.volcano.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.41q
-  connect('iron_ridge', 'siege_camp', '철벽 돌파로');
+  connect('iron_ridge', 'siege_camp', '철벽 돌파로', WIDE_LANDS.iron_ridge.east, { at: [52.5, 40.5], arrival: [49.5, 40.5] });   // v2.41s
   connect('siege_camp', 'demon_castle', '마왕성 외성 정문');
   connect('ice', 'skull_strait', '흑빙 해협길');
   connect('skull_strait', 'siege_camp', '백골 언덕길');

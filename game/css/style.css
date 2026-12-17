@@ -7110,3 +7110,6 @@ body:has(#shop:not(.hidden)) #auto-hunt { display: none; }
 #nc-raid-bar .ncr-btns button.on { background: #6a4a12; color: #ffe9a8; border-color: #e0b24a; }
 #nc-raid-bar .ncr-btns button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 600px) { #nc-raid-bar { top: 96px; } #nc-raid-bar .ncr-band { font-size: 13px; padding: 5px 10px; } }
+/* v2.41s 공성 야영지 빠른 단추 2×2 */
+.siege-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.siege-quick button { min-height: 44px; }

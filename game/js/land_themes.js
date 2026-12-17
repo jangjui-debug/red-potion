@@ -35,6 +35,7 @@
     jungle:{kind:()=>'grass',flora:['props/broadleaf','props/swamp_willow_0','props/old_oak','props/broadleaf_v1','props/swamp_willow_1','props/broadleaf_v2','props/bush_0','props/old_oak','props/broadleaf_v3','props/bush_1'],low:['props/bush_0','props/bush_1','props/reeds','props/flower_1'],near:.5,far:.6,rim:.5},   // v2.20 짙은 밀림
     skyridge:{kind:()=>'short_grass',flora:['props/rock_1','props/pine','props/rock_2','props/bush_0','props/rock_0'],low:['props/rock_1','props/bush_0'],near:.32,far:.44},   // v2.35g
     iron_ridge:{kind:()=>'ash',flora:['props/rock_2','props/rock_0','props/dead_tree','props/rock_1','props/bone_heap'],low:['props/rock_0','props/rock_1','props/rock_2'],near:.34,far:.46},   // v2.41q
+    siege_camp:{kind:()=>'ash',flora:['props/rock_2','props/rock_0','props/dead_tree','props/rock_1'],low:['props/rock_0','props/rock_1','props/rock_2'],near:.34,far:.46},   // v2.41s
     monolith:{kind:()=>'grass_dark',flora:['props/rock_2','props/old_oak','props/rock_0','props/bush_0','props/rock_1'],low:['props/rock_0','props/bush_0'],near:.34,far:.46},   // v2.35f
     saltflat:{kind:()=>'sand',flora:['props/rock_0','props/bone_heap','props/dead_tree','props/rock_2','props/rock_1','props/bone_heap'],low:['props/rock_0','props/rock_1'],near:.28,far:.36},   // v2.35d
     desert:{kind:()=>'sand',flora:['props/rock_0','props/rock_2','props/dead_tree','props/rock_1','props/rock_2','props/bone_heap'],low:['props/rock_0','props/rock_1'],near:.3,far:.4},
