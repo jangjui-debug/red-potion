@@ -1,0 +1,47 @@
+// v2.40p 새 성 경비병(19부 작업 1·2의 뼈대) 검사: 보초 4곳·문 안쪽 자리 16곳이 열린 칸 · 체력 · 공격 · 20초 복귀 · 동시 3마리 · 두 문 2+2.
+// 사용: game/에서 jsc tools/v240p-nc-garrison.js -- .
+const root = arguments[0] || '.', originalLoad = load;
+globalThis.withNewCastle = true;
+globalThis.load = path => {
+  if (!path.endsWith('/js/game.js')) return originalLoad(path);
+  (0, eval)(readFile(path).replace('  window.GAME = {', '  window.T = { findPath, walkable, NC };window.GAME = {'));
+};
+load(root + '/tools/headless-engine.js');
+let fails = 0; const check = (ok, msg, extra) => { if (!ok) { fails++; print('FAIL ' + msg + (extra !== undefined ? ' → ' + JSON.stringify(extra) : '')); } };
+GAME.newGame('knight', 'male'); GAME.unlockStage(2, true);
+const D = NCDefense, P = T.NC.def, st = NCInvasion.state(GAME.S.world);
+const gs = D.initGuards(P, 5, T.walkable);
+check(gs.length === 4, '경비병 4명');
+check(D.GATES.every(g => T.walkable(P.guardPosts[g][0], P.guardPosts[g][1])), '보초 4곳이 열린 칸', P.guardPosts);
+check(T.walkable(P.barracks[0], P.barracks[1]), '병영 문 앞이 열린 칸');
+check(D.GATES.every(g => P.guardSpots[g].length === 4 && P.guardSpots[g].every(p => T.walkable(p[0], p[1]))), '문 안쪽 방어 자리 16곳이 열린 칸');
+check(gs[0].max === 164 && gs[0].atk === 8, '5레벨 기준 체력 164·공격 8', [gs[0].max, gs[0].atk]);
+// 평시: 제 보초 자리, 안 움직인다
+D.tickGuards(st, P, .1, {}); check(gs.every(g => !g.moving && Math.hypot(g.x - P.guardPosts[g.post][0], g.y - P.guardPosts[g.post][1]) < .01), '평시엔 보초 자리에 선다');
+// 한 문 침공: 4명이 그 문 안쪽으로 간다(길찾기로)
+st.phase = 'fight'; st.attack = ['east'];
+const env = { fight: true, deploy: true, raiders: [], path: (a, b, c, d) => T.findPath(a, b, c, d, true), hit(m, dmg) { m.hp -= dmg; hits++; } }; let hits = 0, off = 0;
+for (let i = 0; i < 400; i++) { D.tickGuards(st, P, .05, env); for (const g of gs) if (!T.walkable(g.x, g.y)) off++; }
+check(gs.every(g => Math.hypot(g.x - P.guardSpots.east[g.i][0], g.y - P.guardSpots.east[g.i][1]) < .2), '20초 안에 4명이 동문 안쪽 자리에 선다', gs.map(g => [+g.x.toFixed(1), +g.y.toFixed(1)]));
+check(off === 0, '가는 동안 막힌 칸을 밟지 않는다', off);
+// 공격: 사거리 안 적을 0.8초마다 친다
+const foe = { x: gs[0].x + .8, y: gs[0].y, hp: 100 }; env.raiders = [foe];
+for (let i = 0; i < 40; i++) D.tickGuards(st, P, .05, env);
+check(hits >= 2 && foe.hp < 100, '사거리 안 침공군을 친다', hits);
+// 붙잡는 수: 1명에게 6마리가 와도 3마리만
+D.tickGuards(st, P, .01, env); const ms = [0, 1, 2, 3, 4, 5].map(() => ({ x: gs[1].x + .3, y: gs[1].y + .3 }));
+const held = ms.filter(m => { const g = D.guardFoe({ guards: [gs[1]] }, m, 1.6); return !!g; }).length;
+check(held === 3, '경비병 1명이 붙잡는 수는 3마리', held);
+// 쓰러짐과 복귀
+D.hurtGuard(P, gs[2], 9999); check(gs[2].dead > 0 && D.guardsUp(P) === 3, '쓰러지면 수비 3/4');
+env.raiders = [];
+for (let i = 0; i < 195; i++) D.tickGuards(st, P, .1, env); check(gs[2].dead > 0, '19.5초에는 아직 안 돌아온다');
+for (let i = 0; i < 7; i++) D.tickGuards(st, P, .1, env); check(!(gs[2].dead > 0) && gs[2].hp === gs[2].max, '20.2초에는 체력 가득으로 돌아온다');
+// 두 문: 2명씩, 집중이면 둘째 문에 4명
+st.attack = ['east', 'west']; const near = (g, gate) => P.guardSpots[gate].some(p => p === D.guardGoal(st, P, g));
+check(gs.filter(g => near(g, 'east')).length === 2 && gs.filter(g => near(g, 'west')).length === 2, '양문이면 2명씩');
+st.guardFocus = true; check(gs.every(g => near(g, 'west')), '집중이면 둘째 문에 4명'); st.guardFocus = false;
+// 끝나면 전원 복구
+D.hurtGuard(P, gs[0], 9999); st.phase = 'idle'; st.attack = []; D.tickGuards(st, P, .1, { fight: false, deploy: false });
+check(D.guardsUp(P) === 4 && gs.every(g => g.hp === g.max), '침공이 끝나면 4명 전원 체력 가득');
+print(fails ? 'FAIL ' + fails + '건' : 'v240p-nc-garrison 통과 · 경비병 4 · 보초 4곳 · 방어 자리 16곳');

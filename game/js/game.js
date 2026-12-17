@@ -14503,6 +14503,10 @@
   function updateNcDefense(dt) {
     const st = NCInvasion.state(S.world);
     for (let i = NC.shots.length - 1; i >= 0; i--) if ((NC.shots[i].t += dt) >= NC.shots[i].life) NC.shots.splice(i, 1);
+    // v2.40p 19부 작업 1·2: 경비병 4명. 예고 때 [수비대]를 눌렀거나 전투가 시작되면 공격 문 안쪽으로 달려간다(주인 결정 ①: 안 눌러도 전투 시작엔 자동).
+    if (!NC.def.guards) NCDefense.initGuards(NC.def, Math.max(1, ...S.world.players.map(a => a.lv | 0)), walkable);
+    const gDeploy = st.phase === 'fight' || st.phase === 'warn' && !!st.guardCall;
+    NCDefense.tickGuards(st, NC.def, dt, { fight: st.phase === 'fight', deploy: gDeploy, t: S.t, raiders: gDeploy ? ncRaiders() : [], path: (a, b, c, d) => findPath(a, b, c, d, true), hit: (m, dmg) => hurtMon(m, dmg, { facility: true }) });
     const targets = S.mons.filter(m => targetable(m) && NC.inGrid(m.x, m.y));
     if (!targets.length) { NCDefense.tick(st, NC.def, dt, {}); return; }
     NCDefense.tick(st, NC.def, dt, { targets, fire(t, m, near) {
@@ -14521,7 +14525,8 @@
   function ncRaidEnd(st, result, gates) {
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
-    NC.def.sweep = true; st.rally = false; st.boostAll = false; S.ncLook = null;
+    NC.def.sweep = true; st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = false; S.ncLook = null;
+    NC.def.guards = null;   // 다음 갱신 때 지금 레벨로 다시 세운다(전원 체력 가득, 보초 자리)
     for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);
     // v2.40h 17부 작업 8: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝으로 닫힌 채 [수리]를 기다린다
     const W = NCDefense.W, broken = NCDefense.settle(st, NC.def), win = result === 'win' || result === 'bossWin', names = (gates || []).map(g => NC_GATE_NAME[g]).join('·');
@@ -14576,6 +14581,10 @@
     }
     if (st.phase === 'idle') return; NCDefense.ensure(st, NC.def);
     if (act === 'look') { const i = ((S.ncLook?.i ?? -1) + 1) % st.attack.length, d = NC.def.gates[st.attack[i]]; S.ncLook = { x: d.x, y: d.y, i, until: S.t + 4 }; }
+    else if (act === 'guard') {   // v2.40p 무료. 예고 때 누르면 경비병이 미리 달려가 자리를 잡는다. 양문이면 한 번 더 눌러 둘째 문에 4명 집중.
+      if (!st.guardCall) { st.guardCall = true; say('수비대 출동 — 경비병이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 안쪽에 선다', 'gold'); }
+      else if (st.attack.length > 1) { st.guardFocus = !st.guardFocus; say(st.guardFocus ? '수비대 4명을 ' + NC_GATE_NAME[st.attack[1]] + '에 집중' : '수비대를 두 문에 2명씩', 'gold'); }
+    }
     else if (act === 'rally') { if (!st.rally) { st.rally = true; say('집결 — 모험가들이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + '으로 모인다', 'gold'); } }
     else if (act === 'palisade') {
       const need = st.attack.filter(g => !st.gates[g].pal.up);
@@ -14610,21 +14619,23 @@
     const text = st.phase === 'warn' ? names + ' 침공 — ' + Math.max(0, Math.ceil(NCInvasion.C.warn - st.phaseT)) + '초'
       : names + ' 침공 · 적 ' + ncRaiders().length + (R ? '/' + R.total : '') + ' · 문 ' + hp + '%';
     const palUp = st.attack.every(g => st.gates[g].pal.up), gold = Math.floor(S.p.gold || 0);
-    const key = [text, st.rally, palUp, st.boostAll, gold >= NC_PREP.palisade, gold >= NC_PREP.turret].join('|');
+    const gUp = NCDefense.guardsUp(NC.def), gOn = st.phase === 'fight' || !!st.guardCall;
+    const key = [text, st.rally, palUp, st.boostAll, gold >= NC_PREP.palisade, gold >= NC_PREP.turret, gUp, gOn, st.guardFocus].join('|');
     if (key === ncBarKey) return; ncBarKey = key;
     ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', NC_RACE_COL[g0]);
     // v2.40o 단추 4개는 한 번만 만들고 글자·켜짐·막힘만 바꾼다(전투 중 매초 통째로 갈아 끼워 폰에서 누르던 단추가 사라지던 것, 안티 20부 성능 4)
     if (ncBarMode !== 'raid' || !ncBarBtns) {
       ncBarMode = 'raid';
-      ncBarEl.innerHTML = '<button class="ncr-band" data-ncr="look"></button><div class="ncr-btns"><button data-ncr="rally"></button><button data-ncr="palisade"></button><button data-ncr="turret"></button></div>';
+      ncBarEl.innerHTML = '<button class="ncr-band" data-ncr="look"></button><div class="ncr-btns"><button data-ncr="guard"></button><button data-ncr="rally"></button><button data-ncr="palisade"></button><button data-ncr="turret"></button></div>';
       ncBarBtns = ncBarEl.querySelectorAll ? [...ncBarEl.querySelectorAll('button')] : null;
     }
     const put = (b, t, on, dis) => { if (!b) return; if (b.textContent !== t) b.textContent = t; const c = on ? 'on' : ''; if (b.dataset.ncr !== 'look' && b.className !== c) b.className = c; if (b.disabled !== !!dis) b.disabled = !!dis; };
     if (ncBarBtns) {
       put(ncBarBtns[0], '⚠ ' + text, false, false);
-      put(ncBarBtns[1], st.rally ? '집결 중' : '집결', st.rally, false);
-      put(ncBarBtns[2], palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G', palUp, !palUp && gold < NC_PREP.palisade);
-      put(ncBarBtns[3], st.boostAll ? '포대 2배' : '포대 ' + NC_PREP.turret + 'G', st.boostAll, !st.boostAll && gold < NC_PREP.turret);
+      put(ncBarBtns[1], (st.guardFocus && st.attack[1] ? NC_GATE_NAME[st.attack[1]] + ' ' : '수비 ') + gUp + '/4', gOn, false);
+      put(ncBarBtns[2], st.rally ? '집결 중' : '집결', st.rally, false);
+      put(ncBarBtns[3], palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G', palUp, !palUp && gold < NC_PREP.palisade);
+      put(ncBarBtns[4], st.boostAll ? '포대 2배' : '포대 ' + NC_PREP.turret + 'G', st.boostAll, !st.boostAll && gold < NC_PREP.turret);
     }
   }
   function updateNcRaid(dt) {
@@ -14647,6 +14658,13 @@
     // v2.40g 바로 앞에 선 파티원은 때린다(성문만 치고 지나가지 않게 — 치고받는 난전)
     const reach = Math.min(m.d.range || 1, 1.2) + .45; let foe = null, fd = reach;
     for (const a of S.world.players) { if (a.dead || a.hp <= 0 || a.interior || a.caveId) continue; const q = Math.hypot(a.x - m.x, a.y - m.y); if (q < fd) { fd = q; foe = a; } }
+    // v2.40p 경비병이 더 가까우면 경비병을 친다(경비병 1명이 동시에 붙잡는 수는 3마리까지)
+    const gd = NCDefense.guardFoe(NC.def, m, reach + .35, fd);
+    if (gd) {
+      m.state = 'idle'; faceTo(m, gd);
+      if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) { m.ncHitCd = 1 / (m.d.aspd || 1); m.atkAnimT = S.t; m.attackAt = S.t; NCDefense.hurtGuard(NC.def, gd, Math.max(1, Math.round((m.d.atk || 10) * .8))); ncBarKey = ''; }
+      return true;
+    }
     if (foe) {
       m.state = 'idle'; faceTo(m, foe);
       if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) {
@@ -27537,7 +27555,24 @@
     cx.fillStyle=CMD.colors.calm; cx.fillRect(x-8,y-12,16,4);
     cx.fillStyle=CMD.colors.move; cx.fillRect(x-5,y-15,3,4); cx.fillRect(x+3,y-13,3,3);
   }
+  // v2.40p 새 성 경비병: 성 안 사람과 같은 줄(깊이 정렬)에 끼워 그린다
+  const ncGuardItems = () => (NC.def?.guards || []).filter(g => !(g.dead > 0)).map(g => ({ kind: 'npc', spot: { id: 'nc_guard' + g.i, look: 'guard', folk: 'sentry', face: 1, at: [g.x, g.y], x: g.x, y: g.y, ncGuard: g }, x: g.x, y: g.y, depth: g.x + g.y, hw: 12, topH: 46, village: true }));
+  function drawNcGuard(g, tt, alpha) {
+    const k = Math.max(0, 1 - (S.t - g.hitT) / .18), lunge = k > 0 ? Math.sin(k * Math.PI) * .25 : 0;   // 찌르는 순간 0.25칸 나갔다 돌아온다
+    const [sx, sy] = toScreen(g.x + g.fx * lunge, g.y + g.fy * lunge), D8 = window.DIR8;
+    let drawn = false;
+    if (D8?.astraHas?.('sentry') && D8.has('sentry')) {
+      const acts = D8.unitActs('sentry'), pose = g.moving && acts.walk ? 'walk' : 'idle', seq = acts[pose], fi = Math.floor(tt * 1000 / seq.ms + g.i) % seq.n, sec = D8.sector((g.fx - g.fy) * 2, g.fx + g.fy);
+      cx.save(); cx.globalAlpha = alpha * .28; cx.fillStyle = '#0c0814'; cx.beginPath(); cx.ellipse(sx, sy, 16, 5.5, 0, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = alpha;
+      drawn = D8.draw(cx, 'sentry', pose, sec, fi, Math.round(sx), Math.round(sy)) || D8.draw(cx, 'sentry', 'idle', g.fx - g.fy >= 0 ? 1 : 3, 0, Math.round(sx), Math.round(sy));
+      if (k > 0) { cx.globalAlpha = alpha * k; cx.fillStyle = '#CFE4F2'; cx.beginPath(); cx.arc(sx + (g.fx - g.fy) * 22, sy - 34 + (g.fx + g.fy) * 11, 3, 0, Math.PI * 2); cx.fill(); }
+      cx.restore();
+    }
+    if (!drawn) drawPxNpc(PX_NPC.guard, sx, sy, alpha, g.fx - g.fy >= 0 ? 1 : -1, tt, false, g.i, 1);
+    if (g.hp < g.max) hpBar(g.x, g.y, 62, g.hp / g.max, g.hp / g.max <= .35 ? '#E0A040' : '#5FD0C0');
+  }
   function drawTownNpc(spot, tt, p, alpha = 1) {
+    if (spot.ncGuard) return drawNcGuard(spot.ncGuard, tt, alpha);
     const evacuating = spot.id !== 'guard' && townUnderAttack();
     if (evacuating) {
       const elapsed = S.t - (S.townEvacuatedAt ?? -10);
@@ -34635,7 +34670,7 @@
       }):[]),
       ...D.FORTIFY.pilotSides.filter(pilotSide).flatMap(side => wedgePoints(side).map((pos,i) =>
         ({...fieldItem('wedge',pos,26,40),side,flank:i ? 1 : -1}))),
-      ...(NC.on ? [...NC.visible(), ...NC.npcItems()] : [...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
+      ...(NC.on ? [...NC.visible(), ...NC.npcItems(), ...ncGuardItems()] : [...(pixelField() ? [...PIXEL_WALL_ITEMS, ...PIXEL_DEFENSE_ITEMS] : TOWN_WALL_ITEMS),
       ...(shadowTown || buildTownMapItems()).map(it => ({ ...it, village: true }))]),
       ...(shadowForest || visibleForestProps()),
       ...(S.region===1 && !S.hard ? [D.HOMELANDS.spring_hollow.parentLink].map(link=>({

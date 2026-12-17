@@ -30,6 +30,9 @@ window.NCDefense = (() => {
            dmg: t.dmg, every: t.every, splash: t.splash || 0, pierce: t.pierce || 0, cd: 0, fired: 0 })),
       };
     }
+    // v2.40p 19부 작업 1: 경비병 4명의 평시 보초 자리(문 옆, 통로는 비운다)와 병영 문 앞(쓰러진 뒤 돌아오는 자리)
+    P.guardPosts = { east: [BX + 43.5, BY + 19.5], north: [BX + 24.5, BY + 2.5], south: [BX + 24.5, BY + 33.5], west: [BX + 2.5, BY + 19.5] };
+    P.barracks = [BX + 42.5, BY + 26.5];
     return P;
   }
   const cellsOf = r => { const out = []; for (let y = r[1]; y <= r[3]; y++) for (let x = r[0]; x <= r[2]; x++) out.push([x, y]); return out; };
@@ -149,6 +152,65 @@ window.NCDefense = (() => {
     if (leg <= 2 && o.hp > 0 && al(m) > 0 && al(t) < .4) return false;
     return true;
   }
+  // ---- v2.40p 19부 작업 1·2: 경비병 4명. 저장하지 않는다(P.guards). 평소엔 문 옆 보초, 침공 때 공격 문 안쪽에 선다. ----
+  const GUARD = { hp: .90, atk: .35, every: .8, range: 1.5, respawn: 20, run: 4.5, walk: 2.4, block: 3, engage: 1.6 };
+  const guardBase = lv => ({ hp: 122 + 15 * (Math.max(1, lv | 0) - 1), atk: 14 + 2 * (Math.max(1, lv | 0) - 1) });   // 기사 기본 능력치(data.js CLASSES.knight)
+  function initGuards(P, lv, walk) {
+    const b = guardBase(lv), max = Math.round(b.hp * GUARD.hp), atk = Math.max(1, Math.round(b.atk * GUARD.atk)), ok = p => !walk || walk(p[0], p[1]);
+    P.guardSpots = {};
+    for (const g of GATES) {   // 문 안쪽 통로 입구 2자리 + 그 뒤 2자리(막힌 칸이면 앞자리 옆으로)
+      const d = P.gates[g], [dx, dy] = d.dir, px = -dy, py = dx, at = (back, side) => [d.inside[0] - dx * back + px * side, d.inside[1] - dy * back + py * side];
+      const cand = [at(0, -.55), at(0, .55), at(1.2, -.55), at(1.2, .55), at(.6, -1.5), at(.6, 1.5), at(-.8, -.55), at(-.8, .55)].filter(ok);
+      P.guardSpots[g] = [0, 1, 2, 3].map(i => cand[i] || cand[i % Math.max(1, cand.length)] || d.inside.slice());
+    }
+    P.guards = GATES.map((g, i) => ({ i, post: g, x: P.guardPosts[g][0], y: P.guardPosts[g][1], hp: max, max, atk, cd: 0, dead: 0, fx: -P.gates[g].dir[0], fy: -P.gates[g].dir[1], moving: false, hitT: -9, eng: 0, out: false, path: null, key: '' }));
+    return P.guards;
+  }
+  // 공격 문이 하나면 4명 다, 둘이면 2명씩. focus(부 공격 문 집중)이면 둘째 문에 4명.
+  function guardGoal(st, P, g) {
+    const atk = st.attack || []; if (!atk.length) return P.guardPosts[g.post];
+    if (atk.length === 1 || st.guardFocus) return P.guardSpots[st.guardFocus && atk[1] ? atk[1] : atk[0]][g.i];
+    return P.guardSpots[atk[g.i % 2]][g.i >> 1];
+  }
+  // env: { fight, deploy, lv, raiders:[], path(x0,y0,x1,y1)→[[x,y]…], hit(m, dmg, g), t }
+  function tickGuards(st, P, dt, env = {}) {
+    if (!P.guards) return [];
+    for (const g of P.guards) {
+      g.eng = 0; g.out = !!env.deploy;
+      if (g.dead > 0) {
+        if (!env.fight) { g.dead = 0; g.hp = g.max; g.x = P.guardPosts[g.post][0]; g.y = P.guardPosts[g.post][1]; g.path = null; }
+        else if ((g.dead -= dt) <= 0) { g.dead = 0; g.hp = g.max; g.x = P.barracks[0]; g.y = P.barracks[1]; g.path = null; g.key = ''; }
+        continue;
+      }
+      if (!env.deploy) g.hp = g.max;
+      const goal = env.deploy ? guardGoal(st, P, g) : P.guardPosts[g.post];
+      g.cd = Math.max(0, g.cd - dt); g.moving = false;
+      let foe = null, fd = GUARD.range;
+      if (env.deploy) for (const m of env.raiders || []) { if (m.dead || !(m.hp > 0)) continue; const q = Math.hypot(m.x - g.x, m.y - g.y); if (q < fd) { fd = q; foe = m; } }
+      if (foe) {
+        const q = Math.hypot(foe.x - g.x, foe.y - g.y) || 1; g.fx = (foe.x - g.x) / q; g.fy = (foe.y - g.y) / q;
+        if (g.cd <= 0) { g.cd = GUARD.every; g.hitT = env.t || 0; env.hit?.(foe, g.atk, g); }
+        continue;
+      }
+      const gd = Math.hypot(goal[0] - g.x, goal[1] - g.y);
+      if (gd < .12) { if (!env.deploy) { const d = P.gates[g.post].dir; g.fx = -d[0]; g.fy = -d[1]; } else { const d = P.gates[(st.attack || [])[0] || g.post].dir; g.fx = d[0]; g.fy = d[1]; } continue; }
+      const key = goal[0].toFixed(1) + ',' + goal[1].toFixed(1);
+      if (g.key !== key || !g.path) { g.key = key; g.path = (env.path && env.path(g.x, g.y, goal[0], goal[1])) || []; }
+      while (g.path.length && Math.hypot(g.path[0][0] - g.x, g.path[0][1] - g.y) < .25) g.path.shift();
+      const to = g.path.length ? g.path[0] : goal, dx = to[0] - g.x, dy = to[1] - g.y, dd = Math.hypot(dx, dy) || 1, s = Math.min(dd, (env.deploy ? GUARD.run : GUARD.walk) * dt);
+      g.x += dx / dd * s; g.y += dy / dd * s; g.fx = dx / dd; g.fy = dy / dd; g.moving = true;
+    }
+    return P.guards;
+  }
+  // 침공군 m 이 붙잡힐 경비병: 나와 있는 살아 있는 경비병 가운데 가장 가까운 한 명. 한 명이 동시에 붙잡는 수는 block 마리까지.
+  function guardFoe(P, m, reach, maxD = 9) {
+    let best = null, bd = Math.min(reach, maxD);
+    for (const g of P.guards || []) { if (g.dead > 0 || !g.out) continue; const q = Math.hypot(g.x - m.x, g.y - m.y); if (q < bd && (m.ncGuard === g.i || g.eng < GUARD.block)) { bd = q; best = g; } }
+    if (best) { best.eng++; m.ncGuard = best.i; } else m.ncGuard = null;
+    return best;
+  }
+  function hurtGuard(P, g, dmg) { if (g.dead > 0) return 0; g.hp = Math.max(0, g.hp - Math.max(0, dmg)); if (g.hp <= 0) { g.dead = GUARD.respawn; g.path = null; } return g.hp; }
+  const guardsUp = P => (P.guards || []).filter(g => !(g.dead > 0)).length;
   function raiderGoal(st, P, m) {
     const g = m.ncRaid, d = P.gates[g], o = ensure(st, P)[g], near = (p, r) => Math.hypot(m.x - p[0], m.y - p[1]) <= r;
     m.ncLeg ||= 0;
@@ -168,5 +230,5 @@ window.NCDefense = (() => {
     }
     return near(P.keep, 1.6) ? { breach: true } : { path: P.keep };
   }
-  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, canChase, barrierAt, tick, pathCheck };
+  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, canChase, GUARD, guardBase, initGuards, guardGoal, tickGuards, guardFoe, hurtGuard, guardsUp, barrierAt, tick, pathCheck };
 })();
