@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40l | 2026-12-17 | Raid review fixes, round 1: two-button combat now works inside the castle during a raid; in a two-gate raid a party shares its leader's gate | `game/v2.30_변경내역.md` |
 | v2.40k | 2026-12-17 | Carapace crab and sulfur bomber get new-style sheets; all 12 species of design batches 1–2 are in | `game/v2.30_변경내역.md` |
 | v2.40j | 2026-12-17 | Frost troll and marsh javelineer get new-style sheets | `game/v2.30_변경내역.md` |
 | v2.40i | 2026-12-17 | Shell toad, stone spirit, canyon wolf rider (dark-armoured rider) and ice stag get new-style sheets | `game/v2.30_변경내역.md` |

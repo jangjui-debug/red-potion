@@ -5898,10 +5898,12 @@
   // 침공 중이라도 적이 가까이 없으면 성안은 평소 화면(아래 5단추)이다. 같은 시각의 판정은 한 번만 센다.
   let townThreatMemo=null;
   function townThreat(p){
-    if(!S.sieges.length)return false;
+    const ncFight=NC.on && S.world.ncInvasion?.phase==='fight';   // v2.40l 새 성 침공군도 성 안 위협이다(안티 20부 1번: 성 안에서 두 단추 전투가 꺼지던 것)
+    if(!S.sieges.length && !ncFight)return false;
     if(townThreatMemo?.t!==S.t || townThreatMemo.p!==p){
       let near=false;
       for(const sg of S.sieges){for(const m of sg.mons)if(!m.dead && (m.x-p.x)**2+(m.y-p.y)**2<=144){near=true;break;}if(near)break;}
+      if(!near && ncFight)for(const m of S.mons)if(m.ncRaid && !m.dead && (m.x-p.x)**2+(m.y-p.y)**2<=144){near=true;break;}
       townThreatMemo={t:S.t,p,near};
     }
     return townThreatMemo.near;
@@ -5909,7 +5911,7 @@
   function twoSafeWeapon(p,w){
     if(!HordeTrial.twoEnabled(p) || p.dead)return false;
     return w.horde ? !!p.caveInput && w.horde.cave?.phase==='rest' :
-      !inPrologue(p) && !S.cave && !S.tower && !S.pass && !S.boss && !S.raid && !(S.sieges.length && (S.world.fieldHorde?.layoutVersion!==200 || townThreat(p))) && (mainTownActor(p,w) || !!activeHome() && inTown(p.x,p.y));
+      !inPrologue(p) && !S.cave && !S.tower && !S.pass && !S.boss && !S.raid && !(S.sieges.length && (S.world.fieldHorde?.layoutVersion!==200 || townThreat(p))) && !(NC.on && S.world.ncInvasion?.phase==='fight' && townThreat(p)) && (mainTownActor(p,w) || !!activeHome() && inTown(p.x,p.y));
   }
   function twoOptions(raw){
     // v2.10i 콤보가 기본. 끈 사람만 combo:false가 저장된다(칸이 없는 옛 저장은 콤보로 열린다).
@@ -14541,7 +14543,9 @@
     if (!NC.on || !NC.def) return null;
     const st = NCInvasion.state(S.world);
     if (st.phase === 'idle' || !(st.attack || []).length || !(a.autoHunt?.aim === 'defend' || ncCallAll(st))) return null;
-    const list = S.world.players, i = Math.max(0, list.indexOf(a)), g = st.attack[st.attack.length > 1 ? i % 2 : 0], d = NC.def.gates[g];
+    // v2.40l 문은 파티 단위로 정한다(안티 20부 3번: 파티원이 파티장과 다른 문을 받아 6초마다 순간 이동하던 것). 따라다니는 사람은 파티장의 문으로.
+    const list = S.world.players, i = Math.max(0, list.indexOf(a)), lead = a.autoHunt?.follow != null ? list.find(x => x.id === a.autoHunt.follow) : null, gi = Math.max(0, list.indexOf(lead || a));
+    const g = st.attack[st.attack.length > 1 ? gi % 2 : 0], d = NC.def.gates[g];
     // 설 자리: 근접은 목책 바로 안쪽(문 밖), 원거리는 문 바로 앞 — 성벽에 시야가 막히지 않게 문 축 위에 선다
     const side = [-d.dir[1], d.dir[0]], k = (i % 3) - 1, ranged = /archer|wizard|mage|crossbow/.test(a.cls || ''), palD = Math.hypot(d.pal[0] - d.x, d.pal[1] - d.y);
     const out = ranged ? 1.2 : Math.max(1.5, palD - 1.6), x = d.x + d.dir[0] * out + side[0] * k * .9, y = d.y + d.dir[1] * out + side[1] * k * .9;
