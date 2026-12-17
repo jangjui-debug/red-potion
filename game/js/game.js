@@ -22736,7 +22736,7 @@
     }
     if (m.ncRaid && NC.on) {
       if (!m.target || m.target.dead || dist(m, m.target) > 7 || inTown(m.target.x, m.target.y) !== inTown(m.x, m.y) || !NCDefense.canChase(NCInvasion.state(S.world), NC.def, m, m.target)) { m.target = null; if (ncRaidStep(m, dt)) return; }
-      else { m.ncPath = null; m.ncStuck = 0; }   // v2.40m 누굴 쫓다 돌아오면 길을 새로 찾는다(안티 20부 5-4)
+      else { m.ncPath = null; m.ncDetour = null; m.ncStuck = 0; }   // v2.40v 우회 길도 비운다(안티 22부 4) · v2.40m 누굴 쫓다 돌아오면 길을 새로 찾는다(안티 20부 5-4)
     }   // v2.40d 침공군 행군
     if (m.siege) {
       if (m.siege.sanctumFallen || m.withdrawAt<=S.t || m.outerIntruder && !m.intruder && m.outerLimitAt<=S.t) {

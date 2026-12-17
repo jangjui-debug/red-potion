@@ -150,8 +150,9 @@ window.NCDefense = (() => {
   // v2.40m 침공군 m 이 상대 t 를 쫓아가도 되는가: 아직 서 있는 목책·성문 너머의 상대는 못 쫓는다(안티 20부 버그 2: 어그로가 끌리면 목책을 그냥 걸어 통과하던 것)
   function canChase(st, P, m, t) {
     const d = P.gates[m.ncRaid], o = ensure(st, P)[m.ncRaid], leg = m.ncLeg | 0, al = p => (p.x - d.x) * d.dir[0] + (p.y - d.y) * d.dir[1];
-    if (leg <= 1 && o.pal.up && o.pal.hp > 0) { const pa = (d.pal[0] - d.x) * d.dir[0] + (d.pal[1] - d.y) * d.dir[1]; if (al(m) > pa && al(t) < pa + .4) return false; }
-    if (leg <= 2 && o.hp > 0 && al(m) > 0 && al(t) < .4) return false;
+    // v2.40v 안티 22부 4: 행군 단계(leg)가 아니라 실제로 장벽의 어느 쪽에 있는지로 판정한다(싸우는 중에 세운 목책, 장벽 안쪽에서 바깥을 쫓는 경우 포함)
+    if (o.pal.up && o.pal.hp > 0) { const pa = (d.pal[0] - d.x) * d.dir[0] + (d.pal[1] - d.y) * d.dir[1]; if ((al(m) > pa) !== (al(t) > pa - (al(m) > pa ? -.4 : .4))) return false; }
+    if (o.hp > 0 && (al(m) > 0) !== (al(t) > (al(m) > 0 ? .4 : -.4))) return false;
     return true;
   }
   // ---- v2.40p 19부 작업 1·2: 경비병 4명. 저장하지 않는다(P.guards). 평소엔 문 옆 보초, 침공 때 공격 문 안쪽에 선다. ----
@@ -172,7 +173,8 @@ window.NCDefense = (() => {
       const cand = [at(1.9, -.55), at(1.9, .55), at(2.9, -.55), at(2.9, .55), at(1.9, 0), at(2.9, 0), at(3.6, -.55), at(3.6, .55)].filter(ok);
       P.guardOut[g] = [0, 1, 2, 3].map(i => cand[i] || cand[i % Math.max(1, cand.length)] || P.guardSpots[g][i]);
     }
-    { const k = P.keep, cand = []; for (let r = 1; r <= 4 && cand.length < 8; r++) for (let a = 0; a < 8; a++) { const p = [k[0] + Math.cos(a * Math.PI / 4) * r * .8, k[1] + Math.sin(a * Math.PI / 4) * r * .8]; if (ok(p)) cand.push(p); } P.guardKeep = [0, 1, 2, 3].map(i => cand[i] || cand[0] || k.slice()); }
+    { const k = P.keep, cand = []; for (let r = 1; r <= 4 && cand.length < 8; r++) for (let a = 0; a < 8; a++) { const p = [k[0] + Math.cos(a * Math.PI / 4) * r * .8, k[1] + Math.sin(a * Math.PI / 4) * r * .8]; if (ok(p)) cand.push(p); } P.guardKeepBy = {}; for (const g of GATES) { const d = P.gates[g], vx = d.x - k[0], vy = d.y - k[1], n = Math.hypot(vx, vy) || 1, ux = vx / n, uy = vy / n, c2 = []; for (const out of [3.2, 2.6, 3.8, 2.2]) for (const s of [-.6, .6, -1.7, 1.7]) { const p = [k[0] + ux * out - uy * s, k[1] + uy * out + ux * s]; if (ok(p)) c2.push(p); } P.guardKeepBy[g] = c2.length >= 4 ? c2.slice(0, 4) : null; }   // v2.40v 뚫린 문 쪽으로 3칸 나가 막는다(내성문 판정 1.6칸 밖)
+    P.guardKeep = [0, 1, 2, 3].map(i => cand[i] || cand[0] || k.slice()); }
     P.guards = GATES.map((g, i) => ({ i, post: g, x: P.guardPosts[g][0], y: P.guardPosts[g][1], hp: max, max, atk, cd: 0, dead: 0, fx: -P.gates[g].dir[0], fy: -P.gates[g].dir[1], moving: false, hitT: -9, eng: 0, out: false, path: null, key: '' }));
     return P.guards;
   }
@@ -189,7 +191,7 @@ window.NCDefense = (() => {
   function guardGoal(st, P, g) {
     const a = guardGate(st, P, g); if (!a) return P.guardPosts[g.post];
     const o = st.gates && st.gates[a[0]];
-    return !o || o.hp > 0 ? (P.guardOut || P.guardSpots)[a[0]][a[1]] : (P.guardKeep || P.guardSpots[a[0]])[g.i];
+    return !o || o.hp > 0 ? (P.guardOut || P.guardSpots)[a[0]][a[1]] : ((P.guardKeepBy && P.guardKeepBy[a[0]]) || P.guardKeep || P.guardSpots[a[0]])[g.i];
   }
   // env: { fight, deploy, lv, raiders:[], path(x0,y0,x1,y1)→[[x,y]…], hit(m, dmg, g), t }
   function tickGuards(st, P, dt, env = {}) {

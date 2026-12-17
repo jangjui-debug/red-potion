@@ -43,7 +43,8 @@ for (let i = 0; i < 195; i++) D.tickGuards(st, P, .1, env); check(gs[2].dead > 0
 for (let i = 0; i < 7; i++) D.tickGuards(st, P, .1, env); check(!(gs[2].dead > 0) && gs[2].hp === gs[2].max, '20.2초에는 체력 가득으로 돌아온다');
 // 두 문: 2명씩, 집중이면 둘째 문에 4명
 st.attack = ['east', 'west']; const near = (g, gate) => P.guardOut[gate].some(p => p === D.guardGoal(st, P, g));
-{ st.attack = ['east']; const h0 = st.gates.east.hp; st.gates.east.hp = 0; check(gs.every(g => P.guardKeep.includes(D.guardGoal(st, P, g))), '문이 뚫리면 내성문 앞으로 물러난다'); st.gates.east.hp = h0; st.attack = ['east', 'west']; }
+{ st.attack = ['east']; const h0 = st.gates.east.hp; st.gates.east.hp = 0; check(gs.every(g => { const q = D.guardGoal(st, P, g), dk = Math.hypot(q[0] - P.keep[0], q[1] - P.keep[1]); return T.walkable(q[0], q[1]) && dk < 4.6 && (P.guardKeep.includes(q) || dk > 1.7); }), '문이 뚫리면 내성문 앞(판정 1.6칸 밖, 4.6칸 안)으로 물러난다');
+  check(D.GATES.every(g => P.guardKeepBy[g]), '네 문 모두 내성 앞 저지 자리 4곳이 있다'); st.gates.east.hp = h0; st.attack = ['east', 'west']; }
 check(gs.filter(g => near(g, 'east')).length === 2 && gs.filter(g => near(g, 'west')).length === 2, '양문이면 2명씩');
 check(near(gs.find(g => g.post === 'east'), 'east') && near(gs.find(g => g.post === 'west'), 'west'), '양문이면 제 보초 자리에서 가까운 문으로 간다');
 st.guardFocus = 1; check(gs.every(g => near(g, 'east')), '집중 1이면 첫째 문에 4명');

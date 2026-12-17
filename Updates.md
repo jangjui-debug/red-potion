@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40v | 2026-12-17 | Raid fixes: chase is blocked by which side of a barrier each unit is on, guards fall back to a blocking line 3 cells out from the keep | `game/v2.30_변경내역.md` |
 | v2.40u | 2026-12-17 | Wreck brute and prism caster art (batch 3 complete, 6/6); demon-castle endgame design (part 25) arrived and its location and five questions were decided | `game/v2.30_변경내역.md` |
 | v2.40t | 2026-12-17 | Thorn brute and brine hound art (batch 3, species 3–4); gate guards now hold a line just outside the gate and fall back to the keep when it breaks; owner decisions for parts 23/24 recorded | `game/v2.30_변경내역.md` |
 | v2.40s | 2026-12-17 | Potion-drinking effect is visible again: two-button potions now draw the bottle/glow/ring, scaled up for the tall new-style characters | `game/v2.30_변경내역.md` |
