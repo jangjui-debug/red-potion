@@ -7164,6 +7164,40 @@
     stashRegion();
     return moveRegion(dest.legacy?.id ?? dest.id, false, false, dest.camp);
   }
+  // v2.41o 마왕성 1단계 작업 3: 세 갈래 공성로 개방(26부 4번). 재료는 단추를 눌렀을 때만 깎는다(자동 차감 없음).
+  // 분지 증표는 분지 밖에서는 p.towns[1].tokens 에 숨어 있다(26부 위험 1). 분지 안이면 보스 필수 건물 몫(needLeft)은 남긴다.
+  function basinTokens(p = S.p) { return S.region === 1 ? (p.tokens | 0) : (p.towns?.[1]?.tokens | 0); }
+  function spareBasinTokens(p = S.p) { let keep = 0; if (S.region === 1) { const g = needLeft(); if (g) keep = Math.max(0, g.need - g.future); } return basinTokens(p) - keep; }
+  function sealCleared(p = S.p) { const hq = window.GuildHQ; let st = null, wr = null; try { st = hq?.state?.(); wr = hq?.workshop?.hqRes?.(); } catch (e) {} return (st?.raidClears?.four_altar | 0) > 0 || (p.res?.sealCore | 0) > 0 || (wr?.sealCore | 0) > 0; }
+  function siegeRouteStatus(key) {
+    const R = D.DEMON_SIEGE_ROUTES[key], p = S.p, N = D.SIEGE_MAT_NAMES; if (!R || !p) return null;
+    const rg = p.regions, miss = [], cost = [];
+    if (rg[R.target]?.open) return { key, route: R, open: true, ok: false, miss, cost: '', pay: null };
+    for (const b of R.bosses) if (!rg[b]?.bossFirst) miss.push(D.WORLD_REGIONS[b].name + ' 보스');
+    if (R.seal && !sealCleared(p)) miss.push('네 수호자의 제단 제압');
+    for (const [k, n] of Object.entries(R.mats)) { cost.push(N[k] + ' ' + n); if ((p.inv[k] | 0) < n) miss.push(N[k] + ' ' + (p.inv[k] | 0) + '/' + n); }
+    let pay = null;
+    if (R.tokens) {
+      if (spareBasinTokens(p) >= R.tokens) { pay = 'tokens'; cost.push('증표 ' + R.tokens); }
+      else if ((p.res?.[R.alt] | 0) >= R.altN) { pay = 'alt'; cost.push(N[R.alt] + ' ' + R.altN); }
+      else { cost.push('증표 ' + R.tokens); miss.push('증표 ' + Math.max(0, basinTokens(p)) + '/' + R.tokens + ' (또는 ' + N[R.alt] + ' ' + (p.res?.[R.alt] | 0) + '/' + R.altN + ')'); }
+    }
+    return { key, route: R, open: false, ok: !miss.length, miss, cost: cost.join(' + '), pay };
+  }
+  function siegeRouteFor(regionId) { return Object.keys(D.DEMON_SIEGE_ROUTES).find(k => D.DEMON_SIEGE_ROUTES[k].target === regionId) || null; }
+  function openSiegeRoute(key) {
+    const st = siegeRouteStatus(key); if (!st) return '없는 공성로';
+    if (st.open) return '이미 열림';
+    if (!st.ok) return '부족: ' + st.miss.join(', ');
+    const p = S.p, R = st.route;
+    for (const [k, n] of Object.entries(R.mats)) p.inv[k] -= n;
+    if (st.pay === 'tokens') { if (S.region === 1) p.tokens -= R.tokens; else p.towns[1].tokens -= R.tokens; }
+    else if (st.pay === 'alt') p.res[R.alt] -= R.altN;
+    p.regions[R.target].open = true;
+    say(R.name + ' 관문이 열렸다. ' + D.WORLD_REGIONS[R.target].name + ' 쪽 먹구름이 걷힌다.', 'gold');
+    saveGame(); UI.dirty = true;
+    return 'ok';
+  }
   function setSteppeTest(enabled) {
     if (!S || typeof enabled !== 'boolean') return false;
     if (!enabled && eastBossesWon(S.p.dungeons)) return false;
@@ -38001,6 +38035,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens,   // v2.41o
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

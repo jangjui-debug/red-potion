@@ -3144,7 +3144,9 @@ hero-portrait canvas { display:block; width:100%; height:100%; object-fit:contai
   color:#ffe6b1; background:#30291eee; border:1px solid #ab874b;
   border-radius:5px; padding:4px 10px; font:12px var(--font);
 }
-#world-home, .home-coach { min-height:44px; }
+#world-home, .home-coach, #world-siege { min-height:44px; }
+#world-siege { margin-top: 7px; }   /* v2.41o 공성로 관문 개방 */
+#world-siege:disabled { opacity: .55; }
 
 #demo-sheet { box-sizing:border-box; width:min(34rem,96vw); max-height:94vh; max-height:94dvh; overflow:auto; padding:18px; color:var(--paper); background:#241c23; border:2px solid #af8a53; font:inherit; touch-action:pan-y; }
 #demo-sheet::backdrop { background:#120d13c9; }

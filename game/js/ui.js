@@ -261,7 +261,8 @@ window.UI = (() => {
     const coach = r && G.canCoach(r.id);
     const met=Object.values(DATA.RACES).filter(r=>r.id==='human' || G.guildOf().met[r.id]).map(r=>r.name).join(' · ');
     const home=Object.values(DATA.HOMELANDS).find(h=>h.parentRegion===mapSelection && G.canCoachHomeland(h.id));
-    const signature = [home?.id,met,mapSelection, state?.open, state?.arrived, state?.campFound, coach, G.S.region].join('/');
+    const siegeKey = G.siegeRouteFor?.(mapSelection), siege = siegeKey ? G.siegeRouteStatus(siegeKey) : null;   // v2.41o 공성로
+    const signature = [home?.id,met,mapSelection, state?.open, state?.arrived, state?.campFound, coach, G.S.region, siege && !siege.open ? siege.cost + siege.miss.join() : ''].join('/');
     if (cardSignature === signature) return;
     cardSignature = signature;
     $('world-races').textContent='만난 종족 · '+met;
@@ -279,7 +280,10 @@ window.UI = (() => {
     $('world-desc').textContent = r.description;
     $('world-level').textContent = r.altarSite ? r.altarSite.label + ' · Lv' + r.levels.entry : r.quarry ? '입구 12~13 · 안쪽 15~16 · 잿빛 엄니왕 17' : r.meadow ? '들판 권장 레벨 ' + r.levels.entry + '~' + r.meadow.maxLevel : '권장 레벨(안) · 입구 ' + (r.levels.entry ?? '미정') + ' / 보스 ' + (r.levels.boss ?? '미정');
     const camp = state.open ? (state.campFound ? ' · 야영지 발견' : state.arrived ? ' · 야영지 미발견' : ' · 첫 방문 전') : '';
-    $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp;
+    $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp + (siege && !siege.open && siege.miss.length ? ' · 부족: ' + siege.miss.join(', ') : '');
+    { const b = $('world-siege'); b.hidden = !siege || siege.open;   // v2.41o [관문 개방] 단추 — 누를 때만 재료를 깎는다
+      if (siege && !siege.open) { b.textContent = '관문 개방 · ' + siege.cost; b.disabled = !siege.ok;
+        b.onclick = () => { const res = G.openSiegeRoute(siegeKey); GAME.SFX.uiTap(res === 'ok' ? 'open' : 'close'); cardSignature = ''; refreshWorldMap(); }; } }
     $('world-coach').hidden = !coach;
     const btn=$('world-home'); btn.hidden=!home;
     if (home) {
