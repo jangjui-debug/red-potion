@@ -4,20 +4,29 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.41h';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
-  const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial';
+  const VER = 'v2.41i';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
+  let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
   const ss = window.sessionStorage, ls = window.localStorage;
   const G = () => window.GAME, S = () => G()?.S;
   // ---- 1) 되돌리기: 이 파일이 읽히자마자(게임이 저장을 읽기 전) ----
   (function restoreAtBoot() {
     let b = null; try { b = ss && JSON.parse(ss.getItem(BK) || 'null'); } catch (_) {}
     if (!b || !b.data) return;
+    try {   // 이어 돌기: 순회가 일부러 새로 열었거나(RNEXT) 도중에 꺼졌으면(상태만 있음) 저장을 되돌리지 않고 다음 땅부터 이어 간다
+      const stTxt = ss.getItem(RST);
+      if (stTxt && !ss.getItem(RF)) {
+        const st = JSON.parse(stTxt); resumeCrashed = !ss.getItem(RNEXT); ss.removeItem(RNEXT);
+        if (resumeCrashed) st.crashes = (st.crashes || 0) + 1;
+        if (st.crashes <= 6 && st.idx < st.list.length) { resumeState = st; return; }
+      }
+    } catch (e) { console.warn('순회 이어 돌기 읽기 실패', e); }
     try {
       ls.clear();
       for (const k of Object.keys(b.data)) ls.setItem(k, b.data[k]);
       const part = ss.getItem(RPART);
       if (part && !ss.getItem(RF)) ss.setItem(RP, '⚠ 순회 도중에 페이지가 꺼졌다가 다시 켜졌어요(폰이 메모리 부족으로 닫았을 수 있음). 꺼지기 직전까지 적힌 내용:\n\n' + part);
-      ss.removeItem(BK); ss.removeItem(RF); ss.removeItem(RPART);
+      ss.removeItem(BK); ss.removeItem(RF); ss.removeItem(RPART); ss.removeItem(RST); ss.removeItem(RNEXT);
     } catch (e) { console.warn('순회 저장 되돌리기 실패', e); }
   })();
   function backup() {
@@ -52,6 +61,12 @@ window.MAP_TOUR = (() => {
     for (let d = 1; d <= r; d++) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a * Math.PI / 8) * d, py = y + Math.sin(a * Math.PI / 8) * d; if (g.dev.walkable(px, py)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
     return null;
   }
+  function escapeFrom(px, py) {   // v2.41i 문·입구에서 떨어진 자리(몇 걸음 전 자리가 너무 가까우면 6~14칸 둘레에서 걸을 수 있는 칸)
+    for (const t of (run.trail || [])) if (Math.hypot(t[0] - px, t[1] - py) >= 5) return t;
+    const g = G();
+    for (let d = 6; d <= 14; d += 2) for (let a = 0; a < 16; a++) { const x = px + Math.cos(a * Math.PI / 8) * d, y = py + Math.sin(a * Math.PI / 8) * d; if (g.dev.walkable(x, y)) return [Math.floor(x) + .5, Math.floor(y) + .5]; }
+    return [px, py];
+  }
   function keepAlive(p) {
     if (p.dead) { note('쓰러짐', '순회 중 쓰러짐(체력 바닥 유지가 못 막음)'); p.dead = false; }
     if (p.hp < p.maxhp * CFG.hpFloor) { p.hp = Math.ceil(p.maxhp * CFG.hpFloor); run.saves++; }
@@ -72,7 +87,7 @@ window.MAP_TOUR = (() => {
     // v2.41e 땅 출구·성 안(마을 화면)·건물 안으로 들어가 다른 맵이 되면 → 적고 이 땅으로 되돌아와 몇 걸음 전 자리로, 그 둘레는 건너뜀
     const bigJump = !run.tp && Math.hypot(q.x - px, q.y - py) > 30;   // 같은 배열을 다시 채워 쓰는 맵도 있어 크기·큰 튐으로도 본다
     if (run.mapRef && !s.world.horde && (g.tiles.length !== run.mapRef || s.region !== run.regionKey || s.townScreen || q.interior || bigJump)) {
-      const back = (run.trail && run.trail[0]) || [px, py];
+      const back = escapeFrom(px, py);
       const what = (s.pass ? '바람 고개 · ' : s.cave ? '동굴 · ' : s.tower ? '탑 · ' : '') + (s.townScreen ? '성/마을 화면으로 들어감' : q.interior ? '건물 안으로 들어감' : s.region !== run.regionKey ? '다른 땅(' + (g.D.WORLD_REGIONS[s.region]?.name || s.region) + ')으로 넘어감' : '다른 맵(' + g.tiles.length + '칸, (' + Math.floor(q.x) + ',' + Math.floor(q.y) + '))으로 넘어감');
       note('맵 바뀜', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처에서 ' + what + '(출구·문이면 정상, 되돌아와 건너뜀)', 'map' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
       const mode = s.pass ? '바람 고개' : s.cave ? '동굴' : s.tower ? '탑' : s.raid ? '레이드' : s.boss ? '보스' : '';
@@ -81,14 +96,14 @@ window.MAP_TOUR = (() => {
         if (g.tiles.length !== run.mapRef) note('되돌아오기 오류', '되돌아온 맵 크기가 다름 ' + g.tiles.length, 'backsize'); run.regionKey = S().region; }
       const a = S().world.localActor; a.x = back[0]; a.y = back[1]; a.target = a.moveTo = a.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return a; }
     if (s.world.horde) {   // 동굴 입구를 밟으면 동굴로 들어간다 → 적고 나와서 몇 걸음 전 자리로, 그 둘레는 건너뜀
-      const back = (run.trail && run.trail[0]) || [px, py];
+      const back = escapeFrom(px, py);
       note('동굴 입구', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처 동굴 입구로 들어감(정상 동작, 나와서 건너뜀)', 'cave' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
       try { g.dev.leaveHordeCave(q, s.world, false); } catch (e) { note('동굴 나오기 오류', String(e.message || e).slice(0, 120)); }
       const a = s.world.localActor; a.x = back[0]; a.y = back[1]; a.target = a.moveTo = a.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return a; }
     if (!(run.n = (run.n || 0) + 1) || run.n % 15 === 0) { (run.trail ||= []).push([q.x, q.y]); if (run.trail.length > 6) run.trail.shift(); }
     if (s.steppeFight) { note('보스 문', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처를 밟아 보스전이 열림(정상 동작, 닫고 건너뜀)', 'boss' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
       try { g.dev.endSteppeChief(false); } catch (e) { note('보스 닫기 오류', String(e.message || e).slice(0, 120)); }
-      q.x = px; q.y = py; q.target = q.moveTo = q.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; return q; }
+      const bk = escapeFrom(px, py); q.x = bk[0]; q.y = bk[1]; q.target = q.moveTo = q.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return q; }
     if (!run.tp && Math.hypot(q.x - px, q.y - py) > 6) note('튐', '한 걸음에 ' + Math.round(Math.hypot(q.x - px, q.y - py)) + '칸 이동: (' + Math.floor(px) + ',' + Math.floor(py) + ') → (' + Math.floor(q.x) + ',' + Math.floor(q.y) + ')', 'jump' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
     run.tp = false;
     if (!s.townScreen && !q.interior && !s.cave && !g.dev.walkable(q.x, q.y)) note('벽 위', '못 가는 칸 위에 서 있음 (' + Math.floor(q.x) + ',' + Math.floor(q.y) + ')', Math.floor(q.x / 4) + ',' + Math.floor(q.y / 4));
@@ -116,6 +131,7 @@ window.MAP_TOUR = (() => {
   async function visitRegion(id) {
     const g = G(), W = g.D.WORLD_REGIONS;
     run.region = id; run.regionName = W[id].name; run.point = 0; run.points = 0; run.pct = 0; panel(true);
+    try { saveState(run.idx + 1); } catch (_) {}   // 이 땅에서 꺼지면 다음에 켤 때 다음 땅부터
     let msg = '';
     try { msg = window.DEV_PANEL.goRegion(id); } catch (e) { note('이동 오류', String(e.message || e).slice(0, 160)); return; }
     if (/불가|사용/.test(msg || '')) { note('이동 실패', msg); return; }
@@ -150,7 +166,7 @@ window.MAP_TOUR = (() => {
     let fails = 0, kills = 0, fights = 0;   Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true }); const limit = run.simT + CFG.regionMax;
     while (!run.stop && run.simT < limit) {
       p = S().world.localActor;
-      if (++run.legs % 10 === 0) { try { ss.setItem(RPART, reportText(true)); } catch (_) {} const dr = g.drops; if (dr && dr.length > 150) { run.dropsCleared += dr.length; dr.length = 0; } }
+      if (++run.legs % 10 === 0) { try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); } catch (_) {} const dr = g.drops; if (dr && dr.length > 150) { run.dropsCleared += dr.length; dr.length = 0; } }
       let goal = null, gd = 1e9; for (const w of wp) if (!w.done) { const d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2; if (d < gd) { gd = d; goal = w; } }
       if (!goal) break;
       run.pct = Math.round(100 * run.point / Math.max(1, wp.length));
@@ -198,6 +214,12 @@ window.MAP_TOUR = (() => {
     run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: (p1.kills || 0) - kills0, fights, saves: run.saves - saves0, mins: ((run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0; run.mapRef = null;
   }
+  function saveState(nextIdx) {
+    const r = run;
+    ss.setItem(RST, JSON.stringify({ heroId: r.heroId, list: r.list, idx: nextIdx, issues: r.issues, seen: [...r.seen].map(([k, it]) => [k, r.issues.indexOf(it)]).filter(x => x[1] >= 0),
+      cfg: { ...CFG }, done: r.done, simT: r.simT, saves: r.saves, legs: r.legs, dropsCleared: r.dropsCleared, t0: r.t0, crashes: r.crashes || 0, reloads: r.reloads || 0,
+      cur: { region: r.region, regionName: r.regionName, point: r.point, points: r.points } }));
+  }
   async function start(opts = {}) {
     if (run) return '이미 도는 중';
     if (!G()?.S?.world?.localActor) return '게임이 아직 준비되지 않았어요';
@@ -205,12 +227,28 @@ window.MAP_TOUR = (() => {
     if (!opts.backedUp) { try { backup(); } catch (e) { return '저장을 떠 둘 자리가 모자라서 시작하지 않았어요'; } }
     try { const mx = G().D.MAX_LV; const p = S().world.localActor; if (p.lv < mx) window.DEV_PANEL.setLevel(mx, p); } catch (e) { console.warn('만렙 실패', e); }   // 시험용 만렙(끝나면 저장은 되돌림)
     const list = regionsToVisit();
-    run = { t0: Date.now(), legs: 0, dropsCleared: 0, list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false };
+    run = { t0: Date.now(), legs: 0, dropsCleared: 0, list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false, heroId: opts.heroId || null, crashes: 0, reloads: 0 };
+    const rs = opts.resume;
+    if (rs) {
+      Object.assign(run, { t0: rs.t0, legs: rs.legs, dropsCleared: rs.dropsCleared, list: rs.list, issues: rs.issues, done: rs.done, simT: rs.simT, saves: rs.saves, heroId: rs.heroId, crashes: rs.crashes || 0, reloads: (rs.reloads || 0) + 1 });
+      if (rs.cfg) Object.assign(CFG, rs.cfg);
+      run.seen = new Map(rs.seen.map(([k, i]) => [k, run.issues[i]]).filter(x => x[1]));
+      if (opts.crashed && rs.cur) { run.region = rs.cur.region; run.regionName = rs.cur.regionName;
+        note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → 이 땅 나머지는 건너뛰고 다음 땅부터 이어 돔'); }
+    }
     const unhook = hookErrors();
     panel(true);
+    let reloading = false;
     try {
-      for (run.idx = 0; run.idx < list.length && !run.stop; run.idx++) await visitRegion(list[run.idx]);
+      for (run.idx = rs ? rs.idx : 0; run.idx < run.list.length && !run.stop; run.idx++) {
+        await visitRegion(run.list[run.idx]);
+        if (!run.stop && run.idx + 1 < run.list.length) {   // 땅 하나 끝 → 상태를 적고 페이지를 새로 열어 메모리를 비운 뒤 다음 땅부터
+          try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); ss.setItem(RNEXT, '1'); reloading = true; } catch (_) {}
+          if (reloading) break;
+        }
+      }
     } catch (e) { note('순회 오류', String(e.stack || e).slice(0, 300)); }
+    if (reloading) { unhook(); location.reload(); return true; }
     unhook();
     finish();
     return true;
@@ -220,7 +258,7 @@ window.MAP_TOUR = (() => {
     const r = run, mins = ((Date.now() - r.t0) / 60000).toFixed(1);
     const by = {}; for (const it of r.issues) (by[it.kind] ||= []).push(it);
     const lines = ['붉은 물약 전 맵 순회 보고 ' + VER + ' · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
-      '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초' + (r.stop ? ' · 도중에 멈춤' : ''),
+      '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초 · 새로 연 횟수 ' + (r.reloads || 0) + (r.crashes ? ' · 꺼짐 ' + r.crashes : '') + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
     if (partial) lines.push('', '꺼질 때 돌던 곳: ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 효과 ' + (G()?.fxCount ?? '?'));
@@ -231,7 +269,7 @@ window.MAP_TOUR = (() => {
   }
   function finish() {
     const text = reportText();
-    try { ss.setItem(RP, text); ss.setItem(RF, '1'); ss.removeItem(RPART); } catch (_) {}
+    try { ss.setItem(RP, text); ss.setItem(RF, '1'); ss.removeItem(RPART); ss.removeItem(RST); ss.removeItem(RNEXT); } catch (_) {}
     run = null;
     location.reload();   // 다시 켜질 때 restoreAtBoot 가 저장을 되돌리고 보고서를 띄운다
   }
@@ -266,5 +304,21 @@ window.MAP_TOUR = (() => {
     if (document.body) setTimeout(go, 1500); else addEventListener('DOMContentLoaded', () => setTimeout(go, 1500));
   }
   showReport();
+  if (resumeState) {   // 새로 열린 뒤: 게임과 본부가 준비되면 같은 모험가로 이어 돈다
+    const rs = resumeState, crashed = resumeCrashed;
+    const giveUp = why => { try { ss.setItem(RP, '⚠ 순회를 이어 가지 못했어요(' + why + '). 거기까지 적힌 내용:\n\n' + (ss.getItem(RPART) || '')); ss.setItem(RF, '1'); } catch (_) {} location.reload(); };
+    const t0 = Date.now();
+    const tryGo = async () => {
+      if (!G()?.S?.world?.localActor) { const c = document.getElementById('continue'); if (c && !c.hidden && (tryGo.clicks || 0) < 3 && Date.now() - (tryGo.at || 0) > 4000) { tryGo.clicks = (tryGo.clicks || 0) + 1; tryGo.at = Date.now(); c.click(); } }   // 저장이 있으면 시작 화면의 [이어하기]를 눌러 준다
+      if (!(G()?.S?.world?.localActor && window.HQ_TOUR_PREP && window.DEV_PANEL?.goRegion && window.AutoHunt)) { if (Date.now() - t0 > 90000) return giveUp('게임이 90초 안에 준비되지 않음: ' + ['actor:' + !!G()?.S?.world?.localActor, 'hq:' + !!window.HQ_TOUR_PREP, 'dev:' + !!window.DEV_PANEL?.goRegion, 'auto:' + !!window.AutoHunt].join(' ')); return setTimeout(tryGo, 500); }
+      await new Promise(r => setTimeout(r, 1500));
+      let ok = false; try { ok = await window.HQ_TOUR_PREP(rs.heroId); } catch (e) { console.warn(e); }
+      if (!ok) return giveUp('모험가를 다시 불러오지 못함');
+      const r = await start({ backedUp: true, resume: rs, crashed, heroId: rs.heroId });
+      if (r !== true) giveUp(String(r));
+    };
+    const kick = () => setTimeout(tryGo, 800);
+    if (document.readyState === 'loading') addEventListener('DOMContentLoaded', kick); else kick();
+  }
   return { start, stop, backup: backup.safe, get running() { return !!run; }, CFG };
 })();

@@ -1736,6 +1736,16 @@
     const on = window.DIR8.setAstra(window.DIR8.astra > 0 ? 0 : 1) > 0;
     b.setAttribute('aria-pressed', on); b.textContent = '새 화풍 ' + (on ? '켬' : '끔');
   });
+  async function tourPrep(want) {   // v2.41i 순회가 페이지를 새로 연 뒤에도 같은 모험가로 이어 가게 밖에서도 부른다
+    const id = (want && leadersOf().some(a => a.id === want) ? want : null) || st.viewing || leadersOf().find(a => !inRaid(a))?.id;
+    if (!id) return null;
+    if (st.viewing !== id) await view(id);
+    for (let i = 0; i < 40 && st.viewing !== id; i++) await new Promise(r => setTimeout(r, 250));
+    if (st.viewing !== id) return null;
+    box.classList.add('hidden');
+    return id;
+  }
+  window.HQ_TOUR_PREP = tourPrep;
   document.addEventListener('click', async e => {   // v2.41b 전 맵 순회(주인 텔레그램 5556·5557): 모험가 한 명을 보기로 열고 모든 땅을 돌며 자동 사냥
     const b = e.target?.closest?.('[data-hq-tour]'); if (!b || !window.MAP_TOUR) return;
     if (window.MAP_TOUR.running) return toast('이미 순회 중이에요');
@@ -1743,13 +1753,9 @@
     if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = '한 번 더 누르면 시작 (만렙으로 땅마다 걸어서 · 오래 걸림 · 끝나면 저장은 원래대로)'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = '🧭 전 맵 순회(자동전투)'; }, 5100); return; }
     b._armAt = 0; b.textContent = '🧭 순회 준비 중…';
     if (!window.MAP_TOUR.backup()) return toast('저장을 떠 둘 자리가 모자라서 시작하지 않았어요');
-    const id = st.viewing || leadersOf().find(a => !inRaid(a))?.id;
-    if (!id) return toast('모험가가 없어요');
-    if (st.viewing !== id) await view(id);
-    for (let i = 0; i < 40 && st.viewing !== id; i++) await new Promise(r => setTimeout(r, 250));
-    if (st.viewing !== id) return toast('모험가를 불러오지 못했어요');
-    box.classList.add('hidden');
-    const r = await window.MAP_TOUR.start({ backedUp: true });
+    const id = await tourPrep();
+    if (!id) return toast('모험가를 불러오지 못했어요');
+    const r = await window.MAP_TOUR.start({ backedUp: true, heroId: id });
     if (r !== true && r) toast(r);
   });
   document.addEventListener('click', e => {   // v2.39m 가볍게·속도 표시

@@ -87,6 +87,11 @@ UNITS['fjungleStalker'] = dict(cell=192, ax=96, ay=184, stand=87, acts=MOB_ACTS,
 UNITS['fblowgunner'] = dict(cell=192, ax=96, ay=184, stand=106, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blowgunner')   # v2.40q 코덱스 98: 가면 꼭대기까지 기사의 0.95배
 UNITS['fwreckBrute'] = dict(cell=256, ax=128, ay=240, stand=148, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='wreckBrute')   # v2.40u 코덱스 101: 어깨 판자 끝까지 기사의 1.48배
 UNITS['fprismCaster'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='prismCaster')   # v2.40u 코덱스 102: 떠 있는 포탑, 바닥부터 꼭대기까지 기사와 같은 키
+UNITS['fbronzeSentinel'] = dict(cell=256, ax=128, ay=240, stand=115, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='bronzeSentinel')   # v2.41i 코덱스 105: 등 태엽 끝까지 기사의 1.15배
+UNITS['flodestoneOrb'] = dict(cell=192, ax=96, ay=184, stand=72, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='lodestoneOrb')   # v2.41i 코덱스 106: 떠 있는 구체 꼭대기까지 기사의 0.72배
+UNITS['fcragIbex'] = dict(cell=192, ax=96, ay=184, stand=98, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='cragIbex')   # v2.41i 코덱스 107: 큰뿔 꼭대기까지 기사의 0.98배
+UNITS['fgaleRider'] = dict(cell=256, ax=128, ay=240, stand=135, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='galeRider')   # v2.41i 코덱스 108: 기수 투구 깃까지 기사의 1.35배
+UNITS['ftempestRoc'] = dict(cell=256, ax=128, ay=240, stand=150, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='tempestRoc')   # v2.41i 코덱스 109: 볏 끝 기사의 1.50배(날개 어깨 1.60)
 UNITS['fthornBrute'] = dict(cell=256, ax=128, ay=240, stand=162, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='thornBrute')   # v2.40t 코덱스 99: 정수리 봉오리까지 기사의 1.45배
 UNITS['fbrineHound'] = dict(cell=192, ax=96, ay=184, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineHound')   # v2.40t 코덱스 100: 등 지느러미 끝까지 기사의 0.68배
 UNITS['fsulfurBomber'] = dict(cell=192, ax=96, ay=184, stand=66, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sulfurBomber')   # v2.40k 코덱스 94: 배주머니 끝까지 기사의 0.58배
@@ -141,6 +146,9 @@ PACKS = {
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
     'field18': dict(cols=[[['fcanyonRider']], [['ficeStag']]], acts=None, rows3=True),
     'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),
+    'field24': dict(cols=[[['fbronzeSentinel']], [['flodestoneOrb']]], acts=None, rows3=True),   # v2.41i 청동 태엽파수 + 자력 파편구
+    'field25': dict(cols=[[['fcragIbex']], [['fgaleRider']]], acts=None, rows3=True),   # v2.41i 절벽 뿔산양 + 칼바람 매기수
+    'field26': dict(cols=[[['ftempestRoc']]], acts=None, rows3=True),   # v2.41i 폭풍바위 거조
     'field23': dict(cols=[[['fwreckBrute']], [['fprismCaster']]], acts=None, rows3=True),   # v2.40u 난파선 철갑거구 + 거석 투광기
     'field22': dict(cols=[[['fthornBrute']], [['fbrineHound']]], acts=None, rows3=True),   # v2.40t 가시 덩치 + 염수 아귀개
     'field21': dict(cols=[[['fjungleStalker']], [['fblowgunner']]], acts=None, rows3=True),   # v2.40q 밀림 표범 + 독침 사냥꾼
