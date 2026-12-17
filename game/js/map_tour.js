@@ -66,6 +66,14 @@ window.MAP_TOUR = (() => {
     const q = s.world.localActor || p;
     if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) { note('위치 오류', '좌표가 숫자가 아님'); return q; }
     // v2.41d 걷다가 보스 문을 밟으면 보스전이 열린다 → 적고 닫은 뒤 원래 자리로, 그 둘레는 건너뜀
+    // v2.41e 땅 출구·성 안(마을 화면)·건물 안으로 들어가 다른 맵이 되면 → 적고 이 땅으로 되돌아와 몇 걸음 전 자리로, 그 둘레는 건너뜀
+    if (run.mapRef && !s.world.horde && (g.tiles !== run.mapRef || s.region !== run.regionKey || s.townScreen || q.interior)) {
+      const back = (run.trail && run.trail[0]) || [px, py];
+      const what = s.townScreen ? '성/마을 화면으로 들어감' : q.interior ? '건물 안으로 들어감' : '다른 땅(' + (g.D.WORLD_REGIONS[s.region]?.name || s.region) + ')으로 넘어감';
+      note('맵 바뀜', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처에서 ' + what + '(출구·문이면 정상, 되돌아와 건너뜀)', 'map' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
+      try { if (s.townScreen) g.exitTown(true); if (q.interior) q.interior = null; } catch (_) {}
+      if (g.tiles !== run.mapRef || S().region !== run.regionKey) { try { window.DEV_PANEL.goRegion(run.region); } catch (e) { note('되돌아오기 오류', String(e.message || e).slice(0, 120)); } run.mapRef = g.tiles; run.regionKey = S().region; }
+      const a = S().world.localActor; a.x = back[0]; a.y = back[1]; a.target = a.moveTo = a.path = null; (run.avoid ||= []).push([px, py]); run.bossHit = true; run.tp = true; return a; }
     if (s.world.horde) {   // 동굴 입구를 밟으면 동굴로 들어간다 → 적고 나와서 몇 걸음 전 자리로, 그 둘레는 건너뜀
       const back = (run.trail && run.trail[0]) || [px, py];
       note('동굴 입구', '(' + Math.floor(px) + ',' + Math.floor(py) + ') 근처 동굴 입구로 들어감(정상 동작, 나와서 건너뜀)', 'cave' + Math.floor(px / 8) + ',' + Math.floor(py / 8));
@@ -106,6 +114,7 @@ window.MAP_TOUR = (() => {
     try { msg = window.DEV_PANEL.goRegion(id); } catch (e) { note('이동 오류', String(e.message || e).slice(0, 160)); return; }
     if (/불가|사용/.test(msg || '')) { note('이동 실패', msg); return; }
     await frames(20);
+    run.mapRef = g.tiles; run.regionKey = S().region; run.trail = []; run.avoid = [];
     let p = S().world.localActor; const kills0 = p.kills || 0, saves0 = run.saves, sim0 = run.simT;
     const N = g.tiles.length || 64, wk = (x, y) => g.dev.walkable(x + .5, y + .5);
     // 1) 닿는 칸 넘쳐 채우기
@@ -180,7 +189,7 @@ window.MAP_TOUR = (() => {
     if (run.simT >= limit) note('시간 다 됨', '한 땅 ' + Math.round(CFG.regionMax / 60) + '분(게임 시간)을 넘겨 ' + run.point + '/' + wp.length + '곳에서 멈춤');
     const p1 = S().world.localActor;
     run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: (p1.kills || 0) - kills0, fights, saves: run.saves - saves0, mins: ((run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
-    run.maxMobs = 0; run.worstMs = 0;
+    run.maxMobs = 0; run.worstMs = 0; run.mapRef = null;
   }
   async function start(opts = {}) {
     if (run) return '이미 도는 중';
