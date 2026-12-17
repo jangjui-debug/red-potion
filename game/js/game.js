@@ -14656,9 +14656,14 @@
       while (m.ncPath.length && Math.hypot(m.ncPath[0][0] - m.x, m.ncPath[0][1] - m.y) < .3) m.ncPath.shift();
       to = m.ncPath[0] || goal.path;
     }
+    // v2.40m 벽에 막혀 1초 넘게 못 나아가면 길찾기로 돌아간다(안티 20부 5-2·5-4: 옹성 옆벽·건물 뒤에서 굳던 것)
+    if (!goal.path && m.ncDetour) { while (m.ncDetour.length && Math.hypot(m.ncDetour[0][0] - m.x, m.ncDetour[0][1] - m.y) < .3) m.ncDetour.shift(); if (m.ncDetour.length) to = m.ncDetour[0]; else m.ncDetour = null; }
     m.state = 'chase'; faceTo(m, { x: to[0], y: to[1] });
-    const dx = to[0] - m.x, dy = to[1] - m.y, dd = Math.hypot(dx, dy) || 1, s = Math.min(dd, Math.min(m.d.spd || 2.5, 3.2) * dt), nx = m.x + dx / dd * s, ny = m.y + dy / dd * s;
+    const dx = to[0] - m.x, dy = to[1] - m.y, dd = Math.hypot(dx, dy) || 1, s = Math.min(dd, Math.min(m.d.spd || 2.5, 3.2) * dt), nx = m.x + dx / dd * s, ny = m.y + dy / dd * s, ox = m.x, oy = m.y;
     if (walkable(nx, ny)) { m.x = nx; m.y = ny; } else if (walkable(nx, m.y)) m.x = nx; else if (walkable(m.x, ny)) m.y = ny;
+    if (dd > .4 && Math.hypot(m.x - ox, m.y - oy) < s * .35) {
+      if ((m.ncStuck = (m.ncStuck || 0) + dt) > 1) { m.ncStuck = 0; const tgt = goal.path || goal.go, route = tgt ? findPath(m.x, m.y, tgt[0], tgt[1], true) : null; if (goal.path) { m.ncPath = route || []; m.ncPathAt = S.t; } else m.ncDetour = route && route.length ? route : null; }
+    } else m.ncStuck = 0;
     return true;
   }
   // 침공 중 먼 들판은 쉰다(폰 성능: 살아 움직이는 몹을 150 안쪽으로)
@@ -22678,7 +22683,10 @@
       m.state = 'chase'; m.target = p; m.engagedT = 0;
       fx.push({ type: 'bang', x: m.x, y: m.y, t: 0, life: 0.6 });
     }
-    if (m.ncRaid && NC.on && (!m.target || m.target.dead || dist(m, m.target) > 7 || inTown(m.target.x, m.target.y) !== inTown(m.x, m.y))) { m.target = null; if (ncRaidStep(m, dt)) return; }   // v2.40d 침공군 행군
+    if (m.ncRaid && NC.on) {
+      if (!m.target || m.target.dead || dist(m, m.target) > 7 || inTown(m.target.x, m.target.y) !== inTown(m.x, m.y) || !NCDefense.canChase(NCInvasion.state(S.world), NC.def, m, m.target)) { m.target = null; if (ncRaidStep(m, dt)) return; }
+      else { m.ncPath = null; m.ncStuck = 0; }   // v2.40m 누굴 쫓다 돌아오면 길을 새로 찾는다(안티 20부 5-4)
+    }   // v2.40d 침공군 행군
     if (m.siege) {
       if (m.siege.sanctumFallen || m.withdrawAt<=S.t || m.outerIntruder && !m.intruder && m.outerLimitAt<=S.t) {
         m.target=null;

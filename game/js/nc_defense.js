@@ -25,7 +25,7 @@ window.NCDefense = (() => {
         palCells: cells.map(([x, y]) => [BX + x, BY + y]),
         pal: cells.length ? [BX + cells.reduce((s, c) => s + c[0] + .5, 0) / cells.length, BY + cells.reduce((s, c) => s + c[1] + .5, 0) / cells.length] : [BX + cx + dx * 4, BY + cy + dy * 4],   // 목책 한가운데
         out: [BX + cx + dx * (far + 3), BY + cy + dy * (far + 3)],   // 목책 너머 들판: 물결이 모여 들어오는 자리
-        inside: [BX + cx - dx * 3, BY + cy - dy * 3],                 // 문 안쪽: 수비대가 서는 자리
+        inside: [BX + cx - dx * (g === 'west' ? 2 : 3), BY + cy - dy * (g === 'west' ? 2 : 3)],   // 문 안쪽: 수비대가 서는 자리. v2.40m 서문은 3칸 안이 돌 격벽(baffle_w [4..5,15..20]) 속이라 2칸(안티 20부 5-3)
         turrets: sim.towers.filter(t => TURRET_SLOTS[g].includes(t.slot.id)).map(t => ({ slot: t.slot.id, gate: g, type: t.type, x: BX + t.x, y: BY + t.y, range: Math.max(t.range, Math.hypot(t.x - (cx + dx * 4), t.y - (cy + dy * 4)) + C.reach),   // 문 좌우 포대는 제 문 앞 길목을 반드시 덮는다(북·남문 치는 문에서 7칸 떨어져 있다)
            dmg: t.dmg, every: t.every, splash: t.splash || 0, pierce: t.pierce || 0, cd: 0, fired: 0 })),
       };
@@ -142,6 +142,13 @@ window.NCDefense = (() => {
   }
   // 침공군 한 마리의 다음 할 일(게임이 이대로 걷게·치게 한다). leg: 0 모이는 자리 → 1 목책 → 2 성문 → 3 내성문.
   // 돌려주는 값: { go:[x,y] } 걷기 | { hit:'palisade'|'gate', at:[x,y] } 치기 | { path:[x,y] } 성 안 길찾기로 내성문까지 | { breach:true } 내성문 닿음
+  // v2.40m 침공군 m 이 상대 t 를 쫓아가도 되는가: 아직 서 있는 목책·성문 너머의 상대는 못 쫓는다(안티 20부 버그 2: 어그로가 끌리면 목책을 그냥 걸어 통과하던 것)
+  function canChase(st, P, m, t) {
+    const d = P.gates[m.ncRaid], o = ensure(st, P)[m.ncRaid], leg = m.ncLeg | 0, al = p => (p.x - d.x) * d.dir[0] + (p.y - d.y) * d.dir[1];
+    if (leg <= 1 && o.pal.up && o.pal.hp > 0) { const pa = (d.pal[0] - d.x) * d.dir[0] + (d.pal[1] - d.y) * d.dir[1]; if (al(m) > pa && al(t) < pa + .4) return false; }
+    if (leg <= 2 && o.hp > 0 && al(m) > 0 && al(t) < .4) return false;
+    return true;
+  }
   function raiderGoal(st, P, m) {
     const g = m.ncRaid, d = P.gates[g], o = ensure(st, P)[g], near = (p, r) => Math.hypot(m.x - p[0], m.y - p[1]) <= r;
     m.ncLeg ||= 0;
@@ -161,5 +168,5 @@ window.NCDefense = (() => {
     }
     return near(P.keep, 1.6) ? { breach: true } : { path: P.keep };
   }
-  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, barrierAt, tick, pathCheck };
+  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, canChase, barrierAt, tick, pathCheck };
 })();

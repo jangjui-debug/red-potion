@@ -114,4 +114,13 @@ for (const g of D.GATES) {
   D.hitGate(st, P, 'east', 10); D.settle(st, P); check(st.gates.east.broken && st.gates.east.hp >= Math.round(P.gates.east.hpMax * D.W.tempDoor) - 10, '수리 전에는 다음 판 뒤에도 임시 문짝');
   D.repair(st, P); check(!D.brokenGates(st, P).length && st.gates.east.hp === P.gates.east.hpMax, '수리하면 원상 복구');
   check(D.W.reward.tokens === 2 && D.W.reward.gold === 150 && D.W.repairGold === 120 && D.W.loseTruce === 300, '보상·수리비 값'); }
+// 14. v2.40m 서문 안쪽 자리는 걸을 수 있는 칸, 목책·성문 너머 상대는 못 쫓는다
+{ D.repair(st, P); for (const g of D.GATES) check(T.walkable(P.gates[g].inside[0], P.gates[g].inside[1]), g + ' 문 안쪽 자리가 열린 칸', P.gates[g].inside);
+  const e = P.gates.east, at = k => ({ x: e.x + e.dir[0] * k, y: e.y + e.dir[1] * k }), palK = (e.pal[0] - e.x) * e.dir[0] + (e.pal[1] - e.y) * e.dir[1];
+  const m = { ncRaid: 'east', ncLeg: 1, ...at(palK + 2) };
+  D.raisePalisade(st, P, 'east');
+  check(!D.canChase(st, P, m, at(palK - 1)) && D.canChase(st, P, m, at(palK + 3)), '목책 너머 상대는 못 쫓고 같은 쪽 상대는 쫓는다');
+  D.dropPalisade(st, P, 'east'); m.ncLeg = 2; Object.assign(m, at(1.5));
+  check(!D.canChase(st, P, m, at(-2)) && D.canChase(st, P, m, at(2.5)), '닫힌 성문 너머 상대는 못 쫓는다');
+  D.hitGate(st, P, 'east', 9e9); check(D.canChase(st, P, m, at(-2)), '뚫린 문은 쫓아 들어간다'); D.repair(st, P); }
 print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));
