@@ -2865,7 +2865,7 @@
     for (const [id,left] of Object.entries(d.sluiceTimers || {})) S.world.sluiceTimers[id]=S.t+Math.max(0,Math.min(50,left));
     const destination = (d.v >= 14 && D.worldRegion(d.regionId)) || D.worldRegion(d.region);
     Object.assign(S.world.bld,d.bld || {});
-    if (NC.on) { NCInvasion.load(S.world, d.ncInvasion); if (NC.def) NCDefense.ensure(S.world.ncInvasion, NC.def); } else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
+    if (NC.on) { NCInvasion.load(S.world, d.ncInvasion); if (NC.def) { for (const g of NCDefense.GATES) NCDefense.dropPalisade(S.world.ncInvasion, NC.def, g); NCDefense.settle(S.world.ncInvasion, NC.def); } } else S.world.ncInvasionKeep = d.ncInvasion;   // v2.40a
     applySaveToActor(p,d,S.world);
     if (d.statSchema !== D.STATS.schema && p.lv > 1) say('새 능력치 체계 적용 · 성안 능력치 창에서 무료 재분배 가능', 'gold');
     if (d.walls) {
@@ -14493,8 +14493,11 @@
     if (S.sieges.length || S.siegeDefense.shots.length || S.siegeDefense.oil) updateSiege(dt);
     if (active) { updateGuildDispatch(dt); updateCave(dt); if (!frontAway()) updateFieldEvent(dt); }
     // v2.40a 새 성 침공(17부 작업 1·2): 성문 4곳 위협도만 먼저 돈다. 물결을 내보내는 작업 4가 붙을 때까지 live=false(100점에서 기다림)
-    if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: frontAway(), paused: !frontAway() && frontClock(dt) === 0, live: NC.def && NCInvasion.live !== false, onWarn: ncRaidWarn, onFight: ncRaidStart, onEnd: ncRaidEnd });
-    if (NC.on && NC.def && S.region === 1 && !S.hard && !frontAway()) { updateNcDefense(dt); updateNcRaid(dt); }
+    // v2.40n 안티 20부 고칠 것 4: 굴·탑뿐 아니라 무리 던전·주인이 굴 안인 때도 '자리 비움'. 다른 땅으로 떠나면 싸우던 판은 물러난 것으로 끝낸다(돌아왔을 때 빈 들판을 보고 승리로 치지 않게).
+    if (NC.on && NC.def && S.region !== 1 && S.world.ncInvasion && S.world.ncInvasion.phase !== 'idle') NCInvasion.finish(S.world, 'timeout', { onEnd: ncRaidEnd });
+    if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: ncAway(), paused: !ncAway() && frontClock(dt) === 0, live: NC.def && NCInvasion.live !== false, onWarn: ncRaidWarn, onFight: ncRaidStart, onEnd: ncRaidEnd });
+    if (NC.on && NC.def && S.region === 1 && !S.hard && !ncAway()) { updateNcDefense(dt); updateNcRaid(dt); }
+    else if (ncBarEl && !ncBarEl.hidden) { ncBarEl.hidden = true; ncBarKey = ''; }   // 분지 밖·던전 안에서는 침공 띠를 숨긴다
   }
   // v2.40c 새 성 포대(17부 작업 3): 늘 켜져 있고(주인 결정 3), 성 외곽 격자 안으로 들어온 적만 쏜다(들판 무리를 성벽에서 사냥하지 않게).
   function updateNcDefense(dt) {
@@ -14837,6 +14840,7 @@
     }
   }
   const frontAway = () => !!(S.cave || S.tower);
+  const ncAway = () => frontAway() || !!S.world?.activeInstance || !!(S.world?.localActor || S.p)?.caveId;
   const caveFlows = () => S.p.lv >= (demo ? 4 : D.CAVE.minLv) && S.stage >= 2 && S.region === 1 && !S.hard;
   // v2.06c: 거점 넘침·연합 침공은 Lv5 전에도 온다. 그때도 성문 수비대와 기동대가 움직이게 한다(굴 범람 자체는 여전히 Lv5부터).
   const defenseOn = () => caveFlows() || S.stage >= 2 && S.region === 1 && !S.hard && S.sieges.some(sg => sg.invasion);
@@ -19451,7 +19455,7 @@
       if(units>=10) awardXp(p,Math.floor(units/10));
     } else if (xp) awardXp(p,xp);   // v2.22u 채널: 침공대 따위도 잡은 사람에게
     p.kills++;
-    if (NC.on) { NCInvasion.onKill(S.world, m); if (m.packId!=null && S.world.fieldHorde?.groups[m.packId]?.members.every(o=>o.dead)) NCInvasion.onGroupCleared(S.world, m.kind); }   // v2.40a 사냥이 그 방면 성문 위협도를 올린다
+    if (NC.on && S.region === 1 && !m.ncRaid) { NCInvasion.onKill(S.world, m); if (m.packId!=null && S.world.fieldHorde?.groups[m.packId]?.members.every(o=>o.dead)) NCInvasion.onGroupCleared(S.world, m.kind); }   // v2.40a 사냥이 그 방면 성문 위협도를 올린다
     if(m.packId!=null && KnightGear.supported(p) && S.world.fieldHorde.groups[m.packId].members.every(o=>o.dead)) {
       HordeTrial.fieldLesson(p,S.world,'group');
     }

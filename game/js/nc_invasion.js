@@ -36,6 +36,7 @@ window.NCInvasion = (() => {
   function tick(world, dt, env = {}) {
     const st = state(world);
     if (!(dt > 0) || env.paused) return st;
+    if (env.away && st.phase !== 'idle') return st;   // v2.40n 던전·탑 안에 있는 동안에는 예고·전투 시계도 멈춘다(안티 20부 고칠 것 4)
     if (st.phase === 'idle') {
       if (st.truceRemainSec > 0) st.truceRemainSec = Math.max(0, st.truceRemainSec - dt);
       const k = env.away ? C.awayRate : 1, cap = env.away ? C.awayCap : 100;
