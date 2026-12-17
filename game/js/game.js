@@ -19877,6 +19877,44 @@
     potHold = kind; potHoldT = D.POTIONS[kind]?.hold ?? D.STR.hold.other;
     drink(kind,false,false,actor,world);
   }
+  // v2.40s 물약 마시는 그림 효과(병·방울·몸 빛·고리). 한 단추 물약과 두 단추 전투의 물약(twoDrink)이 같이 쓴다.
+  function drinkVisual(p, kind, gulpCombo = 0) {
+    const isOrange = kind === 'orange', isBlue = kind === 'blue';
+    const side = (gulpCombo % 2 === 0) ? -1 : 1;
+    // v2.40s 새 화풍(키 큰 7등신)에서는 물약 효과를 몸 크기에 맞춰 키운다: 병·방울·반짝임이 옛 2등신 기준이라 큰 몸에 묻혀 안 보였다
+    const fs = window.DIR8?.astra ? 1.9 : 1;
+    const potOx = side * (22 + (gulpCombo % 2) * 5) * (fs > 1 ? 1.45 : 1);
+    const potOy = (-48 - (gulpCombo % 3) * 6) * fs;
+    fx.push({ type: 'pot', kind, conc: p.up.conc, ref: p, x: p.x, y: p.y, ox: potOx, oy: potOy, side, fs, t: 0, life: fs > 1 ? 0.7 : 0.62 });
+    fx.push({ type: 'glow', kind, ref: p, fs, t: 0, life: (isOrange ? 0.44 : 0.36) * (fs > 1 ? 1.25 : 1) });
+
+    const cols = isBlue
+      ? [P.soulHi, P.bluHi, P.bluLt, P.white]
+      : isOrange
+        ? [P.goldHi, P.oraHi, P.oraLt, P.white]
+        : [P.redHi, P.redLt, P.red, P.white];
+    // 몸으로 빨려 들어가는 물약 방울 (병 입구 + 주위에서 캐릭터 몸통 중심으로 수렴!)
+    const dropN = (isOrange ? 12 : 9) + p.up.conc;
+    for (let i = 0; i < dropN; i++) {
+      const fromBottle = i < Math.ceil(dropN * 0.7);
+      const ang = (i / dropN) * Math.PI * 2 + fxRng() * 0.5;
+      const sx0 = fromBottle ? potOx * 0.8 + (fxRng() - 0.5) * 4 : Math.cos(ang) * (20 + fxRng() * 8) * (fs > 1 ? 1.4 : 1);
+      const sy0 = fromBottle ? (potOy + 8) + (fxRng() - 0.5) * 4 : (-28 + Math.sin(ang) * 18) * fs;
+      fx.push({
+        type: 'absorb', ref: p,
+        sx: sx0, sy: sy0,
+        tx: (fxRng() - 0.5) * 6, ty: -28 * fs + (fxRng() - 0.5) * 8,
+        arc: -side * (5 + fxRng() * 6),
+        size: ((isOrange && i % 2 === 0) ? 2 : (i % 3 === 0 ? 2 : 1)) * (fs > 1 ? 2 : 1),
+        color: cols[i % cols.length],
+        delay: fromBottle ? (i * 0.022) : 0,
+        t: 0, life: 0.30 + fxRng() * 0.16,
+      });
+    }
+    burst(p.x, p.y, 26 * fs, cols, isOrange ? 12 : 8, 0.55, isOrange ? 55 : 44);
+    ring(p.x, p.y, cols[1], isOrange ? 1.15 : 0.9, 0.36);
+    if (isOrange) ring(p.x, p.y, P.goldHi, 0.75, 0.26);
+  }
   function drink(kind, auto, held, p=S.world.localActor, world=S.world,individual=false) {
     if(HordeTrial.twoActive(p,world))return false;
     const wizard=HordeTrial.spellActor(p),blue=D.WIZARD.blue;
@@ -20004,38 +20042,7 @@
       fx.push({ type: 'stanceFuel', ref: p, kind, stage: p.stStage || 0, t: 0, life: 0.45, seed: fxRng() * 99 });
     }
     p.drinkT = 0.3;   // 이펙트용 (동작·공격에는 영향 없음)
-    const side = (gulpCombo % 2 === 0) ? -1 : 1;
-    const potOx = side * (22 + (gulpCombo % 2) * 5);
-    const potOy = -48 - (gulpCombo % 3) * 6;
-    fx.push({ type: 'pot', kind, conc: p.up.conc, ref: p, x: p.x, y: p.y, ox: potOx, oy: potOy, side, t: 0, life: 0.62 });
-    fx.push({ type: 'glow', kind, ref: p, t: 0, life: isOrange ? 0.44 : 0.36 });
-
-    const cols = isBlue
-      ? [P.soulHi, P.bluHi, P.bluLt, P.white]
-      : isOrange
-        ? [P.goldHi, P.oraHi, P.oraLt, P.white]
-        : [P.redHi, P.redLt, P.red, P.white];
-    // 몸으로 빨려 들어가는 물약 방울 (병 입구 + 주위에서 캐릭터 몸통 중심으로 수렴!)
-    const dropN = (isOrange ? 12 : 9) + p.up.conc;
-    for (let i = 0; i < dropN; i++) {
-      const fromBottle = i < Math.ceil(dropN * 0.7);
-      const ang = (i / dropN) * Math.PI * 2 + fxRng() * 0.5;
-      const sx0 = fromBottle ? potOx * 0.8 + (fxRng() - 0.5) * 4 : Math.cos(ang) * (20 + fxRng() * 8);
-      const sy0 = fromBottle ? (potOy + 8) + (fxRng() - 0.5) * 4 : -28 + Math.sin(ang) * 18;
-      fx.push({
-        type: 'absorb', ref: p,
-        sx: sx0, sy: sy0,
-        tx: (fxRng() - 0.5) * 6, ty: -28 + (fxRng() - 0.5) * 8,
-        arc: -side * (5 + fxRng() * 6),
-        size: (isOrange && i % 2 === 0) ? 2 : (i % 3 === 0 ? 2 : 1),
-        color: cols[i % cols.length],
-        delay: fromBottle ? (i * 0.022) : 0,
-        t: 0, life: 0.30 + fxRng() * 0.16,
-      });
-    }
-    burst(p.x, p.y, 26, cols, isOrange ? 12 : 8, 0.55, isOrange ? 55 : 44);
-    ring(p.x, p.y, cols[1], isOrange ? 1.15 : 0.9, 0.36);
-    if (isOrange) ring(p.x, p.y, P.goldHi, 0.75, 0.26);
+    drinkVisual(p, kind, gulpCombo);
     if (p.haul && p.tech.steamAt===world.t) {
       for (let i=drinkFxStart;i<fx.length;i++) fx[i].brewFx=true;
     }
@@ -31740,6 +31747,8 @@
         if(e.actorId===p.id){
           UI.pulseBar?.(e.color==='blue'?'mp':'hp',e.color);
         }
+        // v2.40s 두 단추 전투에서도 물약 마시는 효과를 그린다(전에는 체력 막대만 깜빡였다). 화면에 효과가 많을 때는 건너뛴다.
+        { const a = S.world.players.find(q => q.id === e.actorId); if (a && !a.dead && fx.length < 200 && (a.twoFxAt || 0) <= S.t) { a.twoFxAt = S.t + (a === p ? .12 : .35); a.twoGulp = ((a.twoGulp | 0) + 1) % 8; drinkVisual(a, e.color === 'blue' ? 'blue' : 'red', a.twoGulp); } }
         continue;
       }
       if(e.type==='number' || e.type==='hurt') {
@@ -34798,18 +34807,26 @@
 
         // 물약 흡수 직후 몸통 위 작은 십자(+) 회복 반짝임
         for (const g of fx) {
-          if (g.type !== 'glow' || g.t > g.life * 0.65) continue;
+          if (g.type !== 'glow' || g.t > g.life * 0.65 || (g.ref && g.ref !== p)) continue;
           const k = g.t / (g.life * 0.65);
           const cMain = g.kind === 'blue' ? P.soulHi : g.kind === 'orange' ? P.goldHi : P.redHi;
           cx.globalAlpha = 1 - k;
-          const spread=g.brewFx ? 35 : 13;
-          const px1 = Math.round(psx - spread), py1 = Math.round(psy - 28 - k * 14);
-          const px2 = Math.round(psx + spread), py2 = Math.round(psy - 38 - k * 14);
+          const gs = g.fs > 1 ? g.fs : 1, big = gs > 1;
+          if (big) {   // v2.40s 몸 전체에 물약 색 빛이 한 번 차오른다(큰 몸에서도 마신 것이 바로 보이게)
+            cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = (1 - k) * .3; cx.fillStyle = cMain;
+            cx.beginPath(); cx.ellipse(psx, psy - 54, 24, 58, 0, 0, Math.PI * 2); cx.fill();
+            cx.globalAlpha = (1 - k) * .5; cx.beginPath(); cx.ellipse(psx, psy - 6 - k * 70, 22 * (1 - k * .4), 6, 0, 0, Math.PI * 2); cx.fill();
+            cx.restore(); cx.globalAlpha = 1 - k;
+          }
+          const spread=(g.brewFx ? 35 : 13) * (big ? 1.7 : 1), u = big ? 2 : 1;
+          const px1 = Math.round(psx - spread), py1 = Math.round(psy - 28 * gs - k * 14 * gs);
+          const px2 = Math.round(psx + spread), py2 = Math.round(psy - 38 * gs - k * 14 * gs);
           cx.fillStyle = cMain;
-          cx.fillRect(px1 - 1, py1, 3, 1); cx.fillRect(px1, py1 - 1, 1, 3);
-          cx.fillRect(px2 - 1, py2, 3, 1); cx.fillRect(px2, py2 - 1, 1, 3);
+          cx.fillRect(px1 - u, py1, 3 * u, u); cx.fillRect(px1, py1 - u, u, 3 * u);
+          cx.fillRect(px2 - u, py2, 3 * u, u); cx.fillRect(px2, py2 - u, u, 3 * u);
+          if (big) { const px3 = Math.round(psx - spread * .2), py3 = Math.round(psy - 112 - k * 22); cx.fillRect(px3 - u, py3, 3 * u, u); cx.fillRect(px3, py3 - u, u, 3 * u); }
           cx.fillStyle = P.white;
-          cx.fillRect(px1, py1, 1, 1); cx.fillRect(px2, py2, 1, 1);
+          cx.fillRect(px1, py1, u, u); cx.fillRect(px2, py2, u, u);
           cx.globalAlpha = 1;
         }
 
@@ -35211,13 +35228,13 @@
         const pop = k < 0.18 ? (0.65 + (k / 0.18) * 0.5) : (k < 0.3 ? (1.15 - ((k - 0.18) / 0.12) * 0.15) : Math.max(0.45, 1 - (k - 0.3) * 0.72));
         const tilt = (e.side || -1) * (-0.95) * Math.min(1, k / 0.24);
         const pull = k > 0.25 ? ((k - 0.25) / 0.75) * 0.38 : 0;
-        const bx = sx + (e.brewFx ? e.side*48 : e.ox) * (1 - pull);
+        const bx = sx + (e.brewFx ? e.side*48*(e.fs > 1 ? 1.45 : 1) : e.ox) * (1 - pull);
         const by = sy + (e.oy || -54) - Math.sin(Math.min(1, k * 2.2) * Math.PI / 2) * 8 + pull * 18;
         cx.save();
         cx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
         cx.translate(Math.round(bx), Math.round(by));
         cx.rotate(tilt);
-        const sz = Math.round(20 * pop);
+        const sz = Math.round(20 * pop * (e.fs > 1 ? 1.7 : 1));
         cx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
         cx.restore();
       } else if (e.type === 'bang') {
