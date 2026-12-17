@@ -4820,6 +4820,7 @@
     if(D.worldRegion(curMapRegion)?.wide?.pillars)spawnCanyonPillars(D.worldRegion(curMapRegion).wide.pillars);
     if(D.worldRegion(curMapRegion)?.wide?.crystals)spawnCanyonPillars(D.worldRegion(curMapRegion).wide.crystals,true);   // v2.19 빙원 쇄빙 수정
     if(D.worldRegion(curMapRegion)?.wide?.blooms)spawnCanyonPillars(D.worldRegion(curMapRegion).wide.blooms,false,true);   // v2.20 밀림 독포자 꽃
+    for(const c of D.worldRegion(curMapRegion)?.wide?.carts || [])spawnSupplyCart(c.at[0],c.at[1],c.hp,c.red,c.orange);   // v2.41t 숨은 구석 보급 수레
     for(const actor of w.players) activateHordeClass(actor);
     syncFieldBattleRoster();
   }
@@ -4943,7 +4944,7 @@
         const elite=slot?slot.role==='elite':!design.noElite && i===design.count,serial=++h.serial,a=i*2.4,r=.30*Math.sqrt(i);
         const pos=slot?slot.pos:nearbyFieldSpawn(x+Math.cos(a)*r,y+Math.sin(a)*r,allowed);
         if(!pos) throw Error('들판 무리 배치 좌표 '+x+','+y);
-        const affix=config.outer && elite ? eliteAffixFor(x,y,kind) : null;
+        const affix=config.outer && elite ? design.affix || eliteAffixFor(x,y,kind) : null;   // v2.41t 정해진 접두사 먼저
         const m=makeMember(group,packId,kind,design.level || config.level,elite,i,pos,a,serial,affix,slot);
         if(slot)Object.assign(m,{role:slot.role,wavePart:slot.wavePart,flankSide:slot.flankSide,central:slot.central});
         if(slot?.sentry) camp.guardId=camp.sentryId=m.id;

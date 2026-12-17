@@ -2006,10 +2006,11 @@ window.DATA = (() => {
         [440, 449, 282, 318], [440, 449, 342, 378]],
       // 숨은 구석 4곳(28부 2.4): 성벽 뒤 막다른 분지의 센 무리. 처음 값
       pockets: [
-        { name: '북동 단층 병기고', at: [362.5, 24.5], mix: { obsidianGuard: 6, chainEnforcer: 3, abyssMage: 3 } },
-        { name: '보루 뒤 종탑 터', at: [284.5, 224.5], mix: { hexBellringer: 2, obsidianGuard: 5, abyssMage: 5, chainEnforcer: 2 } },
-        { name: '서남 잿더미 파편 구덩이', at: [36.5, 472.5], mix: { chainEnforcer: 2, lodestoneOrb: 10 } },
-        { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 } }],
+        // v2.41t elites: 종 → 정해진 정예 접두사(ELITE_AFFIX, 28부의 강철·날랜·가시는 있는 단단한·광폭한·번개 두른으로), cart: 보급 수레(때려 부수면 물약)
+        { name: '북동 단층 병기고', at: [362.5, 24.5], mix: { obsidianGuard: 6, chainEnforcer: 3, abyssMage: 3 }, elites: { obsidianGuard: 'hard' }, cart: { at: [367.5, 29.5], hp: 300, red: 25, orange: 3 } },
+        { name: '보루 뒤 종탑 터', at: [284.5, 224.5], mix: { hexBellringer: 2, obsidianGuard: 5, abyssMage: 5, chainEnforcer: 2 }, elites: { hexBellringer: 'rally' } },
+        { name: '서남 잿더미 파편 구덩이', at: [36.5, 472.5], mix: { chainEnforcer: 2, lodestoneOrb: 10 }, elites: { chainEnforcer: 'frenzy' } },
+        { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 }, elites: { obsidianGuard: 'storm', abyssMage: 'rally' }, cart: { at: [477.5, 487.5], hp: 360, red: 30, orange: 4 } }],
       east: { at: [508.5, 240.5], arrival: [505.5, 240.5] } },   // v2.41s 철벽 돌파로(수문장 첫 처치 뒤 합동 공성 야영지로)
   };
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
@@ -2325,7 +2326,8 @@ window.DATA = (() => {
         && !W.ponds.some(([a, b, rx, ry]) => ((v.at[0] - a) / (rx + 3)) ** 2 + ((v.at[1] - b) / (ry + 3)) ** 2 < 1));
     if (W.barriers && W.pillars) W.pillars = W.pillars.filter(([x, y]) => !W.inBarrier(x, y, 2));
     // v2.41r 숨은 구석: 끝자락보다 한 단계 센 무리(레벨 +1, 체력 ×1.3)
-    for (const p of W.pockets || []) made.push({ name: p.name, at: p.at, level: W.levels[2] + 1, band: 2, quiet: true, pocket: true, mix: p.mix, mult: { hp: 1.3, atk: 1.12 } });
+    for (const p of W.pockets || []) made.push({ name: p.name, at: p.at, level: W.levels[2] + 1, band: 2, quiet: true, pocket: true, mix: p.mix, elites: p.elites, mult: { hp: 1.3, atk: 1.12 } });
+    W.carts = (W.pockets || []).filter(p => p.cart).map(p => p.cart);   // v2.41t
     const lead = (W.classic || []).map(c => ({ ...c, level: W.levels[0], band: 0 }));
     M.nests = [...lead, ...M.nests, ...W.holds.map(h => ({ ...h, band: 2 })), ...made];
     Object.assign(M, { size: n, chunked: true, wakeRadius: 30 });
@@ -2344,7 +2346,8 @@ window.DATA = (() => {
       const tier = n.tier && r.wide?.tiers?.[n.tier];
       Object.entries(n.mix).forEach(([kind, count], k) => groups.push({
         id: id + '-' + i + '-' + kind, x: n.at[0] + .5 + k * OUTER_HORDE.spread, y: n.at[1] + .5, kind,
-        count: Math.max(OUTER_HORDE.minCount, Math.round(count * OUTER_HORDE.scale)), nest: n.name, noElite: k > 0,
+        count: Math.max(OUTER_HORDE.minCount, Math.round(count * OUTER_HORDE.scale)), nest: n.name, noElite: k > 0 && !n.elites?.[kind],
+        ...(n.elites?.[kind] && { affix: n.elites[kind] }),   // v2.41t 숨은 구석 정예는 접두사가 정해져 있다
         ...(n.tier === 'hq' && { holdId: id + '-hq-' + i, holdX: n.at[0] + .5, holdY: n.at[1] + .5, holdWay: n.way }),
         ...(n.level && { level: n.level }), ...(tier && { tier: n.tier, rewardMul: tier.reward, respawnWait: tier.respawn }),
       }));

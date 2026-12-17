@@ -55,6 +55,12 @@ ok(!/#(ff|e[0-9a-f]|d[0-9a-f])[0-4][0-9a-f][0-4][0-9a-f]/i.test(JSON.stringify(B
   ok(reach(B.gate) && reach(B.arena) && reach(R.links.find(l=>l.to==='siege_camp')?.at||W.east?.at||B.gate),'수문장 닿음');
   ok(W.pockets.length===4 && W.pockets.every(pk=>reach(pk.at)),'숨은 구석 4곳 닿음');
   ok(R.meadow.nests.filter(x=>x.pocket).length===4 && R.meadow.nests.every(x=>reach(x.at)),'무리 자리 전부 닿음');
+  // v2.41t 숨은 구석 정예 접두사·보급 수레
+  const h=G.S.world.fieldHorde, want={'북동 단층 병기고':['hard'],'보루 뒤 종탑 터':['rally'],'서남 잿더미 파편 구덩이':['frenzy'],'남동 심연 용광로 터':['storm','rally']};
+  for(const [nest,aff] of Object.entries(want)){ const got=h.groups.filter(g=>g.members.some(m=>m.elite) && (g.nest===nest || g.name===nest || g.design?.nest===nest)).flatMap(g=>g.members.filter(m=>m.elite).map(m=>m.affix)).sort();
+    ok(JSON.stringify(got)===JSON.stringify([...aff].sort()),nest+' 정예 '+got); }
+  const carts=G.S.mons.filter(m=>m.supplyCart && !m.canyonPillar);
+  ok(W.carts.length===2 && W.carts.every(c=>carts.some(m=>Math.hypot(m.x-c.at[0],m.y-c.at[1])<1.5 && m.supplyCart.red===c.red) && reach(c.at)),'보급 수레 2대 '+carts.length);
   // 외딴 빈터(걸을 수 있는데 못 닿는 덩어리) 20칸 이상 금지
   let lone=0;const seen2=new Uint8Array(seen);
   for(let k=0;k<n*n;k++){ if(seen2[k])continue;const x0=k%n,y0=(k/n)|0;if(!F.walkable(x0+.5,y0+.5))continue;
