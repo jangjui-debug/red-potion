@@ -14515,8 +14515,21 @@
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
     NC.def.sweep = true; st.rally = false; st.boostAll = false; S.ncLook = null;
-    NCDefense.repair(st, NC.def); for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);   // 결과 처리·수리비는 작업 8. 그때까지는 끝나면 바로 고쳐 둔다
-    say(result === 'win' || result === 'bossWin' ? '🛡 침공을 막아 냈다 (' + (gates || []).map(g => NC_GATE_NAME[g]).join('·') + ')' : result === 'lose' ? '💥 내성문까지 밀렸다 — 침공군이 물러간다' : '침공군이 물러갔다', 'gold');
+    for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);
+    // v2.40h 17부 작업 8: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝으로 닫힌 채 [수리]를 기다린다
+    const W = NCDefense.W, broken = NCDefense.settle(st, NC.def), win = result === 'win' || result === 'bossWin', names = (gates || []).map(g => NC_GATE_NAME[g]).join('·');
+    let msg = win ? '🛡 침공을 막아 냈다 (' + names + ')' : result === 'lose' ? '💥 내성문까지 밀렸다 — 침공군이 물러간다' : '침공군이 물러갔다';
+    if (win) {
+      const p = S.world.localActor || S.p, stage = NC.def.raid?.stage || 1, k = 1 + W.reward.streak * (st.winStreak | 0), list = gates && gates.length ? gates : ['east'];
+      const tokens = stage * W.reward.tokens, gold = Math.round(stage * W.reward.gold * k), mat = Math.ceil((W.reward.mat[0] + stage * W.reward.mat[1]) * k / list.length);
+      p.tokens = (p.tokens | 0) + tokens; p.gold = (p.gold || 0) + gold; p.inv ||= {};
+      for (const g of list) p.inv[g] = (p.inv[g] | 0) + mat;
+      const scroll = dropScroll(result === 'bossWin' ? 1 : W.reward.scroll, null, p);
+      msg += ' · 증표 +' + tokens + ' · ' + gold + 'G · ' + list.map(g => (D.KNIGHT_GEAR?.materials?.[g] || g) + ' +' + mat).join(' · ') + (scroll ? ' · 강화 주문서' : '') + (st.winStreak > 1 ? ' · ' + st.winStreak + '연승' : '');
+      st.lastReward = { stage, tokens, gold, mat, scroll: !!scroll, streak: st.winStreak | 0 };
+    } else if (result === 'lose') st.truceRemainSec = Math.max(st.truceRemainSec || 0, W.loseTruce);
+    if (broken.length) msg += ' · ' + broken.map(g => NC_GATE_NAME[g]).join('·') + ' 임시 문짝(수리 ' + broken.length * W.repairGold + 'G)';
+    say(msg, 'gold'); ncBarKey = '';
   }
   // ---- v2.40e 17부 작업 5·6: 예고 띠 + 단추, 파티가 공격받는 문으로 모이기 ----
   const NC_RACE = { east: '고블린', north: '해골', south: '야수', west: '오크' }, NC_RACE_COL = { east: '#9bd15a', north: '#5fd0c0', south: '#d6b25e', west: '#a9b0b8' };
@@ -14545,7 +14558,14 @@
     }
   }
   function ncBarAct(act) {
-    const st = NCInvasion.state(S.world), p = S.p; if (st.phase === 'idle') return; NCDefense.ensure(st, NC.def);
+    const st = NCInvasion.state(S.world), p = S.p;
+    if (act === 'repair') {   // v2.40h 뚫린 성문 일괄 수리(기다림 없음)
+      const br = NCDefense.brokenGates(st, NC.def), cost = br.length * NCDefense.W.repairGold; if (!br.length) return;
+      if (p.gold < cost) { say('골드가 모자라다 (성문 수리 ' + cost + 'G)'); return; }
+      p.gold -= cost; for (const g of br) { st.gates[g].broken = false; st.gates[g].hp = NC.def.gates[g].hpMax; }
+      say('성문을 고쳤다 (' + br.map(g => NC_GATE_NAME[g]).join('·') + ' · -' + cost + 'G)', 'gold'); UI.dirty = true; ncBarKey = ''; return;
+    }
+    if (st.phase === 'idle') return; NCDefense.ensure(st, NC.def);
     if (act === 'look') { const i = ((S.ncLook?.i ?? -1) + 1) % st.attack.length, d = NC.def.gates[st.attack[i]]; S.ncLook = { x: d.x, y: d.y, i, until: S.t + 4 }; }
     else if (act === 'rally') { if (!st.rally) { st.rally = true; say('집결 — 모험가들이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + '으로 모인다', 'gold'); } }
     else if (act === 'palisade') {
@@ -14562,10 +14582,17 @@
   function ncBar() {
     if (typeof document === 'undefined') return;
     const st = NCInvasion.state(S.world), on = st.phase !== 'idle' && (st.attack || []).length;
+    const br = !on && NC.on && NC.def && S.region === 1 ? NCDefense.brokenGates(st, NC.def) : [];
     if (!ncBarEl) {
-      if (!on) return;
+      if (!on && !br.length) return;
       ncBarEl = document.getElementById('nc-raid-bar'); if (!ncBarEl || !ncBarEl.addEventListener) { ncBarEl = null; return; }
       ncBarEl.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ncr]'); if (b && !b.disabled) ncBarAct(b.dataset.ncr); });
+    }
+    if (!on && br.length) {   // 평시: 뚫린 성문이 있으면 수리 단추만 보인다
+      const cost = br.length * NCDefense.W.repairGold, can = Math.floor(S.p.gold || 0) >= cost, key = ['fix', br.join(), can].join('|');
+      if (key === ncBarKey) return; ncBarKey = key; ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', '#c9a46a');
+      ncBarEl.innerHTML = '<button class="ncr-band" disabled>🔨 ' + br.map(g => NC_GATE_NAME[g]).join('·') + ' 임시 문짝 (체력 절반)</button><div class="ncr-btns"><button data-ncr="repair"' + (can ? '' : ' disabled') + '>수리 ' + cost + 'G</button></div>';
+      return;
     }
     if (!on) { if (ncBarKey !== 'off') { ncBarKey = 'off'; ncBarEl.hidden = true; } return; }
     NCDefense.ensure(st, NC.def);

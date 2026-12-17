@@ -106,4 +106,12 @@ for (const g of D.GATES) {
   p.cls0 = p.cls; const melee = api.rallyPoint({ ...p, cls: 'knight', autoHunt: { aim: 'defend' } }), far = api.rallyPoint({ ...p, cls: 'archer', autoHunt: { aim: 'defend' } });
   check(melee && far, '근접·원거리 자리');
   D.repair(st, P); st.phase = 'idle'; st.attack = []; p.autoHunt = keep; }
+// 13. v2.40h 결과: 뚫린 문은 임시 문짝(절반)으로 닫히고 수리를 기다린다. 안 뚫린 문은 그냥 고쳐진다
+{ D.repair(st, P); D.hitGate(st, P, 'east', 9e9); D.hitGate(st, P, 'north', 100);
+  const br = D.settle(st, P);
+  check(br.join() === 'east' && st.gates.east.broken && st.gates.east.hp === Math.round(P.gates.east.hpMax * D.W.tempDoor) && st.gates.north.hp === P.gates.north.hpMax && !st.gates.north.broken, '뚫린 문만 임시 문짝', [br, st.gates.east, st.gates.north.hp]);
+  D.ensure(st, P); check(D.brokenGates(st, P).join() === 'east', '다시 읽어도 뚫림 표시가 남는다');
+  D.hitGate(st, P, 'east', 10); D.settle(st, P); check(st.gates.east.broken && st.gates.east.hp >= Math.round(P.gates.east.hpMax * D.W.tempDoor) - 10, '수리 전에는 다음 판 뒤에도 임시 문짝');
+  D.repair(st, P); check(!D.brokenGates(st, P).length && st.gates.east.hp === P.gates.east.hpMax, '수리하면 원상 복구');
+  check(D.W.reward.tokens === 2 && D.W.reward.gold === 150 && D.W.repairGold === 120 && D.W.loseTruce === 300, '보상·수리비 값'); }
 print(fails ? 'FAIL ' + fails + '건' : 'v240c-nc-defense 통과 · 성문 4 · 목책 4 · 포대 8 · 길 막힘 0건 · 포대 ' + turrets.map(t => t.slot + ':' + t.type).join(' '));

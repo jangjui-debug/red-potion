@@ -40,7 +40,7 @@ window.NCDefense = (() => {
       const d = P.gates[g], o = st.gates[g] && typeof st.gates[g] === 'object' ? st.gates[g] : {};
       const hp = Number.isFinite(o.hp) ? Math.max(0, Math.min(d.hpMax, o.hp)) : d.hpMax;
       const pal = o.pal && typeof o.pal === 'object' ? o.pal : {};
-      st.gates[g] = { hp, pal: { up: !!pal.up && pal.hp > 0, hp: Number.isFinite(pal.hp) ? Math.max(0, Math.min(d.palMax, pal.hp)) : 0 } };
+      st.gates[g] = { hp, broken: !!o.broken, pal: { up: !!pal.up && pal.hp > 0, hp: Number.isFinite(pal.hp) ? Math.max(0, Math.min(d.palMax, pal.hp)) : 0 } };
     }
     return st.gates;
   }
@@ -48,7 +48,10 @@ window.NCDefense = (() => {
   function hitPalisade(st, P, g, dmg) { const o = ensure(st, P)[g].pal; if (!o.up) return 0; o.hp = Math.max(0, o.hp - Math.max(0, dmg)); if (o.hp <= 0) o.up = false; return o.hp; }
   function raisePalisade(st, P, g) { const o = ensure(st, P)[g].pal; if (o.up) return false; o.up = true; o.hp = P.gates[g].palMax; return true; }
   function dropPalisade(st, P, g) { const o = ensure(st, P)[g].pal; o.up = false; o.hp = 0; }
-  function repair(st, P) { for (const g of GATES) { ensure(st, P)[g].hp = P.gates[g].hpMax; } }
+  function repair(st, P) { for (const g of GATES) { const o = ensure(st, P)[g]; o.hp = P.gates[g].hpMax; o.broken = false; } }
+  // v2.40h 판이 끝났을 때: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝(절반)으로 닫힌 채 수리를 기다린다. 돌려주는 값: 뚫린 문 목록
+  function settle(st, P) { const out = []; for (const g of GATES) { const o = ensure(st, P)[g]; if (o.hp <= 0 || o.broken) { o.broken = true; o.hp = Math.max(o.hp, Math.round(P.gates[g].hpMax * W.tempDoor)); out.push(g); } else o.hp = P.gates[g].hpMax; } return out; }
+  const brokenGates = (st, P) => GATES.filter(g => ensure(st, P)[g].broken);
   // 지금 길을 막는 것: 세운 목책(체력이 남은 동안). 성문은 평소 열려 있고, 닫는 것(침공 중 문 닫기)은 closed 로 넘긴다.
   function barrierAt(st, P, x, y, closed) {
     const fx = Math.floor(x), fy = Math.floor(y), gates = ensure(st, P);
@@ -97,6 +100,8 @@ window.NCDefense = (() => {
     batches: 3, gap: 14, burst: .35,   // 세 무리로 나눠 14초 간격, 한 무리 안에서는 0.35초에 한 마리
     cap: 150,                          // 지도 전체 살아 있는 몹이 이 수를 넘으면 내보내기를 미룬다(폰 초당 30장 상한 170 미만)
     sleepBeyond: 35,                   // 침공 중 성 한가운데에서 이 칸 수보다 먼 들판 몹은 쉰다
+    tempDoor: .5, repairGold: 120, loseTruce: 300,   // v2.40h 뚫린 문: 임시 문짝 체력 비율 · 한 곳 수리비 · 패배 뒤 휴전(초)
+    reward: { tokens: 2, gold: 150, mat: [3, 2], scroll: .2, streak: .1 },   // 승리 보상: 단계×2 증표 · 단계×150골드 · 종족 재료 3+단계×2 · 주문서 20% · 연승당 +10%
     structDmg: .12, structEvery: 1.5,  // 구조물(목책·성문)을 칠 때: 공격력의 12%, 1.5초마다
     mix: {
       east: [['goblin', 6], ['rockGob', 2], ['bomber', 1], ['wolfrider', 1]],
@@ -156,5 +161,5 @@ window.NCDefense = (() => {
     }
     return near(P.keep, 1.6) ? { breach: true } : { path: P.keep };
   }
-  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, barrierAt, tick, pathCheck };
+  return { W, waveFor, startRaid, raidTick, raiderGoal, C, GATES, TURRET_SLOTS, plan, ensure, hitGate, hitPalisade, raisePalisade, dropPalisade, repair, settle, brokenGates, barrierAt, tick, pathCheck };
 })();
