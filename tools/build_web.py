@@ -52,6 +52,15 @@ def build(G, OUT):
                     p = os.path.join(r, n); rel = os.path.relpath(p, G)
                     png_bytes(p)
                     os.makedirs(os.path.dirname(os.path.join(OUT, rel)), exist_ok=True); shutil.copy(p, os.path.join(OUT, rel)); files.append(rel)
+    # v2.41l 새 화풍 그림(art/px/dir_astra)은 웹판에서 가로세로 절반으로 줄여 싣는다 — 폰이 한 장(풀면 약 55MB)을 여러 장 풀다 페이지를 닫음(주인 폰 12-17).
+    #   게임은 window.ASTRA_HALF 를 보고 절반 좌표로 잘라 원래 칸 크기로 펼친다(art_dir.js astraSlice, castle_lab.js). 성 건물 조각(castle_parts.png)은 좌표가 따로라 그대로.
+    if not args.dev:
+        from PIL import Image
+        for rel in files:
+            if rel.startswith('art/px/dir_astra/') and rel.endswith('.png') and not rel.endswith('castle_parts.png'):
+                p = os.path.join(OUT, rel); im = Image.open(p); im.load()
+                assert im.width % 2 == 0 and im.height % 2 == 0, rel
+                im.convert('RGBA').resize((im.width // 2, im.height // 2), Image.BOX).save(p, optimize=True)
     # v1.01: 글꼴 폴더(woff2와 라이선스 글)도 함께 싣는다.
     if os.path.isdir(G + '/fonts'):
         os.makedirs(OUT + '/fonts', exist_ok=True)
@@ -73,7 +82,7 @@ def build(G, OUT):
       });
     })();
     ''' % json.dumps(pack, separators=(',', ':'))
-    open(OUT + '/js/art_pack.js', 'w').write(shim)
+    open(OUT + '/js/art_pack.js', 'w').write(shim + ('' if args.dev else 'window.ASTRA_HALF = 1;   // v2.41l 새 화풍 그림 절반 크기\n'))
     # 한 유닛의 동작을 한 파일에 담고 로더가 선택한 유닛만 실행한다.
     def pack_sheets(folder, prefix, registered=None, skip=None):
         units = {}

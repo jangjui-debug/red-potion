@@ -848,8 +848,9 @@
     const sx = m.fx - m.fy, sy = (m.fx + m.fy) / 2, sec = ((Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) % 8) + 8) % 8, [row, flip] = MOB_ROWS[sec];
     const frame = casting ? (uq !== 'wind' || (m.uq.pts && m.uq.t <= .35) ? 1 : 0) : prep && meta.acts.atkA ? 2 : still ? 0 : Math.floor((time * 1000 + (m.ox + .5) * 900) / act.ms) % act.n, c = meta.cell, k = (m.boss ? (own ? (BOSS_K[(SIDE_UNIT[m.side] || {}).boss] || .78) * (m.tier === 'high' ? 1.2 : 1) : m.tier === 'high' ? 1.75 : 1.45) : m.big && !own ? .95 : .6) * tw / 76;   // 제 그림이 있으면 그림 크기 그대로(오우거는 시트가 이미 큼)
     const sx0 = meta.ox || 0, nr = meta.rows ? 3 : 5, rr = meta.rows ? meta.rows[row] : row, sy0 = (meta.oy || 0) + (act.at * nr + rr) * c;   // rows: 3줄만 실린 묶음(정면·옆·뒤)
-    if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, sx0 + frame * c, sy0, c, c, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
-    else g.drawImage(sheet, sx0 + frame * c, sy0, c, c, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
+    const hf = window.ASTRA_HALF ? .5 : 1;   // v2.41l 웹판 절반 그림
+    if (flip) { g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(sheet, (sx0 + frame * c) * hf, sy0 * hf, c * hf, c * hf, -meta.ax * k, py - meta.ay * k, c * k, c * k); g.restore(); }
+    else g.drawImage(sheet, (sx0 + frame * c) * hf, sy0 * hf, c * hf, c * hf, px - meta.ax * k, py - meta.ay * k, c * k, c * k);
   }
   const ART_H = { tower: 6.3, munru: 4.6, wall_heavy: 4.4, wall_chi: 4.4, outer_ground: .6, choke: .9, alley_trap: .2, plaza_plinth: 1.5, roof_perch: 1.4, keep_wall: 1.6 };   // 그림 조각 꼭대기 높이(칸 높이 th 배수) — 포대 표시가 올라갈 곳
   function groundLayer(L, G) {

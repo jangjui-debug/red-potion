@@ -740,6 +740,7 @@ window.DIR8 = (() => {
     const sx = meta.ox + (spec.ox | 0) + f*c, sy = meta.oy + (meta.rows ? (spec.at | 0) * 3 + meta.rows[row] : (spec.at | 0) * 5 + row) * c;   // rows: 3방향만 그린 유닛은 줄 3개로 실려 있다
     const pal = tintKind && astraTint(tintKind);
     const cut = astraSlice(im, sx, sy, c, pal ? tintKind : null, pal);
+    if (!cut && window.ASTRA_HALF) return;   // 절반 그림은 잘라서만 그린다
     return {image:cut || im, newArt:true, astra:true, sx:cut ? 0 : sx, sy:cut ? 0 : sy,
        w:c, h:c, ax:meta.ax, ay:meta.ay, face:flip ? -1 : 1, scale:ASTRA.mode === 2 ? .5 : 1};
   }
@@ -757,12 +758,14 @@ window.DIR8 = (() => {
       cv = document.createElement('canvas'); cv.width = cv.height = c;
       const g = cv.getContext && cv.getContext('2d');
       if (!g || !g.drawImage) return null;
-      g.drawImage(im, sx, sy, c, c, 0, 0, c, c);
+      const hf = window.ASTRA_HALF ? .5 : 1;   // v2.41l 웹판은 새 화풍 그림을 절반 크기로 싣는다(폰 메모리) → 원래 칸 크기로 펼쳐 자른다
+      if (hf < 1) g.imageSmoothingEnabled = false;
+      g.drawImage(im, sx * hf, sy * hf, c * hf, c * hf, 0, 0, c, c);
       if (pal) {   // steppePose와 같은 물들이기(색 → 그늘 → 원래 모양으로 오려내기)
         const [, color, alpha, shade] = pal, bright = ['hound'].includes(tintKind) || optionalUnits.has(tintKind);
         g.globalCompositeOperation = 'color'; g.fillStyle = color; g.globalAlpha = alpha; g.fillRect(0, 0, c, c);
         if (shade) { g.globalCompositeOperation = bright ? 'screen' : 'multiply'; g.globalAlpha = bright ? .24 : .75; g.fillStyle = shade; g.fillRect(0, 0, c, c); }
-        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(im, sx, sy, c, c, 0, 0, c, c); g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(im, sx * hf, sy * hf, c * hf, c * hf, 0, 0, c, c); g.globalCompositeOperation = 'source-over';
       }
     } catch (_) { return null; }
     cv.rpUse = ++SLICES.cuts; cv.rpBytes = c * c * 4;
@@ -908,6 +911,7 @@ window.DIR8 = (() => {
     }
   }
   if (style !== '3d') for (const kind of legacyKinds) {
+    if (ASTRA.mode > 0 && astraUnit(kind)) continue;   // v2.41l 새 화풍이 그리는 종은 옛 그림 묶음을 미리 부르지 않는다(폰 메모리: 옛 묶음 90개 약 67MB를 켜자마자 다 불렀다)
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
   return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };

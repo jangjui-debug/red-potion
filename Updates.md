@@ -11,6 +11,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | Version | Date | What changed | Note |
 |---|---|---|---|
 | v2.41f | 2026-12-17 | Map tour detects cave/pass/tower sub-maps (size change or big jump) and exits them before returning | `game/v2.30_변경내역.md` |
+| v2.41l | 2026-12-17 | Phone memory: web build ships new-style sheets at half size; old sheet packs no longer preloaded for units drawn in the new style | `game/v2.30_변경내역.md` |
 | v2.41k | 2026-12-17 | Map tour reloads every 60 legs; crash report shows how many big new-style sheets were decoded | `game/v2.30_변경내역.md` |
 | v2.41j | 2026-12-17 | Map tour reloads every 120 legs inside a land too; player long-route pathfinding around long cliffs (whole-map window) | `game/v2.30_변경내역.md` |
 | v2.41i | 2026-12-17 | Map tour reloads the page after each land and resumes (and skips a land if the page dies); boss-gate loop fix; batch-4 monsters (5 species) new art | `game/v2.30_변경내역.md` |
