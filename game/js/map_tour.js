@@ -4,8 +4,8 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.41g';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
-  const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report';
+  const VER = 'v2.41h';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial';
   const ss = window.sessionStorage, ls = window.localStorage;
   const G = () => window.GAME, S = () => G()?.S;
   // ---- 1) 되돌리기: 이 파일이 읽히자마자(게임이 저장을 읽기 전) ----
@@ -15,7 +15,9 @@ window.MAP_TOUR = (() => {
     try {
       ls.clear();
       for (const k of Object.keys(b.data)) ls.setItem(k, b.data[k]);
-      ss.removeItem(BK); ss.removeItem(RF);
+      const part = ss.getItem(RPART);
+      if (part && !ss.getItem(RF)) ss.setItem(RP, '⚠ 순회 도중에 페이지가 꺼졌다가 다시 켜졌어요(폰이 메모리 부족으로 닫았을 수 있음). 꺼지기 직전까지 적힌 내용:\n\n' + part);
+      ss.removeItem(BK); ss.removeItem(RF); ss.removeItem(RPART);
     } catch (e) { console.warn('순회 저장 되돌리기 실패', e); }
   })();
   function backup() {
@@ -148,6 +150,7 @@ window.MAP_TOUR = (() => {
     let fails = 0, kills = 0, fights = 0;   Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true }); const limit = run.simT + CFG.regionMax;
     while (!run.stop && run.simT < limit) {
       p = S().world.localActor;
+      if (++run.legs % 10 === 0) { try { ss.setItem(RPART, reportText(true)); } catch (_) {} const dr = g.drops; if (dr && dr.length > 150) { run.dropsCleared += dr.length; dr.length = 0; } }
       let goal = null, gd = 1e9; for (const w of wp) if (!w.done) { const d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2; if (d < gd) { gd = d; goal = w; } }
       if (!goal) break;
       run.pct = Math.round(100 * run.point / Math.max(1, wp.length));
@@ -202,7 +205,7 @@ window.MAP_TOUR = (() => {
     if (!opts.backedUp) { try { backup(); } catch (e) { return '저장을 떠 둘 자리가 모자라서 시작하지 않았어요'; } }
     try { const mx = G().D.MAX_LV; const p = S().world.localActor; if (p.lv < mx) window.DEV_PANEL.setLevel(mx, p); } catch (e) { console.warn('만렙 실패', e); }   // 시험용 만렙(끝나면 저장은 되돌림)
     const list = regionsToVisit();
-    run = { t0: Date.now(), list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false };
+    run = { t0: Date.now(), legs: 0, dropsCleared: 0, list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false };
     const unhook = hookErrors();
     panel(true);
     try {
@@ -213,20 +216,22 @@ window.MAP_TOUR = (() => {
     return true;
   }
   backup.safe = () => { try { backup(); return true; } catch (_) { return false; } };
-  function reportText() {
+  function reportText(partial) {
     const r = run, mins = ((Date.now() - r.t0) / 60000).toFixed(1);
     const by = {}; for (const it of r.issues) (by[it.kind] ||= []).push(it);
     const lines = ['붉은 물약 전 맵 순회 보고 ' + VER + ' · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
       '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초' + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
+    if (partial) lines.push('', '꺼질 때 돌던 곳: ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 효과 ' + (G()?.fxCount ?? '?'));
+    if (r.dropsCleared) lines.push('바닥 아이템을 ' + r.dropsCleared + '개 치웠어요(쌓이면 무거워져서)');
     lines.push('', '땅별: 들른 곳 · 닿는 칸/걸을 칸 · 처치(싸움) · 체력 받쳐줌 · 걸린 게임 시간(분) · 최다 몹 · 가장 느린 걸음(ms)');
     for (const d of r.done) lines.push('  ' + d.name + ': ' + d.pts + ' · ' + d.reach + ' · ' + d.kills + '(' + d.fights + ') · ' + d.saves + ' · ' + d.mins + ' · ' + d.mobs + ' · ' + d.ms);
     return lines.join('\n');
   }
   function finish() {
     const text = reportText();
-    try { ss.setItem(RP, text); ss.setItem(RF, '1'); } catch (_) {}
+    try { ss.setItem(RP, text); ss.setItem(RF, '1'); ss.removeItem(RPART); } catch (_) {}
     run = null;
     location.reload();   // 다시 켜질 때 restoreAtBoot 가 저장을 되돌리고 보고서를 띄운다
   }
