@@ -1998,7 +1998,18 @@ window.DATA = (() => {
         [{ obsidianGuard: 2, chainEnforcer: 2, abyssMage: 2 }, { bronzeSentinel: 3, galeRider: 2, abyssMage: 2 }, { obsidianGuard: 2, galeRider: 2, abyssMage: 2 }, { bronzeSentinel: 2, chainEnforcer: 2, abyssMage: 2, lodestoneOrb: 1 }],
         [{ obsidianGuard: 3, chainEnforcer: 2, abyssMage: 2 }, { obsidianGuard: 2, chainEnforcer: 2, abyssMage: 2, hexBellringer: 1 }, { obsidianGuard: 3, galeRider: 2, abyssMage: 2 }, { obsidianGuard: 2, chainEnforcer: 2, lodestoneOrb: 3 }],
       ],
-      holdMix: [{ bronzeSentinel: 3, chainEnforcer: 2, abyssMage: 2 }, { obsidianGuard: 3, chainEnforcer: 3, abyssMage: 3, hexBellringer: 1 }, { obsidianGuard: 5, chainEnforcer: 4, abyssMage: 4, hexBellringer: 1 }] },
+      holdMix: [{ bronzeSentinel: 3, chainEnforcer: 2, abyssMage: 2 }, { obsidianGuard: 3, chainEnforcer: 3, abyssMage: 3, hexBellringer: 1 }, { obsidianGuard: 5, chainEnforcer: 4, abyssMage: 4, hexBellringer: 1 }],
+      // v2.41r 성벽 잔해 띠(28부 2.3, 결정 ②): [x0, x1, y0, y1] 통짜 현무암. 길 3.5칸 안은 늘 뚫린다(대로가 곧 대문).
+      barriers: [
+        [132, 143, 0, 33], [132, 143, 50, 121], [54, 120, 136, 147], [0, 37, 136, 147],
+        [334, 345, 0, 87], [334, 345, 104, 165], [334, 345, 180, 226], [252, 318, 240, 251], [186, 226, 346, 357], [112, 171, 346, 357], [0, 95, 346, 357],
+        [440, 449, 282, 318], [440, 449, 342, 378]],
+      // 숨은 구석 4곳(28부 2.4): 성벽 뒤 막다른 분지의 센 무리. 처음 값
+      pockets: [
+        { name: '북동 단층 병기고', at: [362.5, 24.5], mix: { obsidianGuard: 6, chainEnforcer: 3, abyssMage: 3 } },
+        { name: '보루 뒤 종탑 터', at: [284.5, 224.5], mix: { hexBellringer: 2, obsidianGuard: 5, abyssMage: 5, chainEnforcer: 2 } },
+        { name: '서남 잿더미 파편 구덩이', at: [36.5, 472.5], mix: { chainEnforcer: 2, lodestoneOrb: 10 } },
+        { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 } }] },
   };
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
     more: [[1260,520]], camp: [13.5,10.5],
@@ -2205,6 +2216,9 @@ window.DATA = (() => {
     for (const nest of plain) for (const [kind, count] of Object.entries(nest.mix)) species[kind] = Math.max(species[kind] || 0, count);
     W.holdMix ||= [0, 1, 2].map(add => Object.fromEntries(Object.entries(species).map(([kind, count]) => [kind, count + add])));
     const clamp = v => Math.max(16, Math.min(n - 18, Math.round(v)));
+    // v2.41r 성벽 잔해 띠: 칸이 띠 안이면 true(pad 칸만큼 넓혀 본다). 길 3.5칸 안은 늘 열려 있다
+    W.inBarrier = (x, y, pad = 0) => !!W.barriers && W.barriers.some(([x0, x1, y0, y1]) => x >= x0 - pad && x <= x1 + 1 + pad && y >= y0 - pad && y <= y1 + 1 + pad);
+    W.isWall = (x, y) => W.inBarrier(x, y) && W.roadDistance(x + .5, y + .5) > 3.5;
     const ways = [['동쪽', 15, 1], ['가운데', 45, 1.3], ['남쪽', 75, 1]], tiers = ['outpost', 'village', 'hq'], tierName = { outpost: '전초', village: '마을', hq: '본거지' };
     W.holds = [];
     for (const [way, deg, far] of ways) tiers.forEach((tier, t) => {
@@ -2255,6 +2269,7 @@ window.DATA = (() => {
       const x = Math.round(u * n), y = Math.round(v * n);
       if (old && x < old + 16 && y < old + 16) continue;
       if (W.holds.some(h => Math.hypot(x - h.at[0], y - h.at[1]) < 26) || W.roadDistance(x, y) < Math.max(rx, ry) + 5) continue;
+      if (W.inBarrier(x, y, Math.max(rx, ry) + 10)) continue;   // v2.41r 연못이 성벽 대문을 막지 않게
       if (W.chief && Math.hypot(x - W.chief.arena[0], y - W.chief.arena[1]) < Math.max(rx, ry) + 14) continue;
       const k = W.pondScale || 1;   // v2.18 화산 용암 웅덩이는 호수보다 작게
       W.ponds.push([x, y, Math.max(3, Math.round(rx * k)), Math.max(3, Math.round(ry * k))]);
@@ -2270,6 +2285,7 @@ window.DATA = (() => {
       if (Math.min(x, y, n - 1 - x, n - 1 - y) < 8) continue;
       if (W.holds.some(h => Math.hypot(x - h.at[0], y - h.at[1]) < 14) || avoid.some(([a, b]) => Math.hypot(x - a, y - b) < 14)) continue;
       if (W.roadDistance(x, y) < 3.5 || W.ponds.some(([a, b, rx, ry]) => Math.hypot(x - a, y - b) < Math.max(rx, ry) + 5)) continue;
+      if (W.inBarrier(x, y, 5) || W.pockets?.some(p => Math.hypot(x - p.at[0], y - p.at[1]) < 14)) continue;   // v2.41r 성벽 위·숨은 구석 자리는 건너뜀
       const d = Math.hypot(x - camp[0], y - camp[1]), band = d < W.bands[0] ? 0 : d < W.bands[1] ? 1 : 2;
       if (W.plans) {
         const plans = W.plans[band];
@@ -2304,6 +2320,9 @@ window.DATA = (() => {
       .filter(v => W.roadDistance(...v.at) > 1.5 && Math.min(v.at[0], v.at[1], n - 1 - v.at[0], n - 1 - v.at[1]) > 5
         && !(W.chief && Math.hypot(v.at[0] - W.chief.arena[0], v.at[1] - W.chief.arena[1]) < 16)
         && !W.ponds.some(([a, b, rx, ry]) => ((v.at[0] - a) / (rx + 3)) ** 2 + ((v.at[1] - b) / (ry + 3)) ** 2 < 1));
+    if (W.barriers && W.pillars) W.pillars = W.pillars.filter(([x, y]) => !W.inBarrier(x, y, 2));
+    // v2.41r 숨은 구석: 끝자락보다 한 단계 센 무리(레벨 +1, 체력 ×1.3)
+    for (const p of W.pockets || []) made.push({ name: p.name, at: p.at, level: W.levels[2] + 1, band: 2, quiet: true, pocket: true, mix: p.mix, mult: { hp: 1.3, atk: 1.12 } });
     const lead = (W.classic || []).map(c => ({ ...c, level: W.levels[0], band: 0 }));
     M.nests = [...lead, ...M.nests, ...W.holds.map(h => ({ ...h, band: 2 })), ...made];
     Object.assign(M, { size: n, chunked: true, wakeRadius: 30 });

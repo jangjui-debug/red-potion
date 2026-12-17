@@ -16,7 +16,15 @@ ok(R.outerHorde && D.HQ_GUARD.roster.iron_ridge && D.HQ_GUARD.matByRegion.iron_r
 ok(!W.ponds.length && !W.heatVents && W.pillars?.length>=10,'용암·분출구 없음(빨강 금지), 낙석 기둥 '+(W.pillars||[]).length);
 ok(B.kind==='ironBreaker' && B.phases.length===3 && R.boss.def===B && B.adds[0].includes('obsidianGuard'),'수문장 정의');
 ok(!/#(ff|e[0-9a-f]|d[0-9a-f])[0-4][0-9a-f][0-4][0-9a-f]/i.test(JSON.stringify(B.telegraphPalette)),'수문장 예고 색에 빨강 없음');
-{ const p=start(); ok(!p.regions.iron_ridge.open,'처음엔 닫힘'); }
+{ const p=start(); ok(!p.regions.iron_ridge.open,'처음엔 닫힘');
+  // 잠긴 관문에 걸어 들어가면 안내 한 번, 땅은 안 바뀜
+  G.dev.moveRegion('volcano',false,true,D.WORLD_REGIONS.volcano.camp);for(let i=0;i<3;i++)G.update(dt);
+  const gate=D.WORLD_REGIONS.volcano.links.find(l=>l.to==='iron_ridge').at;const logN=(G.S.log||[]).length;
+  [p.x,p.y]=gate;for(let i=0;i<30;i++)G.update(dt);
+  const said=(G.S.log||[]).slice(logN).map(l=>l.msg||'').filter(t=>/관문이 닫혀/.test(t));
+  ok(G.S.region==='volcano' && said.length===1,'잠긴 관문 안내 '+said.length+' · '+(said[0]||''));
+  p.regions.iron_ridge.open=true;for(let i=0;i<30;i++)G.update(dt);
+  ok(G.S.region==='iron_ridge','열린 뒤엔 걸어서 들어감'); }
 // 땅: 걸을 자리, 무리, 종, 깨어 있는 수
 {
   const p=start();p.regions.iron_ridge.open=true;G.dev.moveRegion('iron_ridge',false,true,R.camp);for(let i=0;i<5;i++)G.update(dt);
@@ -32,6 +40,27 @@ ok(!/#(ff|e[0-9a-f]|d[0-9a-f])[0-4][0-9a-f][0-4][0-9a-f]/i.test(JSON.stringify(B
   let worst=0;
   for(const hd of W.holds.filter(x=>x.tier==='hq')){ p.x=hd.at[0];p.y=hd.at[1]; for(let i=0;i<40;i++)G.update(.2); worst=Math.max(worst,h.active|0, G.S.mons.filter(m=>!m.dead && !m.canyonPillar).length); }   // 낙석 기둥(51개)은 몹 칸에 든 소품이라 뺀다
   ok(worst<=160,'깨어 있는 몹(기둥 빼고) '+worst); print('본거지 한가운데 최대 깨어 있는 몹 '+worst);
+}
+// v2.41r 성벽 잔해 띠·숨은 구석: 야영지에서 물 채우기로 모든 거점·표석·수문장·구석·출구에 닿고, 20칸 넘는 외딴 빈터가 없다
+{
+  const p=start();p.regions.iron_ridge.open=true;G.dev.moveRegion('iron_ridge',false,true,R.camp);for(let i=0;i<3;i++)G.update(dt);
+  const n=W.size,seen=new Uint8Array(n*n),q=[];const go=(x,y)=>{const k=y*n+x;if(x<0||y<0||x>=n||y>=n||seen[k]||!F.walkable(x+.5,y+.5))return;seen[k]=1;q.push(k);};
+  go(Math.floor(R.camp[0]),Math.floor(R.camp[1]));
+  for(let i=0;i<q.length;i++){const x=q[i]%n,y=(q[i]/n)|0;go(x+1,y);go(x-1,y);go(x,y+1);go(x,y-1);}
+  const reach=([x,y])=>seen[Math.floor(y)*n+Math.floor(x)]===1;
+  let walls=0;for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(W.isWall(x,y))walls++;
+  ok(walls>9000,'성벽 칸 '+walls);
+  ok(!F.walkable(137.5,80.5) && !F.walkable(300.5,245.5) && !F.walkable(444.5,300.5) && F.walkable(444.5,330.5),'성벽은 막히고 수문 정문은 열림');
+  ok(W.holds.every(h=>reach(h.at)) && W.stones.every(s=>reach(s.at)),'거점·표석 모두 닿음');
+  ok(reach(B.gate) && reach(B.arena) && reach(R.links.find(l=>l.to==='siege_camp')?.at||W.east?.at||B.gate),'수문장 닿음');
+  ok(W.pockets.length===4 && W.pockets.every(pk=>reach(pk.at)),'숨은 구석 4곳 닿음');
+  ok(R.meadow.nests.filter(x=>x.pocket).length===4 && R.meadow.nests.every(x=>reach(x.at)),'무리 자리 전부 닿음');
+  // 외딴 빈터(걸을 수 있는데 못 닿는 덩어리) 20칸 이상 금지
+  let lone=0;const seen2=new Uint8Array(seen);
+  for(let k=0;k<n*n;k++){ if(seen2[k])continue;const x0=k%n,y0=(k/n)|0;if(!F.walkable(x0+.5,y0+.5))continue;
+    const qq=[k];seen2[k]=1;for(let i=0;i<qq.length;i++){const x=qq[i]%n,y=(qq[i]/n)|0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+a,yy=y+b,kk=yy*n+xx;if(xx<0||yy<0||xx>=n||yy>=n||seen2[kk]||!F.walkable(xx+.5,yy+.5))continue;seen2[kk]=1;qq.push(kk);}}
+    if(qq.length>=20)lone=Math.max(lone,qq.length);}
+  ok(!lone,'외딴 빈터 '+lone);
 }
 // 수문장: 세 단계·친위 증원(제 종 그대로) → 첫 처치에 흑요석 파편 5, 공성 야영지 열림
 {

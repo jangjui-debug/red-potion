@@ -272,6 +272,7 @@
       const W = extend, n = W.size;
       if (!x || !y || x >= n - 2 || y >= n - 2) return x < y || !W.rim2 ? W.rim : W.rim2;
       if (x < W.old && y < W.old) return null;
+      if (W.barriers && W.isWall(x, y)) return W.rim;   // v2.41r 성벽 잔해 띠(철벽령)
       if (W.water) for (const [a, b, rx, ry] of W.ponds) {
         const e = ((x - a) / rx) ** 2 + ((y - b) / ry) ** 2;
         if (e < 1) return W.water;
@@ -19144,6 +19145,12 @@
         S.demoGate=link.to;
         return;
       }
+      if (dest.siege && !progress[dest.id]?.open && nearPoint(link.at, 1.2)) {   // v2.41r 잠긴 공성로 관문: 한 번만 알려 준다(떠났다 오면 다시)
+        if (S.siegeGateSaid !== dest.id) { S.siegeGateSaid = dest.id; const st = siegeRouteStatus(siegeRouteFor(dest.id));
+          say(dest.name + ' 관문이 닫혀 있다 — 세계지도에서 개방' + (st ? ' · ' + st.cost + (st.miss.length ? ' · 부족 ' + st.miss[0] + (st.miss.length > 1 ? ' 외 ' + (st.miss.length - 1) : '') : '') : ''), 'dim'); }
+        return;
+      }
+      if (S.siegeGateSaid === dest.id && !nearPoint(link.at, 3)) S.siegeGateSaid = null;
       if (!(here.meadow || dest.meadow) || !progress[dest.id].open || !nearPoint(link.at, .75)) continue;
       if (fightingAtGate(link.at)) continue;
       const returnGate = dest.links.find(l => l.to === here.id);
