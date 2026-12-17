@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.41p | 2026-12-18 | Demon-army monsters defined with new art: obsidian guard, chain enforcer, abyss mage, hex bellringer, iron breaker (boss) | `game/v2.30_변경내역.md` |
 | v2.41o | 2026-12-18 | World map: [open gate] button for the three demon-castle siege routes (materials taken only on tap; boss material can replace field tokens) | `game/v2.30_변경내역.md` |
 | v2.41n | 2026-12-18 | World map: storm clouds over the north-west demon lands (3 states) with teal lightning over the spire | `game/v2.30_변경내역.md` |
 | v2.41m | 2026-12-18 | Max level 54 → 60 (demon-castle stage 1); XP table extended with the same curve | `game/v2.30_변경내역.md` |
