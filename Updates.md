@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40o | 2026-12-17 | Raid review fixes, round 4: raid bar reuses its buttons (no vanished taps on phones), raiders counted once per frame and included in the active-mob cap | `game/v2.30_변경내역.md` |
 | v2.40n | 2026-12-17 | Raid review fixes, round 3: raid clock freezes inside dungeons, leaving the basin ends the raid as a retreat, bar hidden outside the basin, mid-fight saves load cleanly | `game/v2.30_변경내역.md` |
 | v2.40m | 2026-12-17 | Raid review fixes, round 2: raiders no longer chase targets across a standing palisade or closed gate; west-gate inner point moved out of a wall; stuck raiders re-path | `game/v2.30_변경내역.md` |
 | v2.40l | 2026-12-17 | Raid review fixes, round 1: two-button combat now works inside the castle during a raid; in a two-gate raid a party shares its leader's gate | `game/v2.30_변경내역.md` |

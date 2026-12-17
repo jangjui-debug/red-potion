@@ -4962,7 +4962,7 @@
           }
         }
         const survivors=observers.filter(a=>!a.dead);
-        const siegeCount=w.monsters.filter(m=>m.siege && !m.dead && survivors.some(a=>!a.dead && dist(a,m)<=34)).length;
+        const siegeCount=w.monsters.filter(m=>(m.siege || m.ncRaid) && !m.dead && survivors.some(a=>!a.dead && dist(a,m)<=34)).length;
         if(siegeCount!==h.siegeCount){h.siegeCount=siegeCount;force=true;}
         if(!force && observers.length===h.lastObservers.length && observers.every((a,i)=>{
           const last=h.lastObservers[i];
@@ -14513,7 +14513,9 @@
   }
   // v2.40d 침공 물결(17부 작업 4): 예고 → 물결이 문 밖에 모여 목책·성문을 치고, 뚫리면 내성문으로 달린다.
   const NC_GATE_NAME = { east: '동문', west: '서문', north: '북문', south: '남문' };
-  const ncRaiders = () => S.mons.filter(m => m.ncRaid && !m.dead);
+  // v2.40o 한 프레임에 여러 번 불려도 S.mons 는 한 번만 훑는다(안티 20부 성능 1)
+  let ncRdAt = -1, ncRdSrc = null, ncRd = [];
+  const ncRaiders = () => { if (ncRdAt !== S.t || ncRdSrc !== S.mons) { ncRdAt = S.t; ncRdSrc = S.mons; ncRd = S.mons.filter(m => m.ncRaid && !m.dead); } return ncRd; };
   function ncRaidWarn(st) { say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
   function ncRaidStart(st) { NCDefense.startRaid(NC.def, st); say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
   function ncRaidEnd(st, result, gates) {
@@ -14585,7 +14587,7 @@
     }
     UI.dirty = true; ncBarKey = '';
   }
-  let ncBarEl = null, ncBarKey = '';
+  let ncBarEl = null, ncBarKey = '', ncBarMode = '', ncBarBtns = null;
   function ncBar() {
     if (typeof document === 'undefined') return;
     const st = NCInvasion.state(S.world), on = st.phase !== 'idle' && (st.attack || []).length;
@@ -14597,7 +14599,7 @@
     }
     if (!on && br.length) {   // 평시: 뚫린 성문이 있으면 수리 단추만 보인다
       const cost = br.length * NCDefense.W.repairGold, can = Math.floor(S.p.gold || 0) >= cost, key = ['fix', br.join(), can].join('|');
-      if (key === ncBarKey) return; ncBarKey = key; ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', '#c9a46a');
+      if (key === ncBarKey) return; ncBarKey = key; ncBarMode = 'fix'; ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', '#c9a46a');
       ncBarEl.innerHTML = '<button class="ncr-band" disabled>🔨 ' + br.map(g => NC_GATE_NAME[g]).join('·') + ' 임시 문짝 (체력 절반)</button><div class="ncr-btns"><button data-ncr="repair"' + (can ? '' : ' disabled') + '>수리 ' + cost + 'G</button></div>';
       return;
     }
@@ -14611,10 +14613,19 @@
     const key = [text, st.rally, palUp, st.boostAll, gold >= NC_PREP.palisade, gold >= NC_PREP.turret].join('|');
     if (key === ncBarKey) return; ncBarKey = key;
     ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', NC_RACE_COL[g0]);
-    ncBarEl.innerHTML = '<button class="ncr-band" data-ncr="look">⚠ ' + text + '</button><div class="ncr-btns">' +
-      '<button data-ncr="rally" class="' + (st.rally ? 'on' : '') + '">' + (st.rally ? '집결 중' : '집결') + '</button>' +
-      '<button data-ncr="palisade" class="' + (palUp ? 'on' : '') + '"' + (!palUp && gold < NC_PREP.palisade ? ' disabled' : '') + '>' + (palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G') + '</button>' +
-      '<button data-ncr="turret" class="' + (st.boostAll ? 'on' : '') + '"' + (!st.boostAll && gold < NC_PREP.turret ? ' disabled' : '') + '>' + (st.boostAll ? '포대 2배' : '포대 ' + NC_PREP.turret + 'G') + '</button></div>';
+    // v2.40o 단추 4개는 한 번만 만들고 글자·켜짐·막힘만 바꾼다(전투 중 매초 통째로 갈아 끼워 폰에서 누르던 단추가 사라지던 것, 안티 20부 성능 4)
+    if (ncBarMode !== 'raid' || !ncBarBtns) {
+      ncBarMode = 'raid';
+      ncBarEl.innerHTML = '<button class="ncr-band" data-ncr="look"></button><div class="ncr-btns"><button data-ncr="rally"></button><button data-ncr="palisade"></button><button data-ncr="turret"></button></div>';
+      ncBarBtns = ncBarEl.querySelectorAll ? [...ncBarEl.querySelectorAll('button')] : null;
+    }
+    const put = (b, t, on, dis) => { if (!b) return; if (b.textContent !== t) b.textContent = t; const c = on ? 'on' : ''; if (b.dataset.ncr !== 'look' && b.className !== c) b.className = c; if (b.disabled !== !!dis) b.disabled = !!dis; };
+    if (ncBarBtns) {
+      put(ncBarBtns[0], '⚠ ' + text, false, false);
+      put(ncBarBtns[1], st.rally ? '집결 중' : '집결', st.rally, false);
+      put(ncBarBtns[2], palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G', palUp, !palUp && gold < NC_PREP.palisade);
+      put(ncBarBtns[3], st.boostAll ? '포대 2배' : '포대 ' + NC_PREP.turret + 'G', st.boostAll, !st.boostAll && gold < NC_PREP.turret);
+    }
   }
   function updateNcRaid(dt) {
     ncBar(); ncRallyTick();
