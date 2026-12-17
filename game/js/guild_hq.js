@@ -1739,7 +1739,9 @@
   document.addEventListener('click', async e => {   // v2.41b 전 맵 순회(주인 텔레그램 5556·5557): 모험가 한 명을 보기로 열고 모든 땅을 돌며 자동 사냥
     const b = e.target?.closest?.('[data-hq-tour]'); if (!b || !window.MAP_TOUR) return;
     if (window.MAP_TOUR.running) return toast('이미 순회 중이에요');
-    if (!confirm('모험가 한 명이 갈 수 있는 땅을 모두 돌며 땅마다 16곳에서 자동 사냥·걷기를 해 보고 오류를 적어요.\n20분쯤 걸리고, 끝나면 저장은 순회 전으로 되돌린 뒤 보고서를 띄워요.\n시작할까요?')) return;
+    // 아티팩트 화면은 confirm() 창을 막는다(주인 텔레그램 5559) → 단추를 한 번 더 누르면 시작
+    if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = '한 번 더 누르면 시작 (20분쯤 · 끝나면 저장은 원래대로)'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = '🧭 전 맵 순회(자동전투)'; }, 5100); return; }
+    b._armAt = 0; b.textContent = '🧭 순회 준비 중…';
     if (!window.MAP_TOUR.backup()) return toast('저장을 떠 둘 자리가 모자라서 시작하지 않았어요');
     const id = st.viewing || leadersOf().find(a => !inRaid(a))?.id;
     if (!id) return toast('모험가가 없어요');
