@@ -84,7 +84,7 @@ window.WORLD_MAP = (() => {
     }
     g.putImageData(img, 0, 0);
   }
-  function paintDetails(g, open) {
+  function paintDetails(g, open, storm = { state: 0 }) {
     // 위도·경도 선
     g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
     for (let x = 100; x < W; x += 200) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
@@ -131,18 +131,38 @@ window.WORLD_MAP = (() => {
     river([[790, 392], [800, 430], [822, 470], [850, 510], [905, 545], [960, 590], [1010, 640], [1060, 690], [1100, 730]], 3);
     g.globalAlpha = .55; river([[1060, 330], [1100, 400], [1160, 470], [1230, 520], [1300, 530]], 2.5); river([[470, 330], [500, 400], [470, 470], [420, 540], [330, 560]], 2.5); g.globalAlpha = 1;
 
+    // v2.41n 마왕성 1단계 작업 2: 북서 땅을 덮는 먹구름(26부 3번). state 0 = 폭풍 장막(전부 덮음), 1 = 진격로 개방(열린 곳은 걷히고 잠긴 곳만 옅은 안개), 2 = 완전 개방(구름 없음)
+    const NW = ['demon_castle', 'siege_camp', 'iron_ridge', 'skull_strait', 'black_tide'];
+    const hidden = id => storm.state === 0 && id !== 'demon_castle' && NW.includes(id) && !open[id];   // 장막 밑 이름표는 생략(글자 뭉침 방지)
+    if (storm.state < 2) {
+      let cs = 41; const crnd = () => (cs = (Math.imul(cs, 1103515245) + 12345) >>> 0, cs / 4294967296);   // 고정 씨앗: 열 때마다 같은 모양
+      for (const id of NW) {
+        const r = DATA.WORLD_REGIONS[id]; if (!r) continue;
+        const big = id === 'demon_castle', n = big ? 7 : 4, spread = big ? 95 : 55;
+        const puffs = []; for (let k = 0; k < n; k++) puffs.push([r.at[0] + (crnd() - .5) * spread * 2, r.at[1] + (crnd() - .5) * spread * 1.3, (big ? 60 : 42) + crnd() * 30, (big ? 30 : 22) + crnd() * 14]);
+        if (open[id] && !big) continue;   // 열린 전초·야영지 위는 걷힌다
+        const thin = storm.state === 1;
+        for (const [layer, col] of thin ? [[1, 'rgba(42,34,68,.44)']] : [[1.15, 'rgba(24,20,42,.78)'], [.8, 'rgba(53,42,79,.65)']]) {
+          g.fillStyle = col;
+          for (const [x, y, rx, ry] of puffs) { g.beginPath(); g.ellipse(x, y, rx * layer, ry * layer, 0, 0, 7); g.fill(); }
+        }
+      }
+    }
+
     // --- 글자 ---
     g.textAlign = 'center'; g.textBaseline = 'middle';
     function label(t, x, y, size, col, bold = true, stroke = 'rgba(20,16,10,.85)') { g.font = ART.canvasFont(size, 1, bold); g.lineWidth = Math.max(3, size / 5); g.strokeStyle = stroke; g.lineJoin = 'round'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); }
     for (const r of REGIONS) {
       const [x, y] = r.at;
-      if (r.id === 'basin') continue;
+      if (r.id === 'basin' || hidden(r.id)) continue;
       g.globalAlpha = open[r.id] ? 1 : .76;
       label(open[r.id] ? r.name : '🔒 ' + (r.hiddenName || r.name), x, y - 4, 22, '#fff7df');
     }
     g.globalAlpha = 1;
     // v2.41a 마왕성 첨탑(이름 위에 크게 한 번)과 공성 야영지 천막
-    { const dc = DATA.WORLD_REGIONS.demon_castle, sc = DATA.WORLD_REGIONS.siege_camp; if (dc) { g.save(); g.translate(dc.at[0], dc.at[1] - 34); g.scale(1.7, 1.7); G.spire(0, 0); g.restore(); } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
+    { const dc = DATA.WORLD_REGIONS.demon_castle, sc = DATA.WORLD_REGIONS.siege_camp; if (dc) { g.save(); g.translate(dc.at[0], dc.at[1] - 34); g.scale(1.7, 1.7); G.spire(0, 0); g.restore();
+        if (storm.state < 2) { const tx = dc.at[0], ty = dc.at[1] - 34 - 24 * 1.7; g.strokeStyle = '#48e5e0'; g.lineWidth = 1.6; g.lineJoin = 'miter';   // v2.41n 구름 위 첨탑 끝에서 좌우로 꺾여 뻗는 청록 번개 두 갈래
+          for (const s of [-1, 1]) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + s * 9, ty + 6); g.lineTo(tx + s * 5, ty + 11); g.lineTo(tx + s * 17, ty + 19); g.lineTo(tx + s * 13, ty + 24); g.stroke(); } } } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
     // 지금 만든 곳
     { const [x, y] = REGIONS[0].at;
       g.fillStyle = '#7a5a48'; g.fillRect(x - 13, y - 9, 26, 18); g.fillStyle = '#c9b9a0'; g.fillRect(x - 10, y - 6, 20, 12);
@@ -168,14 +188,17 @@ window.WORLD_MAP = (() => {
     // 동기 호출도 지원한다. 게임 화면은 prepare()가 끝난 뒤 호출한다.
     while (row < height) prepareRow(row++);
     const open = Object.fromEntries(REGIONS.map(r => [r.id, !!progress[r.id]?.open]));
-    const signature = REGIONS.map(r => Number(open[r.id])).join('');
+    // v2.41n 먹구름 상태: 폭풍군주(구름마루 보스) 첫 처치나 공성로 개방으로 걷힌다
+    const routes = ['iron_ridge', 'skull_strait', 'black_tide'].filter(id => open[id]).length, wind = !!progress.skyridge?.bossFirst;
+    const storm = { state: routes >= 3 || progress.demon_castle?.bossFirst ? 2 : wind || routes ? 1 : 0 };
+    const signature = REGIONS.map(r => Number(open[r.id])).join('') + ':' + storm.state;
     if (lastCanvas === canvas && lastSignature === signature) return false;
     paintTerrain(open);
     const g = canvas.getContext('2d');
     g.save();
     g.scale(canvas.width / W, canvas.height / H);
     g.drawImage(terrain, 0, 0, W, H);
-    paintDetails(g, open);
+    paintDetails(g, open, storm);
     g.restore();
     lastCanvas = canvas; lastSignature = signature;
     return true;
@@ -186,5 +209,5 @@ window.WORLD_MAP = (() => {
     const label = REGIONS.find(r => Math.abs(x-r.at[0]) < 65 && Math.abs(y-r.at[1]+4) < 15);
     return label?.id || REGIONS[reg[indexAt(x,y)]]?.id || null;
   }
-  return { prepare, draw, pick };
+  return { prepare, draw, pick, stormState: p => { const o = id => !!p?.[id]?.open, n = ['iron_ridge', 'skull_strait', 'black_tide'].filter(o).length; return n >= 3 || p?.demon_castle?.bossFirst ? 2 : p?.skyridge?.bossFirst || n ? 1 : 0; } };
 })();

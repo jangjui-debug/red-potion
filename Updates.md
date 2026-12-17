@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.41n | 2026-12-18 | World map: storm clouds over the north-west demon lands (3 states) with teal lightning over the spire | `game/v2.30_변경내역.md` |
 | v2.41m | 2026-12-18 | Max level 54 → 60 (demon-castle stage 1); XP table extended with the same curve | `game/v2.30_변경내역.md` |
 | v2.41f | 2026-12-17 | Map tour detects cave/pass/tower sub-maps (size change or big jump) and exits them before returning | `game/v2.30_변경내역.md` |
 | v2.41l | 2026-12-17 | Phone memory: web build ships new-style sheets at half size; old sheet packs no longer preloaded for units drawn in the new style | `game/v2.30_변경내역.md` |
