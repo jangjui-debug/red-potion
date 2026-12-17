@@ -165,6 +165,14 @@ window.NCDefense = (() => {
       const cand = [at(0, -.55), at(0, .55), at(1.2, -.55), at(1.2, .55), at(.6, -1.5), at(.6, 1.5), at(-.8, -.55), at(-.8, .55)].filter(ok);
       P.guardSpots[g] = [0, 1, 2, 3].map(i => cand[i] || cand[i % Math.max(1, cand.length)] || d.inside.slice());
     }
+    // v2.40t 주인 결정(24부 ①): 성문이 살아 있는 동안은 성문 바로 밖 전열(1.4칸, 그 뒤 2.4칸), 뚫리면 내성문 앞 길목
+    P.guardOut = {};
+    for (const g of GATES) {
+      const d = P.gates[g], [dx, dy] = d.dir, px = -dy, py = dx, at = (out, side) => [d.x + dx * out + px * side, d.y + dy * out + py * side];
+      const cand = [at(1.9, -.55), at(1.9, .55), at(2.9, -.55), at(2.9, .55), at(1.9, 0), at(2.9, 0), at(3.6, -.55), at(3.6, .55)].filter(ok);
+      P.guardOut[g] = [0, 1, 2, 3].map(i => cand[i] || cand[i % Math.max(1, cand.length)] || P.guardSpots[g][i]);
+    }
+    { const k = P.keep, cand = []; for (let r = 1; r <= 4 && cand.length < 8; r++) for (let a = 0; a < 8; a++) { const p = [k[0] + Math.cos(a * Math.PI / 4) * r * .8, k[1] + Math.sin(a * Math.PI / 4) * r * .8]; if (ok(p)) cand.push(p); } P.guardKeep = [0, 1, 2, 3].map(i => cand[i] || cand[0] || k.slice()); }
     P.guards = GATES.map((g, i) => ({ i, post: g, x: P.guardPosts[g][0], y: P.guardPosts[g][1], hp: max, max, atk, cd: 0, dead: 0, fx: -P.gates[g].dir[0], fy: -P.gates[g].dir[1], moving: false, hitT: -9, eng: 0, out: false, path: null, key: '' }));
     return P.guards;
   }
@@ -178,7 +186,11 @@ window.NCDefense = (() => {
     const order = (P.guards || [g]).slice().sort((a, b) => (dist(a, atk[0]) - dist(a, atk[1])) - (dist(b, atk[0]) - dist(b, atk[1])) || a.i - b.i), k = Math.max(0, order.indexOf(g));
     return k < 2 ? [atk[0], k] : [atk[1], k - 2];
   }
-  function guardGoal(st, P, g) { const a = guardGate(st, P, g); return a ? P.guardSpots[a[0]][a[1]] : P.guardPosts[g.post]; }
+  function guardGoal(st, P, g) {
+    const a = guardGate(st, P, g); if (!a) return P.guardPosts[g.post];
+    const o = st.gates && st.gates[a[0]];
+    return !o || o.hp > 0 ? (P.guardOut || P.guardSpots)[a[0]][a[1]] : (P.guardKeep || P.guardSpots[a[0]])[g.i];
+  }
   // env: { fight, deploy, lv, raiders:[], path(x0,y0,x1,y1)→[[x,y]…], hit(m, dmg, g), t }
   function tickGuards(st, P, dt, env = {}) {
     if (!P.guards) return [];

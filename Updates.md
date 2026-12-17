@@ -10,6 +10,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 
 | Version | Date | What changed | Note |
 |---|---|---|---|
+| v2.40t | 2026-12-17 | Thorn brute and brine hound art (batch 3, species 3–4); gate guards now hold a line just outside the gate and fall back to the keep when it breaks; owner decisions for parts 23/24 recorded | `game/v2.30_변경내역.md` |
 | v2.40s | 2026-12-17 | Potion-drinking effect is visible again: two-button potions now draw the bottle/glow/ring, scaled up for the tall new-style characters | `game/v2.30_변경내역.md` |
 | v2.40r | 2026-12-17 | Re-review (part 22) fixes, round 1: leaving the basin shelves the raid (no flee-win), save load no longer rewrites gate HP, raider list no longer returns corpses, guard cap/assignment/wall-walk fixes | `game/v2.30_변경내역.md` |
 | v2.40q | 2026-12-17 | Jungle stalker and blowgunner get their own new-style art (first two of monster batch 3) | `game/v2.30_변경내역.md` |
