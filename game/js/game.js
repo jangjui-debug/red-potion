@@ -21510,7 +21510,7 @@
     // 근거리와 몬스터는 72×72 창, 넓은 필드의 먼 플레이어 목표는 월드 단위로 탐색한다.
     const dungeon = curMapRegion === 'cave';
     const gi0=Math.floor(sx),gj0=Math.floor(sy);
-    const W=dungeon?AREA:longRoute?Math.min(F1.size,Math.max(Math.abs(gi0-Math.floor(tx)),Math.abs(gj0-Math.floor(ty)))+PF_WIN):PF_WIN;
+    const W=dungeon?AREA:longRoute===2?F1.size:longRoute?Math.min(F1.size,Math.max(Math.abs(gi0-Math.floor(tx)),Math.abs(gj0-Math.floor(ty)))+PF_WIN):PF_WIN;   // v2.41j 플레이어 먼 길(2)은 땅 전체를 창으로(둘 사이 거리만 한 창이면 긴 절벽을 돌아가는 길이 창 밖이라 못 찾았다)
     const origin=(a,b)=>Math.max(0,Math.min(F1.size-W,Math.floor((a+b-W)/2)));
     const half = (v) => Math.max(-30, Math.min(30, v)) >> 1;   // 목표가 멀면 그쪽으로 창을 치우치되 출발점은 늘 창 안
     const ox = dungeon ? 0 : longRoute ? origin(sx,tx) : gi0 - (W >> 1) + half(Math.floor(tx) - gi0);
@@ -21518,13 +21518,13 @@
     const si = gi0 - ox, sj = gj0 - oy;
     let ti = Math.max(0, Math.min(W - 1, Math.floor(tx) - ox)), tj = Math.max(0, Math.min(W - 1, Math.floor(ty) - oy));
     const ok = (i, j) => i >= 0 && j >= 0 && i < W && j < W && walkTile(i + ox, j + oy) && !(avoidSanctum && inSanctum(i+ox,j+oy));   // v0.21: 벽도 막힘 (코덱스 지적)
-    const limit = dungeon ? Infinity : longRoute ? Math.round(12000 * (F1.size / 384) ** 2) : 3000;   // v2.16 분지 크기에 맞춰 늘림
+    const limit = dungeon ? Infinity : longRoute === 2 ? 90000 : longRoute ? Math.round(12000 * (F1.size / 384) ** 2) : 3000;   // v2.16 분지 크기에 맞춰 늘림 · v2.41j 긴 절벽을 돌아가는 길(분지 남동 20~60만 칸 넘게 돎)도 찾게 9만으로
     return gridPath(W,ox,oy,si,sj,ti,tj,ok,limit,dungeon);
   }
 
   function gridPath(W,ox,oy,si,sj,ti,tj,ok,limit,dungeon) {
     // Long basin routes keep only explored cells. Reuse dense buffers for local movement.
-    const sparse=!dungeon && W>PF_WIN,N=sparse?0:W*W;
+    const sparse=!dungeon && W*W>512*512,N=sparse?0:W*W;   // v2.41j 먼 길도 촘촘한 버퍼로(객체 맵보다 훨씬 빠름, 512칸 땅 한 번 4MB)
     if (N > pfN) { pfN = N; pfG = new Float32Array(N); pfFrom = new Int32Array(N); pfSeen = new Uint32Array(N); pfDone = new Uint32Array(N); pfRun = 0; }
     const run=++pfRun;
     const g=sparse?Object.create(null):pfG,from=sparse?Object.create(null):pfFrom;
@@ -21657,14 +21657,15 @@
     if (keepRoute && e.pathKey === tk) {
       while (e.path?.length && Math.hypot(e.path[0][0] - e.x, e.path[0][1] - e.y) < .15) e.path.shift();
     }
-    if ((!keepRoute || e.outerIntruder || !e.path?.length || e.pathKey !== tk) && walkable(nx, ny) && direct() && (e.escortRed!=null || e.escortCart ? clearWalkLine(e.x,e.y,tx,ty) : mazeSight(e.x,e.y,tx,ty)) &&
+    if (!(e.pathLong && e.path?.length && e.pathKey === tk) && (!keepRoute || e.outerIntruder || !e.path?.length || e.pathKey !== tk) && walkable(nx, ny) && direct() && (e.escortRed!=null || e.escortCart ? clearWalkLine(e.x,e.y,tx,ty) : mazeSight(e.x,e.y,tx,ty)) &&
         (curMapRegion!==1 || !keepRoute || clearHordeLane(e.x,e.y,tx,ty))) { e.x = nx; e.y = ny; e.path = null; }
     else {
       // 막히면(연못 등) 타일 길찾기로 돌아감. 경로는 목표 타일이 바뀌거나 0.6초 지나면 다시 계산
-      const need = !e.path || e.pathKey !== tk || (!keepRoute || !e.path.length) && S.t - e.pathAt > 0.6;
+      const need = !e.path || e.pathKey !== tk || (!keepRoute && !(e.pathLong && e.path.length) || !e.path.length) && S.t - e.pathAt > 0.6;   // v2.41j 먼 길은 다 갈 때까지 다시 안 찾음
       if (need && (e.escortRed!=null || e.escortCart || world.players.includes(e) || pfAllow(e))) {   // 플레이어 길찾기는 예산과 무관하게 바로
-        const longRoute = e === world.localActor && curMapRegion === 1 && Math.max(Math.abs(dx), Math.abs(dy)) > 47;
-        e.path = findPath(e.x, e.y, tx, ty, longRoute,avoidSanctum); e.pathKey = tk; e.pathAt = S.t;
+        const longRoute = e === world.localActor && curMapRegion !== 'cave' && Math.max(Math.abs(dx), Math.abs(dy)) > 47 ? 2 : false;   // v2.41j 분지만이 아니라 모든 들판(대초원 등도 512칸)
+        e.path = findPath(e.x, e.y, tx, ty, longRoute,avoidSanctum); e.pathKey = tk; e.pathAt = S.t; e.pathLong = longRoute;
+        if (!longRoute && e === world.localActor && curMapRegion !== 'cave' && d > 3) { const end = e.path.at(-1); if (!end || Math.hypot(end[0] - tx, end[1] - ty) > 2) { const far = findPath(e.x, e.y, tx, ty, 2, avoidSanctum); if (far.length) { e.path = far; e.pathLong = 2; } } }   // v2.41j 가까운 목표라도 절벽 너머면(짧은 창으로 못 닿음) 땅 전체로 다시 찾는다
         if (!e.path.length) e.pathAt = S.t + 0.4;   // 길이 없으면 1초 동안 다시 안 찾음 (헛계산 방지)
       }
       while (e.path && e.path.length && Math.hypot(e.path[0][0] - e.x, e.path[0][1] - e.y) < 0.15) e.path.shift();

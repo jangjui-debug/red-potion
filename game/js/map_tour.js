@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.41i';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.41j';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
   const ss = window.sessionStorage, ls = window.localStorage;
@@ -17,7 +17,9 @@ window.MAP_TOUR = (() => {
       const stTxt = ss.getItem(RST);
       if (stTxt && !ss.getItem(RF)) {
         const st = JSON.parse(stTxt); resumeCrashed = !ss.getItem(RNEXT); ss.removeItem(RNEXT);
-        if (resumeCrashed) st.crashes = (st.crashes || 0) + 1;
+        if (resumeCrashed) { st.crashes = (st.crashes || 0) + 1;
+          if (st.reg && st.reg.id === st.list[st.idx] && !st.reg.crashed) st.reg.crashed = true;   // 같은 땅에서 처음 꺼졌으면 그 자리부터 한 번 더
+          else { st.skipped = st.reg ? st.reg.id : st.list[st.idx]; st.idx++; st.reg = null; } }
         if (st.crashes <= 6 && st.idx < st.list.length) { resumeState = st; return; }
       }
     } catch (e) { console.warn('순회 이어 돌기 읽기 실패', e); }
@@ -35,7 +37,7 @@ window.MAP_TOUR = (() => {
     ss.setItem(BK, JSON.stringify({ at: Date.now(), data: o }));   // 용량이 모자라면 여기서 던진다 → 시작하지 않는다
   }
   // ---- 2) 순회 ----
-  const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8 };
+  const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8, reloadEvery: 120 };   // v2.41j 한 땅 안에서도 120번 걸을 때마다 페이지를 새로 열어 메모리를 비운다
   let run = null;
   const regionsToVisit = () => { const W = G().D.WORLD_REGIONS, legacy = ['basin', 'steppe', 'plateau', 'waste', 'taiga', 'swamp'];
     if (CFG.only) return CFG.only.filter(id => W[id]);   // 시험용
@@ -131,13 +133,16 @@ window.MAP_TOUR = (() => {
   async function visitRegion(id) {
     const g = G(), W = g.D.WORLD_REGIONS;
     run.region = id; run.regionName = W[id].name; run.point = 0; run.points = 0; run.pct = 0; panel(true);
-    try { saveState(run.idx + 1); } catch (_) {}   // 이 땅에서 꺼지면 다음에 켤 때 다음 땅부터
+    const rr = run.resumeReg && run.resumeReg.id === id ? run.resumeReg : null; run.resumeReg = null;
+    run.reg = { id, keys: rr ? rr.keys.slice() : [], crashed: rr ? !!rr.crashed : false, kills: rr ? rr.kills : 0, fights: rr ? rr.fights : 0, sim: rr ? rr.sim : 0, saves: rr ? rr.saves : 0, mobs: rr ? rr.mobs : 0, ms: rr ? rr.ms : 0, x: rr ? rr.x : null, y: rr ? rr.y : null };
+    try { saveState(run.idx, run.reg); } catch (_) {}   // 이 땅에서 꺼지면 다음에 켤 때 이 자리부터 한 번(두 번째면 다음 땅)
     let msg = '';
     try { msg = window.DEV_PANEL.goRegion(id); } catch (e) { note('이동 오류', String(e.message || e).slice(0, 160)); return; }
     if (/불가|사용/.test(msg || '')) { note('이동 실패', msg); return; }
     await frames(20);
     run.mapRef = g.tiles.length; run.regionKey = S().region; run.trail = []; run.avoid = [];
     let p = S().world.localActor; const kills0 = p.kills || 0, saves0 = run.saves, sim0 = run.simT;
+    // (run.reg 는 아래에서 만든 뒤 앞서 쌓인 값을 *0acc 로 둔다)
     const N = g.tiles.length || 64, wk = (x, y) => g.dev.walkable(x + .5, y + .5);
     // 1) 닿는 칸 넘쳐 채우기
     const reach = new Uint8Array(N * N), q = new Int32Array(N * N); let qh = 0, qt = 0, total = 0;
@@ -160,19 +165,25 @@ window.MAP_TOUR = (() => {
     for (let by = 0; by < B; by++) for (let bx = 0; bx < B; bx++) { const cx = bx * SP + SP / 2, cy = by * SP + SP / 2; let best = null, bd = 1e9;
       for (let y = by * SP; y < Math.min(N, by * SP + SP); y++) for (let x = bx * SP; x < Math.min(N, bx * SP + SP); x++) if (reach[y * N + x]) { const d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; best = [x + .5, y + .5]; } }
       if (best) wp.push({ x: best[0], y: best[1], done: false }); }
-    run.points = wp.length;
+    run.points = wp.length; run.reg.kills0acc = run.reg.kills; run.reg.sim0acc = run.reg.sim; run.reg.saves0acc = run.reg.saves;
     const markNear = (x, y) => { for (const w of wp) if (!w.done && Math.abs(w.x - x) < CFG.touch && Math.abs(w.y - y) < CFG.touch) { w.done = true; run.point++; } };
+    const wkey = w => Math.floor(w.x) + ',' + Math.floor(w.y);
+    if (run.reg.keys.length) { const ks = new Set(run.reg.keys); for (const w of wp) if (ks.has(wkey(w))) { w.done = true; run.point++; }
+      if (run.reg.x != null) { const nw = nearestWalk(run.reg.x, run.reg.y); if (nw) { run.tp = true; p.x = nw[0]; p.y = nw[1]; p.path = p.moveTo = p.target = null; } }
+      run.maxMobs = Math.max(run.maxMobs, run.reg.mobs); run.worstMs = Math.max(run.worstMs, run.reg.ms); }
     markNear(p.x, p.y);
-    let fails = 0, kills = 0, fights = 0;   Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true }); const limit = run.simT + CFG.regionMax;
+    let fails = 0, kills = 0, fights = run.reg.fights, legsHere = 0;   Object.assign((p.regions ||= {})[id] ||= {}, { open: true, arrived: true, campFound: true }); const limit = run.simT + CFG.regionMax - run.reg.sim;
     while (!run.stop && run.simT < limit) {
       p = S().world.localActor;
-      if (++run.legs % 10 === 0) { try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); } catch (_) {} const dr = g.drops; if (dr && dr.length > 150) { run.dropsCleared += dr.length; dr.length = 0; } }
+      const regNow = () => Object.assign(run.reg, { keys: wp.filter(w => w.done).map(wkey), kills: run.reg.kills0acc + (p.kills || 0) - kills0, fights, sim: run.reg.sim0acc + run.simT - sim0, saves: run.reg.saves0acc + run.saves - saves0, mobs: run.maxMobs, ms: Math.round(run.worstMs), x: p.x, y: p.y });
+      if (++legsHere >= CFG.reloadEvery && wp.some(w => !w.done)) { try { regNow(); ss.setItem(RPART, reportText(true)); saveState(run.idx, run.reg); ss.setItem(RNEXT, '1'); run.reloadNow = true; return; } catch (_) {} }
+      if (++run.legs % 10 === 0) { try { regNow(); ss.setItem(RPART, reportText(true)); saveState(run.idx, run.reg); } catch (_) {} const dr = g.drops; if (dr && dr.length > 150) { run.dropsCleared += dr.length; dr.length = 0; } }
       let goal = null, gd = 1e9; for (const w of wp) if (!w.done) { const d = (w.x - p.x) ** 2 + (w.y - p.y) ** 2; if (d < gd) { gd = d; goal = w; } }
       if (!goal) break;
       run.pct = Math.round(100 * run.point / Math.max(1, wp.length));
-      if (g.dev.findPath && g.dev.findPath(p.x, p.y, goal.x, goal.y, true) === null) note('길찾기 실패', '이어진 칸인데 길찾기가 못 찾음: (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ') → (' + Math.floor(goal.x) + ',' + Math.floor(goal.y) + ')', 'pf' + Math.floor(goal.x / 16) + ',' + Math.floor(goal.y / 16));
+      const fp0 = g.dev.findPath ? g.dev.findPath(p.x, p.y, goal.x, goal.y, 2) : null; if (fp0 && !fp0.length && Math.hypot(goal.x - p.x, goal.y - p.y) > 3) note('길찾기 실패', '이어진 칸인데 길찾기가 못 찾음: (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ') → (' + Math.floor(goal.x) + ',' + Math.floor(goal.y) + ')', 'pf' + Math.floor(goal.x / 16) + ',' + Math.floor(goal.y / 16));
       p.target = null; p.moveTo = { x: goal.x, y: goal.y };
-      let best = Math.hypot(goal.x - p.x, goal.y - p.y), since = 0, fightT = 0, cool = 0, arrived = false;
+      let lastP = null, best = Math.hypot(goal.x - p.x, goal.y - p.y), since = 0, fightT = 0, cool = 0, arrived = false;
       const ignore = run.ignore || (run.ignore = new WeakSet());
       await simFor(CFG.legMax, c => {
         markNear(c.x, c.y);
@@ -192,7 +203,8 @@ window.MAP_TOUR = (() => {
           note('자동 사냥', '자동 사냥을 못 켬' + (why ? ': ' + why : ''), 'ahoff'); cool = 20;
         }
         const d = Math.hypot(goal.x - c.x, goal.y - c.y);
-        if (d < best - .3) { best = d; since = 0; } else since += 1 / 30;
+        // v2.41j 긴 절벽을 돌아가면 한동안 목표에서 멀어진다 → 가까워지지 않아도 실제로 움직이고 있으면 막힘 아님
+        if (d < best - .3) { best = d; since = 0; } else if (!lastP || Math.hypot(c.x - lastP[0], c.y - lastP[1]) > .6) { lastP = [c.x, c.y]; since = 0; } else since += 1 / 30;
         if (!c.moveTo && !c.path && d > 1) c.moveTo = { x: goal.x, y: goal.y };
         if (since > CFG.stuck) return false;
       });
@@ -211,14 +223,14 @@ window.MAP_TOUR = (() => {
     }
     if (run.simT >= limit) note('시간 다 됨', '한 땅 ' + Math.round(CFG.regionMax / 60) + '분(게임 시간)을 넘겨 ' + run.point + '/' + wp.length + '곳에서 멈춤');
     const p1 = S().world.localActor;
-    run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: (p1.kills || 0) - kills0, fights, saves: run.saves - saves0, mins: ((run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
+    run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: run.reg.kills0acc + (p1.kills || 0) - kills0, fights, saves: run.reg.saves0acc + run.saves - saves0, mins: ((run.reg.sim0acc + run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0; run.mapRef = null;
   }
-  function saveState(nextIdx) {
+  function saveState(nextIdx, reg) {
     const r = run;
     ss.setItem(RST, JSON.stringify({ heroId: r.heroId, list: r.list, idx: nextIdx, issues: r.issues, seen: [...r.seen].map(([k, it]) => [k, r.issues.indexOf(it)]).filter(x => x[1] >= 0),
       cfg: { ...CFG }, done: r.done, simT: r.simT, saves: r.saves, legs: r.legs, dropsCleared: r.dropsCleared, t0: r.t0, crashes: r.crashes || 0, reloads: r.reloads || 0,
-      cur: { region: r.region, regionName: r.regionName, point: r.point, points: r.points } }));
+      cur: { region: r.region, regionName: r.regionName, point: r.point, points: r.points }, reg: reg || null }));
   }
   async function start(opts = {}) {
     if (run) return '이미 도는 중';
@@ -234,7 +246,8 @@ window.MAP_TOUR = (() => {
       if (rs.cfg) Object.assign(CFG, rs.cfg);
       run.seen = new Map(rs.seen.map(([k, i]) => [k, run.issues[i]]).filter(x => x[1]));
       if (opts.crashed && rs.cur) { run.region = rs.cur.region; run.regionName = rs.cur.regionName;
-        note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → 이 땅 나머지는 건너뛰고 다음 땅부터 이어 돔'); }
+        note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → ' + (rs.reg ? '그 자리부터 한 번 더 이어 돔' : '이 땅 나머지는 건너뛰고 다음 땅부터'), 'crash' + rs.cur.region + (rs.reg ? 'a' : 'b')); }
+      run.resumeReg = rs.reg || null;
     }
     const unhook = hookErrors();
     panel(true);
@@ -242,6 +255,7 @@ window.MAP_TOUR = (() => {
     try {
       for (run.idx = rs ? rs.idx : 0; run.idx < run.list.length && !run.stop; run.idx++) {
         await visitRegion(run.list[run.idx]);
+        if (run.reloadNow && !run.stop) { reloading = true; break; }
         if (!run.stop && run.idx + 1 < run.list.length) {   // 땅 하나 끝 → 상태를 적고 페이지를 새로 열어 메모리를 비운 뒤 다음 땅부터
           try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); ss.setItem(RNEXT, '1'); reloading = true; } catch (_) {}
           if (reloading) break;
