@@ -53,7 +53,7 @@
     if (D().aims[aim].raid && !cv && !rKey) { api.say('🤖 레이드는 본부에서 소집해 그 땅에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
     if (!D().aims[aim].wide && !dKey && !vKey && !rKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
-    const sKey = !cv && land?.id === 'siege_camp' && CFG.demon_outer ? 'demon_outer' : null;   // v2.42e 합동 공성 야영지에서 켜면 외성 역공성으로(29부 작업 5)
+    const sKey = !cv && land?.id === 'siege_camp' && CFG.demon_outer ? siegePick(p) : null;   // v2.42e 합동 공성 야영지에서 켜면 외성 역공성으로(29부 작업 5) · v2.44e 외성을 깼으면 네 날개 차례로(31부 5-3)
     if (sKey) { route = 'cave3'; toCave = true; }
     else if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
@@ -545,8 +545,16 @@
     return { dungeon: key, entry: siteApproach(key, land), floors: window.CaveRooms.config[key].maxDepth || 1, wide: true };
   }
   function siteCave(key, land) {   // v2.29a 바깥 땅 심층·돌파 던전
-    const cfg = window.CaveRooms.config[key];
-    return { dungeon: key, entry: siteApproach(key, land), floors: cfg.maxDepth || 3, deep: cfg.kind === 'deep' || undefined, outer: true };
+    const cfg = window.CaveRooms.config[key], wing = /^demon_wing_/.test(key);
+    return { dungeon: key, entry: siteApproach(wing ? 'demon_outer' : key, land), floors: cfg.maxDepth || 3, deep: cfg.kind === 'deep' || undefined, outer: true, siegePick: land?.id === 'siege_camp' || undefined };
+  }
+  // v2.44e 31부 5-3: 외성 철문이 닫혀 있으면 외성 → 정석 순서(동·북·서·남)로 안 깬 날개 → 다 깼으면 집중 날개 지름길 반복
+  const WING_ORDER = ['east', 'north', 'west', 'south'];
+  function siegePick(p) {
+    const CFG = window.CaveRooms.config, ds = window.GAME?.siegeState && p?.regions ? window.GAME.siegeState(p) : p?.demonSiege;
+    if (!ds?.outer?.gateBroken || !CFG.demon_wing_east) return 'demon_outer';
+    const next = WING_ORDER.find(k => !ds.wings?.[k] && CFG['demon_wing_' + k]);
+    return 'demon_wing_' + (next || (CFG['demon_wing_' + ds.focusWing] ? ds.focusWing : 'east'));
   }
   function toCave(p, w, api, s) {   // 채비를 마치고 동굴 입구로 걸어가 다시 들어간다
     const at = s.cave.entry;
@@ -573,6 +581,7 @@
       if (late && w.t < call.waitUntil) return;
     }
     // v2.26d 심층: 깬 문지기 다음 층부터(승강기). 승강기 해금은 모험가마다 기록된다
+    if (s.cave.siegePick) s.cave.dungeon = siegePick(p);   // v2.44e 판마다 다음 날개를 다시 고른다
     const deep = s.cave.deep ? { floors: s.cave.floors, startDepth: Math.min(s.cave.floors, (p.deepReach?.[s.cave.dungeon] || 0) + 1) } : s.cave.outer ? { floors: s.cave.floors } : null;
     if (api.caveEnter(p, s.cave.dungeon, deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; if (s.raid) s.raid.entered = w.t; }
     else stop(p, w, api, '던전에 들어갈 수 없음');
@@ -624,8 +633,8 @@
     const c = w.horde?.cave;
     // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험. v2.35b 필드 레이드는 수호자 넷의 예고도 본다
     const list = [c?.fight?.action, ...(window.FieldRaid?.actions(c) || [])].filter(a => a && (a.remaining > 0 || a.type === 'flurry' && a.index < (a.part?.beats?.length || 0)));
-    const shells = c?.outer?.shells || [], sr = (DATA.OUTER_SIEGE?.shell.r || 2) + .4;   // v2.42e 외성 포대 예고 원
-    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= sr);
+    const WF = DATA.DEMON_WING_FX, shells = c?.wing ? [...c.wing.shells.map(s => ({ x: s.x, y: s.y, r: WF.shell.r })), ...c.wing.bolts.map(b => ({ x: b.x, y: b.y, r: WF.bolt.r }))] : c?.outer?.shells || [], sr = (DATA.OUTER_SIEGE?.shell.r || 2) + .4;   // v2.42e 외성 포대 예고 원 · v2.44e 날개 포대 탄·낙뢰
+    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= (s.r ? s.r + .4 : sr));
     if ((!list.length && !shells.length) || !danger(p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;

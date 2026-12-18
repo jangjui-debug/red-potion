@@ -5882,8 +5882,8 @@
       if(actor.hp>0){
         tickCaveInput(actor,w);
         if(w.activeInstance && actor!==p){
-          // v2.35b 필드 레이드: 파티장마다 자기 방위로(사냥 판단을 직접), 대원은 방장 대신 자기 파티장을 따른다
-          const field=FieldRaid.isAltar(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
+          // v2.35b 필드 레이드: 파티장마다 자기 방위로(사냥 판단을 직접), 대원은 방장 대신 자기 파티장을 따른다 · v2.44e 외성·날개도(31부 5-1)
+          const field=FieldRaid.isAltar(c) || OuterSiege.isSiege(c) || DemonWings.isWing(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
           if(field && actor.autoHunt?.on && actor.autoHunt.follow==null)AutoHunt.caveTick(actor,w,autoHuntApi);
           else AutoHunt.caveFollowerTick(actor,head?.caveId===actor.caveId && head.hp>0?head:p,w,c);
         }
@@ -36688,7 +36688,7 @@
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
         wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
         altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null,
-        siege:m.shape==='siege' || m.shape==='wing'?(()=>{const g=m.shape==='wing'?DemonWings.goal(c):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
+        siege:m.shape==='siege' || m.shape==='wing'?(a=>{const g=m.shape==='wing'?DemonWings.goal(c,a,h):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
         shells:c.outer?.shells||null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,

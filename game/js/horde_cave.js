@@ -221,6 +221,7 @@ window.HordeCave=(()=>{
   function clear(w,p){
     const c=w.horde.cave,s=section(c);
     if(c.phase==='clear') return;
+    if(c.wing && !c.wing.done || c.outer && !c.outer.done) return;   // v2.44e 날개·외성은 군단장·수문장을 잡아야 끝(몹이 잠깐 비었다고 끝나지 않게)
     if(c.plan) CaveRooms.loot(w,p,s);
     c.phase='clear';c.opened=w.t;
     if(s.kind!=='passage') reward(w,p,'room',p);
@@ -450,9 +451,10 @@ window.CaveRooms=(()=>{
       drop:{normal:{gold:7,scroll:.1},elite:{gold:84,scroll:.7,material:.8,ash:1},room:{gold:0},chest:{gold:140,scroll:.85,ash:2},boss:{gold:960,scroll:12,material:4,ash:11}}},
     // v2.44b 마왕성 3단계(31부): 네 날개. 무리·보상 틀은 외성에서 물려받고 맵·흐름은 DemonWings. 처음 값
     ...Object.fromEntries([['north',61,'wraithCaster','wingBoneLord','strandSkeleton','strandArcher'],['west',61,'ironBreaker','wingIronLord','chainEnforcer','abyssMage'],['east',62,'hexBellringer','wingBellLord','chainEnforcer','abyssMage'],['south',62,'obsidianGuard','abyssDevourer','blightBeast','abyssMage']].map(([k,lv,elite,lord,melee,shooter])=>['demon_wing_'+k,{name:'마왕성 '+DATA.DEMON_WINGS[k].name,kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:lv,maxDepth:1,tier:6,wideBudget:[300,330],
-      art:'mine',tile:'fort',material:'legionSeal',extra:.45,gradeShift:.2,riskGoal:2,melee,shooter,elite,
+      art:'mine',tile:'w'+k,material:'legionSeal',extra:.45,   // v2.44e 날개마다 코덱스 130 바닥·벽(칠흑·청회·재보라·암청록)
+     gradeShift:.2,riskGoal:2,melee,shooter,elite,
       kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker',bomb:'lodestoneOrb'},guard:{melee:7,fast:3,armor:5,shot:5},
-      bossName:DATA.DEMON_WINGS[k].bossName,bossDef:{from:'mine',name:DATA.DEMON_WINGS[k].bossName,kind:lord,phases:DATA.DEMON_WING_PHASES[k]||DATA.OUTER_GATE_PHASES},   // v2.44c 북·동 군단장bossHp:3.2,bossAdds:[16,16],
+      bossName:DATA.DEMON_WINGS[k].bossName,bossDef:{from:'mine',name:DATA.DEMON_WINGS[k].bossName,kind:lord,phases:DATA.DEMON_WING_PHASES[k]||DATA.OUTER_GATE_PHASES},bossHp:3.2,bossAdds:[16,16],   // v2.44c 북·동 군단장 · v2.44e 주석에 묻혀 있던 bossHp·bossAdds 살림
       floors:[{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['melee','shot','armor','fast','chant','giant'],
       drop:{normal:{gold:7.4,scroll:.1},elite:{gold:90,scroll:.7,material:.3,ash:1},room:{gold:0},chest:{gold:150,scroll:.85,ash:2},boss:{gold:0,scroll:0,material:0,ash:0}}}])),
@@ -2186,11 +2188,18 @@ window.DemonWings=(()=>{
     c.lockedTiles.clear();c.walkFields?.clear();
     for(const m of w.monsters.slice())if(!m.dead && !m.boss)HordeTrial.hit(actor,w,m,m.hp+1,false,{},null,true);
   }
-  function goal(c){
+  function goal(c,a,h){   // v2.44e 자동 사냥 목표. 파티장마다 다른 파티가 노리지 않은 기믹을 먼저(31부 5-1, 거리 ×0.6)
     if(!c?.wing)return null;
     if(c.phase==='clear')return c.map.exit;
     if(c.wing.stage===1)return c.objects.find(o=>o.kind==='wingSeal' && o.hp>0)||null;
-    if(c.wing.stage===2)return c.objects.find(o=>o.relic && o.hp>0)||null;
+    if(c.wing.stage===2){
+      const list=c.objects.filter(o=>o.relic && o.hp>0);if(!list.length)return null;if(!a)return list[0];
+      const aims=c.wing.aims||={},taken=new Set(Object.entries(aims).filter(([id])=>id!==String(a.id)).map(([,i])=>i));
+      const pick=list.reduce((best,o)=>{const s=Math.hypot(o.x-a.x,o.y-a.y)*(taken.has(c.objects.indexOf(o))?1:.6);return !best || s<best.s?{o,s}:best;},null).o;
+      aims[a.id]=c.objects.indexOf(pick);return pick;
+    }
+    const boss=h?.byId?.get(c.bossId),cart=c.objects.find(o=>o.kind==='wingCart' && o.hp>0);
+    if(cart && boss && boss.hp<=boss.max*.45)return cart;   // 31부 5-3 ④: 군단장 45% 아래면 수레부터
     return null;
   }
   function status(c){

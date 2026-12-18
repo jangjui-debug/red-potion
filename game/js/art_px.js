@@ -14,7 +14,7 @@ window.PIXEL_ENV = (() => {
   function addGroup(group, anchors) {
     for (const [name, [ax, ay]] of Object.entries(anchors)) add(group + '/' + name, ax, ay);
   }
-  for (const name of 'grass grass_dark flowers dirt water sand cobble plaza ash orcland cave_floor tower_floor fort_floor crypt_floor sand_floor jungle_floor approach forest_edge rock_edge outer_shade outer_fog far_fog'.split(' ')) {
+  for (const name of 'grass grass_dark flowers dirt water sand cobble plaza ash orcland cave_floor tower_floor fort_floor crypt_floor wnorth_floor wwest_floor weast_floor wsouth_floor sand_floor jungle_floor approach forest_edge rock_edge outer_shade outer_fog far_fog'.split(' ')) {
     for (let frame = 0; frame < 3; frame++) add('tiles/' + name + '_' + frame, 32, 16);
   }
   // Rows follow tools/draw-v049-tiles.py. Columns are 8 variants, 8 edge masks and 4 corners.
@@ -473,6 +473,7 @@ window.PIXEL_ENV = (() => {
     crypt_wall_ne: [31, 58],
     crypt_ledge_nw: [32, 37],
     crypt_ledge_ne: [31, 37],
+    ...Object.fromEntries(['wnorth', 'wwest', 'weast', 'wsouth'].flatMap(t => [[t + '_wall_nw', [32, 58]], [t + '_wall_ne', [31, 58]], [t + '_ledge_nw', [32, 37]], [t + '_ledge_ne', [31, 37]]])),   // v2.44e 마왕성 네 날개(코덱스 130)
   });
 
   const hitMasks=new WeakMap();

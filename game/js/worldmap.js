@@ -162,7 +162,11 @@ window.WORLD_MAP = (() => {
     // v2.41a 마왕성 첨탑(이름 위에 크게 한 번)과 공성 야영지 천막
     { const dc = DATA.WORLD_REGIONS.demon_castle, sc = DATA.WORLD_REGIONS.siege_camp; if (dc) { g.save(); g.translate(dc.at[0], dc.at[1] - 34); g.scale(1.7, 1.7); G.spire(0, 0); g.restore();
         if (storm.state < 2) { const tx = dc.at[0], ty = dc.at[1] - 34 - 24 * 1.7; g.strokeStyle = '#48e5e0'; g.lineWidth = 1.6; g.lineJoin = 'miter';   // v2.41n 구름 위 첨탑 끝에서 좌우로 꺾여 뻗는 청록 번개 두 갈래
-          for (const s of [-1, 1]) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + s * 9, ty + 6); g.lineTo(tx + s * 5, ty + 11); g.lineTo(tx + s * 17, ty + 19); g.lineTo(tx + s * 13, ty + 24); g.stroke(); } } } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
+          for (const s of [-1, 1]) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + s * 9, ty + 6); g.lineTo(tx + s * 5, ty + 11); g.lineTo(tx + s * 17, ty + 19); g.lineTo(tx + s * 13, ty + 24); g.stroke(); } }
+        // v2.44e 31부 8-1 ⑤: 첨탑 둘레 네 날개 불꽃(보라·청록). 그 회차에 깬 날개는 꺼져 회색 연기
+        if (storm.wings) for (const [k, dx, dy] of [['north', -40, -72], ['east', 40, -72], ['south', 40, -26], ['west', -40, -26]]) { const x = dc.at[0] + dx, y = dc.at[1] + dy, lit = !storm.wings[k];
+          g.fillStyle = '#1c1a26'; g.fillRect(x - 5, y, 10, 3); g.fillStyle = '#4a4458'; g.fillRect(x - 4, y, 8, 1);   // 화로 받침
+          if (lit) { g.fillStyle = '#5b2fc0'; g.fillRect(x - 4, y - 7, 8, 7); g.fillStyle = '#8c52ff'; g.fillRect(x - 3, y - 11, 6, 9); g.fillRect(x - 1, y - 14, 2, 3); g.fillStyle = '#48e5e0'; g.fillRect(x - 1, y - 7, 2, 5); } else { g.fillStyle = 'rgba(150,150,160,.8)'; g.fillRect(x - 2, y - 5, 3, 3); g.fillRect(x, y - 10, 3, 3); g.fillRect(x - 1, y - 15, 2, 2); } } } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
     // 지금 만든 곳
     { const [x, y] = REGIONS[0].at;
       g.fillStyle = '#7a5a48'; g.fillRect(x - 13, y - 9, 26, 18); g.fillStyle = '#c9b9a0'; g.fillRect(x - 10, y - 6, 20, 12);
@@ -190,8 +194,9 @@ window.WORLD_MAP = (() => {
     const open = Object.fromEntries(REGIONS.map(r => [r.id, !!progress[r.id]?.open]));
     // v2.41n 먹구름 상태: 폭풍군주(구름마루 보스) 첫 처치나 공성로 개방으로 걷힌다
     const routes = ['iron_ridge', 'skull_strait', 'black_tide'].filter(id => open[id]).length, wind = !!progress.skyridge?.bossFirst;
-    const storm = { state: routes >= 3 || progress.demon_castle?.bossFirst ? 2 : wind || routes ? 1 : 0 };
-    const signature = REGIONS.map(r => Number(open[r.id])).join('') + ':' + storm.state;
+    const ds = window.GAME?.S?.p?.demonSiege, wings = (ds?.outer?.gateBroken || ds?.outer?.firstEver) && ds.wings ? { ...ds.wings } : null;   // v2.44e 외성을 한 번이라도 깼으면 네 날개 불꽃
+    const storm = { state: routes >= 3 || progress.demon_castle?.bossFirst ? 2 : wind || routes ? 1 : 0, wings };
+    const signature = REGIONS.map(r => Number(open[r.id])).join('') + ':' + storm.state + ':' + (wings ? ['north', 'east', 'south', 'west'].map(k => Number(!!wings[k])).join('') : '-');
     if (lastCanvas === canvas && lastSignature === signature) return false;
     paintTerrain(open);
     const g = canvas.getContext('2d');
