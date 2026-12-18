@@ -1191,7 +1191,7 @@ window.HordeTrial = (() => {
   function pedZone(p,w,h,s,at,z){
     const list=s.brewZones ||= [];
     if(list.length>=3)list.shift();
-    list.push({arena:h,x:at.x,y:at.y,r:z.r*(pedWeapon(p).splashMul||1),start:w.t,end:w.t+z.dur+(pedWeapon(p).zoneBonus||0),next:w.t+z.tick,tick:z.tick,dot:z.dot,vuln:z.vuln||0,atkCut:z.atkCut||0});
+    list.push({arena:h,x:at.x,y:at.y,r:z.r*(pedWeapon(p).splashMul||1),start:w.t,end:w.t+z.dur+(pedWeapon(p).zoneBonus||0),next:w.t+z.tick,tick:z.tick,dot:z.dot*(1+power(p,w,'ironPestle')),vuln:z.vuln||0,atkCut:z.atkCut||0,slow:power(p,w,'jadeCenser')});   // v2.45d 대공이 피해·향로봉 둔화
   }
   function pedCharge(p,w,n){
     p.brewCharge=(p.brewCharge||0)+n;
@@ -1225,7 +1225,7 @@ window.HordeTrial = (() => {
         if(z.arena!==h){z.end=0;continue;}
         while(z.next<=w.t+1e-8 && z.next<=z.end+1e-8){
           let total=0;
-          for(const m of targets(h,z,z.r,T.cap,true)){total+=spellHit(p,w,m,z.dot,api).dealt;brewMark(m,w,z.tick+.6,z.vuln,z.atkCut);}
+          for(const m of targets(h,z,z.r,T.cap,true)){total+=spellHit(p,w,m,z.dot,api).dealt;brewMark(m,w,z.tick+.6,z.vuln,z.atkCut);if(z.slow)slow(m,w,z.tick+.6,1-z.slow);}
           if(total)emit(h,{type:'number',x:z.x,y:z.y,value:Math.round(total),crit:false});
           twoFx(w,h,z,'rune_circle',z.atkCut?3:1,z.tick,0,Math.max(.9,z.r*.62));   // 장판 보이기(비취·보라)
           z.next+=z.tick;
@@ -1235,7 +1235,7 @@ window.HordeTrial = (() => {
     }
   }
   function pedStep(p,w,h,s,step,foes,mult){
-    if(step.toss)pedToss(p,w,h,s,step.toss,mult,foes);
+    if(step.toss)pedToss(p,w,h,s,step.toss,mult*(1+power(p,w,'ironPestle')),foes);   // v2.45d 무쇠테 대공이
     if(step.vuln)for(const m of foes)brewMark(m,w,step.vuln[0],step.vuln[1],0);
     if(step.brewCharge)pedCharge(p,w,step.brewCharge);
   }
@@ -1252,12 +1252,15 @@ window.HordeTrial = (() => {
   function pedDrink(p,w,healed){
     const h=w.horde||w.fieldHorde;if(!h?.byId)return;
     const B=PD().brew.blast,api=h.twoApi||window.GAME?.hordeApi;
-    if(api)for(const m of targets(h,p,B.r,B.cap,true)){spellHit(p,w,m,B.damage,api);brewMark(m,w,3,0,.12);}
+    const extra=power(p,w,'brewClub');   // v2.45d 약탕기 곤봉: 폭발 대상 +2/+4, 마실 때 약재 눈금 +1
+    if(api)for(const m of targets(h,p,B.r,B.cap+extra,true)){spellHit(p,w,m,B.damage,api);brewMark(m,w,3,0,.12);}
+    if(extra)pedCharge(p,w,1);
     twoFx(w,h,p,'pulse_ring',2,T.basic.life+.12,0,Math.max(1,B.r*.6));
     const W=pedWeapon(p),share=W.scentShare||PD().scent.share,r=W.scentR||PD().scent.r;
     if(healed>0 && !(p.scentAt>w.t)){
       p.scentAt=w.t+1.8;
-      for(const a of pedMates(p,w,h,r)){const max=a.maxhp||a.max;if(max && a.hp<max)a.hp=Math.min(max,a.hp+healed*share);}
+      const plus=power(p,w,'jadeCenser')?4:0;   // v2.45d 비취 향로봉 향기 +4
+      for(const a of pedMates(p,w,h,r)){const max=a.maxhp||a.max;if(max && a.hp<max)a.hp=Math.min(max,a.hp+healed*share+plus);}
     }
     p.pedAspdUntil=w.t+4;p.pedAspd=Math.max(p.pedAspd||1,1.2);   // 마신 뒤 4초 공속 +20%
     p.brewDrinks=(p.brewDrinks||0)+1;

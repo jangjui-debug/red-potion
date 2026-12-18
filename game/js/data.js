@@ -3359,13 +3359,18 @@ DATA.KNIGHT_GEAR = {
     thick:['두꺼운 갑옷','armor',{west:12,south:12},600,[3,5],'동시에 무는 수 −3 / −5'],
     roomy:['넉넉한 띠','belt',{south:20},500,[8],'들 수 있는 무게 +8'],
     boil:['끓는 띠','belt',{east:20},500,[1.5],'음용 후 1.5초간 평타 대상 +1 (6초마다)'],
-    dealer:['약장수의 띠','belt',{north:20},500,[3],'군락 정리 시 물약 +3 · 정예 처치 시 +1']
+    dealer:['약장수의 띠','belt',{north:20},500,[3],'군락 정리 시 물약 +3 · 정예 처치 시 +1'],
+    // v2.45d 32부 작업 4: 행상 특화 무기(처음 값)
+    brewClub:['약탕기 곤봉','herbClub',{east:8,south:8},400,[2,4],'음용 약기운 폭발 대상 +2 / +4 · 마실 때 약재 눈금 +1'],
+    ironPestle:['무쇠테 대공이','giantPestle',{west:16},400,[.18,.30],'약병 투척·장판 피해 +18% / +30%'],
+    jadeCenser:['비취 향로봉','censerFlail',{north:8,south:8},400,[.12,.20],'장판 위 적 둔화 12% / 20% · 향기 보급 회복 +4']
   },
   kindLabels:{
     greatsword:'양손검',sword:'한손검·방패',spear:'창',
     scatter:'산탄 석궁',heavybow:'중석궁',handbow:'손석궁·방패',
     waveStaff:'파동 지팡이',stormWand:'벼락봉·방패',vortexBook:'소용돌이 서',
-    shield:'방패',armor:'갑옷',belt:'허리띠'
+    shield:'방패',armor:'갑옷',belt:'허리띠',
+    herbClub:'약절구 곤봉·방패',giantPestle:'떡메 대공이',censerFlail:'백단 향로봉'
   },
   sectorColors:{east:'#72EFDD',west:'#FFD54F',north:'#8BE9FD',south:'#C77DFF'},
   specialCombat:{
@@ -3400,22 +3405,22 @@ DATA.DUNGEON_SPECIAL = {
     den:['hunger','hook','galeScatter','sinewBook','roomy'],
     mine:['call','stakeBow','boneStaff','thick'],
     crypt:['pierce','frostBow','boneStaff','dealer'],
-    steppe_camp:['wide','hook','galeScatter','featherWand','roomy'],
-    plateau_quarry:['call','ring','stakeBow','sinewBook','thick'],
-    desert_pyramid:['hunger','pierce','galeScatter','featherWand','boil'],
-    canyon_gorge:['hook','pierce','stakeBow','sinewBook','roomy'],
-    taiga_frostroot:['frost','wide','frostBow','boneStaff','thick'],
-    swamp_sunken:['hunger','call','stakeBow','sinewBook','dealer'],
-    ice_citadel:['frost','ring','frostBow','boneStaff','thick'],
-    jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer'],
-    waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer'],   // v2.30a D4a 레이드
-    volcano_caldera:['pierce','ring','stakeBow','sinewBook','boil','thick','roomy'],   // v2.30b D4b 레이드
-    jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
-    four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
-    saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
-    monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick'],   // v2.35f 천문 회랑
-    skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy'],   // v2.35g 풍차 요새
-    demon_outer:['wide','hunger','call','ring','stakeBow','boneStaff','thick','boil']   // v2.42a 마왕성 외성(29부 7-1)
+    steppe_camp:['wide','hook','galeScatter','featherWand','roomy','brewClub'],   // v2.45d 행상 특화 한 칸씩
+    plateau_quarry:['call','ring','stakeBow','sinewBook','thick','ironPestle'],
+    desert_pyramid:['hunger','pierce','galeScatter','featherWand','boil','brewClub'],
+    canyon_gorge:['hook','pierce','stakeBow','sinewBook','roomy','ironPestle'],
+    taiga_frostroot:['frost','wide','frostBow','boneStaff','thick','jadeCenser'],
+    swamp_sunken:['hunger','call','stakeBow','sinewBook','dealer','jadeCenser'],
+    ice_citadel:['frost','ring','frostBow','boneStaff','thick','jadeCenser'],
+    jungle_temple:['wide','hunger','galeScatter','featherWand','boil','dealer','brewClub'],
+    waste_smelter:['hook','call','stakeBow','galeScatter','boneStaff','thick','dealer','ironPestle'],   // v2.30a D4a 레이드
+    volcano_caldera:['pierce','ring','stakeBow','sinewBook','boil','thick','roomy','ironPestle'],   // v2.30b D4b 레이드
+    jungle_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil','jadeCenser'],
+    four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil','brewClub'],
+    saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil','jadeCenser'],
+    monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick','ironPestle'],   // v2.35f 천문 회랑
+    skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy','brewClub'],   // v2.35g 풍차 요새
+    demon_outer:['wide','hunger','call','ring','stakeBow','boneStaff','thick','boil','jadeCenser']   // v2.42a 마왕성 외성(29부 7-1)
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
