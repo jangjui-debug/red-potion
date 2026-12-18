@@ -3706,19 +3706,40 @@ DATA.MAGE={
   DATA.mageSummonSpec=(lv,kind)=>{const t=DATA.mageSummonTier(lv);return t.kinds[kind] || t.kinds.guard;};
   DATA.mageBossPierce=lv=>5+Math.floor((lv|0)/6);
 }
+// v2.45a 32부 행상(약장수) 두 단추. 옛 CLASSES.peddler(수레·달이기)는 그대로 두고 새 몸체 DATA.PEDDLER.hero를 따로 만든다. 처음 값
+DATA.PEDDLER={
+  hp:.92, atk:.94, spd:3.45, goldBonus:.12, campRedBonus:2,
+  weapons:{
+    herbClub:{name:'약절구 곤봉',weight:1.5,healMul:1.15},
+    giantPestle:{name:'떡메 대공이',weight:3,splashMul:1.2},
+    censerFlail:{name:'백단 향로봉',weight:2.5,zoneBonus:1,scentR:6,scentShare:.48}
+  },
+  // 주인 결정 ①: 수레는 보기용으로 뒤따르고, 옛 등짐 약선반 혜택을 수레 혜택으로(무게 +12/+20/+30, 물약 5/4/3병마다 무료 음용 1회)
+  cart:{fromLv:[1,20,40],carry:[12,20,30],freeEvery:[5,4,3]},
+  scent:{r:4.5,share:.35},   // 주인 결정 ③: 마신 물약의 35%를 4.5칸 안 다친 파티원에게 바로(향로봉 6칸·48%)
+  brew:{blast:{r:2.2,cap:6,damage:.9},charge:5},   // 주인 결정 ②: 실제로 마실 때 둘레 약기운 폭발. 4타 약재 눈금 5 = 무료 음용 1회
+  toss:{r:4.2,splash:1.4,mult:.55,twoAt:20}
+};
+DATA.PEDDLER.hero={...DATA.CLASSES.peddler,spd:DATA.PEDDLER.spd,range:1.85,
+  desc:'약병을 던지고 절구공이로 내려찍는 앞줄 약장수. 마실 때마다 약기운이 터지고 곁의 동료를 함께 살린다.'};
+for(const key of ['base','grow']){
+  DATA.PEDDLER.hero[key]={...DATA.CLASSES.peddler[key]};
+  for(const stat of ['hp','atk']) DATA.PEDDLER.hero[key][stat]=DATA.CLASSES.knight[key][stat]*DATA.PEDDLER[stat];
+}
+DATA.PEDDLER.cartTier=lv=>{const C=DATA.PEDDLER.cart;let i=0;C.fromLv.forEach((v,k)=>{if((lv|0)>=v)i=k;});return i;};
 window.KnightGear=(()=>{
   const C=DATA.KNIGHT_GEAR, slots=['weapon','shield','armor','belt'];
-  const weapons={archer:['longbow'],knight:C.weaponKinds,crossbow:Object.keys(DATA.CROSSBOW.weapons),wizard:Object.keys(DATA.WIZARD.weapons),mage:Object.keys(DATA.MAGE.weapons)};
+  const weapons={archer:['longbow'],knight:C.weaponKinds,crossbow:Object.keys(DATA.CROSSBOW.weapons),wizard:Object.keys(DATA.WIZARD.weapons),mage:Object.keys(DATA.MAGE.weapons),peddler:Object.keys(DATA.PEDDLER.weapons)};   // v2.45a 행상
   const supported=p=>!!weapons[p?.cls];
   const weaponKinds=p=>weapons[p.cls];
   const shared=['shield','armor','belt'];
   const knightKinds=Object.keys(C.names);
   const kindsFor=p=>p.cls==='knight'?knightKinds:[...weaponKinds(p),...shared];
-  const oneHand=kind=>kind==='sword' || kind==='handbow' || kind==='stormWand' || kind==='oathGrimoire';
-  for(const [key,w] of Object.entries({longbow:{name:'장궁',weight:2},...DATA.CROSSBOW.weapons,...DATA.WIZARD.weapons,...DATA.MAGE.weapons})){
+  const oneHand=kind=>kind==='sword' || kind==='handbow' || kind==='stormWand' || kind==='oathGrimoire' || kind==='herbClub';
+  for(const [key,w] of Object.entries({longbow:{name:'장궁',weight:2},...DATA.CROSSBOW.weapons,...DATA.WIZARD.weapons,...DATA.MAGE.weapons,...DATA.PEDDLER.weapons})){
     C.names[key]=w.name;C.prices[key]=30;C.bagWeights[key]=w.weight;
   }
-  const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind) || weapons.mage.includes(kind))?'weapon':kind;
+  const slotOf=kind=>kind==='longbow' || C.weaponKinds.includes(kind) || (weapons.crossbow.includes(kind) || weapons.wizard.includes(kind) || weapons.mage.includes(kind) || weapons.peddler.includes(kind))?'weapon':kind;
   const basicOnly=p=>p.cls==='knight' && !!p.gear && (!p.gear.weapon || p.gear.weapon.kind==='sword' && !p.gear.shield);
   const raidTiers={};   // v2.30a 레이드 장비 ★: 티어 표에 레이드 덤을 얹은 표(티어마다 하나)
   const TIER=it=>{
@@ -4474,6 +4495,43 @@ DATA.STATS = {
 {   // v2.35a 소환 법사 능력치: 원소 법사 판을 체력 .78/.70, 공격 .86/.90, 마나 14/16으로(DATA.MAGE 비율)
   const W=DATA.STATS.classes.wizard,M=DATA.MAGE,kh=M.hp/DATA.WIZARD.hp,ka=M.atk/DATA.WIZARD.atk,km=M.mana.level/DATA.WIZARD.mana.level;
   DATA.STATS.classes.mage={...W,hp:{base:W.hp.base*kh,perVit:W.hp.perVit*kh},mp:{base:W.mp.base*km,perSpi:W.mp.perSpi*km},atk:{...W.atk,base:W.atk.base*ka,scale:W.atk.scale*ka}};
+}
+// v2.45a 32부 행상 두 단추 키트·능력치(DATA.PEDDLER 몸체는 KnightGear 위)
+{
+  const T=DATA.TWO_BUTTON,P=DATA.PEDDLER;
+  T.jobs.peddler={blueCost:0,manaDrinkGap:12,shieldTaken:.80,blueShare:0,redHeal:6,blueMana:15,dryHit:.75,crowd:3,crowdRange:2.6,
+    meleeDamage:{herbClub:1.00,giantPestle:1.12,censerFlail:.96}};
+  T.cave.jobTaken.peddler=1.02;
+  T.create.names.peddler='약장수';
+  Object.assign(T.basic.weapons,{
+    herbClub:{reach:1.85,cap:3,arc:105,radius:2.0,red:'slash_arc',blue:'ward_cyan'},
+    giantPestle:{reach:2.05,cap:4,arc:125,radius:2.3,extra:.35,red:'slash_arc',blue:'slash_vortex'},
+    censerFlail:{reach:2.45,cap:3,arc:150,radius:2.5,red:'pulse_ring',blue:'aura_gold'}});
+  T.combo.peddler={
+    steps:[
+      {name:'공이 내려치기',act:'atkA',line:false,arc:115,reach:1,cap:0,mult:1.00,red:'slash_arc'},
+      {name:'약병 튕겨치기',act:'atkA',line:false,arc:120,reach:1.05,cap:0,mult:1.08,red:'slash_arc',toss:{r:P.toss.r,splash:P.toss.splash,mult:P.toss.mult}},
+      {name:'산성 분무격',act:'atkA',line:true,width:.65,reach:1.35,cap:1,mult:1.18,red:'bolt_pierce',vuln:[2.5,.10]},
+      {name:'향로 대타격',act:'atkA',line:false,arc:165,reach:1.15,cap:2,mult:1.28,push:.30,red:'slash_ring',splash:{r:1.8,damage:.60},brewCharge:1}],
+    finishers:[
+      {name:'쓴약 뿌리기',act:'atkA',r:2.1,arc:160,cap:6,damage:.55,push:.75,slow:[1.4,.72],tone:1,fx:['ward_cyan','slash_arc']},
+      {name:'쓴약 뿌리기',act:'atkA',r:2.1,arc:160,cap:6,damage:.55,push:.75,slow:[1.4,.72],tone:1,fx:['ward_cyan','slash_arc']},
+      {name:'산성 약병 세례',act:'atkA',r:2.5,far:3.8,cap:10,damage:1.55,slow:[2.0,.70],tone:2,fx:['pulse_ring','blast_yellow'],brewZone:{r:2.4,dur:3.0,tick:.5,dot:.32,vuln:.12}},
+      {name:'활력 향로 파동',act:'atkA',r:3.4,cap:14,damage:2.15,push:.55,stun:.45,tone:2,fx:['aura_gold','slash_ring'],partyHealPct:.08,selfAspd:[4.0,1.20]},
+      {name:'대약솥 파쇄격',act:'atkA',r:3.2,offset:1.0,pull:1.1,cap:18,damage:3.25,stun:.9,shake:2,stop:true,crack:true,tone:3,fx:['arcane_nova','shock_ring'],brewZone:{r:3.0,dur:4.0,tick:.5,dot:.40,vuln:.15,atkCut:.15}}]};
+  T.skills.peddler={
+    red:[
+      {name:'비상 농축액',taken:.85,speed:1.20,potMul:1.25,freeBrew:1,fx:['ring_silver','ward_cyan']},
+      {name:'약초 가시 갑주',ring:'ring_green',taken:.76,reflect:.80,r:2.2,gap:.35,partyHealPct:.12,fx:['ward_cyan','aura_gold']},
+      {name:'불로 영약 개방',ring:'ring_violet',taken:.68,power:1.35,reach:1.30,immunePush:true,r:2.8,stun:.6,freeDrink:true,fx:['rune_circle','aura_violet','aura_gold']}],
+    blue:[
+      {name:'연속 약병 투하',offset:1.4,r:3.6,cap:14,damage:2.30,push:.7,slow:.65,time:2.5,brewZone:{r:2.8,dur:3.5,tick:.5,dot:.35,vuln:.12},fx:['pulse_ring','blast_yellow']},
+      {name:'비취 맹독 폭우',offset:1.8,r:3.8,cap:20,damage:1.85,count:3,gap:.28,stun:.75,partyHealPct:.15,fx:['rune_circle','shock_ring']},
+      {name:'만병통치 야시장',r:4.5,cap:30,pull:1.5,delay:.40,damage:6.40,stun:1.2,zone:5,dot:.90,partyHealPct:.35,partyBuff:{dur:8.0,aspd:1.20,taken:.85},fx:['arcane_flare','arcane_nova','aura_gold']}]};
+  DATA.STATS.classAlias.peddler='peddler';
+  const K=DATA.STATS.classes.knight;
+  DATA.STATS.classes.peddler={base:{str:14,dex:9,vit:15,spi:10},auto:{str:1.3,dex:.6,vit:1.4,spi:.7},rec:{str:.8,dex:0,vit:.8,spi:.4},
+    order:['vit','str','spi','dex'],atkPair:['str','vit'],hp:{base:K.hp.base*P.hp,perVit:K.hp.perVit*P.hp},mp:{base:0,perSpi:4},atk:{base:0,scale:P.atk,roundInt:false}};
 }
 // v2.05d: 두 단추 기술 1~5단계 연마(SP) + 무기별 탭 기본기·바퀴 기술·피버·종족기 실시간 표기 규격
 DATA.SKILL_MASTERY = (() => {

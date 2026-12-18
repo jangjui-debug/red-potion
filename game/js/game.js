@@ -1968,16 +1968,17 @@
     }
   }
 
-  function heroClass(cls,modern=S?.world?.localActor?.c===D.WIZARD.hero || S?.world?.localActor?.c===D.CROSSBOW.hero || S?.world?.localActor?.c===D.MAGE.hero || !!S?.world?.fieldHorde?.huntConfig){
+  function heroClass(cls,modern=S?.world?.localActor?.c===D.WIZARD.hero || S?.world?.localActor?.c===D.CROSSBOW.hero || S?.world?.localActor?.c===D.MAGE.hero || S?.world?.localActor?.c===D.PEDDLER.hero || !!S?.world?.fieldHorde?.huntConfig){
     if(cls==='wizard' && modern) return D.WIZARD.hero;
     if(cls==='mage' && modern) return D.MAGE.hero;   // v2.35a 소환 법사 두 단추
+    if(cls==='peddler' && modern) return D.PEDDLER.hero;   // v2.45a 행상 두 단추(32부)
     return cls==='crossbow' && modern?D.CROSSBOW.hero:D.CLASSES[cls];
   }
   function statProfile(cls) {
     return D.STATS.classes[D.STATS.classAlias[cls] || 'knight'];
   }
   function isModernStatClass(cls, c) {
-    return cls === 'knight' || (cls === 'crossbow' && c === D.CROSSBOW.hero) || (cls === 'wizard' && c === D.WIZARD.hero) || (cls === 'mage' && c === D.MAGE.hero);
+    return cls === 'knight' || (cls === 'crossbow' && c === D.CROSSBOW.hero) || (cls === 'wizard' && c === D.WIZARD.hero) || (cls === 'mage' && c === D.MAGE.hero) || (cls === 'peddler' && c === D.PEDDLER.hero);
   }
   const emptyStatAlloc = () => ({ str: 0, dex: 0, vit: 0, spi: 0 });
   const totalFreePtsForLv = lv => Math.max(0, (Math.max(1, lv | 0) - 1) * D.STATS.freePerLv);
@@ -2154,8 +2155,9 @@
   }
   const spiBlueMult = (actor = S?.world?.localActor) => 1 + spiBlueBonusPct(actor) / 100;
   function activateHordeClass(actor){
-    const hero={crossbow:D.CROSSBOW.hero,wizard:D.WIZARD.hero,mage:D.MAGE.hero}[actor.cls];
+    const hero={crossbow:D.CROSSBOW.hero,wizard:D.WIZARD.hero,mage:D.MAGE.hero,peddler:D.PEDDLER.hero}[actor.cls];
     if(!hero || actor.c===hero) return;
+    if(actor.cls==='peddler') delete actor.haul;   // v2.45a 두 단추 행상은 옛 수레 장부를 쓰지 않는다(32부 결정 ①)
     if(actor.cls==='wizard' || actor.cls==='mage') actor.mp=actor.maxmp=statsFor(actor.cls,actor.lv,hero,actor).mp;
     const ratio=actor.hp/actor.maxhp;
     actor.c=hero;
@@ -2163,6 +2165,13 @@
     actor.maxhp=st.hp+KnightGear.bonus(actor,'hp');
     actor.powderMax=st.powderMax;
     actor.hp=actor.maxhp*ratio;
+    if(actor.cls==='peddler' && actor.gear && KnightGear.supported(actor)){   // v2.45a 32부 작업 1: 곤봉+방패로 시작, 대공이·향로봉은 가방에
+      if(!KnightGear.weaponKinds(actor).includes(actor.gear.weapon?.kind)) actor.gear.weapon=KnightGear.item(actor,'herbClub');
+      if(KnightGear.oneHand(actor.gear.weapon.kind) && !actor.gear.shield) actor.gear.shield=KnightGear.item(actor,'shield');
+      actor.gearBag ||= [];
+      for(const kind of KnightGear.weaponKinds(actor)) if(actor.gear.weapon.kind!==kind && !actor.gearBag.some(i=>i.kind===kind)) actor.gearBag.push(KnightGear.item(actor,kind));
+      KnightGear.sync(actor);
+    }
     refreshStats(actor);
   }
   function statsFor(cls, lv, c=heroClass(cls), actor=null, allocOverride=null) {
@@ -2456,7 +2465,7 @@
       ...(p.settledCartBroken && {settledCartBroken:p.settledCartBroken}),
       ...(p.cartOverflow ? {cartOverflow:p.cartOverflow} : {}),
       ...(p.archerLoadout && {archerLoadout:p.archerLoadout}),
-      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.c===D.MAGE.hero && {modernMage:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, ...(p.wallDebt && Number.isFinite(p.debtMark) && {debtMark:p.debtMark}), dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
+      ...(p.cls==='crossbow' && p.c===D.CROSSBOW.hero && {modernBow:true}),...(p.c===D.WIZARD.hero && {modernWizard:true}),...(p.c===D.MAGE.hero && {modernMage:true}),...(p.c===D.PEDDLER.hero && {modernPeddler:true}),...(p.wizardLoadout && {wizardLoadout:p.wizardLoadout}),...(p.crossbowLoadout && {crossbowLoadout:p.crossbowLoadout}),...(p.otherClassGear && {otherClassGear:p.otherClassGear}),...(p.knightLoadout && p.cls!=='knight' && {knightLoadout:p.knightLoadout}),...(p.gearBag && {gearBag:p.gearBag,gearSerial:p.gearSerial,autoAsh:p.autoAsh,gearAsh:p.gearAsh,gearKills:p.gearKills,...(p.pendingTemper && {pendingTemper:p.pendingTemper})}),fieldWeapon:p.fieldWeapon, inv: p.inv, arrows: p.arrows, up: p.up, kills: p.kills, potsUsed: p.potsUsed, stage: S.firstFieldVisit || S.stage || 1, raid5: !!p.raid5, tokens: p.tokens, bld: S.world.bld, cleared: p.cleared, bossWin1: !!p.bossWin1, bossWinCur: !!p.bossWinCur, region: S.region, hard: !!S.hard, towns: p.towns, prog: p.prog, res: p.res, cross: p.cross || {}, towerBest: p.towerBest, towerFirst: p.towerFirst, passWins: p.passWins || 0, passReadyAt: p.passReadyAt || 0, hardTrophy: p.hardTrophy || {}, autoPot: p.autoPot, chain: p.chain !== false, haste: [p.haste1T || 0, p.haste2T || 0], gear: p.gear, mats: p.mats, enhStats: p.enhStats, walls: S.world.walls, defenseAt:S.t,lastStand:S.world.lastStand,lastDefenseLog:S.world.lastDefenseLog, wallDebt: p.wallDebt || 0, ...(p.wallDebt && Number.isFinite(p.debtMark) && {debtMark:p.debtMark}), dungeons: p.dungeons || {}, activeDungeon: S.cave && !S.cave.victory && !p.dead ? S.cave.site : null, nests: S.world.nests || {}, sieges: S.sieges.map(saveSiege), parkedSieges: S.parkedSieges, renown: p.renown, well: S.world.well, ...(p.filterUntil>S.t && {filterLeft:p.filterUntil-S.t}), ...(p.coilUntil>S.t && {coilLeft:p.coilUntil-S.t}), wellStunLeft: Math.max(0,(S.world.well.stunUntil || 0)-S.t), depot: S.world.depot || { red: 0, orange: 0 }, guild: guildOf(), frontGrace: S.frontGrace || 0, at: Date.now() };
     const inst=instOf(p);
     if(inst){
       const c=inst.horde.cave, entry=inst.entryPos.get(p.id);
@@ -2864,7 +2873,7 @@
       worldTiles = null;
       curMapRegion = null; // newGame rebuilds the field and drops all old floor chunks.
     }
-    newGame(d.cls, d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage,simT:Math.max(0,Number(d.depotShared?.simT) || 0)});
+    newGame(d.cls, d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage,modernPeddler:d.modernPeddler,simT:Math.max(0,Number(d.depotShared?.simT) || 0)});
     const p = S.world.localActor;
     if (Array.isArray(d.depotShared?.slots)) {
       const {simT,...saved}=d.depotShared;
@@ -8081,12 +8090,12 @@
     return legacyWorldFields;
   }
   function createActorObject(cls, gender, options, world, tutorial=false) {
-    const c = heroClass(cls,!!(tutorial || options?.selection && fieldHordeEnabled() || options?.horde || (cls==='wizard'?options?.modernWizard:cls==='mage'?options?.modernMage:options?.modernBow)));
+    const c = heroClass(cls,!!(tutorial || options?.selection && fieldHordeEnabled() || options?.horde || (cls==='wizard'?options?.modernWizard:cls==='mage'?options?.modernMage:cls==='peddler'?options?.modernPeddler:options?.modernBow)));
     const st = statsFor(cls, 1,c);
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
       id: 'local', gearOwner:options?.gearOwner, caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
-      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0,obsidianShard:0,siegeWedge:0,legionSeal:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' ? {cartHome:'ready'} : undefined, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
+      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0,obsidianShard:0,siegeWedge:0,legionSeal:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' && c!==D.PEDDLER.hero ? {cartHome:'ready'} : undefined /* v2.45a 두 단추 행상은 옛 수레 장부 없음(32부 결정 ①) */, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
       statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, statAuto: true, freeStatReset: 0, _statCls: cls, _statLv: 1,
       skillSchema: D.SKILL_MASTERY.schema, skillRanks: D.SKILL_MASTERY.emptyRanks(), skillPts: 0, freeSkillReset: 1, _skillLv: 1,
       hp: st.hp, maxhp: st.hp, mp: st.mp, maxmp: st.mp, powderMax: st.powderMax, atk: st.atk, def: st.def, critRate: critRateOf({ cls, lv: 1, statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, _statCls: cls }),
@@ -9256,7 +9265,8 @@
     const bagLv = p?.up?.bag | 0;
     return Math.round(pocket + D.STR.base + effStr * D.STR.perStr + (D.ALCHEMY.bag.max[bagLv] - D.ALCHEMY.bag.max[0]) * 3) +
       KnightGear.bonus(p, 'weight') + (KnightGear.supported(p) && p?.gear?.belt ? KnightGear.power(p, 'roomy') : 0) + // 넉넉한 띠
-      (p?.cross?.glassVial ? D.GLASS_VIAL.weight : 0);   // v2.17 가벼운 유리 약병
+      (p?.cross?.glassVial ? D.GLASS_VIAL.weight : 0) +   // v2.17 가벼운 유리 약병
+      (p?.cls === 'peddler' && p.c === D.PEDDLER.hero ? D.PEDDLER.cart.carry[D.PEDDLER.cartTier(p.lv)] : 0);   // v2.45a 수레 혜택(32부 결정 ①)
   }
   function carryMax(p=S.world.localActor) {
     return carryMaxFromStr(p, strOf(p));
@@ -22494,7 +22504,7 @@
     if(!fresh && !d) return null;
     if(fresh && (!Object.hasOwn(D.CLASSES,fresh.cls) || demo && !D.DEMO.allowedClasses.includes(fresh.cls))) return null;
     const world=S.world;
-    const g=fresh ? freshGuest(fresh,world) : createActorObject(d.cls,d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage},world);
+    const g=fresh ? freshGuest(fresh,world) : createActorObject(d.cls,d.gender,{look:d.look,modernBow:d.modernBow,modernWizard:d.modernWizard,modernMage:d.modernMage,modernPeddler:d.modernPeddler},world);
     if(d) {
       applySaveToActor(g,d,world);
       HordeTrial.loadTwo(g,world,d.twoLaps);

@@ -55,7 +55,7 @@ G.saveGame();G.loadGame();
 ok(G.S.world.localActor.c===D.MAGE.hero,'불러와도 두 단추 소환 법사');
 // 9 길드 본부·색
 const hq=readFile(root+'/js/guild_hq.js'),game=readFile(root+'/js/game.js');
-ok(/CLASSES = \['knight', 'archer', 'crossbow', 'wizard', 'mage'\]/.test(hq),'본부 모집에 소환 법사');
+ok(/CLASSES = \[[^\]]*'mage'[^\]]*\]/.test(hq),'본부 모집에 소환 법사');   // v2.45a 행상이 뒤에 붙어도 소환 법사가 있으면 된다
 ok(/strokeStyle='#73edce'/.test(game.slice(game.indexOf('function drawBone'),game.indexOf('function drawBone')+900)),'해골 아군 고리는 청록');
 const fx=JSON.stringify([T.skills.mage,T.combo.mage]);
 ok(!/red_|blood|fire|ember/.test(fx),'빨강 계열 효과 없음');

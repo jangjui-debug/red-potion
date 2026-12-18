@@ -721,7 +721,7 @@ window.DIR8 = (() => {
   const OVER_TINT = {outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a']};   // v2.42d 자기 새 그림 위에 다시 물들이는 종
   function astraTint(kind) {
     if (OVER_TINT[kind]) return OVER_TINT[kind];
-    if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
+    if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker|peddler)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
     return steppeColors[kind] || fallbackTints[kind] || null;
   }
   const pullOf = (unit, act) => unit === 'peddler' && (act === 'walk' || act === 'run') && astraMeta('peddlerpull') ? 'peddlerpull' : unit;   // v2.43e 행상은 걷기·달리기를 수레 끌기로(주인 텔레그램 5634)

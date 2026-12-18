@@ -33,7 +33,7 @@ window.HordeTrial = (() => {
   const choices={count:C.counts,kind:C.kinds,mode:C.modes,push:C.push,stop:C.stop,shake:C.shake,front:C.front,party:C.partySizes,weapon:C.weapons,aoe:C.aoe};
   const aoeScale=w=>w.horde?C.aoe[w.horde.settings.aoe ?? 0]:C.fieldAoe;
   const T=DATA.TWO_BUTTON;
-  function twoEnabled(p){return !!(p?.twoOptions?.enabled && (p.prologue?.done!==false || p.prologue.act>=8 || p.prologue.escape?.two) && T.jobs[p.cls] && (p.cls==='knight' || p.cls==='archer' || bowActor(p) || spellActor(p) || boneActor(p)));}
+  function twoEnabled(p){return !!(p?.twoOptions?.enabled && (p.prologue?.done!==false || p.prologue.act>=8 || p.prologue.escape?.two) && T.jobs[p.cls] && (p.cls==='knight' || p.cls==='archer' || bowActor(p) || spellActor(p) || boneActor(p) || pedActor(p)));}
   function twoActive(p,w){
     const h=p?.caveId ? w.instances.get(p.caveId)?.horde : w.horde;
     return twoEnabled(p) && !p.dead && (h ? !!(h.escape?.two && !h.building || p.caveInput && h.cave && h.cave.phase!=='rest') : !!(w.fieldHorde?.huntConfig && fieldKnight(p,w)));
@@ -154,7 +154,7 @@ window.HordeTrial = (() => {
     const cost=red || bow || free || activeBuff.full?0:mage?(job.mana[p.gear?.weapon?.kind]||0):job.blueCost;
     const pMax=powderMaxOf(p);
     const wet=s.combo || free || p.inv[color]>0 || !red && (bow?s.powder>pMax-job.powderDrinkGap:p.mp>=cost);
-    const interval=red && p.cls==='knight'?1/(activeBuff.speed||1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
+    const interval=red && (p.cls==='knight' || pedActor(p))?1/(activeBuff.speed||1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
     const fastBolt=red && (bow || job.wheelJob) && activeBuff.speed && s.buffUntil-w.t>(activeBuff.duration??T.duration[s.buffLevel-1])-activeBuff.speedTime;
     s.next=w.t+T.gap*interval/(1+(activeBuff.aspdMul||0))/(fastBolt?activeBuff.speed:1)/(s.fever>w.t?T.feverSpeed:1);
     if(!manual) p.twoCount=(p.twoCount||0)+1;
@@ -232,7 +232,7 @@ window.HordeTrial = (() => {
     const longbow=kind==='longbow',windBuff=longbow && red && buff(p,w);
     if(windBuff?.width)weapon={...weapon,width:windBuff.width/2,cap:windBuff.cap||weapon.cap+(windBuff.pierce||0),red:'bolt_pierce'};
     p.comboAct=step?step.actBy?.[kind]||step.acts?.[p.fieldWeapon|0]||step.act:null; // acts: 원거리 직업의 무기 번호별 동작 그림
-    const knight=p.cls==='knight',bow=bowActor(p),mage=spellActor(p),boost=buff(p,w);
+    const knight=p.cls==='knight' || pedActor(p),bow=bowActor(p),mage=spellActor(p),boost=buff(p,w);   // v2.45a 행상은 기사 근접 길을 함께 쓴다
     let aim=targets(h,p,T.seek,1,true)[0];
     if(!aim && red && manual)for(const m of h.byId.values()){
       if(!m.dead && (!aim || distance(p,m)<distance(p,aim)))aim=m;
@@ -286,6 +286,7 @@ window.HordeTrial = (() => {
     let mult=cfg.damage[color]*(wet?1:T.jobs[p.cls].dryHit)*(s.fever>w.t?T.feverPower:1)*(step?.mult||1);
     mult*=red && !mage && !(step && longbow)?cfg.doubleBundleMult[i]:cfg.stageMult[i];
     if(bow || mage || boneActor(p))mult*=T.jobs[p.cls].damage[kind] ?? 1;
+    if(pedActor(p))mult*=T.jobs.peddler.meleeDamage[kind] ?? 1;   // v2.45a 32부 2.1 무기 배율
     if(p.cls==='crossbow')mult*=T.jobs.crossbow.boost ?? 1;   // v2.25f 석궁 화력 임시 올림(정예를 못 잡아 바깥 땅에서 멈춰 보였다). 밸런스 때 다시
     if(mage && red && !s.combo)mult*=T.jobs.wizard.redHit;   // v2.26e 버그: 옛 비콤보 '보조타' 감산이 콤보 평타에도 걸려 있었다(안티 분석)
     if(bow && red){
@@ -680,10 +681,11 @@ window.HordeTrial = (() => {
         move(p,dx*radius,dy*radius,h.open);center={x:p.x,y:p.y};
         found=found.filter(m=>(m.x-p.x)*dx+(m.y-p.y)*dy<=1e-8);
       }
-      if(p.cls==='knight' && skill.offset)center={x:p.x+dx*skill.offset,y:p.y+dy*skill.offset};
+      const melee=p.cls==='knight' || pedActor(p);
+      if(melee && skill.offset)center={x:p.x+dx*skill.offset,y:p.y+dy*skill.offset};
       for(const m of found){
         const d=distance(m,center)||1;
-        if(!m.boss && (skill.width || skill.pull || p.cls==='knight' && skill.offset)){
+        if(!m.boss && (skill.width || skill.pull || melee && skill.offset)){
           const f=skill.pull?Math.min(1,skill.pull/d):1;
           move(m,(center.x-m.x)*f,(center.y-m.y)*f,h.open);index(h,m);
         }
@@ -843,7 +845,7 @@ window.HordeTrial = (() => {
     if(s.pending){const color=s.pending;s.pending=null;twoTap(p,w,color,true,api);return;}
     if(p===w.localActor && !p.twoOptions.auto || Object.keys(s.holds).length || w.t+1e-8<s.autoAt)return;
     const route=w.horde?'destination':'moveTo';
-    if(p.cls==='knight' && p.hp<=p.maxhp*T.standHealth && s.autoStep && p[route]===s.autoStep)p[route]=null;
+    if((p.cls==='knight' || pedActor(p)) && p.hp<=p.maxhp*T.standHealth && s.autoStep && p[route]===s.autoStep)p[route]=null;
     const job=T.jobs[p.cls],wizard=spellActor(p);
     const range=p.cls==='archer'?T.basic.weapons.longbow.reach*rangeScale(p,w):bowActor(p) || boneActor(p) && T.basic.weapons[p.gear?.weapon?.kind]?T.basic.weapons[p.gear.weapon.kind].reach*rangeScale(p,w):basicRange(p,w,api),foes=targets(h,p,range,Infinity,p.cls==='archer'||bowActor(p)||wizard||boneActor(p));
     const close=targets(h,p,job.crowdRange||range,T.autoClose).length;
@@ -858,7 +860,7 @@ window.HordeTrial = (() => {
     if(canSpend('blue')){spend('blue');return;}
     const device=h.cave?.plan && CaveRooms.nearDevice(w,p);
     if(!foes.length && !device){
-      if(p.cls==='knight' && p.hp<=p.maxhp*T.standHealth && (p.inv.red || s.fever>w.t)){
+      if((p.cls==='knight' || pedActor(p)) && p.hp<=p.maxhp*T.standHealth && (p.inv.red || s.fever>w.t)){
         twoTap(p,w,'red',false,api);
         if(canSpend('red'))spend('red');
         return;
@@ -1582,7 +1584,7 @@ window.HordeTrial = (() => {
     foes=foes.slice(0,bare?1:max+extra);
     if(attack.twoScale!=null && buff(p,w).leech)p.hp=Math.min(p.maxhp,p.hp+foes.length*buff(p,w).leech);
     const before=h.totals.kills,startEvent=h.events.length;
-    const scale=w.horde || p.cls==='knight' ? aoeScale(w) : 1;
+    const scale=w.horde || p.cls==='knight' || pedActor(p) ? aoeScale(w) : 1;
     for(const [i,m] of foes.entries()) {
       const share=(bare?K.bareDamage:attack.counter?C.shield.counterDamage*scale:finish?C.finishDamage*scale:i?(rule?.[2] ?? C.split):1)*(attack.twoScale??1);
       if(!rule) api.arrow(p,m,share,i);
@@ -2268,6 +2270,7 @@ window.HordeTrial = (() => {
   }
   const B=DATA.CROSSBOW;
   const boneActor=p=>p?.cls==='mage' && p.c===DATA.MAGE.hero;   // v2.35a 소환 법사(두 단추)
+  const pedActor=p=>p?.cls==='peddler' && p.c===DATA.PEDDLER?.hero;   // v2.45a 행상(두 단추, 32부)
   const bowActor=p=>C.classes[p?.cls]?.attackMode==='projectile' && p.c===B.hero;
   const bowWeapon=p=>B.weapons[p.gear?.weapon?.kind];
   function addHeat(p,n){
