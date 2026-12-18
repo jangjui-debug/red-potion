@@ -1,6 +1,8 @@
 // jsc tools/v175-fieldhorde.js -- .
 const root=arguments[0]||'.';
 load(root+'/tools/party-engine.js');
+
+{const b=(globalThis.DATA||window.DATA).WORLD_REGIONS.basin.horde;delete b.loop;delete b.wakeRadius;}   // v2.48j: 38부로 1단계 분지도 두 단추·잠든 무리가 됐다. 이 검사는 옛 분지 규칙(전부 깨어 있음·옛 물약)을 본다
 const dt=.05;
 function hunt(enabled) {
   localStorage.data.clear();

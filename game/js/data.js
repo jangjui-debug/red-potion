@@ -1753,7 +1753,8 @@ window.DATA = (() => {
     horde:{level:1,entry:sectorPoint('east',22),groups:[
       [31.5,-3,'goblin',36],[28,-25,'wolf',30],[27,28,'slime',34],
       [-24,-22,'rockGob',30],[-5,28,'wolf',32],[-26,5,'goblin',32]
-    ].map(([x,y,...rest])=>[...fieldPoint(x,y),...rest]),xp:1.4,gold:1.1,loot:.038},
+    ].map(([x,y,...rest])=>[...fieldPoint(x,y),...rest]),xp:1.4,gold:1.1,loot:.038,
+      wakeRadius:24, loop:{killGold:1.4,low:15,quietRadius:12,protectRadius:8,squadRed:1,squadGold:1}},   // v2.48j 38부: 1단계 분지도 두 단추(잠든 무리·깨우기 24칸) — 처음 값
     wideHorde:{version:200,level:STAGES[1].unlockLv,wakeRadius:30,xp:4.45,gold:2.3,loot:.19,
       tune:{hp:2,shooterHp:1.8,eliteHp:2.5,bite:.55}, // 2안(절충) 2026-12-07
       loop:{killGold:3.4,low:22,quietRadius:12,protectRadius:8,campWait:180,squadRed:1,squadGold:1,campRed:2,campGold:4},

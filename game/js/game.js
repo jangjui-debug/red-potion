@@ -4850,7 +4850,7 @@
     h.level=currentWorld()?.levels?.entry || config.level || 1;   // v2.22o 물기 레벨 차이: 땅 입장 권장 레벨(분지 1·초원 12…)
     h.open=(x,y)=>walkable(x,y) && !inTown(x,y);
     // v2.08a: 침공 적이 성안 가까이 오면 성안에서도 두 단추로 싸운다(옛 조작으로 돌아가지 않게).
-    h.available=(a,world)=>!a.caveId && (liveFieldHorde()===h || h.bossBattle && basinFighter(a)) && world.fieldHorde===h && !a.interior && (!inTown(a.x,a.y) || h.layoutVersion===200 && townThreat(a));
+    h.available=(a,world)=>!a.caveId && (liveFieldHorde()===h || h.bossBattle && basinFighter(a)) && world.fieldHorde===h && !a.interior && (!inTown(a.x,a.y) || (h.layoutVersion===200 || h.basinLoop) && townThreat(a));
     h.hurt=fieldHurt;h.members=[];h.groups=[];
     const gates=[D.BOSS1.arena,F1.link.gate,...F1.entrances.map(e=>e.at),
       ...currentWorld().links.map(l=>l.at),...Object.values(D.HOMELANDS).flatMap(home=>
@@ -4876,6 +4876,18 @@
       }
       h.shots=Array.from({length:C.shot.slots},()=>({phase:null,last:-Infinity}));
       h.shotTile=(x,y)=>walkTile(x,y) || tileAt(x,y)==='water';
+    } else if(config.loop && !config.outer) {
+      // v2.48j 38부 작업 1: 1단계 분지(200마리)도 두 단추. 전엔 huntConfig 가 2단계(926마리)에만 있어 본성에 돌아오면 옛 평타로만 싸웠다.
+      const {x0,x1,y0,y1}=F1.town,c=F1.center;
+      h.basinLoop=true;h.camps=[];h.huntConfig=config.loop;
+      h.loop=KnightGear.supported(w.localActor)?config.loop:null;
+      h.gates=[[x0,c],[x1+1,c],[c,y0],[c,y1+1]].map(([x,y])=>({x:x+.5,y:y+.5}));
+      h.invasionTargets=()=>{
+        const out=(w.sieges||[]).flatMap(sg=>sg.mons.filter(m=>!m.dead && m.hp>0)), f=S.steppeFight;
+        if(f && w===S.world) for(const m of [f.m,...(f.adds||[])]) if(m && !m.dead && m.hp>0) out.push(m);
+        if(NC.on && NC.def && w===S.world) for(const m of S.mons) if(m.ncRaid && !m.dead && m.hp>0) out.push(m);
+        return out;
+      };
     } else if(config.outer) {
       // v2.13 바깥 땅: 거점·성문 없이 분대만. 물약이 모자라면 야영지 모닥불로 돌아간다.
       const camp=currentWorld().meadow?.fire || currentWorld().camp || currentWorld().meadow.entry;
@@ -4931,13 +4943,14 @@
       const pos=nearbyFieldSpawn(x,y,allowed) || nearbyFieldSpawn(group.x,group.y,allowed);
       return makeMember(group,packId,kind,group.level,!!affix,i,pos,i*2.4,++h.serial,affix,null,true);
     };
-    const designs=config.version?basinSquads(w,config,h,allowed):config.outer?config.groups.map(g=>({...g,type:'squad'})):config.groups.map(([x,y,kind,count])=>({x,y,kind,count}));
+    const designs=config.version?basinSquads(w,config,h,allowed):config.outer?config.groups.map(g=>({...g,type:'squad'})):config.groups.map(([x,y,kind,count],i)=>({x,y,kind,count,...(config.loop?{type:'squad',id:'basin-1-'+(i+1)}:{})}));   // v2.48j 분대로(45초 재생성·사냥 안내)
     for(const design of designs) {
       let {x,y}=design;
       if(NC.on && !design.slots && NC.inGrid(x,y)) [x,y]=NC.pushOut(x,y);   // 새 성(시험): 성 외곽 자리에 걸린 들판 무리는 바깥으로
       const {slots,strongholdId}=design,camp=w.strongholds?.[strongholdId],packId=h.groups.length;
       const group={x,y,members:[],state:'idle',asleep:!!config.wakeRadius};
       if(slots) Object.assign(group,{id:design.id,strongholdId,type:design.type,wave:design.wave,rank:design.rank || camp?.rank,formation:design.formation,idleShape:design.idleShape});
+      if(!config.outer && design.type==='squad')Object.assign(group,{id:design.id,type:'squad',level:config.level});   // v2.48j
       if(config.outer)Object.assign(group,{id:design.id,type:'squad',name:design.nest,level:design.level,tier:design.tier,rewardMul:design.rewardMul,respawnWait:design.respawnWait});
       if(design.holdId) {
         group.holdId=design.holdId;

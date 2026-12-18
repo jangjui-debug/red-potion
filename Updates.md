@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.48j (12-18) 1단계 분지도 두 단추: 성밖에선 두 단추, 가까운 무리만 깨어남(38부 작업 1)
 - v2.41q (2026-12-18) 재의 철벽령 사냥터 개통: 화산 동쪽 관문길, 마왕군+묶음4 무리, 수문장 강철 파성장 → 흑요석 파편·공성 야영지 열림
 - v2.41r (2026-12-18) 철벽령 성벽 잔해 띠 3줄·숨은 구석 4곳, 잠긴 공성로 관문 안내
 - v2.41s (2026-12-18) 합동 공성 야영지: 철벽령 동쪽 끝으로 걸어 들어감, 넓은 야영 반경, 야영지 탭 큰 단추 4개(정리·출격·귀환·정찰)
