@@ -340,6 +340,15 @@ window.DATA = (() => {
     ironBreaker: { ...MONSTERS.graveGiant, name: '강철 파성장', material: 'armor', deathSplit: null, tombSlam: null, hp: 1900, atk: 142, def: 23, spd: 1.6, xp: 250, gold: 36, aggro: 6.5, loot: 'fang' },   // 수문장 전용
   };
   Object.assign(WASTE_MONSTERS, IRON_RIDGE_MONSTERS);
+  // v2.41u 얼어붙은 해골 해협(28부 9절 2번 틀): 백골 대공이 해골병을 불러 세우는 불사 군단 + 철벽령 마왕군 일부. 청백 색, 빨강 없음. 처음 값(철벽령 ×1.05 안팎)
+  const SKULL_STRAIT_MONSTERS = {
+    strandSkeleton: { ...MONSTERS.skelSoldier, name: '유빙 해골병', material: 'bone', bodySize: 'm', poiseMax: 30, hp: 540, atk: 140, def: 17, spd: 2.3, xp: 100, gold: 15, aggro: 7, loot: 'fang' },
+    strandArcher: { ...MONSTERS.skelarcher, name: '난파 해골 궁수', material: 'bone', bodySize: 'm', hp: 410, atk: 148, def: 10, spd: 2.2, range: 5.6, xp: 104, gold: 16, aggro: 8.5, loot: 'fang', shotColor: '#9fd8ff' },
+    boneArchduke: { ...MONSTERS.orcHorn, name: '백골 대공', material: 'bone', bodySize: 'l', poiseMax: 50, hp: 980, atk: 140, def: 19, spd: 1.9, xp: 210, gold: 30, aggro: 7, loot: 'fang',
+      chant: { every: 5.0, castSec: .8, radius: 5.0, dur: 4.0, boost: .2, color: '#9fd8ff', breakRadius: 5.0, breakStun: 1.6, breakVuln: .35 },
+      hornCall: { afterSec: 2.0, mix: [['strandSkeleton', 3], ['strandArcher', 2]], spawnDist: 5.0, maxActive: 110 } },   // 분신 지휘: 해골병을 불러 세운다
+  };
+  Object.assign(WASTE_MONSTERS, SKULL_STRAIT_MONSTERS);
   const TAIGA_MONSTERS = {
     snowWolf: {
       ...MONSTERS.wolf, name: '눈늑대', material: 'flesh', bodySize: 'm', poiseMax: 0,
@@ -2013,6 +2022,24 @@ window.DATA = (() => {
         { name: '남동 심연 용광로 터', at: [482.5, 482.5], mix: { obsidianGuard: 6, abyssMage: 5, chainEnforcer: 3, hexBellringer: 1 }, elites: { obsidianGuard: 'storm', abyssMage: 'rally' }, cart: { at: [477.5, 487.5], hp: 360, red: 30, orange: 4 } }],
       east: { at: [508.5, 240.5], arrival: [505.5, 240.5] } },   // v2.41s 철벽 돌파로(수문장 첫 처치 뒤 합동 공성 야영지로)
   };
+  // v2.41u 얼어붙은 해골 해협(Lv57~59): 철벽령과 같은 틀(성벽 띠·숨은 구석 자리 공용, 28부 결정 ②) — 바닥·무리·수문장만 갈아 끼운다
+  WIDE_LANDS.skull_strait = { old: 0, prefix: '백골', base: 'snow', rim: 'snow_forest_edge', road: 'ice_road', hold: 'cobble', water: 'water', shore: 'ice_road', pondScale: .6, iceCrystals: true,
+    lead: [[1, 10], [13, 10], [30, 18]], levels: [57, 58, 59],
+    chief: { gate: [470.5, 330.5], arena: [465.5, 329.5] },
+    plans: [
+      [{ strandSkeleton: 3, strandArcher: 2 }, { strandSkeleton: 3, lodestoneOrb: 2 }, { strandSkeleton: 4, abyssMage: 1 }, { strandArcher: 3, strandSkeleton: 2 }],
+      [{ strandSkeleton: 3, strandArcher: 2, chainEnforcer: 1 }, { strandSkeleton: 3, abyssMage: 2, lodestoneOrb: 1 }, { chainEnforcer: 2, strandArcher: 3 }, { boneArchduke: 1, strandSkeleton: 3, strandArcher: 2 }],
+      [{ boneArchduke: 1, strandSkeleton: 4, strandArcher: 2 }, { chainEnforcer: 2, abyssMage: 2, strandSkeleton: 3 }, { obsidianGuard: 2, strandArcher: 3, abyssMage: 1 }, { boneArchduke: 1, chainEnforcer: 2, lodestoneOrb: 2 }],
+    ],
+    holdMix: [{ strandSkeleton: 3, strandArcher: 2, abyssMage: 1 }, { boneArchduke: 1, strandSkeleton: 4, strandArcher: 3, chainEnforcer: 2 }, { boneArchduke: 1, strandSkeleton: 5, strandArcher: 4, chainEnforcer: 3, abyssMage: 2 }],
+    barriers: WIDE_LANDS.iron_ridge.barriers,
+    pockets: [
+      { name: '난파선 선창', at: [362.5, 24.5], mix: { chainEnforcer: 4, strandSkeleton: 6, strandArcher: 3 }, elites: { chainEnforcer: 'hard' }, cart: { at: [367.5, 29.5], hp: 300, red: 25, orange: 3 } },
+      { name: '백골 제단', at: [284.5, 224.5], mix: { boneArchduke: 2, strandSkeleton: 6, strandArcher: 4 }, elites: { boneArchduke: 'rally' } },
+      { name: '언 해안 동굴 어귀', at: [36.5, 472.5], mix: { strandArcher: 4, lodestoneOrb: 8 }, elites: { strandArcher: 'storm' } },
+      { name: '유빙 묘지', at: [482.5, 482.5], mix: { boneArchduke: 2, chainEnforcer: 4, strandSkeleton: 6, abyssMage: 3 }, elites: { boneArchduke: 'frenzy', chainEnforcer: 'hard' }, cart: { at: [477.5, 487.5], hp: 360, red: 30, orange: 4 } }],
+    east: { at: [508.5, 240.5], arrival: [505.5, 240.5] } };   // 백골 언덕길(수문장 첫 처치 뒤 합동 공성 야영지로)
+  WIDE_LANDS.ice.west = { at: [2.5, 300.5], arrival: [5.5, 300.5] };   // v2.41u 빙원 서쪽 흑빙 해협길
   region('steppe', '바람 대초원', '흙길을 따라 야영지를 지나면 들소 떼와 기마 약탈자가 기다린다.', [1085,505], [190,192,100], 'grass', 12, null, {
     more: [[1260,520]], camp: [13.5,10.5],
     wideCamp: { name: '검은갈기 약탈 야영굴', dungeon: 'steppe_camp', at: [22.5,14.5], approach: [20.5,14.5] },   // v2.27b D2 광역 던전 입구
@@ -2147,7 +2174,9 @@ window.DATA = (() => {
       meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 57, campRadius: 3.2, fire: [12, 11.8], nests: [] },
       condition: '제1공성로 — 불씨 화산지대·구름마루 바람단구 보스 처치 후 세계지도에서 관문 개방, 화산 동쪽 검은 재 관문길로 진입' });
   region('skull_strait', '얼어붙은 해골 해협', '검은 유빙과 난파선 뼈대가 엉겨 붙은 북쪽 해협, 불사 군단의 진격로', [465,120], [64,86,112], 'ice', 57, 59,
-    { siege: 2, hiddenName: '???', condition: '제2공성로 — 만년 빙원·구름마루 바람단구 보스 처치 후 빙원 서쪽 흑빙 해협길 개방(준비 중)' });
+    { siege: 2, hiddenName: '???', camp: [12.5, 10.5], campName: '흑빙 야영지',   // v2.41u 사냥터 개통
+      meadow: { size: 56, entry: [5.5, 10.5], maxLevel: 58, campRadius: 3.2, fire: [12, 11.8], nests: [] },
+      condition: '제2공성로 — 만년 빙원·구름마루 바람단구 보스 처치 후 세계지도에서 관문 개방, 빙원 서쪽 흑빙 해협길로 진입' });
   region('black_tide', '검은 파도 초소', '현무암 암초와 쇠사슬 부교로 묶인 마왕군 서해 보급 초소', [155,390], [46,68,88], 'rock', 60, 61,
     { siege: 3, hiddenName: '???', condition: '제3공성로 — 네 수호자의 제단 제압과 용의 둥지 섬 돌파 후 서해 암초 항로 개방(준비 중)' });
   region('siege_camp', '합동 공성 야영지', '마왕성 턱밑 언덕에 세운 길드 전진 보급 진지. 본성 창고와 물약 수레가 닿는다', [250,215], [44,54,74], 'none', 56, null,
@@ -2197,8 +2226,8 @@ window.DATA = (() => {
   connect('volcano', 'iron_ridge', '검은 재 관문길', WIDE_LANDS.volcano.east, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.41q
   connect('iron_ridge', 'siege_camp', '철벽 돌파로', WIDE_LANDS.iron_ridge.east, { at: [52.5, 40.5], arrival: [49.5, 40.5] });   // v2.41s
   connect('siege_camp', 'demon_castle', '마왕성 외성 정문');
-  connect('ice', 'skull_strait', '흑빙 해협길');
-  connect('skull_strait', 'siege_camp', '백골 언덕길');
+  connect('ice', 'skull_strait', '흑빙 해협길', WIDE_LANDS.ice.west, { at: [2.5, 10.5], arrival: [5.5, 10.5] });   // v2.41u
+  connect('skull_strait', 'siege_camp', '백골 언덕길', WIDE_LANDS.skull_strait.east, { at: [30.5, 3.5], arrival: [30.5, 6.5] });   // v2.41u 야영지 북쪽 끝
   connect('dragon', 'black_tide', '서해 암초 항로');
   connect('lost', 'black_tide', '봉인 해류 수송로');
   connect('black_tide', 'siege_camp', '서해 상륙 비탈길');
@@ -2237,6 +2266,7 @@ window.DATA = (() => {
       W.holds.filter(h => h.tier === 'village').map(h => h.at),
       ...(W.south ? [[W.holds.find(h => h.way === '남쪽' && h.tier === 'village').at, W.south.at]] : []),
       ...(W.east ? [[W.holds.find(h => h.way === '동쪽' && h.tier === 'village').at, W.east.at]] : []),
+      ...(W.west ? [[W.holds.find(h => h.way === '남쪽' && h.tier === 'village').at, W.west.at]] : []),   // v2.41u 서쪽 출구(빙원 → 해골 해협)
       ...(W.chief ? [[W.holds.find(h => h.way === '동쪽' && h.tier === 'village').at, W.chief.gate]] : []),
     ];
     // v2.19 성능: 바닥 만들 때 칸마다(26만 번) 불려서, 배열을 새로 만들지 않고 길 조각을 한 번에 돈다(같은 값).
@@ -2334,9 +2364,9 @@ window.DATA = (() => {
     R.wide = W;
   }
   for (const [id, W] of Object.entries(WIDE_LANDS)) buildWideLand(id, W);
-  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat', 'monolith', 'skyridge', 'iron_ridge'], scale: 3, minCount: 6, spread: 1.6 };
+  const OUTER_HORDE = { regions: ['steppe', 'plateau', 'waste', 'taiga', 'swamp', 'desert', 'canyon', 'volcano', 'ice', 'jungle', 'saltflat', 'monolith', 'skyridge', 'iron_ridge', 'skull_strait'], scale: 3, minCount: 6, spread: 1.6 };
   // 후반 땅 마리당 경험치·처치 골드(첫 값, 코덱스 밸런스 측정 6장): 공통 4.45·3.4로는 Lv38→54 자동 사냥이 약 200시간
-  const LATE_FIELD_REWARD = { saltflat: { xp: 6.7, killGold: 4.0 }, monolith: { xp: 8.9, killGold: 4.6 }, skyridge: { xp: 11.1, killGold: 5.4 }, iron_ridge: { xp: 12.4, killGold: 6.0 } };   // v2.41q 철벽령 = 구름마루 ×1.12
+  const LATE_FIELD_REWARD = { saltflat: { xp: 6.7, killGold: 4.0 }, monolith: { xp: 8.9, killGold: 4.6 }, skyridge: { xp: 11.1, killGold: 5.4 }, iron_ridge: { xp: 12.4, killGold: 6.0 }, skull_strait: { xp: 13.7, killGold: 6.6 } };   // v2.41u 해골 해협 = 철벽령 ×1.1   // v2.41q 철벽령 = 구름마루 ×1.12
   for (const id of OUTER_HORDE.regions) {
     const r = WORLD_REGIONS[id], nests = r?.meadow?.nests;
     if (!nests) continue;
@@ -2687,6 +2717,30 @@ window.DATA = (() => {
     reward:{gold:960,xp:7200,scrolls:4,obsidianShard:5,repeatShard:2}, repeat:.5
   };
   WORLD_REGIONS.iron_ridge.boss = { name: IRON_RIDGE_BOSS.name, def: IRON_RIDGE_BOSS };
+  // v2.41u 해골 해협 수문장 백골 대공(Lv59, 28부 9절 8번): 청백 원혼 고리·백골 창 부채꼴·해골 친위 소환. 철벽령 ×1.06 안팎, 처음 값
+  const SKULL_STRAIT_BOSS = {
+    name:'백골 대공', kind:'boneArchduke', level:59, gate:WIDE_LANDS.skull_strait.chief.gate, arena:WIDE_LANDS.skull_strait.chief.arena, allowParry:true,
+    hp:38000, atk:146, def:20, armor:{reserve:480,perSecond:175,pass:.2}, scale:2.4, first:2.1, interval:3.6,
+    basicPower:146, basicDelay:.82, basicWarn:.58, reach:2.0, cap:.12, addScale:.9,
+    telegraphPalette: { line: '#9fd8ff', fill: '#cfe8ff44', ring: '#e6f4ff' },
+    phases:[
+      {patterns:[
+        wastePattern('백골 창 부채꼴','lines',{angles:[-30,-10,10,30],aimed:true,width:.6,warn:.8,power:152}),
+        wastePattern('청백 원혼 고리','ring',{warn:.95,inner:2.2,radius:5.6,power:150}),
+        wastePattern('대공의 횡베기','sweep',{warn:.85,radius:3.6,power:156,parryable:true})]},
+      {summon:0, prop:{kind:'flag',name:'백골 군기',hp:400,life:18,atkBonus:14}, supplyCart:{offset:[3,2.4],hp:320,red:30,orange:4}, patterns:[
+        wastePattern('백골 창 부채꼴','lines',{angles:[-36,-18,0,18,36],aimed:true,width:.6,warn:.75,power:156}),
+        wastePattern('원혼 돌진','return',{warn:.72,turnWarn:.35,length:7,speed:15,width:1.2,power:158}),
+        wastePattern('청백 원혼 고리','ring',{warn:.9,inner:2.2,radius:5.8,power:152})]},
+      {patterns:[
+        wastePattern('원혼 심장 폭발','ring',{warn:.8,inner:0,radius:3.1,power:158}),
+        wastePattern('바깥 원혼 고리','ring',{warn:.75,inner:3.1,radius:6.2,power:158}),
+        wastePattern('대공의 4연 베기','flurry',{warn:.6,radius:2.9,beats:[0,.28,.56,.84],power:220}),
+        wastePattern('심판의 횡베기','sweep',{warn:.72,radius:4.2,power:168,parryable:true})]}],
+    adds:[['strandSkeleton','strandSkeleton','strandArcher','strandArcher','chainEnforcer']], clearAddsOnPhase3:true,
+    reward:{gold:1010,xp:7600,scrolls:4,obsidianShard:5,repeatShard:2}, repeat:.5   // 새 재료는 아직(28부 결정 ③) — 흑요석 파편
+  };
+  WORLD_REGIONS.skull_strait.boss = { name: SKULL_STRAIT_BOSS.name, def: SKULL_STRAIT_BOSS };
   // v2.16 석회 낙석 기둥: 세 번 치면 무너져 둘레 몬스터에게만 큰 피해와 경직. 주인공은 다치지 않는다.
   // v2.17 새 땅 재료(보스 첫 처치 5, 다시 잡으면 2)와 대장간 각인(장비 칸마다 하나, 다른 각인을 새기면 갈아끼움).
   const LAND_MATS = {
@@ -2765,6 +2819,7 @@ window.DATA = (() => {
       monolith:{ key: 'starIron',    name: '별빛 운석철' },
       skyridge:{ key: 'skyPlume',    name: '창공 깃털석' },
       iron_ridge:{ key: 'obsidianShard', name: '흑요석 파편' },
+      skull_strait:{ key: 'obsidianShard', name: '흑요석 파편' },   // v2.41u 새 재료 전까지
     },
     // 땅별 호위대 몹 종류 (모두 data.js에 이미 등록된 들판 종만 사용 — 보스 전용 종 제외)
     roster: {
@@ -2782,6 +2837,7 @@ window.DATA = (() => {
       monolith:{ leader: 'monolithGolem',    subs: ['bronzeSentinel', 'lodestoneOrb'],   troops: [['ruinPanther', 5], ['prismCaster', 4], ['bronzeSentinel', 3]] },
       skyridge:{ leader: 'tempestRoc',       subs: ['bastionWard', 'galeRider'],         troops: [['cragIbex', 5], ['stormJavelineer', 4], ['galeRider', 3]] },
       iron_ridge:{ leader: 'obsidianGuard',  subs: ['hexBellringer', 'chainEnforcer'],  troops: [['obsidianGuard', 5], ['abyssMage', 4], ['chainEnforcer', 3]] },   // v2.41q 28부 M32
+      skull_strait:{ leader: 'boneArchduke', subs: ['chainEnforcer', 'abyssMage'],     troops: [['strandSkeleton', 5], ['strandArcher', 4], ['chainEnforcer', 3]] },   // v2.41u
     },
   };
   const WHITE_POLISH = { name:'백열 연마 주문서', chance:.3, dur:180, buff:{atk:3, move:10} };
@@ -3189,7 +3245,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { SAVE_PILES: { after: 300, recentChests: 32 }, IRON_RIDGE_MONSTERS, IRON_RIDGE_BOSS, DEMON_SIEGE_ROUTES, SIEGE_MAT_NAMES, SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { SAVE_PILES: { after: 300, recentChests: 32 }, IRON_RIDGE_MONSTERS, IRON_RIDGE_BOSS, SKULL_STRAIT_MONSTERS, SKULL_STRAIT_BOSS, DEMON_SIEGE_ROUTES, SIEGE_MAT_NAMES, SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).

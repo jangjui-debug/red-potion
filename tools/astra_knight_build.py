@@ -98,6 +98,9 @@ UNITS['fchainEnforcer'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACT
 UNITS['fabyssMage'] = dict(cell=192, ax=96, ay=184, stand=130, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='abyssMage')   # 지팡이 1.16 → 1.34(150px)
 UNITS['fhexBellringer'] = dict(cell=256, ax=128, ay=240, stand=160, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='hexBellringer')   # 27부는 384칸 대장이지만 철벽령에선 들판 주술병 — 256칸에 종틀 1.76 → 당목 2.46(224px)
 UNITS['fironBreaker'] = dict(cell=256, ax=128, ay=240, stand=126, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironBreaker')   # 수문장: 256칸. 140으로 구우니 옆 공격 4번째 칸 철퇴 끝이 칸 위에 닿아 126으로, 화면에서 키운다
+# v2.41u 마왕군 나머지 2종(코덱스 116·117): 해골 해협(skull_strait) 수문장 백골 대공·검은 파도 초소 역병 짐승. 처음 stand, 칸 위 닿음은 chk로 확인
+UNITS['fboneArchduke'] = dict(cell=256, ax=128, ay=240, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='boneArchduke')
+UNITS['fblightBeast'] = dict(cell=256, ax=128, ay=240, stand=118, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blightBeast')
 UNITS['fthornBrute'] = dict(cell=256, ax=128, ay=240, stand=162, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='thornBrute')   # v2.40t 코덱스 99: 정수리 봉오리까지 기사의 1.45배
 UNITS['fbrineHound'] = dict(cell=192, ax=96, ay=184, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineHound')   # v2.40t 코덱스 100: 등 지느러미 끝까지 기사의 0.68배
 UNITS['fsulfurBomber'] = dict(cell=192, ax=96, ay=184, stand=66, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sulfurBomber')   # v2.40k 코덱스 94: 배주머니 끝까지 기사의 0.58배
@@ -155,6 +158,7 @@ PACKS = {
     'field27': dict(cols=[[['fobsidianGuard']], [['fchainEnforcer']]], acts=None, rows3=True),   # v2.41p 흑철 친위병 + 사슬 집행자
     'field28': dict(cols=[[['fabyssMage']], [['fhexBellringer']]], acts=None, rows3=True),   # v2.41p 심연 마도사 + 흑마력 종지기
     'field29': dict(cols=[[['fironBreaker']]], acts=None, rows3=True),   # v2.41p 강철 파성장(철벽령 수문장)
+    'field30': dict(cols=[[['fboneArchduke']], [['fblightBeast']]], acts=None, rows3=True),   # v2.41u 백골 대공 + 역병 짐승
     'field24': dict(cols=[[['fbronzeSentinel']], [['flodestoneOrb']]], acts=None, rows3=True),   # v2.41i 청동 태엽파수 + 자력 파편구
     'field25': dict(cols=[[['fcragIbex']], [['fgaleRider']]], acts=None, rows3=True),   # v2.41i 절벽 뿔산양 + 칼바람 매기수
     'field26': dict(cols=[[['ftempestRoc']]], acts=None, rows3=True),   # v2.41i 폭풍바위 거조
