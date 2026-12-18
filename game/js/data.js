@@ -3564,6 +3564,7 @@ DATA.HQ_WORKSHOP = {
     throneFirst:[null,{gold:5000,scroll:8,core:3,gear:1},{gold:6500,scroll:10,core:4,gear:1},{gold:8200,scroll:12,core:6,gear:1},{gold:10200,scroll:15,core:8,gear:1,star:1},{gold:12500,scroll:18,core:11,gear:2,star:1,special:1}],
     throneRepeat:[null,{gold:1800,scroll:3,core:1},{gold:2300,scroll:4,core:1,coreExtra:.5},{gold:2900,scroll:5,core:2},{gold:3600,scroll:6,core:2,coreExtra:.5},{gold:4500,scroll:8,core:3}],
     retalReward:[null,{gold:1200,scroll:3,core:1},{gold:1500,scroll:4,core:1},{gold:1900,scroll:4,core:2},{gold:2400,scroll:5,core:2},{gold:3000,scroll:6,core:3}],
+    autoStepWipes:2,   // v2.49e 자동 사냥: 마왕성에서 이만큼 잇달아 전멸하면 한 단 내림
     stageCore:{outer:[0,0,0,0,0,2],wing:[0,0,0,0,1,1],inner:[0,0,0,1,1,2]},   // 외성·날개·내성 주간 첫 보상에 더 얹는 심연 핵(단 1~5, 4-2절)
     unlockMsg:'👑 칠흑의 마왕 첫 토벌! 심연 2단과 주간 변주가 열렸다'
   };

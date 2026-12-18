@@ -5712,6 +5712,17 @@
       return true;
     }));
   }
+  // v2.49e: 자동 사냥 중 마왕성(심연 2단 이상)에서 2번 잇달아 전멸하면 멈추지 않고 한 단 내려 계속 돈다. 깨고 나오면 셈을 0으로
+  function abyssAutoStep(p,w,c,fallen){
+    if(!c?.abyss || !p.autoHunt?.on || !p.demonSiege) return false;
+    const ds=p.demonSiege;
+    if(!fallen){ if(c.phase==='clear') ds.abyssWipes=0; return false; }
+    ds.abyssWipes=(ds.abyssWipes|0)+1;
+    if(ds.abyssWipes<D.DEMON_ABYSS_TIER.autoStepWipes || (ds.tier|0)<=1) return false;
+    ds.abyssWipes=0; ds.tier=Math.max(1,(ds.tier|0)-1);
+    if(p===S.p || p.id===S.localId) say('🤖 심연에서 잇달아 쓰러져 '+ds.tier+'단으로 내려 계속 돈다','dim');
+    return true;
+  }
   function leaveActorFromCave(p,w,fallen=false){
     const inst=instOf(p,w);
     if(inst?.horde?.bones?.length)inst.horde.bones=inst.horde.bones.filter(b=>b.ownerId!==p.id);   // v2.43b 던전을 나가면 그 던전의 내 소환수는 흩어진다
@@ -5732,9 +5743,10 @@
     calmActor(p);delete p.twoFight;
     Object.assign(p,inst.entryPos.get(p.id));p.focusId=p.destination=p.hordeSwing=null;p.manual=false;
     if(hs?.raid && !hs.raid.lead && hs.cave){hs.raidDone=c.phase==='clear' && HordeCave.depthOf(c)>=HordeCave.maxDepth(c)?'clear':fallen?'fallen':'retreat';hs.cave=null;}   // v2.30a 레이드 대장이 나오면 한 번으로 끝(보스를 깼으면 성공)
+    const abyssStepped=abyssAutoStep(p,w,c,fallen || p.hp<=0);   // v2.49e 37부 작업 5: 단을 내렸으면 안전 장치(10분 3번)는 이번 전멸을 세지 않는다
     if(fallen || p.hp<=0){
       const ds=p.autoHunt;   // v2.26h 안티 검토 5: 던전 전멸도 사망으로 센다(안전 장치가 돌게)
-      if(ds?.on && ds.stats){ds.stats.deaths=(ds.stats.deaths|0)+1;ds.deathLog=[...(ds.deathLog||[]),w.t].filter(t=>w.t-t<=D.AUTO_HUNT.safety.window);}
+      if(ds?.on && ds.stats && !abyssStepped){ds.stats.deaths=(ds.stats.deaths|0)+1;ds.deathLog=[...(ds.deathLog||[]),w.t].filter(t=>w.t-t<=D.AUTO_HUNT.safety.window);}
       p.hp=p.maxhp;p.dead=false;p.hotTicks=[];
       [p.x,p.y]=currentWorld().camp || fieldSpawn(p);
       if(p.autoHunt?.on)p.autoHunt.phase='town';
@@ -5820,6 +5832,7 @@
       return true;
     }
     const h=w.horde,source=h.source;
+    for(const a of w.players)abyssAutoStep(a,w,h.cave,fallen || a.hp<=0);   // v2.49e
     for(const actor of w.players){
       const cargo=h.cave.cargo?.[actor.id];
       if(cargo && Object.values(cargo).some(Boolean)) actor.cauldron.cartReserve=cargo;
@@ -31523,6 +31536,28 @@
     ['props/grave_arch',...SIEGE_SCOUT_AT], ['props/orc_palisade',33.5,20.5], ['props/orc_palisade',33.5,29.5],
     ['props/campfire',...D.WORLD_REGIONS.siege_camp.meadow.fire],
   ].map(([asset,x,y])=>({kind:'campProp',asset,x,y,depth:x+y,hw:50,topH:70})).sort((a,b)=>a.depth-b.depth);
+  // v2.49e 37부 작업 5: 외성문 왼편 심연 제압 비석. 심연 최고 단(2단부터)만큼 청록 룬 고리가 켜진다(그림 없을 때 캔버스로)
+  function siegeCampPropsNow() {
+    const t = S.p?.demonSiege?.maxTier | 0;
+    if (t < 2) return siegeCampProps;
+    if (siegeCampPropsNow.t !== t) { siegeCampPropsNow.t = t; siegeCampPropsNow.list = [...siegeCampProps, { kind: 'abyssObelisk', tier: t, x: 31.6, y: 24.6, depth: 56.2, hw: 20, topH: 72 }].sort((a, b) => a.depth - b.depth); }
+    return siegeCampPropsNow.list;
+  }
+  function drawAbyssObelisk(it, tt, alpha = 1) {
+    const [sx, sy] = toScreen(it.x, it.y), lit = Math.max(0, Math.min(4, it.tier - 1));
+    cx.save(); cx.translate(Math.round(sx), Math.round(sy)); cx.globalAlpha = alpha;
+    cx.fillStyle = 'rgba(0,0,0,.35)'; cx.fillRect(-16, -3, 32, 6);
+    cx.fillStyle = '#1b1626'; cx.fillRect(-14, -8, 28, 8);                   // 받침
+    cx.fillStyle = '#2a2238'; cx.fillRect(-9, -60, 18, 52);                   // 몸
+    cx.fillStyle = '#3b3150'; cx.fillRect(-9, -60, 5, 52);
+    cx.fillStyle = '#2a2238'; cx.fillRect(-6, -68, 12, 8); cx.fillRect(-3, -72, 6, 4);   // 뾰족 머리
+    for (let i = 0; i < 4; i++) {
+      const on = i < lit, k = Math.sin(tt * 3 + i) * .5 + .5;
+      cx.globalAlpha = alpha * (on ? .65 + k * .35 : .35); cx.fillStyle = on ? (it.tier >= 5 && i === 3 ? '#ffd166' : '#48e5e0') : '#4a3f62';
+      cx.fillRect(-5, -54 + i * 12, 10, 3);
+    }
+    cx.restore();
+  }
   function shadowProps(view,add) {
     const c=S.cave, L=c?.layout;
     const prop=(at,key,fallback)=>add(at,()=>PX.lookup(key) || fallback?.());
@@ -35300,7 +35335,7 @@
           return k && (!BLOCKED[k] || k === 'forestEdge' || k === 'rockEdge');
         }),
       ] : []),
-    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='skyridge' || curMapRegion==='iron_ridge' || curMapRegion==='skull_strait' || curMapRegion==='black_tide' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : curMapRegion==='siege_camp' ? siegeCampProps : null);   // v2.41u 고침: v2.41s에서 공성 야영지 소품이 사막~성좌 7곳 야영지에 잘못 깔리던 것
+    ].sort((a, b) => a.depth - b.depth) : !S.cave && !S.pass && !S.tower && withWideProps(curMapRegion===2 ? ashProps : curMapRegion==='swamp' ? swampProps : curMapRegion==='taiga' ? taigaProps : curMapRegion==='waste' ? wasteProps : S.region==='steppe' ? steppeCampProps : curMapRegion==='desert' || curMapRegion==='canyon' || curMapRegion==='volcano' || curMapRegion==='ice' || curMapRegion==='jungle' || curMapRegion==='saltflat' || curMapRegion==='monolith' || curMapRegion==='skyridge' || curMapRegion==='iron_ridge' || curMapRegion==='skull_strait' || curMapRegion==='black_tide' || curMapRegion==='lost' ? withSiteGate(desertCampProps) : curMapRegion==='siege_camp' ? siegeCampPropsNow() : null);   // v2.41u 고침: v2.41s에서 공성 야영지 소품이 사막~성좌 7곳 야영지에 잘못 깔리던 것
     const passPropsSorted = S.pass ? PASS_PROPS.slice().sort((a, b) => (a.x + a.y) - (b.x + b.y)) : [];
 
     const actors=[];
@@ -35484,6 +35519,7 @@
         else if (it.kind==='homeChest') drawStorageChest(it,a);
         else if (it.kind==='homeNpc') drawHomeNpc(it,p,tt);
         else if (it.kind==='campProp' && it.asset.startsWith('npc/') && own3d(it.asset.slice(4,-5))) drawHomeNpc(it,p,tt,a);
+        else if (it.kind==='abyssObelisk') drawAbyssObelisk(it,tt,a);   // v2.49e
         else if (it.kind==='campProp' && it.ruined) drawRuin(it.asset,...toScreen(it.x,it.y),it.ruinArt);
         else if (it.kind==='campProp' && it.asset==='props/campfire' && PX.astraBox(it.asset)) { const [fx,fy]=toScreen(it.x,it.y); PX.draw(cx,it.asset,fx,fy,a); astraFlame(fx,fy,tt,it.x,a); }   // v2.40b
         else if (it.kind==='campProp') PX.draw(cx,it.asset,...toScreen(it.x,it.y),a,1,it.asset.startsWith('npc/') ? 0 : null,curMapRegion==='swamp' && it.asset==='props/campfire'?14:0);

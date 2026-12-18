@@ -654,8 +654,9 @@
     const list = [c?.fight?.action, ...(window.FieldRaid?.actions(c) || [])].filter(a => a && (a.remaining > 0 || a.type === 'flurry' && a.index < (a.part?.beats?.length || 0)));
     const WF = DATA.DEMON_WING_FX, shells = c?.wing ? [...c.wing.shells.map(s => ({ x: s.x, y: s.y, r: WF.shell.r })), ...c.wing.bolts.map(b => ({ x: b.x, y: b.y, r: WF.bolt.r }))] : c?.outer?.shells || [], sr = (DATA.OUTER_SIEGE?.shell.r || 2) + .4;   // v2.42e 외성 포대 예고 원 · v2.44e 날개 포대 탄·낙뢰
     const inner = c?.inner ? (x, y) => window.InnerSanctum.danger(c, x, y) : c?.throne ? (x, y) => window.DemonThrone.danger(c, x, y) : null;   // v2.46c 내성 쌍보스 예고·낙뢰·포대 · v2.47c 마왕 예고(심장 파동은 물약으로 맞받음)
-    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= (s.r ? s.r + .4 : sr)) || !!inner?.(x, y);
-    if ((!list.length && !shells.length && !inner) || !danger(p.x, p.y)) return false;
+    const hz = c?.abyss?.hazards || [];   // v2.49e 37부 작업 5: 심연 저주·축복 예고 원(여진·친위 폭발·탄막)
+    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= (s.r ? s.r + .4 : sr)) || hz.some(z => Math.hypot(x - z.x, y - z.y) <= z.r + .4) || !!inner?.(x, y);
+    if ((!list.length && !shells.length && !hz.length && !inner) || !danger(p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
       if ((!open || open(x, y)) && !danger(x, y)) { p.destination = { x, y }; return true; }

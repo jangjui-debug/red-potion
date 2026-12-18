@@ -2009,7 +2009,7 @@ window.OuterSiege=(()=>{
       GAME.awardXp?.(a,r.xp);
       const at={x:OS.boss[0],y:OS.boss[1]};KnightGear.award(a,w,r.gear,at,c.marks);
       if(r.extra && w.rng()<r.extra)KnightGear.award(a,w,'outerExtra',at,c.marks);
-      Abyss.stagePay(w,c,b,'outer',first,r.gold);   // v2.49c
+      Abyss.stagePay(w,c,b,'outer',first,r.gold,a);   // v2.49c
       if(ds)Object.assign(ds.outer,{gateBroken:true,turretsDown:true,cleared:true,firstEver:true,clears:(ds.outer.clears|0)+1});
     }
     c.lockedTiles.clear();c.walkFields?.clear();
@@ -2223,7 +2223,7 @@ window.DemonWings=(()=>{
       if(r?.bonus){const B=r.bonus;b.legionSeal+=B.legionSeal;b.gold+=B.gold;for(let i=0;i<B.scroll;i++)b[i%2?'armor':'weapon']++;GAME.say?.('네 날개 완주! 군단 인장 +'+B.legionSeal+' · 주문서 +'+B.scroll+' · '+B.gold+'금','gold');}
       GAME.awardXp?.(a,R.xp);
       const at={x:D.w/2,y:8};KnightGear.award(a,w,R.gear,at,c.marks);if(w.rng()<R.extra)KnightGear.award(a,w,R.gear,at,c.marks);
-      Abyss.stagePay(w,c,b,'wing',weekFirst,R.gold);   // v2.49c
+      Abyss.stagePay(w,c,b,'wing',weekFirst,R.gold,a);   // v2.49c
     }
     c.lockedTiles.clear();c.walkFields?.clear();
     for(const m of w.monsters.slice())if(!m.dead && !m.boss)HordeTrial.hit(actor,w,m,m.hp+1,false,{},null,true);
@@ -2381,7 +2381,7 @@ window.InnerSanctum=(()=>{
       const sc=R.scroll+O.missing*(r.first?I.missing.scrollFirst:I.missing.scrollRepeat);for(let i=0;i<sc;i++)b[i%2?'armor':'weapon']=(b[i%2?'armor':'weapon']||0)+1;
       GAME.awardXp?.(a,18000);
       const at={x:26,y:7},n=R.gear+(R.gearExtra && w.rng()<R.gearExtra?1:0);for(let i=0;i<n;i++)KnightGear.award(a,w,'wingWin',at,c.marks);
-      Abyss.stagePay(w,c,b,'inner',r.first,R.gold);   // v2.49c
+      Abyss.stagePay(w,c,b,'inner',r.first,R.gold,a);   // v2.49c
     }
     say('친위 기사단장 2인조 격파! 왕좌 봉인 대문의 첫 빗장이 풀렸다'+(O.missing?' · 강행 돌파 '+O.missing+'날개':''));
     c.lockedTiles.clear();c.walkFields?.clear();
@@ -2861,20 +2861,22 @@ window.Abyss=(()=>{
   }
   // v2.49c 37부 4-2: 단별 보상. 외성·날개·내성: 골드 ×단 보상 배율, 주간 첫 토벌엔 주문서 +(단-1)·심연 핵 더. 왕좌: 주간 첫 대보상(같은 주 더 높은 단은 차액)·반복 보상을 1단 위로 얹는다
   function scrolls(b,n){for(let i=0;i<n;i++)b[i%2?'armor':'weapon']=(b[i%2?'armor':'weapon']||0)+1;}
-  function stagePay(w,c,b,stage,first,baseGold){
-    const a=c?.abyss;if(!a)return;
-    b.gold=(b.gold||0)+Math.round((baseGold||0)*(a.T.loot-1));
-    if(first){scrolls(b,a.tier-1);const core=DATA.DEMON_ABYSS_TIER.stageCore[stage]?.[a.tier]|0;if(core)b.abyssCore=(b.abyssCore||0)+core;}
+  // v2.49e: 손님(다른 파티원)은 자기 최고 단+1까지만 보상 단으로 인정
+  function payTier(c,p){const t=c.abyss.tier,ds=p?.demonSiege;return ds?Math.max(1,Math.min(t,(ds.maxTier|0||1)+1)):t;}
+  function stagePay(w,c,b,stage,first,baseGold,p){
+    const a=c?.abyss;if(!a)return;const tier=payTier(c,p),T=DATA.DEMON_ABYSS_TIER.tiers[tier];
+    b.gold=(b.gold||0)+Math.round((baseGold||0)*(T.loot-1));
+    if(first){scrolls(b,tier-1);const core=DATA.DEMON_ABYSS_TIER.stageCore[stage]?.[tier]|0;if(core)b.abyssCore=(b.abyssCore||0)+core;}
   }
   function thronePay(w,c,p,b,r,at){
     const a=c?.abyss;if(!a)return 0;
     const A=DATA.DEMON_ABYSS_TIER,diff=(tab,to,from)=>{const x=tab[to]||{},y=tab[Math.max(1,from)]||{};return {gold:Math.max(0,(x.gold|0)-(y.gold|0)),scroll:Math.max(0,(x.scroll|0)-(y.scroll|0)),core:Math.max(0,(x.core|0)-(y.core|0)),gear:Math.max(0,(x.gear|0)-(y.gear|0)),coreExtra:Math.max(0,(x.coreExtra||0)-(y.coreExtra||0))};};
-    const e=r?.weekFirst?diff(A.throneFirst,r.weekFirst.to,r.weekFirst.from||1):diff(A.throneRepeat,a.tier,1);
+    const tier=payTier(c,p),e=r?.weekFirst?diff(A.throneFirst,Math.min(r.weekFirst.to,tier),r.weekFirst.from||1):diff(A.throneRepeat,tier,1);
     b.gold=(b.gold||0)+e.gold;b.abyssCore=(b.abyssCore||0)+e.core+(e.coreExtra && w.rng()<e.coreExtra?1:0);scrolls(b,e.scroll);
     for(let i=0;i<e.gear;i++)KnightGear.award(p,w,'throneFirst',at,c.marks);
     return e.gear;
   }
   // 질풍 진군: 마왕성 안 이동·공격 속도
   const haste=(w,p,field)=>mod(w?.horde?.cave,'haste_draught',field);
-  return {isDemonSiege,setup,mod,on,hpMul,atkMul,lootMul,count,tick,onKill,dealt,taken,drink,haste,prime,stagePay,thronePay};
+  return {isDemonSiege,setup,mod,on,hpMul,atkMul,lootMul,count,tick,onKill,dealt,taken,drink,haste,prime,stagePay,thronePay,payTier};
 })();
