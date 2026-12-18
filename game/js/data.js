@@ -3551,6 +3551,42 @@ DATA.HQ_WORKSHOP = {
     coreGold:300, carry:10,   // 결정 ③: 첫 토벌 영구 들 수 있는 무게 +10
     open:32, wave:{every:9,n:12}, last:44, militiaGold:500
   };
+  // v2.49a 37부(마왕 이후 상위 난이도, 주인 결정 2026-12-18 '추천대로'): 심연 1~5단 · 주간 변주 · 7티어 다듬기. 전부 처음 값
+  DATA.DEMON_ABYSS_TIER={
+    max:5, retalStep:.15, hitCap:.42,   // 보복 역침공은 1+(단-1)×0.15만(결정 ③), 마왕성 보스·정예 단발 피해 상한 = 최대 체력 42%
+    tiers:[null,
+      {name:'심연 1단',hp:1.00,atk:1.00,pack:1.00,elite:0,  bless:1,curse:0,blessMul:1,  curseMul:1,   loot:1.00,gear7:0,   light:.65,star:.25},
+      {name:'심연 2단',hp:1.35,atk:1.18,pack:1.15,elite:.03,bless:1,curse:1,blessMul:1,  curseMul:1,   loot:1.25,gear7:0,   light:.71,star:.40},
+      {name:'심연 3단',hp:1.80,atk:1.38,pack:1.30,elite:.06,bless:1,curse:1,blessMul:1,  curseMul:1.25,loot:1.55,gear7:.20, light:.77,star:.60},
+      {name:'심연 4단',hp:2.40,atk:1.62,pack:1.45,elite:.10,bless:1,curse:2,blessMul:1,  curseMul:1,   loot:1.90,gear7:.45, light:.83,star:.80},
+      {name:'심연 5단',hp:3.20,atk:1.90,pack:1.60,elite:.15,bless:1,curse:2,blessMul:1.30,curseMul:1.25,loot:2.30,gear7:.75, light:.90,star:1.00}],
+    // 왕좌 주간 첫 대보상 · 같은 주 반복 · 보복 수성(4-2절 표)
+    throneFirst:[null,{gold:5000,scroll:8,core:3,gear:1},{gold:6500,scroll:10,core:4,gear:1},{gold:8200,scroll:12,core:6,gear:1},{gold:10200,scroll:15,core:8,gear:1,star:1},{gold:12500,scroll:18,core:11,gear:2,star:1,special:1}],
+    throneRepeat:[null,{gold:1800,scroll:3,core:1},{gold:2300,scroll:4,core:1,coreExtra:.5},{gold:2900,scroll:5,core:2},{gold:3600,scroll:6,core:2,coreExtra:.5},{gold:4500,scroll:8,core:3}],
+    retalReward:[null,{gold:1200,scroll:3,core:1},{gold:1500,scroll:4,core:1},{gold:1900,scroll:4,core:2},{gold:2400,scroll:5,core:2},{gold:3000,scroll:6,core:3}],
+    unlockMsg:'👑 칠흑의 마왕 첫 토벌! 심연 2단과 주간 변주가 열렸다'
+  };
+  // 주간 변주: 마왕성 성안 6개 던전에만(본성 보복 역침공에는 안 건다). 색은 청록·보라·백금·황금만
+  DATA.DEMON_WEEKLY_MODS={
+    blessings:[
+      {key:'boiling_blood',  name:'끓는 약기운',short:'✦끓는약',radius:2.6,targets:8,atk:.75,color:'#48e5e0'},
+      {key:'chain_shatter',  name:'사슬 파쇄',  short:'✦파쇄파',radius:3.5,maxHp:.25,stun:.6,color:'#d8dce8'},
+      {key:'haste_draught',  name:'질풍 진군',  short:'✦질풍군',move:.18,speed:.16},
+      {key:'soul_harvest',   name:'혼백 수확',  short:'✦혼수확',every:12,heal:.10,blue:2,special:.15},
+      {key:'breaker_might',  name:'공성 강타',  short:'✦공성타',bossDmg:.25,crit:.10},
+      {key:'vanguard_chorus',name:'선봉 합창',  short:'✦선봉가',allyAtk:.30,allyTaken:.20}],
+    curses:[
+      {key:'endless_vanguard', group:'A',name:'검은 증원',short:'☠검은증원',reserve:.24,bossAddCut:.16},
+      {key:'obsidian_captains',group:'A',name:'흑요석 친위',short:'☠친위대',elite:.08,blastRadius:2.2,blastWarn:1.1,blastHp:.14,color:'#8c52ff'},
+      {key:'abyss_barrage',    group:'B',name:'심연 탄막',short:'☠심연탄',extraShots:1,reload:.15},
+      {key:'echo_shock',       group:'B',name:'공명 여진',short:'☠여진파',radius:2.8,warn:1.2,dmg:.55,color:'#48e5e0'},
+      {key:'frenzy_march',     group:'C',name:'광란 돌격',short:'☠광란군',move:.20,lowHp:.40,lowSpeed:.20},
+      {key:'iron_oath',        group:'C',name:'강철 맹약',short:'☠강철막',shield:.14,breakRadius:2.5,breakStun:.5,color:'#d8dce8'}]
+  };
+  // 7티어 다듬기(파괴 강화는 그대로): 심연 정밀 뽑기 · 심연 극한 연마
+  DATA.ABYSS_POLISH={
+    roll:{ash:15,abyssCore:1}, polish:{ash:25,abyssCore:3,gold:1500}, topThirdAtTier:4, topThird:.65
+  };
   // v2.48a 36부(마왕성 6단계, 주인 결정 2026-12-18 '추천으로'): 마왕군 보복 역침공 · 본성 노획 설비. 처음 값
   DATA.DEMON_RETALIATION={
     max:3, add:{wing:1,inner:1,throneFirst:2,throneRepeat:1},   // 날개·내성·왕좌를 깰 때 쌓는 칸(외성은 0)
