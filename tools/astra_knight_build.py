@@ -88,6 +88,10 @@ UNITS['fironWarlord'] = dict(cell=256, ax=128, ay=244, stand=140, acts=MOB_ACTS,
 UNITS['ftuskKing'] = dict(cell=256, ax=128, ay=236, stand=84, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='tuskKing')   # v2.48u 잿빛 엄니왕(옛 멧돼지 84 그대로, 배율 1.9)
 UNITS['fswampMaw'] = dict(cell=256, ax=128, ay=236, stand=90, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='swampMaw')   # v2.48u 고대 늪아귀(넓은 몸)
 UNITS['ffrostAlpha'] = dict(cell=256, ax=128, ay=236, stand=88, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostAlpha')   # v2.49f 코덱스 176·177 서리갈기 우두머리(거대 늑대, 보스 배율은 게임에서)
+UNITS['femberGhoul'] = dict(cell=192, ax=96, ay=180, stand=100, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='emberGhoul')   # v2.49i 코덱스 178·179 잿불 망자(구부정, 기사의 0.9배)
+UNITS['fcinderCaster'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='cinderCaster')   # v2.49i 청염 화산술사(뾰족 두건까지 기사와 같은 키)
+UNITS['fobsidianShield'] = dict(cell=256, ax=128, ay=240, stand=128, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='obsidianShield')   # v2.49i 흑요석 방패지기(기사의 1.15배)
+UNITS['fcinderGiant'] = dict(cell=256, ax=128, ay=244, stand=180, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='cinderGiant')   # v2.49i 백열의 불씨거인(보스, 기사의 1.6배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
 UNITS['fstoneSpirit'] = dict(cell=256, ax=128, ay=240, stand=166, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='stoneSpirit')   # v2.40i 코덱스 86: 암석 거구(기사의 1.5배)
@@ -188,7 +192,9 @@ PACKS = {
     'field35': dict(cols=[[['fsandBanditB']], [['fsandBanditC']]], acts=None, rows3=True),   # v2.48n 모래 도적 차림 B·C
     'field36': dict(cols=[[['fmummyB']], [['fmummyC']]], acts=None, rows3=True),   # v2.48n 미라 차림 B·C
     'field46': dict(cols=[[['fironWarlord']], [['fswampMaw']]], acts=None, rows3=True),   # v2.48u 수문장 둘
-    'field47': dict(cols=[[['ftuskKing']], [['ffrostAlpha']]], acts=None, rows3=True),   # v2.49f 서리갈기 우두머리 함께   # v2.48u 잿빛 엄니왕
+    'field47': dict(cols=[[['ftuskKing']], [['ffrostAlpha']]], acts=None, rows3=True),
+    'field48': dict(cols=[[['femberGhoul', 'fcinderCaster']]], acts=None, rows3=True),   # v2.49i 잿불 망자 + 청염 화산술사
+    'field49': dict(cols=[[['fobsidianShield']], [['fcinderGiant']]], acts=None, rows3=True),   # v2.49i 흑요석 방패지기 · 백열의 불씨거인   # v2.49f 서리갈기 우두머리 함께   # v2.48u 잿빛 엄니왕
     'field45': dict(cols=[[['fashBoar']], [['fchainRider']]], acts=None, rows3=True),   # v2.48u 잿빛 멧돼지 · 사슬 늑대기병
     'field43': dict(cols=[[['fsnowWolf', 'fgiantMireSlime']]], acts=None, rows3=True),   # v2.48s 눈늑대 + 거대 늪슬라임
     'field44': dict(cols=[[['ffrostBear']], [['fshellGuard']]], acts=None, rows3=True),   # v2.48s 설원 큰곰 · 등껍질 방패병
