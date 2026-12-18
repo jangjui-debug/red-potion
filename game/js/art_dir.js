@@ -33,7 +33,8 @@ window.DIR8 = (() => {
     return has(variant, act) ? variant : unit;
   }
   function shapeUnit(unit, shape, act) {
-    if (unit === 'archer' && shape > 0 && ASTRA.mode > 0 && astraMeta(shape === 1 ? 'archer_light' : 'archer_heavy')) return 'archer' + SHAPE_SUFFIX[shape];   // v2.47l 새 화풍 장궁수 경장(_b)·중갑(_c) — 옛 모양 시트는 없다
+    if (unit === 'archer' && shape > 0 && ASTRA.mode > 0 && astraMeta(shape === 1 ? 'archer_light' : 'archer_heavy')) return 'archer' + SHAPE_SUFFIX[shape];
+    if ((unit === 'peddler' || unit === 'mage') && shape > 0 && ASTRA.mode > 0 && astraMeta((unit === 'mage' ? 'summoner' : unit) + (shape === 1 ? '_light' : '_heavy'))) return unit + SHAPE_SUFFIX[shape];   // v2.47m   // v2.47l 새 화풍 장궁수 경장(_b)·중갑(_c) — 옛 모양 시트는 없다
     const variant = style !== '3d' && shape > 0 && unit + (SHAPE_SUFFIX[shape] || '');
     if (!variant || variant === unit || !UNITS[variant]?.acts[act]) return unit;
     ensureOldSheet(variant, act);
@@ -720,8 +721,8 @@ window.DIR8 = (() => {
   // v2.47e 새 화풍 차림: 성별(…W)·모양 꼬리(_b 경장·두건, _c 중장·쇠모자)를 코덱스 132~138 차림 시트로. 여성이 먼저(모양 그림이 따로 없다).
   function astraLook(unit, kind) {
     const wz = unit === 'wizard' && /^wizard[SB]?(M)?(?:_([bc]))?$/.exec(kind), m = wz || /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
-    const ar = unit === 'archer' && /^archer_([bc])$/.exec(kind);
-    if (ar) { const look = ar[1] === 'b' ? 'archer_light' : 'archer_heavy'; return astraMeta(look) ? look : null; }   // v2.47l
+    const ar = (unit === 'archer' || unit === 'peddler' || unit === 'summoner') && /^(?:archer|peddler|mage)_([bc])$/.exec(kind);
+    if (ar) { const look = unit + (ar[1] === 'b' ? '_light' : '_heavy'); return astraMeta(look) ? look : null; }   // v2.47l 장궁수 · v2.47m 행상·소환 법사
     if (!m) return (unit === 'peddler' || unit === 'summoner' || unit === 'archer') && /^(?:peddler|mage|archer)W$/.test(kind) && astraMeta(unit + '_female') ? unit + '_female' : null;   // v2.47h
     const female = wz ? !m[1] : !!m[1];   // 법사는 거꾸로: 이름에 M이 없으면 여성(옛 그림이 소녀라 남성판이 wizardM)
     const look = female ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
@@ -753,8 +754,7 @@ window.DIR8 = (() => {
     const name = meta.file ? meta.file.replace(/\.png$/, '') : unit + '_' + (meta.acts[src].sheet || src);
     let im = ASTRA.images[name];
     if (!im) {
-      im = ASTRA.images[name] = new Image();
-      im.onload = () => repaintPortraits();
+      im = ASTRA.images[name] = new Image();      im.onload = () => repaintPortraits();
       im.onerror = () => { im.rpFailed = true; };
       im.src = 'art/px/dir_astra/' + name + '.png';
     }
@@ -990,5 +990,5 @@ window.DIR8 = (() => {
     if (ASTRA.mode > 0 && astraUnit(kind)) continue;   // v2.41l 새 화풍이 그리는 종은 옛 그림 묶음을 미리 부르지 않는다(폰 메모리: 옛 묶음 90개 약 67MB를 켜자마자 다 불렀다)
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, astraUnitOf: k => astraUnit(k), astraImgs: () => Object.fromEntries(Object.entries(ASTRA.images).map(([k, i]) => [k, i.naturalWidth || (i.rpFailed ? 'ERR' : 0)])), trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();
