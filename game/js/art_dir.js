@@ -33,6 +33,7 @@ window.DIR8 = (() => {
     return has(variant, act) ? variant : unit;
   }
   function shapeUnit(unit, shape, act) {
+    if (unit === 'archer' && shape > 0 && ASTRA.mode > 0 && astraMeta(shape === 1 ? 'archer_light' : 'archer_heavy')) return 'archer' + SHAPE_SUFFIX[shape];   // v2.47l 새 화풍 장궁수 경장(_b)·중갑(_c) — 옛 모양 시트는 없다
     const variant = style !== '3d' && shape > 0 && unit + (SHAPE_SUFFIX[shape] || '');
     if (!variant || variant === unit || !UNITS[variant]?.acts[act]) return unit;
     ensureOldSheet(variant, act);
@@ -719,6 +720,8 @@ window.DIR8 = (() => {
   // v2.47e 새 화풍 차림: 성별(…W)·모양 꼬리(_b 경장·두건, _c 중장·쇠모자)를 코덱스 132~138 차림 시트로. 여성이 먼저(모양 그림이 따로 없다).
   function astraLook(unit, kind) {
     const wz = unit === 'wizard' && /^wizard[SB]?(M)?(?:_([bc]))?$/.exec(kind), m = wz || /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
+    const ar = unit === 'archer' && /^archer_([bc])$/.exec(kind);
+    if (ar) { const look = ar[1] === 'b' ? 'archer_light' : 'archer_heavy'; return astraMeta(look) ? look : null; }   // v2.47l
     if (!m) return (unit === 'peddler' || unit === 'summoner' || unit === 'archer') && /^(?:peddler|mage|archer)W$/.test(kind) && astraMeta(unit + '_female') ? unit + '_female' : null;   // v2.47h
     const female = wz ? !m[1] : !!m[1];   // 법사는 거꾸로: 이름에 M이 없으면 여성(옛 그림이 소녀라 남성판이 wizardM)
     const look = female ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
