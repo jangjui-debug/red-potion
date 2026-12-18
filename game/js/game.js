@@ -617,7 +617,7 @@
   // 지역 1은 전역 좌표 청크, 나머지 맵은 기존 64×64 바닥 캔버스를 사용한다.
   // 그리는 규칙(안티그라비티): 평평한 타일·24px 이하 바닥 장식만 조각에 굽는다. 키 큰 물체는 깊이 정렬 레이어로.
   // ---------------------------------------------------------------------
-  const CH = 16, CH_TOP = 48, CH_W = (CH * 2 - 1) * 32 + 64, CH_H = (CH * 2 - 2) * 16 + 32 + CH_TOP, CH_MAX = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 10 : 16;   // v2.48l 폰 16→10장   // v2.19 성능: 조각 한 장 약 2.4MB, 24장→16장(화면에는 많아야 9장)
+  const CH = 16, CH_TOP = 48, CH_W = (CH * 2 - 1) * 32 + 64, CH_H = (CH * 2 - 2) * 16 + 32 + CH_TOP, CH_MAX = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 9 : 16;   // v2.48l 폰 16→10장 · v2.48r 10→9장(화면에 많아야 9장)   // v2.19 성능: 조각 한 장 약 2.4MB, 24장→16장(화면에는 많아야 9장)
   const chunkOrigin = (ci, cj) => [((ci - cj) * CH - (CH - 1)) * 32 - 32, (ci + cj) * CH * 16 - CH_TOP];   // 조각 왼쪽 위의 원시 등각 픽셀
   const rawTile = (i, j) => { const r = tiles[j]; return r ? r[i] : undefined; };
   // v0.22 바람 고개 길목 바닥 타일 한 칸 굽기 (평평한 타일 + 24px 이하 장식 + CH_TOP=48 안 낮은 바위 턱/비탈)
@@ -1064,7 +1064,7 @@
   function buildChunk(ci, cj) { const job = chunkJob(ci, cj); job.step(CH * 2); return job.finish(); }
   // v2.48n 바닥 조각 캔버스를 버리지 않고 다시 쓴다(아이폰은 버린 캔버스 메모리를 늦게 돌려줘 순회 중 수십 장이 쌓였다)
   var chunkPool = [];
-  function freeChunkCv(cv) { if (!cv || chunkPool.includes(cv) || !cv.width) return; if (chunkPool.length < 3) chunkPool.push(cv); else cv.width = cv.height = 0; }
+  function freeChunkCv(cv) { if (!cv || chunkPool.includes(cv) || !cv.width) return; if (chunkPool.length < 1) chunkPool.push(cv); else cv.width = cv.height = 0; }
   function freeChunks() { for (const c of chunkCache.values()) freeChunkCv(c.cv); chunkCache.clear(); if (groundWarmJob) freeChunkCv(groundWarmJob.cv); groundWarmJob = null; }
   function chunkJob(ci, cj) {
     const cv = chunkPool.pop() || document.createElement('canvas'); cv.width = CH_W; cv.height = CH_H;   // 너비를 다시 넣으면 비워지고 상태도 처음으로
@@ -32214,7 +32214,7 @@
     cx.strokeStyle=e.finish?'#ffe19b':'#f1f4d7';cx.lineWidth=e.finish?4:2;cx.globalAlpha=1-k;cx.stroke();cx.restore();
   }
   // Cache the downscaled atlas cell and foot shadow together at the current display density.
-  const STAMP_CAP=((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)?24:96)*1048576;
+  const STAMP_CAP=((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)?12:96)*1048576;   // v2.48r 폰 24→12MB(무리 둘이 따로 세서 합 39MB까지 쌓였다)
   function drawFieldSprite(h,f,x,y,alpha,scale,elite,size=1) {
     const density=Math.max(.5,Math.round(DPR*(zoomFrom?stageZoom():ZOOM)*4)/4);   // v2.48n 배율을 1/4 단위로 묶는다(확대가 움직일 때마다 전부 새로 굽던 것 — 폰 순회 꺼짐)
     if(h.spriteDensity!==density || (h.spriteBytes|0)>STAMP_CAP) {h.spriteDensity=density;h.sprites=new WeakMap();for(const c of h.spriteCvs||[])c.width=c.height=0;h.spriteCvs=[];h.spriteBytes=0;}   // v2.48p 용량으로 묶는다(폰 24MB) — 아이폰은 배율 3이라 도장이 잘라 둔 칸보다 몇 배 컸다   // 옛 도장은 바로 비운다(아이폰은 버린 캔버스 메모리를 늦게 돌려준다)

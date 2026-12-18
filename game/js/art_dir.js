@@ -785,7 +785,7 @@ window.DIR8 = (() => {
   }
   // v2.39n 폰 렉(주인 폰 12-17: 한 장 그리기 20~27ms인데 초당 3~7장): 큰 그림(한 장 30~56MB로 풀림) 여러 장에서 매번 직접 그리면
   //   폰이 메모리가 모자라 풀어 둔 그림을 버렸다가 다시 푸는 일을 장마다 되풀이한다. 쓰는 칸만 작은 그림으로 잘라 두고 그걸 그린다.
-  const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 40 : 192) * 1048576 };   // v2.48l 폰 72→40MB(순회 꺼짐)
+  const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 24 : 192) * 1048576 };   // v2.48l 폰 72→40MB(순회 꺼짐) · v2.48r 40→24MB(v2.48p 블랙박스: 잘라 둔 칸이 꺼질 때 31~38MB로 캔버스 1위)
   function astraSlice(im, sx, sy, c, tintKind, pal) {
     if (typeof HTMLImageElement === 'undefined' || !(im instanceof HTMLImageElement)) return null;   // 검사용 가짜 그림은 자르지 않는다
     let per = SLICES.map.get(im);

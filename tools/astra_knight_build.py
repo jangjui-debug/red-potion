@@ -125,7 +125,7 @@ for _k in ('female', 'heavy', 'light'): UNITS['crossbow_' + _k] = dict(cell=192,
 for _k in ('female', 'heavy', 'light'): UNITS['wizard_' + _k] = dict(cell=192, ax=96, ay=184, stand=124, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47g 새 화풍 마법사 차림 3벌(코덱스 139~141). stand는 지팡이 끝까지(기본 마법사와 같게)
 for _k in ('peddler', 'summoner', 'archer'): UNITS[_k + '_female'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47h 여성 행상·여성 소환 법사(코덱스 142~144)
 for _k in ('archer_heavy', 'archer_light'): UNITS[_k] = dict(UNITS['archer_female'])
-for _b in ('hound', 'bison', 'sandBandit', 'mummy'):   # v2.48n 바깥 땅 몹 차림 B·C(코덱스 164·165)
+for _b in ('hound', 'bison', 'sandBandit', 'mummy', 'iceStag', 'frostTroll', 'marshJavelineer', 'carapaceCrab'):   # v2.48n 바깥 땅 몹 차림 B·C(코덱스 164·165)
     for _s in ('B', 'C'): UNITS['f' + _b + _s] = dict(UNITS['f' + _b], src=_b + _s)
 for _k in ('lancer_light', 'lancer_heavy'): UNITS[_k] = dict(UNITS['lancer_female'])   # v2.47n 코덱스 161~163
 for _k in ('greatsword_light', 'greatsword_heavy'): UNITS[_k] = dict(UNITS['greatsword_female'])
@@ -177,6 +177,10 @@ PACKS = {
     'field34': dict(cols=[[['fhoundB']], [['fhoundC']]], acts=None, rows3=True),   # v2.48n 사냥개 차림 B·C
     'field35': dict(cols=[[['fsandBanditB']], [['fsandBanditC']]], acts=None, rows3=True),   # v2.48n 모래 도적 차림 B·C
     'field36': dict(cols=[[['fmummyB']], [['fmummyC']]], acts=None, rows3=True),   # v2.48n 미라 차림 B·C
+    'field39': dict(cols=[[['ficeStagB']], [['ficeStagC']]], acts=None, rows3=True),   # v2.48q 얼음뿔 큰사슴 차림 B·C
+    'field40': dict(cols=[[['ffrostTrollB']], [['ffrostTrollC']]], acts=None, rows3=True),   # v2.48q 서리 숲트롤 차림 B·C
+    'field41': dict(cols=[[['fmarshJavelineerB']], [['fmarshJavelineerC']]], acts=None, rows3=True),   # v2.48q 습지 투창병 차림 B·C
+    'field42': dict(cols=[[['fcarapaceCrabB']], [['fcarapaceCrabC']]], acts=None, rows3=True),   # v2.48q 갑각 늪게 차림 B·C
     'field37': dict(cols=[[['fashSlinger', 'fpowderRunner']]], acts=None, rows3=True),   # v2.48p 고원 투석꾼 + 화약통 돌격병
     'field38': dict(cols=[[['fironOrc']]], acts=None, rows3=True),   # v2.48p 무쇠갑옷 오크
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
