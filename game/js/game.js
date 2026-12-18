@@ -22042,7 +22042,8 @@
     if (keepRoute && e.pathKey === tk) {
       while (e.path?.length && Math.hypot(e.path[0][0] - e.x, e.path[0][1] - e.y) < .15) e.path.shift();
     }
-    if (!(e.pathLong && e.path?.length && e.pathKey === tk) && (!keepRoute || e.outerIntruder || !e.path?.length || e.pathKey !== tk) && walkable(nx, ny) && direct() && (e.escortRed!=null || e.escortCart ? clearWalkLine(e.x,e.y,tx,ty) : mazeSight(e.x,e.y,tx,ty)) &&
+    const heldRoute = e === world.localActor && e.path?.length && e.pathKey === tk && curMapRegion !== 'cave';   // v2.48t 막혀서 찾은 길은 끝까지 따라간다(곧장 가기와 번갈아 벽 앞에서 제자리걸음 — 철벽령·해협·초소 막힘 10곳)
+    if (!heldRoute && !(e.pathLong && e.path?.length && e.pathKey === tk) && (!keepRoute || e.outerIntruder || !e.path?.length || e.pathKey !== tk) && walkable(nx, ny) && direct() && (e.escortRed!=null || e.escortCart ? clearWalkLine(e.x,e.y,tx,ty) : mazeSight(e.x,e.y,tx,ty)) &&
         (curMapRegion!==1 || !keepRoute || clearHordeLane(e.x,e.y,tx,ty))) { e.x = nx; e.y = ny; e.path = null; }
     else {
       // 막히면(연못 등) 타일 길찾기로 돌아감. 경로는 목표 타일이 바뀌거나 0.6초 지나면 다시 계산
