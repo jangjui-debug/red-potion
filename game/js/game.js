@@ -33036,6 +33036,8 @@
           if(o.hp>0)bar(o,26,'#b48cff',40);
         }else if(o.kind==='wingCart' && o.hp>0){prop('props/orc_supply_cart',o.x,o.y);glow(o.x,o.y,18,'#48e5e0');bar(o,30,'#d8dce8',46);}
       }
+      for(const s of O.shells||[])glow(s.x,s.y,D.DEMON_WING_FX.shell.r*42*(1-Math.max(0,s.at-w.t)/D.DEMON_WING_FX.shell.warn*.5),'#8c52ff');   // v2.44d 적 포대 탄
+      if(D.DEMON_WING_MAPS[O.key].channel){const [x0,y0,x1,y1]=D.DEMON_WING_MAPS[O.key].channel;for(const f of O.floods||[]){const live=w.t>=f.at;for(let y=y0;y<=y1;y+=1.5)for(let x=x0;x<=x1;x+=1.5)glow(x+.5,y+.5,live?18:10+Math.sin(w.t*8)*3,live?'#48e5e0':'#d8dce8');}}   // 청백 쇳물 수로
       for(const b of O.bolts||[])glow(b.x,b.y,D.DEMON_WING_FX.bolt.r*40*(1-Math.max(0,b.at-w.t)/D.DEMON_WING_FX.bolt.warn*.5),'#8c52ff');   // v2.44c 종소리 낙뢰 예고
       if(O.bellDown){const [bx,by]=D.DEMON_WING_MAPS.east.bellAt;if(art('wing/fallen_bell'))prop('wing/fallen_bell',bx,by);}
       if(D.DEMON_WING_MAPS[O.key].poison && !O.noPoison)for(const [x0,y0,x1,y1] of D.DEMON_WING_MAPS[O.key].poison)for(let y=y0;y<=y1;y+=1.5)for(let x=x0;x<=x1;x+=1.5)glow(x+.5,y+.5,14+Math.sin(w.t*3+x+y)*2,'#6b3fb0');   // 독침수 바닥

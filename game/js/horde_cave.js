@@ -449,7 +449,7 @@ window.CaveRooms=(()=>{
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['melee','shot','armor','fast','chant','giant'],
       drop:{normal:{gold:7,scroll:.1},elite:{gold:84,scroll:.7,material:.8,ash:1},room:{gold:0},chest:{gold:140,scroll:.85,ash:2},boss:{gold:960,scroll:12,material:4,ash:11}}},
     // v2.44b 마왕성 3단계(31부): 네 날개. 무리·보상 틀은 외성에서 물려받고 맵·흐름은 DemonWings. 처음 값
-    ...Object.fromEntries([['north',61,'wraithCaster','wingBoneLord','strandSkeleton','strandArcher'],['west',61,'ironBreaker','outerGateLord','chainEnforcer','abyssMage'],['east',62,'hexBellringer','wingBellLord','chainEnforcer','abyssMage'],['south',62,'blightBeast','outerGateLord','chainEnforcer','abyssMage']].map(([k,lv,elite,lord,melee,shooter])=>['demon_wing_'+k,{name:'마왕성 '+DATA.DEMON_WINGS[k].name,kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:lv,maxDepth:1,tier:6,wideBudget:[300,330],
+    ...Object.fromEntries([['north',61,'wraithCaster','wingBoneLord','strandSkeleton','strandArcher'],['west',61,'ironBreaker','wingIronLord','chainEnforcer','abyssMage'],['east',62,'hexBellringer','wingBellLord','chainEnforcer','abyssMage'],['south',62,'obsidianGuard','abyssDevourer','blightBeast','abyssMage']].map(([k,lv,elite,lord,melee,shooter])=>['demon_wing_'+k,{name:'마왕성 '+DATA.DEMON_WINGS[k].name,kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:lv,maxDepth:1,tier:6,wideBudget:[300,330],
       art:'mine',tile:'fort',material:'legionSeal',extra:.45,gradeShift:.2,riskGoal:2,melee,shooter,elite,
       kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker',bomb:'lodestoneOrb'},guard:{melee:7,fast:3,armor:5,shot:5},
       bossName:DATA.DEMON_WINGS[k].bossName,bossDef:{from:'mine',name:DATA.DEMON_WINGS[k].bossName,kind:lord,phases:DATA.DEMON_WING_PHASES[k]||DATA.OUTER_GATE_PHASES},   // v2.44c 북·동 군단장bossHp:3.2,bossAdds:[16,16],
@@ -941,7 +941,8 @@ window.CaveRooms=(()=>{
       if(o.kind==='goal' && s.id==='R08' && c.objects.some(b=>b.kind==='bar' && b.hp)) continue;
       if(c.outer && OuterSiege.blocked(c,o)) continue;   // v2.42b 목책 셋을 부숴야 철문
       if(c.wing && DemonWings.blocked(c,o)) continue;   // v2.44b 봉인 기둥 전엔 기믹 안 맞음
-      const damage=['stone','broodNest'].includes(o.kind)?Math.max(1,p.atk):o.kind==='goal' && s.id==='R09'?Math.max(1,p.atk):1;
+      let damage=['stone','broodNest'].includes(o.kind)?Math.max(1,p.atk):o.kind==='goal' && s.id==='R09'?Math.max(1,p.atk):1;
+      if(c.wing?.conq?.west || c.outer?.westDown) damage*=2;   // v2.44d 맞물림 ③: 서쪽 병기창을 깨면 구조물 1타 = 2
       o.hp=Math.max(0,o.hp-damage);
       if(o.hp>0) continue;
       if(c.map.freeRoam)CaveGround.breakObject(w,p,o);
@@ -1235,6 +1236,7 @@ window.CaveGround=(()=>{
   function reset(w,c,skip){
     const m=c.map;c.lockedTiles=new Set();gate(c,true);
     if(m.shape!=='wing')c.wing=null;   // v2.44b 날개 뒤 다른 판
+    if(m.shape!=='siege')c.outer=null;   // v2.44d 외성 뒤 다른 판(외성 상태가 남아 구조물 부수기가 외성으로 가던 것)
     c.spawned=0;c.walkFields=new Map();c.sealed=false;c.start=w.t;c.hallsDone=0;c.guards=[];c.warnings=[];c.groups=[];c.reinforceAt=w.t;
     const put=(kind,at,hp)=>{const o={kind,...at,hp,max:hp};c.objects.push(o);return o;};
     if(m.shape==='maze'){
@@ -1825,7 +1827,8 @@ window.OuterSiege=(()=>{
     c.outer={routes,ram:{x:R.at[0],y:R.at[1],hp:R.hp,max:R.hp,down:false,repairAt:0,moveAt:w.t+R.startSec,hitAt:0,rushAt:0},shells:[],shellAt:w.t+2,boltAt:[w.t+1,w.t+1.6],capAt:0,stage:1,gateDown:!!o.gateBroken,turretsDown:!!(o.gateBroken && o.turretsDown),pillarsDown:false,waveAt:w.t+3,started:false,shortcut:!!o.gateBroken,bossUp:false};
     for(const y of OS.palisades)put('siegePalisade',36,y+.5,c.outer.gateDown?0:H_.palisade,{row:y});
     put('siegeGate',...OS.gateAt,c.outer.gateDown?0:H_.gate);
-    const quiet=OS.routeQuiet[Math.min(3,routes)]||[];
+    c.outer.westDown=!!ds?.wings?.west;   // v2.44d 맞물림 ③(31부 3-3)
+    const quiet=c.outer.westDown?OS.turrets.map((t,i)=>i):OS.routeQuiet[Math.min(3,routes)]||[];
     OS.turrets.forEach(([x,y],i)=>put('siegeTurret',x,y,c.outer.turretsDown || quiet.includes(i)?0:H_.turret,{side:i<3?'west':'east',quiet:quiet.includes(i)}));
     OS.pillars.forEach(([x,y],i)=>put('siegePillar',x,y,H_.pillar,{side:i?'east':'west'}));
     c.outer.stage=c.outer.turretsDown?3:c.outer.gateDown?2:1;
@@ -2001,7 +2004,10 @@ window.DemonWings=(()=>{
   // v2.44c 31부 3-2: 날개 기믹 효과·군단장 소환. 처음 값
   const FX={revive:{r:12,delay:12,hp:.5},obeliskBlast:{r:8,ratio:.4},
     bolt:{every:14,n:8,r:2.6,warn:1.6,power:120,cap:.07},bell:{r:6,ratio:.8},poison:{every:1,power:14,cap:.03},
-    summon:{north:{every:20,roles:{melee:10,shot:4}},east:{every:20,roles:{shot:6,bomb:6}}}};
+    summon:{north:{every:20,roles:{melee:10,shot:4}},east:{every:20,roles:{shot:6,bomb:6}},west:{every:22,roles:{armor:8,melee:4}},south:{every:19,roles:{melee:12}}},
+    // v2.44d 서·남 기믹과 네 날개 맞물림(31부 3-3)
+    crucible:{warn:1.8,flood:4,ratio:.6,stun:2.5,allyPower:12,allyCap:.02},trough:{r:7,ratio:.35,haste:1.2},
+    shell:{every:4.5,warn:1.3,r:2,power:150,cap:.1,range:22},bombard:{every:16,r:4.5,ratio:.18},supportBolt:{every:22,n:2},shade:{every:32,n:22}};
   DATA.DEMON_WING_FX=FX;
   const RULE={hits:{seal:18,wingObelisk:14,wingCrucible:14,wingBellPillar:15,wingTrough:12,wingTurret:10,wingCart:10},first:36,wave:{every:7,n:10},guards:64,cap:135,solo:4,perExtra:.15,
     cart:{red:30,orange:10},reward:{gold:1700,xp:14000,shard:6,ash:12,gear:'wingWin',extra:.5}};
@@ -2034,11 +2040,12 @@ window.DemonWings=(()=>{
     const k=keyOf(c),D=DW[k],cx=D.w/2,owner=ownerOf(w),ds=stateOf(owner),put=(kind,x,y,hp,extra={})=>{const o={kind,x,y,hp,max:hp,...extra};c.objects.push(o);return o;};
     const side=DATA.DEMON_WINGS[k].sideRoute,ambush=!!(ds && !ds.outer.gateBroken && side && owner.regions?.[side]?.bossFirst),shortcut=!!ds?.wings?.[k];
     c.wing={key:k,stage:shortcut?2:1,ambush,shortcut,focus:ds?.focusWing===k,waveAt:w.t+3,started:false,bossUp:false,addWave:0,cartUp:false,
+      conq:{north:!!ds?.wings?.north,west:!!ds?.wings?.west,east:!!ds?.wings?.east,south:!!ds?.wings?.south},floods:[],shells:[],shellAt:w.t+3,bombAt:w.t+8,sboltAt:w.t+10,shadeAt:w.t+20,
       revives:[],revived:0,noRevive:!!ds?.wings?.east,bolts:[],boltAt:w.t+6,bellDown:false,poisonAt:w.t+1,noPoison:!!ds?.wings?.south,sumAt:0};
     const seal=Math.round(RULE.hits.seal*(ambush?DATA.DEMON_WING_RULES.ambushPillar:1));
     put('wingSeal',cx,D.seal+.5,shortcut?0:seal);
     for(const [x,y] of D.relics){const hp=RULE.hits[D.relic];put(D.relic,x,y,shortcut?Math.ceil(hp*DATA.DEMON_WING_RULES.shortcutHits):hp,{relic:true});}
-    for(const [x,y] of D.turrets)put('wingTurret',x,y,RULE.hits.wingTurret);
+    for(const [x,y] of D.turrets)put('wingTurret',x,y,ds?.wings?.west?0:RULE.hits.wingTurret);   // 서쪽 병기창을 깬 회차면 적 포대 침묵
     if(shortcut){const [x,y]=[c.map.shortcut.x,c.map.shortcut.y];c.map.entry=[x,y];for(const a of w.players.filter(a=>a.caveInput)){a.x=x;a.y=y;}}   // 31부 3-4 도르래 지름길
     syncLocks(c);
   }
@@ -2086,6 +2093,8 @@ window.DemonWings=(()=>{
     if(o.kind==='wingObelisk'){hitR(o.x,o.y,FX.obeliskBlast.r,FX.obeliskBlast.ratio);c.flashes?.push({x:o.x,y:o.y,r:FX.obeliskBlast.r,color:'#9fd8ff',at:w.t});}   // 청백 충격파
     if(o.kind==='wingBellPillar' && !left(c,x=>x.kind==='wingBellPillar')){   // 두 기둥 다 → 대종 추락, 낙뢰 멈춤
       const [bx,by]=DW.east.bellAt;c.wing.bellDown=true;c.wing.bolts.length=0;hitR(bx,by,FX.bell.r,FX.bell.ratio);c.flashes?.push({x:bx,y:by,r:FX.bell.r,color:'#8c52ff',at:w.t});GAME.say?.('흑마력 대종이 광장 한가운데로 떨어졌다!','gold');}
+    if(o.kind==='wingCrucible'){c.wing.floods.push({at:w.t+FX.crucible.warn,until:w.t+FX.crucible.warn+FX.crucible.flood,hit:false,allyAt:0});GAME.say?.('도가니가 기울었다 · 청백 쇳물이 수로로 쏟아진다!','gold');}
+    if(o.kind==='wingTrough'){hitR(o.x,o.y,FX.trough.r,FX.trough.ratio);for(const m of foes())if(Math.hypot(m.x-o.x,m.y-o.y)<=FX.trough.r)m.wingWeak=true;c.flashes?.push({x:o.x,y:o.y,r:FX.trough.r,color:'#8c52ff',at:w.t});}
     if(o.kind==='wingCart'){const K=RULE.cart;for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
     stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
   }
@@ -2127,6 +2136,30 @@ window.DemonWings=(()=>{
       O.poisonAt=w.t+FX.poison.every;
       for(const a of alive)if(D.poison.some(([x0,y0,x1,y1])=>a.x>=x0 && a.x<x1+1 && a.y>=y0 && a.y<y1+1))hurt(a,a.x,a.y,FX.poison);
     }
+    const foes=w.monsters.filter(m=>!m.dead && m.hp>0 && !m.boss),hitM=(m,ratio)=>HordeTrial.hit(p,w,m,Math.max(1,m.max*ratio),false,{},null,true);
+    if(D.channel)for(const f of O.floods){   // 서: 청백 쇳물 범람(수로 위 적 60% + 경직, 아군은 약하게)
+      const [x0,y0,x1,y1]=D.channel,inCh=a=>a.x>=x0 && a.x<x1+1 && a.y>=y0 && a.y<y1+1;
+      if(w.t>=f.at && !f.hit){f.hit=true;for(const m of foes)if(inCh(m)){hitM(m,FX.crucible.ratio);m.stunUntil=Math.max(m.stunUntil||0,w.t+FX.crucible.stun);}c.flashes?.push({x:(x0+x1+1)/2,y:(y0+y1+1)/2,r:5,color:'#48e5e0',at:w.t});}
+      if(w.t>=f.at && w.t<f.until && w.t>=f.allyAt){f.allyAt=w.t+1;for(const a of alive)if(inCh(a))hurt(a,a.x,a.y,{power:FX.crucible.allyPower,cap:FX.crucible.allyCap});}
+    }
+    O.floods=O.floods.filter(f=>w.t<f.until);
+    if(D.relic==='wingTrough'){const on=left(c,o=>o.kind==='wingTrough')>0;for(const m of foes)if(m.kind==='blightBeast')m.roomSpeed=(m.baseSpeed||1)*(on?FX.trough.haste:1);}   // 남: 먹이통이 성하면 마수 +20%
+    for(const s of O.shells.splice(0)){   // 적 지원 포대(서쪽 병기창을 깨면 처음부터 침묵)
+      if(w.t<s.at){O.shells.push(s);continue;}
+      c.flashes?.push({x:s.x,y:s.y,r:FX.shell.r,color:'#8c52ff',at:w.t});
+      for(const a of alive)if(Math.hypot(a.x-s.x,a.y-s.y)<=FX.shell.r)hurt(a,s.x,s.y,FX.shell);
+    }
+    if(w.t>=O.shellAt){O.shellAt=w.t+FX.shell.every;for(const t of c.objects)if(t.kind==='wingTurret' && t.hp>0){const tg=alive.filter(a=>Math.hypot(a.x-t.x,a.y-t.y)<=FX.shell.range);if(tg.length){const a=tg[Math.floor(w.rng()*tg.length)];O.shells.push({x:a.x+(w.rng()-.5)*1.5,y:a.y+(w.rng()-.5)*1.5,at:w.t+FX.shell.warn});}}}
+    if(O.conq.west && w.t>=O.bombAt && foes.length){   // 맞물림 ③: 아군 노획 청록 포격
+      O.bombAt=w.t+FX.bombard.every;const m=foes[Math.floor(w.rng()*foes.length)];
+      c.flashes?.push({x:m.x,y:m.y,r:FX.bombard.r,color:'#48e5e0',at:w.t});for(const o of foes)if(Math.hypot(o.x-m.x,o.y-m.y)<=FX.bombard.r)hitM(o,FX.bombard.ratio);
+    }
+    if(O.key!=='east' && !O.conq.east && w.t>=O.sboltAt && alive.length){   // 동쪽 종탑이 서 있으면 22초마다 원거리 낙뢰 2발
+      O.sboltAt=w.t+FX.supportBolt.every;for(let i=0;i<FX.supportBolt.n;i++){const a=alive[i%alive.length];O.bolts.push({x:a.x+(w.rng()-.5)*2,y:a.y+(w.rng()-.5)*2,at:w.t+FX.bolt.warn});}
+    }
+    if(O.key!=='north' && !O.conq.north && O.stage<4 && w.t>=O.shadeAt){   // 북쪽 사령탑이 서 있으면 32초마다 망령 증원
+      O.shadeAt=w.t+FX.shade.every;O.shades=(O.shades||0)+1;const f=frontOf(c);if(f.length)spawnAt(w,c,p,FX.shade.n,f[Math.floor(w.rng()*f.length)],3);
+    }
     const S=FX.summon[O.key];   // 군단장 정기 소환
     if(S && O.bossUp && w.t>=O.sumAt){
       const m=w.horde.byId.get(c.bossId);
@@ -2164,8 +2197,8 @@ window.DemonWings=(()=>{
     const O=c?.wing;if(!O)return '';
     const name=DATA.DEMON_WINGS[O.key].short;
     if(c.phase==='clear')return name+' 정복 · 위쪽 출구로';
-    if(O.stage===1)return name+' 1구간 · 사슬 봉인 기둥'+(O.ambush?' (기습 -50%)':'');
-    const badge=(O.key==='north' && O.noRevive?' · 부활 끊김':'')+(O.key==='east' && O.noPoison?' · 독 바닥 없음':'')+(O.key==='east' && O.bellDown?' · 낙뢰 멈춤':'');
+    const badge=(O.conq.west?' · 노획 포격':'')+(O.key!=='north' && O.conq.north?' · 망령 증원 끊김':'')+(O.key==='north' && O.noRevive?' · 부활 끊김':'')+(O.key==='east' && O.noPoison?' · 독 바닥 없음':'')+(O.key==='east' && O.bellDown?' · 낙뢰 멈춤':'');
+    if(O.stage===1)return name+' 1구간 · 사슬 봉인 기둥'+(O.ambush?' (기습 -50%)':'')+badge;
     if(O.stage===2)return name+' 2구간 · '+relicName(c)+' '+left(c,o=>o.relic)+'기'+(O.shortcut?' · ⚡지름길':'')+badge;
     return name+' 3구간 · '+DATA.DEMON_WINGS[O.key].bossName;
   }

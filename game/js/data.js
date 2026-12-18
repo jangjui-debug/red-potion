@@ -3481,11 +3481,21 @@ DATA.HQ_WORKSHOP = {
   const bellLine=P('공명파',.8,{type:'lines',angles:[0],aimed:true,width:1.2,warn:1.2,power:165,cap:.14});
   const bellBurst=P('안팎 교차 파동',.9,{type:'ring',inner:0,radius:4.2,warn:1.5,power:185,cap:.16},{type:'ring',inner:4.5,radius:9,warn:1.5,power:185,cap:.16});
   const bellCross=P('흑마력 대십자',.9,{type:'lines',angles:[0,90,180,270],width:1.4,warn:1.3,power:205,cap:.18},{type:'impact',count:4,radius:1.8,warn:1.4,power:150,cap:.12});
+  const ironRam=P('파성추 일격',.8,{type:'sweep',radius:6.5,warn:1.4,power:180,cap:.16,parryable:true},{type:'lines',angles:[0],aimed:true,width:1.5,warn:1.2,power:170,cap:.15});
+  const ironQuake=P('청백 지진파',.9,{type:'ring',inner:0,radius:6,warn:1.6,power:190,cap:.17});
+  const ironCross=P('지진 십자',.9,{type:'lines',angles:[0,90,180,270],width:1.3,warn:1.2,power:200,cap:.18},{type:'ring',inner:2,radius:7,warn:2.4,power:185,cap:.16});
+  const clawSweep=P('발톱 휩쓸기',.8,{type:'sweep',radius:6,warn:1.25,power:175,cap:.15,parryable:true},{type:'lines',angles:[0],aimed:true,width:1.6,warn:1.1,power:180,cap:.16});
+  const shardCross=P('보라 결정 산탄',.9,{type:'lines',angles:[0,90,180,270],width:1.1,warn:1.45,power:190,cap:.16},{type:'lines',angles:[45,135,225,315],width:1.1,warn:1.2,power:190,cap:.16});
+  const shardNova=P('결정 대폭발',.9,{type:'ring',inner:0,radius:6.2,warn:1.65,power:215,cap:.2});
+  DATA.MONSTERS.wingIronLord={...DATA.MONSTERS.ironBreaker,name:'병기창 총감 강철 파성장',scale:.8};   // v2.44d
+  DATA.MONSTERS.abyssDevourer={...DATA.MONSTERS.blightBeast,name:'심연 포식수',scale:.95};   // v2.44d 코덱스 120 시트(31부 결정 ②: 256칸을 화면에서 키움)
   DATA.MONSTERS.wingBoneLord={...DATA.MONSTERS.boneArchduke,name:'백골 대공',scale:.78};
   DATA.MONSTERS.wingBellLord={...DATA.MONSTERS.hexBellringer,name:'흑마력 대종지기',scale:.8};
   DATA.DEMON_WING_PHASES={
     north:[{patterns:[boneLine,gateSweep]},{patterns:[boneRing,boneLine]},{patterns:[boneCross,boneRing,boneLine]}],
     east:[{patterns:[bellRing,bellLine]},{patterns:[bellBurst,bellLine]},{patterns:[bellCross,bellBurst,bellRing]}],
+    west:[{patterns:[ironRam]},{patterns:[ironQuake,ironRam]},{patterns:[ironCross,ironQuake,ironRam]}],
+    south:[{patterns:[clawSweep]},{patterns:[shardCross,clawSweep]},{patterns:[shardNova,shardCross,clawSweep]}],
   };
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],
