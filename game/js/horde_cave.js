@@ -1769,6 +1769,12 @@ window.OuterSiege=(()=>{
     entry:[36,43.5],exit:[36,3.5],boss:[36,8.5],gateAt:[36,22.2],
     palisades:[34,29,24],turrets:[[24.5,17.5],[17.5,17.5],[10.5,17.5],[47.5,17.5],[54.5,17.5],[61.5,17.5]],pillars:[[11.5,9.5],[60.5,9.5]],arches:[[5.5,9.5],[66.5,9.5]],
     hits:{palisade:14,gate:32,turret:10,pillar:18},   // 처음 값: 한 번 칠 때 1씩
+    // v2.42c 작업 3(29부 3-2·5-2): 공성추·적 포대 탄막·아군 노포·노획 포대. 처음 값
+    ram:{at:[36,40.5],hp:4500,spd:2.2,startSec:3,slowN:5,slowR:3,slowMul:.4,dpsEach:30,palEvery:3,palRatio:.5,gateEvery:10,gateRatio:.2,repair:15,rushCd:10,stunR:3.5,stunSec:1.2},
+    shell:{every:4.5,warn:1.3,r:2,power:180,cap:.12,range:30},
+    ballista:{at:[[26.5,40.5],[45.5,40.5]],every:3.2,range:15,ratio:.22},
+    captured:{at:[[24.5,17.5],[47.5,17.5]],every:6,r:2.5,ratio:.18,bossRatio:.015},
+    routeQuiet:{2:[2,5],3:[2,5,4]},   // 열린 공성로 수 → 처음부터 꺼진 포대(양 끝부터)
     wave:{every:7,n:10,first:36,cap:135},
     reward:{siegeWedge:3,siegeWedgeFirst:5,obsidianShard:4}
   };
@@ -1797,11 +1803,13 @@ window.OuterSiege=(()=>{
   const stateOf=p=>window.GAME?.siegeState && p?.regions ? GAME.siegeState(p) : null;
   function reset(w,c){
     const H_=OS.hits,put=(kind,x,y,hp,extra={})=>{const o={kind,x,y,hp,max:hp,...extra};c.objects.push(o);return o;};
-    const ds=stateOf(ownerOf(w)),o=ds?.outer||{};
-    c.outer={stage:1,gateDown:!!o.gateBroken,turretsDown:!!(o.gateBroken && o.turretsDown),pillarsDown:false,waveAt:w.t+3,started:false,shortcut:!!o.gateBroken,bossUp:false};
+    const owner=ownerOf(w),ds=stateOf(owner),o=ds?.outer||{},R=OS.ram;
+    const routes=owner?.regions?Object.values(DATA.DEMON_SIEGE_ROUTES).filter(r=>owner.regions[r.target]?.open).length:1;
+    c.outer={routes,ram:{x:R.at[0],y:R.at[1],hp:R.hp,max:R.hp,down:false,repairAt:0,moveAt:w.t+R.startSec,hitAt:0,rushAt:0},shells:[],shellAt:w.t+2,boltAt:[w.t+1,w.t+1.6],capAt:0,stage:1,gateDown:!!o.gateBroken,turretsDown:!!(o.gateBroken && o.turretsDown),pillarsDown:false,waveAt:w.t+3,started:false,shortcut:!!o.gateBroken,bossUp:false};
     for(const y of OS.palisades)put('siegePalisade',36,y+.5,c.outer.gateDown?0:H_.palisade,{row:y});
     put('siegeGate',...OS.gateAt,c.outer.gateDown?0:H_.gate);
-    OS.turrets.forEach(([x,y],i)=>put('siegeTurret',x,y,c.outer.turretsDown?0:H_.turret,{side:i<3?'west':'east'}));
+    const quiet=OS.routeQuiet[Math.min(3,routes)]||[];
+    OS.turrets.forEach(([x,y],i)=>put('siegeTurret',x,y,c.outer.turretsDown || quiet.includes(i)?0:H_.turret,{side:i<3?'west':'east',quiet:quiet.includes(i)}));
     OS.pillars.forEach(([x,y],i)=>put('siegePillar',x,y,H_.pillar,{side:i?'east':'west'}));
     c.outer.stage=c.outer.turretsDown?3:c.outer.gateDown?2:1;
     syncLocks(c);
@@ -1863,7 +1871,69 @@ window.OuterSiege=(()=>{
       O.waveAt=w.t+OS.wave.every;
       const f=frontOf(c);if(f.length){const at=f[Math.floor(w.rng()*f.length)];spawnAt(w,c,p,OS.wave.n,at,2.5);}
     }
+    ramTick(w,c,p,dt);shellTick(w,c,p,alive);allyTick(w,c,p);
     if(c.fight)HordeCave.bossTick(w,alive,dt);
+  }
+  const foes=w=>w.monsters.filter(m=>!m.dead && m.hp>0);
+  function ramTick(w,c,p,dt){
+    const O=c.outer,r=O.ram,R=OS.ram;
+    if(O.gateDown || O.stage>1)return;
+    if(r.down){if(w.t>=r.repairAt){r.down=false;r.hp=r.max;GAME.say?.('공성추 수리 끝 · 다시 전진!','gold');}return;}
+    if(w.t<r.moveAt)return;
+    const near=foes(w).filter(m=>Math.hypot(m.x-r.x,m.y-r.y)<=R.slowR).length;
+    if(near){r.hp-=near*R.dpsEach*dt;if(r.hp<=0){r.hp=0;r.down=true;r.repairAt=w.t+R.repair;GAME.say?.('공성추가 부서졌다! '+R.repair+'초 뒤 다시 움직인다.','dim');return;}}
+    const pal=c.objects.filter(o=>o.kind==='siegePalisade' && o.hp>0 && o.row<r.y).sort((a,b)=>b.row-a.row)[0];
+    const gate=c.objects.find(o=>o.kind==='siegeGate');
+    const stopY=pal?pal.row+1.4:gate.y+.9;
+    if(r.y>stopY){r.y=Math.max(stopY,r.y-R.spd*(near>=R.slowN?R.slowMul:1)*dt);return;}
+    if(w.t<r.hitAt)return;
+    const o=pal||gate;
+    r.hitAt=w.t+(pal?R.palEvery:R.gateEvery);
+    o.hp=Math.max(0,o.hp-Math.ceil(o.max*(pal?R.palRatio:R.gateRatio)));
+    c.flashes?.push({x:o.x,y:o.y,r:pal?1.8:R.stunR,color:'#d8dce8',at:w.t});
+    if(!pal)for(const m of foes(w))if(!m.boss && Math.hypot(m.x-o.x,m.y-o.y)<=R.stunR)m.stunUntil=Math.max(m.stunUntil||0,w.t+R.stunSec);
+    if(o.hp<=0)broke(w,p,o);else if(pal)syncLocks(c);
+  }
+  function shellTick(w,c,p,alive){
+    const O=c.outer,S=OS.shell;
+    for(const s of O.shells.splice(0)){
+      if(w.t<s.at){O.shells.push(s);continue;}
+      c.flashes?.push({x:s.x,y:s.y,r:S.r,color:'#8c52ff',at:w.t});
+      for(const a of alive)if(Math.hypot(a.x-s.x,a.y-s.y)<=S.r)HordeTrial.hurt(a,w,{x:s.x,y:s.y,dead:true,d:null},S.power,S.cap);
+      if(Math.hypot(O.ram.x-s.x,O.ram.y-s.y)<=S.r && !O.ram.down)O.ram.hp=Math.max(1,O.ram.hp-S.power);
+    }
+    if(O.turretsDown || w.t<O.shellAt)return;
+    O.shellAt=w.t+S.every;
+    for(const t of c.objects)if(t.kind==='siegeTurret' && t.hp>0){
+      const tg=[...alive,...(O.ram.down || O.gateDown?[]:[O.ram])].filter(a=>Math.hypot(a.x-t.x,a.y-t.y)<=S.range);
+      if(!tg.length)continue;
+      const a=tg[Math.floor(w.rng()*tg.length)];
+      O.shells.push({x:a.x+(w.rng()-.5)*1.5,y:a.y+(w.rng()-.5)*1.5,at:w.t+S.warn,from:t});
+    }
+  }
+  function allyTick(w,c,p){
+    const O=c.outer,B=OS.ballista,K=OS.captured,hitRatio=(m,ratio)=>HordeTrial.hit(p,w,m,Math.max(1,m.max*ratio),false,{},null,true);
+    if(O.stage<=2)B.at.forEach(([x,y],i)=>{
+      if(w.t<O.boltAt[i])return;O.boltAt[i]=w.t+B.every;
+      const m=foes(w).filter(m=>!m.boss && Math.hypot(m.x-x,m.y-y)<=B.range).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
+      if(m){hitRatio(m,B.ratio);c.flashes?.push({x:m.x,y:m.y,r:.8,color:'#d9e6dc',at:w.t});}
+    });
+    if(O.turretsDown && w.t>=O.capAt){
+      O.capAt=w.t+K.every;
+      const list=foes(w).filter(m=>m.y<15.5);
+      const m=list[Math.floor(w.rng()*list.length)];
+      if(m){c.flashes?.push({x:m.x,y:m.y,r:K.r,color:'#48e5e0',at:w.t});for(const o of foes(w))if(Math.hypot(o.x-m.x,o.y-m.y)<=K.r)hitRatio(o,o.boss?K.bossRatio:K.ratio);}
+    }
+  }
+  // 단추: 공성추 진격(바로 출발) · 부서졌으면 긴급 수리(남은 시간 절반, 쿨 10초)
+  function action(w,c,op){
+    const O=c?.outer;if(!O)return false;
+    if(op==='ram'){
+      const r=O.ram;if(O.gateDown)return false;
+      if(r.down){if(w.t<r.rushAt)return false;r.rushAt=w.t+OS.ram.rushCd;r.repairAt=w.t+(r.repairAt-w.t)/2;return true;}
+      r.moveAt=Math.min(r.moveAt,w.t);return true;
+    }
+    return false;
   }
   function finish(w,c,actor){
     if(!c.outer || c.outer.done)return;c.outer.done=true;c.phase='clear';
@@ -1890,5 +1960,5 @@ window.OuterSiege=(()=>{
     if(O.stage===3)return '3단계 · 증원 사슬기둥 '+left(c,'siegePillar')+'/2';
     return '4단계 · '+CaveRooms.config[c.dungeon].bossName;
   }
-  return {layout,reset,tick,blocked,broke,finish,goal,status,isSiege,syncLocks};
+  return {layout,reset,tick,blocked,broke,finish,goal,status,isSiege,syncLocks,action};
 })();

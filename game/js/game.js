@@ -7235,6 +7235,7 @@
     weeklySiegeReset(ds); ds.resets++;
     say('새 공성을 선포했다 · 외성 목책과 철문이 다시 세워졌다.', 'gold'); saveGame(); return true;
   }
+  function siegeAction(op) { const c = S.world.horde?.cave; return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
   function enterOuterSiege() {
     const p = S.p;
@@ -32929,24 +32930,42 @@
         }
       }
     }
-    // v2.42b 외성 공성 마당 구조물(임시 그림 — 코덱스 공성 소품이 오면 바꾼다)
+    // v2.42b 외성 공성 마당 구조물 · v2.42c 코덱스 공성 소품(새 화풍일 때, 옛 화풍은 임시 그림)
     if(c.outer){
-      const bar=(o,wd=34,col='#48e5e0')=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-31,wd+2,5);cx.fillStyle=OuterSiege.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-30,wd*o.hp/o.max,3);};
+      const bar=(o,wd=34,col='#48e5e0',dy=31)=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-dy,wd+2,5);cx.fillStyle=OuterSiege.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-dy+1,wd*o.hp/o.max,3);};
+      const art=k=>PX.astraBox(k),flip=(key,x,y)=>PX.draw(cx,key,...toScreen(x,y),1,-1);   // 성벽·목책·공성추 그림은 반대 대각선이라 좌우를 뒤집는다
+      const O=c.outer,cap=O.turretsDown;
+      for(const s of O.shells||[])glow(s.x,s.y,D.OUTER_SIEGE.shell.r*42*(1-Math.max(0,s.at-w.t)/D.OUTER_SIEGE.shell.warn*.5),'#8c52ff');
       for(const o of c.objects){
         if(o.kind==='siegePalisade'){
-          for(let x=31.2;x<42;x+=2.6)prop(o.hp>0?'props/orc_palisade':'maze/cave/crack_rubble',x,o.row+.5);
+          if(art('siege/iron_palisade_0'))for(let x=30.9;x<42;x+=2.2)flip(o.hp>0?'siege/iron_palisade_0':'siege/iron_palisade_ruined',x,o.row+.5);
+          else for(let x=31.2;x<42;x+=2.6)prop(o.hp>0?'props/orc_palisade':'maze/cave/crack_rubble',x,o.row+.5);
           if(o.hp>0)bar(o,44);
         }else if(o.kind==='siegeGate'){
-          if(o.hp>0){for(let x=30.5;x<42;x+=2.2)prop('props/iron_fence',x,21.4);glow(36,20,o.hp<o.max/2?30:22,'#8c52ff');bar(o,56);}
+          if(art('siege/outer_gate_0'))flip('siege/outer_gate_'+(o.hp<=0?2:o.hp<o.max/2?1:0),36,21.2);
+          else if(o.hp>0){for(let x=30.5;x<42;x+=2.2)prop('props/iron_fence',x,21.4);glow(36,20,o.hp<o.max/2?30:22,'#8c52ff');}
           else for(let x=31;x<42;x+=3)prop('maze/cave/crack_rubble',x,21);
+          if(o.hp>0)bar(o,56,'#48e5e0',90);
         }else if(o.kind==='siegeTurret'){
-          if(o.hp>0){prop('maze/common/brazier_0',o.x,o.y);glow(o.x,o.y,16+Math.sin(w.t*5+o.x)*3,'#8c52ff');bar(o,26,'#b48cff');}
+          const ally=cap && D.OUTER_SIEGE.captured.at.some(([x,y])=>x===o.x && y===o.y);
+          if(art('siege/demon_turret_0'))prop(ally?'siege/demon_turret_ally':o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);
+          else if(o.hp>0 || ally){prop('maze/common/brazier_0',o.x,o.y);glow(o.x,o.y,16+Math.sin(w.t*5+o.x)*3,ally?'#48e5e0':'#8c52ff');}
           else prop('maze/cave/crack_rubble',o.x,o.y);
+          if(o.hp>0)bar(o,26,'#b48cff',40);
         }else if(o.kind==='siegePillar'){
-          if(o.hp>0){prop('props/torch',o.x,o.y);glow(o.x,o.y,22,c.outer.turretsDown?'#8c52ff':'#4a3f66');bar(o,30,'#b48cff');}
-          else prop('maze/cave/crack_rubble',o.x,o.y);
+          if(art('siege/chain_pillar_0'))prop(o.hp>0?'siege/chain_pillar_0':'siege/chain_pillar_ruined',o.x,o.y);
+          else if(o.hp>0)prop('props/torch',o.x,o.y);else prop('maze/cave/crack_rubble',o.x,o.y);
+          if(o.hp>0){glow(o.x,o.y,22,O.turretsDown?'#8c52ff':'#4a3f66');bar(o,30,'#b48cff',60);}
         }
       }
+      if(O.ram && !O.gateDown){
+        const r=O.ram;
+        if(art('siege/siege_ram_0'))flip(r.down?'siege/siege_ram_broken':'siege/siege_ram_0',r.x,r.y);
+        else {prop('props/orc_supply_cart',r.x,r.y);}
+        bar({x:r.x,y:r.y,hp:r.hp,max:r.max},54,r.down?'#6d6780':'#d8dce8',70);
+        if(r.down){const [x,y]=toScreen(r.x,r.y);cx.fillStyle='#d8dce8';cx.font=canvasFont(11);cx.fillText('수리 '+Math.ceil(r.repairAt-w.t)+'초',x-20,y-76);}
+      }
+      if(!O.gateDown)for(const [x,y] of D.OUTER_SIEGE.ballista.at)prop('props/spear_heap',x,y);
       if(!c.outer.turretsDown)for(let x=30.5;x<42;x+=1)glow(x,14.5,9,'#8c52ff');   // 안마당 결계
       const g=OuterSiege.goal(c);
       if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
@@ -38136,7 +38155,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, enterOuterSiege, siegeWeekKey,   // v2.41o · v2.41s
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, enterOuterSiege, siegeWeekKey, siegeAction,   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

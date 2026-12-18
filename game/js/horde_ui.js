@@ -13,6 +13,7 @@ window.HordeControls=(()=>{
   }
   const rest=el('cave-rest'),hud=el('cave-hud');
   el('cave-return').onclick=()=>GAME.dispatch({type:'caveReturn'});
+  el('cave-siege').onclick=()=>GAME.siegeAction?.('ram');   // v2.42c 외성 공성추 진격·긴급 수리
   el('cave-next').onclick=()=>GAME.dispatch({type:'caveNext'});
   let caveRefreshAt=-Infinity,lastCavePhase;
   function refreshMana(p){
@@ -37,6 +38,8 @@ window.HordeControls=(()=>{
     el('cave-beads').textContent=Array.from({length:4},(_,i)=>i<room?'●':i===room?'◎':'○').join(' ');
     el('cave-goal').textContent=c.phase==='rest'?(c.shares[p.id]?.cart?'쉼터 · 수레 보급':'쉼터 · 가방 물약 그대로'):c.phase==='clear'?(s.kind==='boss'?'출구로':'열린 문으로'):
       c.phase==='entry'?'방 안으로':s.kind==='boss'?'고블린 왕을 쓰러뜨려라':s.kind==='passage'?'보초 무리를 돌파하라':c.lit?'남은 무리 '+h.active:'중앙 화로를 공격하라';
+    { const b=el('cave-siege'),r=c.outer?.ram,on=!!(c.outer && !c.outer.gateDown && c.phase==='fight');   // v2.42c
+      b.hidden=!on; if(on) b.textContent=r.down?'🪵 긴급 수리 '+Math.ceil(r.repairAt-w.t)+'초':r.moveAt>w.t?'🪵 공성추 진격':'🪵 공성추 '+Math.round(100*r.hp/r.max)+'%'; }
     if(c.plan){
       const beads=el('cave-beads');
       beads.replaceChildren(...c.map.sections.map((slot,i)=>{
