@@ -115,6 +115,8 @@ UNITS['framcrew'] = dict(cell=256, ax=128, ay=236, stand=112, acts=MOB_ACTS, gro
 ARCHER_ACTS = {'idle': (6, 150, None), 'walk': (8, 95, None), 'run': (8, 70, None), 'atkA': (8, 70, 4), 'hitM': (2, 90, None), 'die': (6, 125, None)}
 UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 두 번째 주인공 장궁수(기사의 0.97배, 5방향). 원본: codex43_archer(앞·옆·뒤) + codex45_archer(대각선·달리기). merge: 두 묶음을 옆으로 붙여 archer.png 한 파일로(3072×2880)
 UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
+for _k in ('female', 'heavy', 'light'): UNITS['knight_' + _k] = dict(cell=192, ax=96, ay=184, stand=112, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47e 새 화풍 기사 차림 3벌(코덱스 132~134, 주인 텔레그램 5654). 연속기(atkB~)는 게임에서 atkA로 대신
+for _k in ('female', 'heavy', 'light'): UNITS['crossbow_' + _k] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47e 새 화풍 석궁수 차림 3벌(코덱스 136~138)
 UNITS['summoner'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 소환 법사(두건·책). 원본: codex125_summoner + codex126_summoner(대각선·달리기)
 UNITS['peddler'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 행상(약병 선반·곤봉). 원본: codex125_peddler + codex126_peddler(대각선·달리기, front_run 흰 바탕은 지움 — 원본 orig_front_run.png)
 UNITS['peddlerpull'] = dict(cell=352, ax=176, ay=236, afrac={'side': (.77, 1), 'frontside': (.71, 1), 'backside': (.8, .69), 'back': (.5, .57), 'front': (.5, 1)}, stand=110, acts={'walk': (8, 95, None), 'run': (8, 70, None)}, groups={'move': ('walk', 'run')}, src='peddler', actsrc={'walk': 'pull', 'run': 'pull'}, dfrac={'side': .97, 'frontside': .72, 'backside': .69, 'front': .76, 'back': .57}, noidle=True)   # v2.43e 행상 수레 끌며 걷기(주인 텔레그램 5634: 이동 기본 동작). 원본 codex128_peddler raw_*_pull
@@ -134,7 +136,7 @@ UNITS['alchemist'] = dict(cell=160, ax=80, ay=152, stand=102, acts=FOLK_WALK, gr
 UNITS['captain'] = dict(cell=160, ax=80, ay=152, stand=117, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 투구 볏 포함(볏 빼면 기사와 같은 키)
 # v2.39g 사람 키 0.88배(주인 12-16 "몬스터 대비 캐릭터가 크다, 조금만 작게"): 주인공 넷과 성 안 사람을 같이 줄여 서로 키는 그대로 맞는다
 HUMAN_K = .88
-for _u in ('knight', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'peddlerpull', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
+for _u in ('knight', 'knight_female', 'knight_heavy', 'knight_light', 'crossbow_female', 'crossbow_heavy', 'crossbow_light', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'peddlerpull', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
 ALIAS = {'hit': 'hitM', 'work': 'idle'}
 REFU = {}
 CUT = 128

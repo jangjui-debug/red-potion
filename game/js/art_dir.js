@@ -712,9 +712,17 @@ window.DIR8 = (() => {
   const FIELD2 = {demonKing:'fdemonKingP1', demonKingP2:'fdemonKingP2',   // v2.47b 35부 칠흑의 마왕
     innerCaptainBlade:'fobsidianGuard', innerCaptainWard:'fobsidianGuard', wingBoneLord:'fboneArchduke', wingBellLord:'fhexBellringer', wingIronLord:'fironBreaker', abyssDevourer:'fabyssDevourer',   // v2.44c 날개 군단장
     boneArchduke:'fboneArchduke', blightBeast:'fblightBeast', obsidianGuard:'fobsidianGuard', chainEnforcer:'fchainEnforcer', outerGateLord:'fchainEnforcer', abyssMage:'fabyssMage', hexBellringer:'fhexBellringer', ironBreaker:'fironBreaker', bronzeSentinel:'fbronzeSentinel', lodestoneOrb:'flodestoneOrb', cragIbex:'fcragIbex', galeRider:'fgaleRider', tempestRoc:'ftempestRoc', skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear', desertScorpion:'fdesertScorpion', sandBandit:'fsandBandit', mummy:'fmummy', ironShielder:'fironShielder', shellToad:'fshellToad', stoneSpirit:'fstoneSpirit', canyonRider:'fcanyonRider', iceStag:'ficeStag', frostTroll:'ffrostTroll', marshJavelineer:'fmarshJavelineer', carapaceCrab:'fcarapaceCrab', sulfurBomber:'fsulfurBomber', jungleStalker:'fjungleStalker', blowgunner:'fblowgunner', thornBrute:'fthornBrute', brineHound:'fbrineHound', wreckBrute:'fwreckBrute', prismCaster:'fprismCaster'};
+  // v2.47e 새 화풍 차림: 성별(…W)·모양 꼬리(_b 경장·두건, _c 중장·쇠모자)를 코덱스 132~138 차림 시트로. 여성이 먼저(모양 그림이 따로 없다).
+  function astraLook(unit, kind) {
+    const m = /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
+    if (!m) return null;
+    const look = m[1] ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
+    return look && astraMeta(unit + '_' + look) ? unit + '_' + look : null;
+  }
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^mage/.test(kind) && astraMeta('summoner') ? 'summoner' : /^peddler/.test(kind) && astraMeta('peddler') ? 'peddler' : /^(wizard|mage)/.test(kind) ? 'wizard' :   /* v2.43c 소환 법사·행상 전용 새 그림 */ /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
+    if ((unit === 'knight' || unit === 'crossbow') && kind !== unit) { const look = astraLook(unit, kind); if (look) return look; }   // v2.47e 새 화풍 차림(여성·경장/두건·중장/쇠모자)
     if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && (!steppeColors[base] || /^sum_t/.test(kind))) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
   }
