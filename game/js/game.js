@@ -31632,7 +31632,7 @@
     if (S.teaGlowUntil>world.t) dungeonRing(actor.x,actor.y,1,'#f2b84b44','#ffe4a0');
   }
   function trimRegionArt(state) {
-    if (window.DIR8?.style !== '3d') { previousArtWorld=null; return; }
+    if (window.DIR8?.style !== '3d' && !window.DIR8?.astra) { previousArtWorld=null; return; }   // v2.48k 새 화풍도 땅이 바뀌면 안 쓰는 큰 그림을 놓는다
     const home = activeHome();
     const area = [state.region, state.hard, home?.id, state.cave?.site, !!state.cave,
       state.cave?.floor, !!state.tower, state.tower?.floor, !!state.pass,state.interior?.id].join('/');
@@ -31651,6 +31651,7 @@
       if (mob.boss) keep.add((mob.towerBoss ? 'tower' : 'boss')+(mob.bossId===2 || mob.kind==='boar' ? 'Boar' : 'Slime'));
     }
     if (state.skels.length) keep.add('skeleton');
+    for (const g of state.world.fieldHorde?.groups || []) { const m = g.members?.[0]; if (m) { keep.add(m.kind); keep.add(m.d?.base); } }   // v2.48k 잠든 무리 종도(깨어날 때 다시 풀지 않게)
     if (!state.cave && !state.tower && !state.pass) {
       if (home || state.region === 'swamp') {
         for (const item of (home ? state.homeProps : swampProps) || [])
@@ -31660,7 +31661,8 @@
       }
     }
     if (state.interior) for (const t of roomTargets(state.world.localActor)) if (t.npc) keep.add(t.npc);
-    DIR8.trimCache(keep,party);
+    if (DIR8.style === '3d') DIR8.trimCache(keep,party);
+    else DIR8.trimAstra?.(keep);
   }
   // 폐허 칸: 재건 단계가 오르면 가판대(1) → 집(2~3) → 큰 건물(3) 순으로 되살아난다.
   //   가게·대장간·창고로 쓰는 건물은 단계가 아니라 그 시설을 지었는지에 따라 되살아난다.
