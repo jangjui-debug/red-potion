@@ -391,6 +391,8 @@
     s.fightFoeHp = foeHp;
     if (s.escapeUntil > w.t) return;
     if (near && w.t - (s.fightAt || 0) < A.stall) {   // 붙었으면 자동 전투에 맡긴다(아무 일 없이 오래 멈춰 있으면 다른 곳으로)
+      // v2.48e 두 단추가 켜져 있어도 그 자리에서 두 단추가 안 도는 곳(본성 분지)이면 평타로 가장 가까운 적을 직접 잡는다(전엔 아무도 안 때렸다)
+      if (p.twoOptions?.enabled && api.twoActive && !api.twoActive(p) && (!p.target || p.target.dead)) { let b = null, bd = A.engage; for (const m of api.monsters()) { if (m.dead || m.hp <= 0 || m.ally || m.asleep) continue; const d = dist(m, p); if (d < bd) { bd = d; b = m; } } if (b) p.target = b; }
       if (s.goal) { p.moveTo = null; s.goal = null; }
       s.lastPos = { x: p.x, y: p.y, t: w.t };
       return;

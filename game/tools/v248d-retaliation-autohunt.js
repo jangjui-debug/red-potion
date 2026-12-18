@@ -6,7 +6,7 @@ globalThis.load = path => {
   if (!path.endsWith('/js/game.js')) return originalLoad(path);
   (0, eval)(readFile(path).replace('  window.GAME = {', '  window.T = { NC, ncRallyPoint, ncRallyGate };window.GAME = {'));
 };
-load(root + '/tools/headless-engine.js');
+{ const he = readFile(root + '/tools/headless-engine.js').replace("localStorage.setItem('redpotion.fieldHorde','0');", "localStorage.setItem('redpotion.fieldHorde','1');"); (0, eval)('const root = ' + JSON.stringify(root) + ';' + he); }   // 물량 모드(기본)로 읽는다
 { const gid = document.getElementById; document.getElementById = id => { const e = gid.call(document, id); if (e && e.style && !e.style.setProperty) e.style.setProperty = () => {}; return e; }; }
 let n = 0, fails = 0; const ok = (c, m) => { n++; if (!c) { fails++; print('FAIL ' + m); } };
 localStorage.setItem('redpotion.fieldHorde', '1');
@@ -29,6 +29,7 @@ for (let i = 0; i < 30 * 60 * 12; i++) {
   if (s?.phase === 'defend') sawDefend = true;
   if (sawDefend && G.S.region === 1) sawBasin = true;
   if (st.retaliation) { sawRetal = true; if (st.phase === 'warn') NCInvasion.startNow(G.S.world); }
+  if (st.retaliation && q.target?.ncRaid) globalThis._tg = (globalThis._tg | 0) + 1;
   if (st.retaliation && T.NC.def.raid) globalThis._sp = Math.max(globalThis._sp | 0, T.NC.def.raid.spawned);
   if (sawRetal && !st.retaliation && result == null) { result = { wins: ds.retaliation.wins, losses: ds.retaliation.losses }; t0 = i; }
   if (result && G.S.region === 'siege_camp') backCamp = true;
@@ -37,6 +38,7 @@ for (let i = 0; i < 30 * 60 * 12; i++) {
 print('  defend ' + sawDefend + ' basin ' + sawBasin + ' retal ' + sawRetal + ' result ' + JSON.stringify(result) + ' back ' + backCamp + ' cave ' + inCaveAfter + ' fell ' + fell + ' stats ' + JSON.stringify(q.autoHunt?.stats?.defends));
 ok(sawDefend && sawBasin, '채비 뒤 본성으로 귀환');
 ok(sawRetal && result, '보복 역침공을 치름');
+ok((globalThis._tg | 0) > 30, '분지에서도 자동 사냥 기사가 침공군을 직접 친다(두 단추가 꺼지는 곳) ' + globalThis._tg);
 ok((globalThis._sp | 0) === 138, '들판 몹이 많아도 보복군 138이 다 나옴(잠든 먼 몹은 상한에서 뺌) ' + globalThis._sp);
 ok(!ds.retaliation.armed, '보복 대기 풀림');
 ok(backCamp, '야영지로 돌아옴');

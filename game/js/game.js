@@ -36975,6 +36975,7 @@
     topUp: p=>{ if (!(p.inv?.red>0) || p.hp>=p.maxhp) return false; if (p.twoOptions?.enabled && HordeTrial.twoActive(p,S.world)) return !!HordeTrial.potionNow(p,S.world); if ((p.autoCd||0)>0) return false; const ok=!!drink('red',true,false,p); if (ok) p.autoCd=D.AUTO_POT.every; return ok; },   // v2.22j 자동 사냥: 싸움 사이 물약으로 채우기
     invading: ()=>{ let n=0; for(const sg of S.world.sieges||[]) if(sg.invasion) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) n++; if(NC.on && NC.def){const ns=NCInvasion.state(S.world);if(ncCallAll(ns) || ns.retaliation && ns.phase!=='idle') n+=Math.max(1,ncRaiders().length);} return n; },   // v2.48d 보복 역침공은 예고부터 모두 모인다
     rallyPoint: p=>ncRallyPoint(p),
+    twoActive: p=>HordeTrial.twoActive(p,S.world),   // v2.48e
     retalArmed: p=>!!(NC.on && p?.demonSiege && siegeState(p).retaliation.armed),   // v2.48d 자동 사냥 본성 방어 귀환
     retalBusy: p=>!!(NC.on && (p?.demonSiege && siegeState(p).retaliation.armed || NCInvasion.state(S.world).phase !== 'idle' && NCInvasion.state(S.world).retaliation)),
     sieges: ()=>{ const out=[]; for(const sg of S.world.sieges||[]) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) out.push(m); if(NC.on && NC.def) for(const m of ncRaiders()) if(!m.dead && m.hp>0) out.push(m); return out; },
