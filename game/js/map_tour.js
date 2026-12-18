@@ -4,7 +4,8 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.48l';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.48m';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
   const ss = window.sessionStorage, ls = window.localStorage;
@@ -269,6 +270,25 @@ window.MAP_TOUR = (() => {
     run.done.push({ name: run.regionName, pts: done + '/' + marks.length + (times.length ? ' (' + times.join(', ') + ')' : ''), reach: '던전 ' + [...seen].length + '곳', kills: '-', fights: '-', saves: run.saves, mins: ((run.simT - T0) / 60).toFixed(1), mobs: maxAct, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0;
   }
+  // v2.48m 블랙박스: 순회 중 5초마다 캔버스·그림 메모리를 세어 sessionStorage에 남긴다. 폰이 페이지를 죽이면 다시 열린 뒤 이 값을 보고서에 싣는다.
+  function hookMem() {
+    const cvs = [], ims = []; let peakCv = 0, peakIm = 0;
+    const ce = document.createElement, I0 = window.Image;
+    document.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas') cvs.push(new WeakRef(e)); return e; };
+    const I1 = function (...a) { const i = new I0(...a); ims.push(new WeakRef(i)); return i; }; I1.prototype = I0.prototype; window.Image = I1;
+    const sum = (list, w, h) => { let b = 0, n = 0; for (let i = list.length - 1; i >= 0; i--) { const o = list[i].deref(); if (!o) { list.splice(i, 1); continue; } const px = (o[w] | 0) * (o[h] | 0); if (px) { b += px * 4; n++; } } return [Math.round(b / 1048576), n]; };
+    const snap = () => { try {
+      const [cm, cn] = sum(cvs, 'width', 'height'), [im, inn] = sum(ims, 'naturalWidth', 'naturalHeight'); peakCv = Math.max(peakCv, cm); peakIm = Math.max(peakIm, im);
+      const sl = window.DIR8?.astraSlices || {};
+      ss.setItem(RBOX, JSON.stringify({ t: Date.now(), reg: run?.regionName || '', pt: run?.point | 0, pts: run?.points | 0, cm, cn, im, inn, peakCv, peakIm, sheets: sl.sheets ?? '?', slMb: sl.mb ?? '?', mons: (S()?.mons || []).length, drops: (G()?.drops || []).length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }));
+    } catch (_) {} };
+    const id = setInterval(snap, 5000); snap();
+    return () => { clearInterval(id); document.createElement = ce; window.Image = I0; };
+  }
+  function boxLine(b) {
+    if (!b) return '';
+    return '꺼지기 ' + Math.max(0, Math.round((Date.now() - b.t) / 1000)) + '초 전 기록(' + b.reg + ' ' + b.pt + '/' + b.pts + '곳): 캔버스 ' + b.cm + 'MB(' + b.cn + '개, 최고 ' + b.peakCv + ') · 새로 만든 그림 ' + b.im + 'MB(' + b.inn + '장, 최고 ' + b.peakIm + ') · 큰 장 ' + b.sheets + ' · 잘라 둔 칸 ' + b.slMb + 'MB · 몹 ' + b.mons + ' · 바닥 ' + b.drops + (b.heap != null ? ' · JS ' + b.heap + 'MB' : '') + ' (이번 페이지에서 만든 것만 셈)';
+  }
   function saveState(nextIdx, reg) {
     const r = run;
     ss.setItem(RST, JSON.stringify({ heroId: r.heroId, list: r.list, idx: nextIdx, issues: r.issues, seen: [...r.seen].map(([k, it]) => [k, r.issues.indexOf(it)]).filter(x => x[1] >= 0),
@@ -290,10 +310,12 @@ window.MAP_TOUR = (() => {
       run.seen = new Map(rs.seen.map(([k, i]) => [k, run.issues[i]]).filter(x => x[1]));
       if (opts.crashed && rs.cur && !rs.reg) run.done.push({ name: rs.cur.regionName, pts: rs.cur.point + '/' + rs.cur.points + '(꺼져서 건너뜀)', reach: '-', kills: '-', fights: '-', saves: '-', mins: '-', mobs: '-', ms: '-' });
       if (opts.crashed && rs.cur) { run.region = rs.cur.region; run.regionName = rs.cur.regionName;
-        note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → ' + (rs.reg ? '그 자리부터 한 번 더 이어 돔' : '이 땅 나머지는 건너뛰고 다음 땅부터'), 'crash' + rs.cur.region + (rs.reg ? 'a' : 'b')); }
+        note('페이지 꺼짐', (rs.cur.points ? rs.cur.point + '/' + rs.cur.points + '곳쯤에서' : '들어가자마자') + ' 페이지가 꺼짐(폰 메모리 부족일 수 있음) → ' + (rs.reg ? '그 자리부터 한 번 더 이어 돔' : '이 땅 나머지는 건너뛰고 다음 땅부터'), 'crash' + rs.cur.region + (rs.reg ? 'a' : 'b'));
+        let bx = null; try { bx = JSON.parse(ss.getItem(RBOX) || 'null'); } catch (_) {}
+        if (bx) note('꺼지기 직전', boxLine(bx), 'box' + run.issues.length); }
       run.resumeReg = rs.reg || null;
     }
-    const unhook = hookErrors();
+    const unhookE = hookErrors(), unhookM = hookMem(), unhook = () => { unhookE(); unhookM(); };
     panel(true);
     let reloading = false;
     try {
@@ -319,7 +341,7 @@ window.MAP_TOUR = (() => {
       '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초 · 새로 연 횟수 ' + (r.reloads || 0) + (r.crashes ? ' · 꺼짐 ' + r.crashes : '') + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
-    if (partial) lines.push('', '꺼질 때 돌던 곳: ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 새 그림 큰 장 ' + (window.DIR8?.astraSlices?.sheets ?? '?') + '장(한 장 풀면 약 55MB) · 잘라 둔 칸 ' + (window.DIR8?.astraSlices?.mb ?? '?') + 'MB');
+    if (partial) lines.push('', '다시 연 뒤 지금(꺼진 페이지 값 아님 — 위 "꺼지기 직전" 참고): ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 새 그림 큰 장 ' + (window.DIR8?.astraSlices?.sheets ?? '?') + '장(한 장 풀면 약 55MB) · 잘라 둔 칸 ' + (window.DIR8?.astraSlices?.mb ?? '?') + 'MB');
     if (r.dropsCleared) lines.push('바닥 아이템을 ' + r.dropsCleared + '개 치웠어요(쌓이면 무거워져서)');
     lines.push('', '땅별: 들른 곳 · 닿는 칸/걸을 칸 · 처치(싸움) · 체력 받쳐줌 · 걸린 게임 시간(분) · 최다 몹 · 가장 느린 걸음(ms)');
     for (const d of r.done) lines.push('  ' + d.name + ': ' + d.pts + ' · ' + d.reach + ' · ' + d.kills + '(' + d.fights + ') · ' + d.saves + ' · ' + d.mins + ' · ' + d.mobs + ' · ' + d.ms);
