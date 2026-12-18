@@ -144,9 +144,10 @@ window.HordeTrial = (() => {
   const potScale=(p,w)=>1+(window.FieldRaid?.bonus(p,w,'south')?.potMul||0);
   const rangeScale=(p,w)=>1+(window.FieldRaid?.bonus(p,w,'north')?.rangeMul||0);
   function twoRedHeal(p,w){
-    if(w.fieldHorde && !w.horde && window.GAME?.potHeal) return window.GAME.potHeal('red',p);
-    return (T.jobs[p.cls].redHeal+(window.GAME?.vitPotBonus?.('red',p)||0))*potScale(p,w);
+    if(w.fieldHorde && !w.horde && window.GAME?.potHeal) return window.GAME.potHeal('red',p)*pedHealMul(p,w);
+    return (T.jobs[p.cls].redHeal+(window.GAME?.vitPotBonus?.('red',p)||0))*potScale(p,w)*pedHealMul(p,w);
   }
+  function pedHealMul(p,w){return pedActor(p)?(pedWeapon(p).healMul||1)*(buff(p,w).potMul||1):1;}   // v2.45b 곤봉 ×1.15 · 비상 농축액 ×1.25
   function twoTap(p,w,color,manual,api){
     const s=twoState(p,w),job=T.jobs[p.cls],h=w.horde||w.fieldHorde;
     const red=color==='red',bow=bowActor(p),mage=spellActor(p),activeBuff=buff(p,w);
@@ -154,7 +155,7 @@ window.HordeTrial = (() => {
     const cost=red || bow || free || activeBuff.full?0:mage?(job.mana[p.gear?.weapon?.kind]||0):job.blueCost;
     const pMax=powderMaxOf(p);
     const wet=s.combo || free || p.inv[color]>0 || !red && (bow?s.powder>pMax-job.powderDrinkGap:p.mp>=cost);
-    const interval=red && (p.cls==='knight' || pedActor(p))?1/(activeBuff.speed||1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
+    const interval=red && (p.cls==='knight' || pedActor(p))?1/(activeBuff.speed||1)/(pedActor(p) && p.pedAspdUntil>w.t?p.pedAspd:1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
     const fastBolt=red && (bow || job.wheelJob) && activeBuff.speed && s.buffUntil-w.t>(activeBuff.duration??T.duration[s.buffLevel-1])-activeBuff.speedTime;
     s.next=w.t+T.gap*interval/(1+(activeBuff.aspdMul||0))/(fastBolt?activeBuff.speed:1)/(s.fever>w.t?T.feverSpeed:1);
     if(!manual) p.twoCount=(p.twoCount||0)+1;
@@ -213,11 +214,14 @@ window.HordeTrial = (() => {
   // 콤보 방식: 물약은 두 단추에서 떼어 가운데 빨간 물약 단추 하나로 마신다(파란 물약은 쓰지 않는다).
   function twoPotion(p,w,s){
     const h=w.horde||w.fieldHorde;
-    if(!s.combo || p.hp>=p.maxhp || !(p.inv.red>0) || s.potAt>w.t)return false;
+    const freeAll=pedActor(p) && buff(p,w).freeDrink,free=freeAll || pedActor(p) && p.freeBrews>0;   // v2.45b 행상 무료 음용(약재 눈금·불로 영약)
+    if(!s.combo || p.hp>=p.maxhp || !(p.inv.red>0) && !free || s.potAt>w.t)return false;
+    const hp0=p.hp;
     p.hp=Math.min(p.maxhp,p.hp+Math.round(twoRedHeal(p,w)*CB.potionHeal));
-    p.inv.red--;p.potsUsed++;s.potAt=w.t+CB.potionGap;
-    if(!w.horde && h?.loop)huntEvent(p,w,0,0,0,1);
-    afterDrink(p,w);
+    if(free){if(!freeAll)p.freeBrews--;}else p.inv.red--;
+    p.potsUsed++;s.potAt=w.t+CB.potionGap;
+    if(!w.horde && h?.loop)huntEvent(p,w,0,0,0,free?0:1);
+    afterDrink(p,w,p.hp-hp0);
     emit(h,{type:'twoDrink',actorId:p.id,color:'red',beat:0});
     return true;
   }
@@ -419,6 +423,7 @@ window.HordeTrial = (() => {
       for(const o of targets(h,foes[0],step.splash.r*scale,cfg.blueCap,true,[foes[0]])){const sh=spellHit(p,w,o,mult*step.splash.damage,api);total+=sh.dealt;if(sh.crit)crit=true;}
       twoFx(w,h,foes[0],'pulse_ring',1,cfg.life+.08,0,Math.max(.8,step.splash.r*.6));
     }
+    if(red && step && pedActor(p))pedStep(p,w,h,s,step,foes,mult);   // v2.45b 2타 약병·3타 약화·4타 약재 눈금
     if(reinforce)boneSkill(p,w,h,T.jobs.mage.reinforce,false,api,aim);
     else if(red && boneActor(p))boneStep(p,w,h,step || CB.mage.steps[0],foes,api);
     if(foes.length && boost.leech && red)p.hp=Math.min(p.maxhp,p.hp+boost.leech);
@@ -561,6 +566,7 @@ window.HordeTrial = (() => {
       }
     }
     if(boneActor(p))boneSkill(p,w,h,k,false,api,aimed);   // v2.35b 마무리기 = 증원 + 군단 명령
+    if(pedActor(p))pedFinish(p,w,h,s,k,center);   // v2.45b 장판·향로 회복
     s.notice='💥 '+k.name+(n?' · '+n+'+1':'');s.flash=w.t+T.beat;
     if(p===w.localActor){
       if(k.shake && T.visual.shake)emit(h,{type:'twoShake',level:k.shake});
@@ -697,6 +703,7 @@ window.HordeTrial = (() => {
       if(skill.resource)p.mp=Math.min(p.maxmp,p.mp+skill.resource);
     }
     if(boneActor(p))boneSkill(p,w,h,skill,red,api);   // v2.35b 바퀴 기술
+    if(pedActor(p))pedSkill(p,w,h,s,skill,red,center);   // v2.45b
     const ally=p!==w.localActor;
     if(ally){allyFlash(w,h,center,skill.fx[0]);return;}
     if(manual)emit(h,{type:'twoVibrate',level:lv},true);
@@ -710,6 +717,7 @@ window.HordeTrial = (() => {
         if(T.visual.slow)s.slowUntil=w.t+T.visual.slowTime*T.visual.slowScale;}
   }
   function advanceTwo(p,w,h,s,api){
+    if(pedActor(p))pedTick(p,w,h,s,api);
     const wheelMult=window.GAME?.spiWheelMult?window.GAME.spiWheelMult(p):1;
     for(const a of s.impacts||[]){
       if(a.arena!==h){a.left=0;continue;}
@@ -1166,7 +1174,94 @@ window.HordeTrial = (() => {
     if(w.t<(ready[key] || 0)) return;
     ready[key]=w.t+K.calloutGap;callout(p,w,K.recipes[key][0]);
   }
-  function afterDrink(p,w) {
+
+  // v2.45b 32부 작업 2: 행상 약 엔진. 던지는 약병·장판은 가방 물약·골드를 쓰지 않는다(32부 1.3). 장판 약화는 겹쳐도 15%까지
+  const PD=()=>DATA.PEDDLER;
+  const pedWeapon=p=>PD().weapons[p.gear?.weapon?.kind]||{};
+  function brewMark(m,w,dur,vuln,atkCut){
+    if(m.dead)return;
+    if(vuln){m.brewVuln=Math.min(.15,Math.max(m.brewVulnUntil>w.t?m.brewVuln||0:0,vuln));m.brewVulnUntil=Math.max(m.brewVulnUntil||0,w.t+dur);}
+    if(atkCut){m.brewAtkCut=Math.min(.15,Math.max(m.brewAtkCutUntil>w.t?m.brewAtkCut||0:0,atkCut));m.brewAtkCutUntil=Math.max(m.brewAtkCutUntil||0,w.t+dur);}
+  }
+  function pedToss(p,w,h,s,toss,mult,hit=[]){
+    const n=(p.lv|0)>=PD().toss.twoAt?2:1,all=targets(h,p,toss.r,24,true),rest=all.filter(m=>!hit.includes(m));   // 공이가 못 닿은 적부터
+    for(const m of (rest.length?rest:all).slice(0,n))(s.brewThrows ||= []).push({arena:h,from:{x:p.x,y:p.y},x:m.x,y:m.y,at:w.t,land:w.t+.4,r:toss.splash*(pedWeapon(p).splashMul||1),mult:mult*toss.mult});
+  }
+  function pedZone(p,w,h,s,at,z){
+    const list=s.brewZones ||= [];
+    if(list.length>=3)list.shift();
+    list.push({arena:h,x:at.x,y:at.y,r:z.r*(pedWeapon(p).splashMul||1),start:w.t,end:w.t+z.dur+(pedWeapon(p).zoneBonus||0),next:w.t+z.tick,tick:z.tick,dot:z.dot,vuln:z.vuln||0,atkCut:z.atkCut||0});
+  }
+  function pedCharge(p,w,n){
+    p.brewCharge=(p.brewCharge||0)+n;
+    if(p.brewCharge>=PD().brew.charge){p.brewCharge=0;p.freeBrews=1;}
+  }
+  function pedPartyHeal(p,w,h,pct,r=PD().scent.r){
+    if(!pct)return;
+    for(const a of [...w.players,...(h?.party||[])]){
+      if(!a || a.dead || !(a.hp>0) || a.caveId!==p.caveId && !a.ally || distance(a,p)>r)continue;
+      const max=a.maxhp||a.max;if(!max)continue;
+      a.hp=Math.min(max,a.hp+max*pct);
+    }
+  }
+  function pedTick(p,w,h,s,api){
+    if(s.brewThrows?.length){
+      for(const t of s.brewThrows)if(t.arena===h && t.land<=w.t+1e-8){
+        let total=0;for(const m of targets(h,t,t.r,6,true))total+=spellHit(p,w,m,t.mult,api).dealt;
+        twoFx(w,h,t,'blast_yellow',1,T.basic.life+.1,0,Math.max(.8,t.r*.7));
+        if(total)emit(h,{type:'number',x:t.x,y:t.y,value:Math.round(total),crit:false});
+        t.done=true;
+      }
+      s.brewThrows=s.brewThrows.filter(t=>!t.done && t.arena===h);
+    }
+    if(s.brewZones?.length){
+      for(const z of s.brewZones){
+        if(z.arena!==h){z.end=0;continue;}
+        while(z.next<=w.t+1e-8 && z.next<=z.end+1e-8){
+          let total=0;
+          for(const m of targets(h,z,z.r,T.cap,true)){total+=spellHit(p,w,m,z.dot,api).dealt;brewMark(m,w,z.tick+.6,z.vuln,z.atkCut);}
+          if(total)emit(h,{type:'number',x:z.x,y:z.y,value:Math.round(total),crit:false});
+          twoFx(w,h,z,'rune_circle',z.atkCut?3:1,z.tick,0,Math.max(.9,z.r*.62));   // 장판 보이기(비취·보라)
+          z.next+=z.tick;
+        }
+      }
+      s.brewZones=s.brewZones.filter(z=>w.t<z.end);
+    }
+  }
+  function pedStep(p,w,h,s,step,foes,mult){
+    if(step.toss)pedToss(p,w,h,s,step.toss,mult,foes);
+    if(step.vuln)for(const m of foes)brewMark(m,w,step.vuln[0],step.vuln[1],0);
+    if(step.brewCharge)pedCharge(p,w,step.brewCharge);
+  }
+  function pedFinish(p,w,h,s,k,center){
+    if(k.brewZone)pedZone(p,w,h,s,center,k.brewZone);
+    if(k.partyHealPct){p.hp=Math.min(p.maxhp,p.hp+p.maxhp*k.partyHealPct);pedPartyHeal(p,w,h,k.partyHealPct,k.r);}
+    if(k.selfAspd){p.pedAspdUntil=w.t+k.selfAspd[0];p.pedAspd=k.selfAspd[1];}
+  }
+  function pedSkill(p,w,h,s,skill,red,center){
+    if(skill.brewZone)pedZone(p,w,h,s,center,skill.brewZone);
+    if(skill.partyHealPct){p.hp=Math.min(p.maxhp,p.hp+p.maxhp*skill.partyHealPct);pedPartyHeal(p,w,h,skill.partyHealPct,Math.max(skill.r||0,PD().scent.r));}
+    if(red && skill.freeBrew)p.freeBrews=Math.max(p.freeBrews||0,skill.freeBrew);
+  }
+  function pedDrink(p,w,healed){
+    const h=w.horde||w.fieldHorde;if(!h?.byId)return;
+    const B=PD().brew.blast,api=h.twoApi||window.GAME?.hordeApi;
+    if(api)for(const m of targets(h,p,B.r,B.cap,true)){spellHit(p,w,m,B.damage,api);brewMark(m,w,3,0,.12);}
+    twoFx(w,h,p,'pulse_ring',2,T.basic.life+.12,0,Math.max(1,B.r*.6));
+    const W=pedWeapon(p),share=W.scentShare||PD().scent.share,r=W.scentR||PD().scent.r;
+    if(healed>0 && !(p.scentAt>w.t)){
+      p.scentAt=w.t+1.8;
+      for(const a of [...w.players,...(h.party||[])]){
+        if(!a || a===p || a.dead || !(a.hp>0) || a.caveId!==p.caveId && !a.ally || distance(a,p)>r)continue;
+        const max=a.maxhp||a.max;if(max && a.hp<max)a.hp=Math.min(max,a.hp+healed*share);
+      }
+    }
+    p.pedAspdUntil=w.t+4;p.pedAspd=Math.max(p.pedAspd||1,1.2);   // 마신 뒤 4초 공속 +20%
+    p.brewDrinks=(p.brewDrinks||0)+1;
+    if(p.brewDrinks>=PD().cart.freeEvery[PD().cartTier(p.lv)]){p.brewDrinks=0;p.freeBrews=1;}
+  }
+  function afterDrink(p,w,healed=0) {
+    if(pedActor(p))pedDrink(p,w,healed);   // v2.45b 32부 결정 ②·③
     window.GAME?.overheatDrink?.(p,w);   // v2.18 과열 증류기
     boneDrink(p,w);   // v2.35b
     const time=power(p,w,'boil');
@@ -1452,6 +1547,7 @@ window.HordeTrial = (() => {
     const h=w.horde || w.fieldHorde,d=distance(p,m)||1,dx=(m.x-p.x)/d,dy=(m.y-p.y)/d;
     const breaker=m.d.shieldBreak;
     if(!source?.backfire && !source?.selfBlast && m.vulnUntil>w.t)amount*=1+m.vuln;
+    if(m.brewVulnUntil>w.t)amount*=1+Math.min(.15,m.brewVuln||0);   // v2.45b 행상 산성(겹쳐도 15%)
     if(breaker && !m.shieldBroken && !source?.backfire){
       if(finish || source?.lv===3 || source?.skill || source?.finish || source?.swing && !source.swing.basic || skill && !source?.basicTap && !source?.bowBolt){
         m.shieldBroken=true;m.guardBreakAt=w.t;m.specialAct='hitH';m.specialActUntil=w.t+.35;m.castEnds=0;
@@ -1640,6 +1736,7 @@ window.HordeTrial = (() => {
   function hurt(p,w,m,value,cap) {
     if(p && !p.ally && p.escortRed==null) p.lastCombatAt=w.t;
     twoCombat(p,w);
+    if(m?.brewAtkCutUntil>w.t)value*=1-Math.min(.15,m.brewAtkCut||0);   // v2.45b 행상 약 안개: 적 공격력 -12~15%
     if(m.packId!=null || m.siege?.invasion || m.monolithAdd) {m.attackAt=w.t;w.fieldHorde.hurt(p,w,m,value);return;}
     if(twoActive(p,w) && w.horde?.twoApi)twoCounter(p,w,m,w.horde.twoApi);
     if(m.role==='wraith' && p.caveInput)p.caveInput.slowUntil=w.t+CaveRooms.config.crypt.wraithDuration;
@@ -3319,5 +3416,5 @@ window.HordeTrial = (() => {
     }
     return true;
   }
-  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,dropBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
+  return {pedActor,pedTick,brewMark,pedTwoState:twoState,twoPotionOf:(p,w)=>twoPotion(p,w,twoState(p,w)),twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,dropBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
 })();
