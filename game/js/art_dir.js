@@ -758,6 +758,7 @@ window.DIR8 = (() => {
       im.onerror = () => { im.rpFailed = true; };
       im.src = 'art/px/dir_astra/' + name + '.png';
     }
+    im.rpLast = Date.now();   // v2.48l 오래 안 그린 큰 장을 놓으려고
     return im.naturalWidth ? im : undefined;
   }
   function astraFrame(unit, act, sec, frame, tintKind) {
@@ -781,7 +782,7 @@ window.DIR8 = (() => {
   }
   // v2.39n 폰 렉(주인 폰 12-17: 한 장 그리기 20~27ms인데 초당 3~7장): 큰 그림(한 장 30~56MB로 풀림) 여러 장에서 매번 직접 그리면
   //   폰이 메모리가 모자라 풀어 둔 그림을 버렸다가 다시 푸는 일을 장마다 되풀이한다. 쓰는 칸만 작은 그림으로 잘라 두고 그걸 그린다.
-  const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 72 : 192) * 1048576 };
+  const SLICES = { map: new Map(), bytes: 0, cuts: 0, cap: ((typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 40 : 192) * 1048576 };   // v2.48l 폰 72→40MB(순회 꺼짐)
   function astraSlice(im, sx, sy, c, tintKind, pal) {
     if (typeof HTMLImageElement === 'undefined' || !(im instanceof HTMLImageElement)) return null;   // 검사용 가짜 그림은 자르지 않는다
     let per = SLICES.map.get(im);
@@ -822,6 +823,18 @@ window.DIR8 = (() => {
     if (!meta) return [];
     if (meta.file) return [meta.file.replace(/\.png$/, '')];
     return [...new Set(Object.keys(meta.acts).map(a => unit + '_' + (meta.acts[a].sheet || a)))];
+  }
+  // v2.48l 같은 땅 안에서도 maxAge 동안 안 그린 큰 장(주인공 쪽 빼고)과 그 잘라 둔 칸을 놓는다. 폰은 큰 장 하나가 수십 MB.
+  function trimIdleAstra(maxAge) {
+    const now = Date.now(); let freed = 0;
+    for (const [name, im] of Object.entries(ASTRA.images)) {
+      if (ASTRA_HERO.test(name) || !im.rpLast || now - im.rpLast < maxAge) continue;
+      const per = SLICES.map.get(im);
+      if (per) { for (const cv of per.values()) { SLICES.bytes -= cv.rpBytes || 0; cv.width = cv.height = 0; } SLICES.map.delete(im); }
+      im.onload = im.onerror = null; im.removeAttribute?.('src');
+      delete ASTRA.images[name]; freed++;
+    }
+    return freed;
   }
   function trimAstra(keepKinds) {
     const keepNames = new Set();
@@ -977,5 +990,5 @@ window.DIR8 = (() => {
     if (ASTRA.mode > 0 && astraUnit(kind)) continue;   // v2.41l 새 화풍이 그리는 종은 옛 그림 묶음을 미리 부르지 않는다(폰 메모리: 옛 묶음 90개 약 67MB를 켜자마자 다 불렀다)
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, trimAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

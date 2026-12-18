@@ -617,7 +617,7 @@
   // 지역 1은 전역 좌표 청크, 나머지 맵은 기존 64×64 바닥 캔버스를 사용한다.
   // 그리는 규칙(안티그라비티): 평평한 타일·24px 이하 바닥 장식만 조각에 굽는다. 키 큰 물체는 깊이 정렬 레이어로.
   // ---------------------------------------------------------------------
-  const CH = 16, CH_TOP = 48, CH_W = (CH * 2 - 1) * 32 + 64, CH_H = (CH * 2 - 2) * 16 + 32 + CH_TOP, CH_MAX = 16;   // v2.19 성능: 조각 한 장 약 2.4MB, 24장→16장(화면에는 많아야 9장)
+  const CH = 16, CH_TOP = 48, CH_W = (CH * 2 - 1) * 32 + 64, CH_H = (CH * 2 - 2) * 16 + 32 + CH_TOP, CH_MAX = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ? 10 : 16;   // v2.48l 폰 16→10장   // v2.19 성능: 조각 한 장 약 2.4MB, 24장→16장(화면에는 많아야 9장)
   const chunkOrigin = (ci, cj) => [((ci - cj) * CH - (CH - 1)) * 32 - 32, (ci + cj) * CH * 16 - CH_TOP];   // 조각 왼쪽 위의 원시 등각 픽셀
   const rawTile = (i, j) => { const r = tiles[j]; return r ? r[i] : undefined; };
   // v0.22 바람 고개 길목 바닥 타일 한 칸 굽기 (평평한 타일 + 24px 이하 장식 + CH_TOP=48 안 낮은 바위 턱/비탈)
@@ -31554,7 +31554,7 @@
     }
   }
 
-  let previousArtWorld, previousArtArea;
+  let previousArtWorld, previousArtArea, lastIdleArtTrim = 0;
   function drawRoomProp(item) {
     const image=PX.sheet(item.asset);
     if (!image) return;
@@ -31632,6 +31632,7 @@
     if (S.teaGlowUntil>world.t) dungeonRing(actor.x,actor.y,1,'#f2b84b44','#ffe4a0');
   }
   function trimRegionArt(state) {
+    if (window.DIR8?.astra && Date.now() - lastIdleArtTrim > 10000) { lastIdleArtTrim = Date.now(); DIR8.trimIdleAstra?.(navigator.maxTouchPoints > 0 ? 20000 : 60000); }   // v2.48l
     if (window.DIR8?.style !== '3d' && !window.DIR8?.astra) { previousArtWorld=null; return; }   // v2.48k 새 화풍도 땅이 바뀌면 안 쓰는 큰 그림을 놓는다
     const home = activeHome();
     const area = [state.region, state.hard, home?.id, state.cave?.site, !!state.cave,
