@@ -33440,6 +33440,10 @@
           if(PX.astraBox('siege/outer_gate_0'))PX.draw(cx,'siege/outer_gate_'+(o.hp<=0?2:o.hp<o.max/2?1:0),...toScreen(o.x,o.y),.4,o.gate==='north'?1:-1);
           else if(o.hp>0)prop('props/iron_fence',o.x,o.y);else prop('maze/cave/crack_rubble',o.x,o.y);
           if(o.hp>0)bar(o,44,'#d8dce8',70);
+        }else if(o.kind==='keepTurret'){   // v2.51b 성벽 위 포대(인간 성: 백금 불빛)
+          if(PX.astraBox('siege/demon_turret_0'))prop(o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);
+          else if(o.hp>0){prop('maze/common/brazier_0',o.x,o.y);}else prop('maze/cave/crack_rubble',o.x,o.y);
+          if(o.hp>0){glow(o.x,o.y,14+Math.sin(w.t*5+o.y)*3,'#d8dce8');bar(o,26,'#d8dce8',44);}
         }else if(o.kind==='keepFlag'){
           const [x,y]=toScreen(o.x,o.y);cx.save();cx.fillStyle='#1b1626';cx.fillRect(x-2,y-80,4,80);cx.fillStyle='#ffd166';cx.fillRect(x-3,y-84,6,4);
           if(o.hp>0){const s=Math.round(Math.sin(w.t*2.4)*2);cx.fillStyle='#d8dce8';cx.fillRect(x+2,y-76,26+s,20);cx.fillStyle='#48e5e0';cx.fillRect(x+10+s,y-70,8,8);}
@@ -33447,6 +33451,7 @@
           cx.restore();if(o.hp>0)bar(o,36,'#ffd166',94);
         }
       }
+      for(const s of O.shots||[]){const k=Math.max(0,Math.min(1,(s.at-w.t)/D.HUMAN_KEEP.turrets.warn));const [x,y]=toScreen(s.x,s.y);cx.save();cx.strokeStyle='#d8dce8';cx.globalAlpha=.5+.4*(1-k);cx.lineWidth=2;cx.beginPath();cx.ellipse(x,y,s.r*32,s.r*16,0,0,Math.PI*2);cx.stroke();cx.globalAlpha=.18*(1-k);cx.fillStyle='#d8dce8';cx.fill();cx.restore();}   // v2.51b 포대 예고 원
       if(O.army>0){const g=c.objects.find(o=>o.kind==='keepGate' && o.gate==='east'),ax=(g?.x||c.map.exit.x)+3.2,ay=g?.y||c.map.exit.y,n=Math.min(14,Math.ceil(O.army/10));
         for(let i=0;i<n;i++){const u=c.keepArmy?.[i]||((c.keepArmy||=[])[i]={id:'ka'+i,kind:'obsidianGuard',d:D.IRON_RIDGE_MONSTERS?.obsidianGuard||D.WASTE_MONSTERS?.obsidianGuard||D.MONSTERS.goblin,hp:1,max:1,bob:i*.37,attackAt:-9,x:0,y:0});
           u.x=ax+(i%4)*1.1+(Math.floor(i/4)%2)*.5;u.y=ay-2+Math.floor(i/4)*1.2;if(g?.hp>0 && (w.t*1.3+i*.3)%1.5<.2)u.attackAt=w.t;

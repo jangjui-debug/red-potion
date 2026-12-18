@@ -2826,9 +2826,12 @@ window.HumanKeep=(()=>{
   }
   function reset(w,c){
     const {L,b,ox,oy}=geo(),H_=K().hits,put=(kind,x,y,hp,extra={})=>{const o={kind,x,y,hp,max:hp,...extra};c.objects.push(o);return o;};
-    c.keep={started:false,openAt:w.t+2,waveAt:0,armyAt:w.t+4,army:K().army.n,heroes:[],won:false,t0:w.t,flagUp:true};
-    for(const g of (L?.gates||[]).filter(g=>K().gates.includes(g.id))){const [x0,y0,x1,y1]=g.rect;put('keepGate',ox+(x0+x1)/2+.5,oy+(y0+y1)/2+.5,Math.round(H_.gate*(g.hpMul||1)),{rect:g.rect,gate:g.id,name:g.name});}
-    {const k=b.keep,[x0,y0,x1,y1]=k.gate;put('keepGate',ox+(x0+x1)/2+.5,oy+(y0+y1)/2+.5,H_.keepGate,{rect:k.gate,gate:'keep',name:'내성문'});
+    const own=w.players.find(a=>a.caveInput)||w.localActor||w.players[0],ds=own?.demonSiege,tr=ds?.trophies||{},st=w.ncInvasion||window.GAME?.S?.world?.ncInvasion;
+    const stage=Math.max(1,Math.min(5,(window.NCInvasion&&st?NCInvasion.stageOf(st.defenseScore||0):1)|0||1)),WL=L?.wall||{gateHp:[360],keepGateHp:[240]},gm=(WL.gateHp[stage-1]||360)/(WL.gateHp[0]||360),km=(WL.keepGateHp[stage-1]||240)/(WL.keepGateHp[0]||240)*(tr.furnace?K().trophy.furnaceGate:1);
+    c.keep={started:false,openAt:w.t+2,waveAt:0,armyAt:w.t+4,army:K().army.n,heroes:[],won:false,t0:w.t,flagUp:true,stage,trophies:{turret:!!tr.turret,furnace:!!tr.furnace,monument:!!tr.monument},shots:[],shotAt:w.t+4};   // v2.51b 내 성벽 단계·노획 설비가 그대로 적의 방어로
+    for(const g of (L?.gates||[]).filter(g=>K().gates.includes(g.id))){const [x0,y0,x1,y1]=g.rect;put('keepGate',ox+(x0+x1)/2+.5,oy+(y0+y1)/2+.5,Math.round(H_.gate*(g.hpMul||1)*gm),{rect:g.rect,gate:g.id,name:g.name});}
+    for(const [x,y] of K().turrets.at.slice(0,K().turrets.n+(tr.turret?K().turrets.trophyExtra:0)))put('keepTurret',ox+x+.5,oy+y+.5,H_.turret);
+    {const k=b.keep,[x0,y0,x1,y1]=k.gate;put('keepGate',ox+(x0+x1)/2+.5,oy+(y0+y1)/2+.5,Math.round(H_.keepGate*km),{rect:k.gate,gate:'keep',name:'내성문'});
      put('keepFlag',ox+k.x+k.w/2,oy+k.y+k.h/2,H_.flag);}
     syncLocks(c);
   }
@@ -2854,9 +2857,13 @@ window.HumanKeep=(()=>{
     if(!O.started && w.t>=O.openAt){O.started=true;
       garrison(w,c,p,K().garrison.yard,[24,4,42,31]);
       const D=DATA.DEMON_REIGN.defend,t=c.abyss?.tier||1;
-      D.heroes.slice(0,K().captains).forEach((H,i)=>{const m=spawnFoe(w,c,p,H,[geo().ox+k.x+k.w/2+(i?1.5:-1.5),geo().oy+k.y+k.h/2+2],D.heroHp*H.hp*K().captainHp,D.heroAtk*H.atk);if(m)O.heroes.push(m.id);});
+      D.heroes.slice(0,K().captains+(O.trophies?.monument?1:0)).forEach((H,i)=>{const m=spawnFoe(w,c,p,H,[geo().ox+k.x+k.w/2+(i?1.5:-1.5),geo().oy+k.y+k.h/2+2],D.heroHp*H.hp*K().captainHp,D.heroAtk*H.atk);if(m)O.heroes.push(m.id);});
       O.waveAt=w.t+K().garrison.every;say('⚔ 마왕군이 '+DATA.HUMAN_KEEP.name+'을(를) 에워쌌다 — 동문을 부숴라');}
     if(O.started && w.t>=O.waveAt && c.objects.some(o=>o.kind==='keepFlag' && o.hp>0)){O.waveAt=w.t+K().garrison.every;garrison(w,c,p,K().garrison.wave,[24,4,42,31]);}
+    // v2.51b 성벽 위 포대: 살아 있는 포대마다 사거리 안 마왕(플레이어)에게 예고 원 → 터짐(한 방 상한 있음)
+    const T_=K().turrets;
+    if(w.t>=O.shotAt && c.phase==='fight'){O.shotAt=w.t+T_.every;for(const o of c.objects){if(o.kind!=='keepTurret' || o.hp<=0)continue;const tg=team(w).filter(a=>Math.hypot(a.x-o.x,a.y-o.y)<=T_.range).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y))[0];if(tg)O.shots.push({x:tg.x,y:tg.y,r:T_.r,at:w.t+T_.warn,from:o});}}
+    for(const s of O.shots.slice()){if(w.t<s.at)continue;O.shots.splice(O.shots.indexOf(s),1);c.flashes?.push({x:s.x,y:s.y,r:s.r,color:'#d8dce8',at:w.t});for(const a of team(w))if(Math.hypot(a.x-s.x,a.y-s.y)<=s.r)HordeTrial.hurt(a,w,{nonlethal:true},Math.round(a.maxhp*T_.frac));}
     // 마왕군(연출형): 살아 있는 동안 동문을 같이 친다. 수가 줄면 덜 친다
     if(O.army>0 && w.t>=O.armyAt){O.armyAt=w.t+K().army.every;const g=c.objects.find(o=>o.kind==='keepGate' && o.gate==='east' && o.hp>0);
       if(g){g.hp=Math.max(0,g.hp-Math.max(1,Math.round(K().army.hit*O.army/K().army.n)));O.army=Math.max(0,O.army-K().army.loss);c.flashes?.push({x:g.x+1,y:g.y,r:1.6,color:'#8c52ff',at:w.t});if(g.hp<=0)CaveGround.breakObject(w,p,g);}}
@@ -2864,6 +2871,7 @@ window.HumanKeep=(()=>{
   function broke(w,p,o){
     const c=w.horde.cave,O=c.keep,b=HordeCave.share(c,p);
     c.flashes?.push({x:o.x,y:o.y,r:o.kind==='keepFlag'?4:3,color:o.kind==='keepFlag'?'#ffd166':'#48e5e0',at:w.t});
+    if(o.kind==='keepTurret'){b.gold=(b.gold||0)+K().reward.turretGold;O.shots=O.shots.filter(s=>s.from!==o);say('성벽 포대를 부쉈다');}
     if(o.kind==='keepGate'){b.gold=(b.gold||0)+K().reward.gateGold;say(o.name+'이(가) 무너졌다!'+(o.gate==='keep'?' 수호 깃발을 꺾어라':' 내성문으로'));}
     if(o.kind==='keepFlag' && !O.won){O.won=true;c.phase='clear';O.flagUp=false;
       for(const x of w.monsters.slice())if(!x.dead && x.challenger)HordeTrial.hit(p,w,x,x.hp+1,false,{},null,true);
@@ -2875,10 +2883,12 @@ window.HumanKeep=(()=>{
     const O=c?.keep;if(!O)return '';
     if(c.phase==='clear')return '약탈 완료 · 동쪽 들판으로';
     const g=o=>o?Math.ceil(100*o.hp/o.max)+'%':'-',east=c.objects.find(o=>o.kind==='keepGate' && o.gate==='east'),kg=c.objects.find(o=>o.kind==='keepGate' && o.gate==='keep'),f=c.objects.find(o=>o.kind==='keepFlag');
-    return '⚔ 침공 지휘 · 마왕군 '+O.army+' · '+(outerUp(c) && east?.hp>0?'동문 '+g(east):kg?.hp>0?'내성문 '+g(kg):'수호 깃발 '+g(f));
+    const tu=c.objects.filter(o=>o.kind==='keepTurret' && o.hp>0).length;
+    return '⚔ 침공 지휘 · 성벽 '+O.stage+'단계 · 마왕군 '+O.army+(tu?' · 포대 '+tu:'')+' · '+(outerUp(c) && east?.hp>0?'동문 '+g(east):kg?.hp>0?'내성문 '+g(kg):'수호 깃발 '+g(f));
   }
   function goal(c){const O=c?.keep;if(!O)return null;if(c.phase==='clear')return c.map.exit;return c.objects.find(o=>o.hp>0 && !blocked(c,o) && o.kind!=='keepFlag' && o.gate==='east')||c.objects.find(o=>o.hp>0 && !blocked(c,o))||null;}
-  return {layout,reset,tick,blocked,broke,status,goal,syncLocks,geo};
+  function danger(c,x,y){return !!c?.keep?.shots?.some(s=>Math.hypot(x-s.x,y-s.y)<=s.r+.3);}
+  return {layout,reset,tick,blocked,broke,status,goal,syncLocks,geo,danger};
 })();
 
 // v2.49b 37부 작업 2: 심연 단수 배율 · 주간 변주(축복·저주) 전투 엔진. 마왕성 성안 6개 던전(외성·날개 넷·내성·왕좌)에만.

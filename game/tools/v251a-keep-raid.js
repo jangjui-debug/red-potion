@@ -36,4 +36,7 @@ ok(!G.S.world.monsters.some(x=>!x.dead && x.challenger),'남은 수비대 정리
 ok(Math.abs(window.DemonThrone.heroTaken({horde:{cave:{keep:{}}}},300)-100)<1e-9,'침공 중에도 마왕 배율');
 const ui=readFile(root+'/js/ui.js');ok(/data-siege="raid"[^>]*min-height:48px/.test(ui) && /op==='raid'\) G\.enterKeepRaid/.test(ui),'야영지 침공 단추');
 ok(G.cleanDemonSiege(JSON.parse(JSON.stringify(ds))).reign.raids===1,'저장 왕복');
+// v2.51b 성벽 단계·노획 설비·포대
+const tu=c.objects.filter(o=>o.kind==='keepTurret');
+ok(tu.length===2 && c.keep.stage>=1,'포대 둘 · 성벽 '+c.keep.stage+'단계');
 print('v251a-keep-raid 통과 · 단언 '+n+'개');
