@@ -280,7 +280,7 @@ window.UI = (() => {
     $('world-desc').textContent = r.description;
     $('world-level').textContent = r.altarSite ? r.altarSite.label + ' · Lv' + r.levels.entry : r.quarry ? '입구 12~13 · 안쪽 15~16 · 잿빛 엄니왕 17' : r.meadow ? '들판 권장 레벨 ' + r.levels.entry + '~' + r.meadow.maxLevel : '권장 레벨(안) · 입구 ' + (r.levels.entry ?? '미정') + ' / 보스 ' + (r.levels.boss ?? '미정');
     const camp = state.open ? (state.campFound ? ' · 야영지 발견' : state.arrived ? ' · 야영지 미발견' : ' · 첫 방문 전') : '';
-    const abyssTxt = (r.id === 'demon_castle' || r.id === 'siege_camp') && p.demonSiege?.throne?.firstEver ? ' · 심연 최고 ' + p.demonSiege.maxTier + '단(현재 ' + p.demonSiege.tier + '단)' : '';   // v2.49d
+    const abyssTxt = ((r.id === 'demon_castle' || r.id === 'siege_camp') && p.demonSiege?.throne?.firstEver ? ' · 심연 최고 ' + p.demonSiege.maxTier + '단(현재 ' + p.demonSiege.tier + '단)' : '') + ((r.id === 'demon_castle' || r.id === 'siege_camp') && p.demonSiege?.reign?.on ? ' · 👑 내가 통치 중' : '');   // v2.50a   // v2.49d
     $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp + (siege && !siege.open && siege.miss.length ? ' · 부족: ' + siege.miss.join(', ') : '') + abyssTxt;
     { const b = $('world-siege'); b.hidden = !siege || siege.open;   // v2.41o [관문 개방] 단추 — 누를 때만 재료를 깎는다
       if (siege && !siege.open) { b.textContent = '관문 개방 · ' + siege.cost; b.disabled = !siege.ok;
@@ -605,6 +605,8 @@ window.UI = (() => {
         if (op==='reset') G.resetDemonSiege();
         if (op==='autodef') G.toggleRetalAuto();   // v2.48f
         if (op.startsWith('tier:')) G.setDemonSiegeTier(G.S.p, Number(op.slice(5)));   // v2.49d
+        if (op==='ascend') G.ascendDemonThrone(G.S.p);   // v2.50a
+        if (op==='abdicate') G.abdicateDemonThrone(G.S.p);
         if (op.startsWith('trophy:')) { const r=G.buildDemonTrophy(op.slice(7)); if (r!==true) p.tidyResult='🏗 '+r; }
         if (op==='defend' && G.takeCoach('basin')) { $('shop-close').onclick(); return; }
         if (op.startsWith('wing:') && G.enterDemonWing(op.slice(5))) { $('shop-close').onclick(); return; }   // v2.44a
@@ -3864,6 +3866,7 @@ window.UI = (() => {
       ['지역 탑 최고층',Math.max(0,...Object.values(actor.towerBest || {}))],['바람 고개 승리',actor.passWins || 0],
       ['마차 파손 병수',actor.settledCartBroken || 0],['길드','Lv.'+(guild.level || 1)+' · 대원 '+guild.roster.length+'명'],
       ['약차 휴식',actor.innVisits || 0]];
+    { const r=actor.demonSiege?.reign;if(r?.reigns)records.push(['마왕 통치',(r.on?'👑 통치 중 '+r.weeks+'주 · ':'')+'즉위 '+r.reigns+'번 · 막아 낸 도전 '+r.defends+' · 최다 연속 '+r.best]); }   // v2.50a
     { const ds=actor.demonSiege;if(ds?.throne?.firstEver){const b=Object.entries(ds.tierBestSec||{}).filter(([,s])=>s>0).sort((a,b)=>b[0]-a[0])[0];records.push(['심연 마왕성','최고 '+ds.maxTier+'단'+(b?' · '+b[0]+'단 최단 '+Math.floor(b[1]/60)+':'+String(Math.round(b[1]%60)).padStart(2,'0'):'')]);} }   // v2.49d
     for(const line of world.lastDefenseLog || [])records.push(['수성 장부',String(line).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')]);
     const html=records.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('');
@@ -4001,7 +4004,10 @@ window.UI = (() => {
       const party=g.parties[guildParty], members=G.guildMembers(party), active=party.mission?.type==='escort';
       const button=(key,label,disabled=false)=>'<button type="button" data-camp="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
       // v2.41s 공성 야영지 빠른 단추 4개(26부 6-2): 탭을 오가지 않고 한 번에
-      const siegeTop=G.S.region==='siege_camp' ? (()=>{const ds=G.siegeState();if(!ds.throne?.firstEver)return '';   // v2.49d 37부 7-1: 심연 단 고르기 · 이번 주 변주
+      const siegeTop=G.S.region==='siege_camp' ? (()=>{const ds=G.siegeState(),R=window.DATA.DEMON_REIGN,r=ds.reign;   // v2.50a 39부 즉위·퇴위
+          if(r?.on) return '<div class="reign-line" style="text-align:center;color:#ffd166">👑 '+R.title+' '+r.weeks+'주째 · 막은 도전 '+r.defends+' · 사천왕 '+r.seats.length+(r.npc?'+NPC '+r.npc:'')+'</div><div class="guild-tools siege-quick"><button type="button" data-siege="abdicate" style="min-height:48px;border:2px solid #8c52ff">퇴위 · 왕관 내려놓기</button></div>';
+          const a=G.canAscend();return ds.throne?.cleared?'<div class="guild-tools siege-quick"><button type="button" data-siege="ascend" style="min-height:48px;border:2px solid #ffd166"'+(a.ok?'':' disabled title="'+a.why+'"')+'>👑 마왕의 자리에 앉기</button></div>':'';})()+
+        (()=>{const ds=G.siegeState();if(!ds.throne?.firstEver)return '';   // v2.49d 37부 7-1: 심연 단 고르기 · 이번 주 변주
           const A=window.DATA.DEMON_ABYSS_TIER,W=window.DATA.DEMON_WEEKLY_MODS,T=A.tiers[ds.tier]||A.tiers[1],inCave=!!(G.S.p.caveId || G.S.world?.horde?.cave),m=G.abyssModsOf(ds);
           const btns=[1,2,3,4,5].map(t=>{const lock=t>ds.maxTier,on=t===ds.tier;return '<button type="button" data-siege="tier:'+t+'" aria-pressed="'+on+'" style="min-height:48px;'+(on?'background:#8c52ff;border:2px solid #ffd166;color:#fff':'')+'"'+(lock || inCave?' disabled':'')+'>'+t+'단'+(lock?' 🔒':'')+'</button>';}).join('');
           const sum='심연 '+ds.tier+'단 · 체력×'+T.hp+' · 보상×'+T.loot+(ds.cycleMinTier && ds.cycleMinTier<ds.tier?' <b style="color:#48e5e0">(주기 인정 '+ds.cycleMinTier+'단)</b>':'');

@@ -3569,7 +3569,13 @@ DATA.HQ_WORKSHOP = {
     unlockMsg:'👑 칠흑의 마왕 첫 토벌! 심연 2단과 주간 변주가 열렸다'
   };
   // 주간 변주: 마왕성 성안 6개 던전에만(본성 보복 역침공에는 안 건다). 색은 청록·보라·백금·황금만
-  DATA.DEMON_WEEKLY_MODS={
+  // v2.50a 39부 마왕 되기(주인 12-19 "추천대로"): 남는 사천왕 자리는 옛 친위 기사단장 NPC, 도전자는 떠돌이 용사단, 통치 중에도 바깥은 그대로(내 마왕성만 못 침)
+DATA.DEMON_REIGN={
+  title:'칠흑의 마왕', seats:['북천왕','서천왕','동천왕','남천왕'], npcName:'옛 친위 기사단장', challenger:'떠돌이 용사단',
+  ascendMsg:'👑 왕좌에 앉았다 — 이번 주의 칠흑의 마왕', abdicateMsg:'왕관을 내려놓았다. 마왕성이 다시 공략 대상이 된다',
+  blockMsg:'통치 중에는 내 마왕성을 칠 수 없다(퇴위하면 다시 열림)'
+};
+DATA.DEMON_WEEKLY_MODS={
     blessings:[
       {key:'boiling_blood',  name:'끓는 약기운',short:'✦끓는약',radius:2.6,targets:8,atk:.75,color:'#48e5e0'},
       {key:'chain_shatter',  name:'사슬 파쇄',  short:'✦파쇄파',radius:3.5,maxHp:.25,stun:.6,color:'#d8dce8'},
