@@ -3573,8 +3573,18 @@ DATA.HQ_WORKSHOP = {
 DATA.DEMON_REIGN={
   title:'칠흑의 마왕', seats:['북천왕','서천왕','동천왕','남천왕'], npcName:'옛 친위 기사단장', challenger:'떠돌이 용사단',
   ascendMsg:'👑 왕좌에 앉았다 — 이번 주의 칠흑의 마왕', abdicateMsg:'왕관을 내려놓았다. 마왕성이 다시 공략 대상이 된다',
-  blockMsg:'통치 중에는 내 마왕성을 칠 수 없다(퇴위하면 다시 열림)'
+  blockMsg:'통치 중에는 내 마왕성을 칠 수 없다(퇴위하면 다시 열림)',
+  // v2.50c ② 왕좌 지키기. 숫자는 처음 값(밸런스 나중 목록)
+  defend:{ everySec:600, playerHp:3, playerAtk:1.5, openSec:3, heroHp:9000, heroAtk:70,
+    heroes:[{kind:'knightWander',name:'떠돌이 용사단 · 방패기사',hp:1.3,atk:.9},{kind:'lancerWander',name:'떠돌이 용사단 · 창기사',hp:1.0,atk:1.1},{kind:'archerWander',name:'떠돌이 용사단 · 궁수',hp:.8,atk:1.15},{kind:'wizardWander',name:'떠돌이 용사단 · 마법사',hp:.75,atk:1.25}],
+    squire:{kind:'knightSquire',name:'떠돌이 견습 용사',hp:.04,atk:.45,open:24,wave:10,every:12},
+    npc:{rate:1.1,splash:3,ratio:.10},
+    tribute:{gold:3000,abyssCore:1,legionSeal:2,perStreak:.10,streakCap:.5,tierMul:.25},
+    winMsg:'떠돌이 용사단을 막아 냈다! 왕좌는 여전히 내 것',loseMsg:'떠돌이 용사단에게 왕좌를 빼앗겼다 — 퇴위' }
 };
+{ const OG2=DATA.IRON_RIDGE_MONSTERS?.obsidianGuard || DATA.WASTE_MONSTERS?.obsidianGuard || DATA.MONSTERS.graveGiant;   // v2.50c 떠돌이 용사단: 몹 이름이 knight·lancer·archer·wizard로 시작하면 영웅 그림을 쓴다
+  for(const H of [...DATA.DEMON_REIGN.defend.heroes,DATA.DEMON_REIGN.defend.squire])DATA.MONSTERS[H.kind]={...OG2,name:H.name,deathSplit:null,tombSlam:null,material:'armor',spd:H.kind==='knightSquire'?2.0:2.3,bodySize:'m'}; }
+DATA.DEMON_REIGN.looks={knightWander:'knight',lancerWander:'lancer',archerWander:'archer',wizardWander:'wizard',knightSquire:'knight'};   // 영웅 그림을 빌려 씀
 DATA.DEMON_WEEKLY_MODS={
     blessings:[
       {key:'boiling_blood',  name:'끓는 약기운',short:'✦끓는약',radius:2.6,targets:8,atk:.75,color:'#48e5e0'},

@@ -53,7 +53,7 @@
     if (D().aims[aim].raid && !cv && !rKey) { api.say('🤖 레이드는 본부에서 소집해 그 땅에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
     if (!D().aims[aim].wide && !dKey && !vKey && !rKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
-    const sKey = !cv && land?.id === 'siege_camp' && CFG.demon_outer && !p.demonSiege?.reign?.on ? siegePick(p) : null;   // v2.50a 통치 중엔 내 마왕성을 안 침   // v2.42e 합동 공성 야영지에서 켜면 외성 역공성으로(29부 작업 5) · v2.44e 외성을 깼으면 네 날개 차례로(31부 5-3)
+    const sKey = !cv && land?.id === 'siege_camp' && CFG.demon_outer ? siegePick(p) : null;   // v2.50c 통치 중엔 왕좌 지키기만(siegePick)   // v2.42e 합동 공성 야영지에서 켜면 외성 역공성으로(29부 작업 5) · v2.44e 외성을 깼으면 네 날개 차례로(31부 5-3)
     if (sKey) { route = 'cave3'; toCave = true; }
     else if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
@@ -569,6 +569,7 @@
   const WING_ORDER = ['east', 'north', 'west', 'south'];
   function siegePick(p) {
     const CFG = window.CaveRooms.config, ds = window.GAME?.siegeState && p?.regions ? window.GAME.siegeState(p) : p?.demonSiege;
+    if (ds?.reign?.on && CFG.demon_throne) return 'demon_throne';   // v2.50c 39부: 통치 중 자동 사냥은 왕좌 지키기만(도전이 올 때까지 입구에서 기다림)
     if (!ds?.outer?.gateBroken || !CFG.demon_wing_east) return 'demon_outer';
     const next = WING_ORDER.find(k => !ds.wings?.[k] && CFG['demon_wing_' + k]);
     if (!next && ds.inner?.cleared && CFG.demon_throne) return 'demon_throne';   // v2.47c 35부 5-3: 내성까지 깼으면 왕좌 반복
@@ -602,7 +603,9 @@
     // v2.26d 심층: 깬 문지기 다음 층부터(승강기). 승강기 해금은 모험가마다 기록된다
     if (s.cave.siegePick) s.cave.dungeon = siegePick(p);   // v2.44e 판마다 다음 날개를 다시 고른다
     const deep = s.cave.deep ? { floors: s.cave.floors, startDepth: Math.min(s.cave.floors, (p.deepReach?.[s.cave.dungeon] || 0) + 1) } : s.cave.outer ? { floors: s.cave.floors } : null;
-    if (api.caveEnter(p, s.cave.dungeon, deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; if (s.raid) s.raid.entered = w.t; }
+    const defend = s.cave.dungeon === 'demon_throne' && p.demonSiege?.reign?.on;   // v2.50c
+    if (defend && !window.GAME?.reignChallenge?.(p)?.due) return;
+    if (api.caveEnter(p, s.cave.dungeon, defend ? { ...(deep || {}), throneDefend: true } : deep)) { s.phase = 'hunt'; s.seen = {}; s.path = null; if (s.raid) s.raid.entered = w.t; }
     else stop(p, w, api, '던전에 들어갈 수 없음');
   }
 

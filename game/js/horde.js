@@ -1557,6 +1557,7 @@ window.HordeTrial = (() => {
     if(m.brewVulnUntil>w.t)amount*=1+Math.min(.15,m.brewVuln||0);   // v2.45b 행상 산성(겹쳐도 15%)
     if(m.innerBoss)amount=window.InnerSanctum.damage(w,m,amount);   // v2.46b 내성 쌍보스 감쇄·혈맹 결계막
     if(m.throneBoss)amount=window.DemonThrone.damage(w,m,amount);   // v2.47c 마왕 강행 감쇄·변신·약점·과열
+    if(m.challenger)amount=window.DemonThrone.heroDamage(m,amount);   // v2.50c 왕좌 지키기: 마왕(나)의 공격 배율
     if(h?.cave?.abyss && !source?.abyss)amount=window.Abyss.dealt(w,h.cave,p,m,amount);   // v2.49b 공성 강타·선봉 합창·강철 맹약
     if(breaker && !m.shieldBroken && !source?.backfire){
       if(finish || source?.lv===3 || source?.skill || source?.finish || source?.swing && !source.swing.basic || skill && !source?.basicTap && !source?.bowBolt){
@@ -1752,6 +1753,7 @@ window.HordeTrial = (() => {
     if(twoActive(p,w) && w.horde?.twoApi)twoCounter(p,w,m,w.horde.twoApi);
     if(m.role==='wraith' && p.caveInput)p.caveInput.slowUntil=w.t+CaveRooms.config.crypt.wraithDuration;
     if(m.boss && w.horde?.cave?.dungeon==='crypt')value*=1+DATA.HORDE_ROOM_DEVICES.stone.bonus*w.horde.cave.objects.filter(o=>o.kind==='stone' && o.hp).length;
+    if(w.horde?.cave?.throne?.defend)value=window.DemonThrone.heroTaken(w,value);   // v2.50c 마왕 체력 배율(받는 피해를 나눔)
     if(w.horde?.cave?.abyss)value=window.Abyss.taken(w,w.horde.cave,p,m,value);   // v2.49b 패턴 단 배율·동료 감쇄·한 방 상한 42%
     value=shieldDamage(p,w,value*(m.attackMul||1));
     const balanced=twoActive(p,w) && w.horde?.cave?.dungeon==='cave';

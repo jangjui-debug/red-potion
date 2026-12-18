@@ -88,6 +88,7 @@ window.HordeCave=(()=>{
     c.forceShape=['strip','maze','plaza','nest','warren','expanse'].includes(options.forceShape)?options.forceShape:null;c.dungeon=options.dungeon||'cave';c.seed=(options.seed??Math.floor(w.rng()*4294967296))>>>0;
     c.plan=options.shuffle===false?null:CaveRooms.assemble(c.dungeon,c.seed);
     c.riskDoorCount=0;c.choices=[];c.sealRun=!!options.sealRun;   // v2.29d 토벌 인장 판
+    c.throneDefend=!!options.throneDefend;   // v2.50c 39부 왕좌 지키기
     c.depthMax=Math.max(1,Math.min(20,options.floors|0||CaveRooms.config[c.dungeon]?.maxDepth||3));c.startDepth=Math.max(1,Math.min(c.depthMax,options.startDepth|0||1));
     window.Abyss?.setup(w,c,p,options);   // v2.49b 37부 심연 단수·주간 변주(마왕성 6던전만)
     h.autoSkills=p.fieldAutoSkills;
@@ -2548,6 +2549,7 @@ window.DemonThrone=(()=>{
     const owner=ownerOf(w),ds=stateOf(owner),conq=Object.fromEntries(WK.map(k=>[k,!!ds?.wings?.[k]])),missing=WK.filter(k=>!conq[k]).length;
     c.throne={stage:1,conq,missing,started:false,openAt:w.t+1.5,kingUp:false,kingId:null,phase:0,morphed:false,morphUntil:0,overheatUntil:0,heatFrom:0,heatAt:0,
       waveAt:0,lastWave:false,carts1:false,carts2:false,warns:[],bolts:[],revives:[],next:0,pulseAt:0,boltAt:0,poisonAt:0,done:false,t0:w.t};
+    if(c.throneDefend){c.throne.defend={heroes:[],squires:0,waveAt:0,npcAt:0,placed:false,won:false,lost:false};syncLocks(c);return;}   // v2.50c 지키는 판: 왕좌 핵 없음
     c.objects.push({kind:'throneCore',x:CORE_AT[0],y:CORE_AT[1],hp:T.hits.core,max:T.hits.core});
     syncLocks(c);
   }
@@ -2696,6 +2698,7 @@ window.DemonThrone=(()=>{
   }
   function tick(w,p,dt,api,alive){
     const c=w.horde.cave,O=c.throne;if(!O)return;
+    if(O.defend && c.phase!=='clear')return defendTick(w,c,p,alive);   // v2.50c
     if(c.phase==='clear')return (w.activeInstance?Math.hypot(p.x-c.map.exit.x,p.y-c.map.exit.y)<=1.6:alive.some(a=>Math.hypot(a.x-c.map.exit.x,a.y-c.map.exit.y)<=1.6))?'exit':undefined;
     if(c.phase==='entry'){c.phase='fight';c.start=w.t;}
     if(!O.kingUp && (w.t>=O.openAt || alive.some(a=>a.y<=35)))raiseKing(w,c,p);
@@ -2703,6 +2706,43 @@ window.DemonThrone=(()=>{
     if(O.stage===1)bossTick(w,c,alive),effects(w,c,p,alive);
     militiaTick(w,c,p);
   }
+  // v2.50c 39부 ② 왕좌 지키기: 내가 마왕. 떠돌이 용사단 넷 + 견습 무리가 남쪽 입구에서 밀고 온다. 넷을 다 쓰러뜨리면 공물, 내가 쓰러지면 퇴위
+  const DEF=()=>DATA.DEMON_REIGN.defend;
+  function spawnFoe(w,c,p,H,at,hp,atk){
+    const cap=c.map.cap;c.map.cap=Infinity;let m;
+    try{m=CaveRooms.spawn(w,p,1,['elite'],{x:at[0],y:at[1]});}finally{c.map.cap=cap;}
+    if(!m)return null;
+    m.kind=H.kind;m.d={...m.d,...DATA.MONSTERS[H.kind],tier:m.d.tier,atk:Math.round(atk)};m.hp=m.max=Math.max(1,Math.round(hp));m.challenger=true;m.noFlee=true;
+    return m;
+  }
+  function squires(w,c,p,n){const D=DEF(),Q=D.squire;for(let i=0;i<n && w.horde.active<c.map.cap;i++){const x=22+(w.rng()-.5)*14,y=36.5+(w.rng()-.5)*3;if(CaveRooms.open(c,x,y))spawnFoe(w,c,p,Q,[x,y],D.heroHp*Q.hp,D.heroAtk*Q.atk);}}
+  function defendTick(w,c,p,alive){
+    const O=c.throne,F=O.defend,D=DEF();
+    if(c.phase==='entry'){c.phase='fight';c.start=w.t;}
+    if(!F.placed){F.placed=true;F.openAt=w.t+D.openSec;team(w).forEach((a,i)=>{const x=KING_AT[0]+(i-1.5)*1.6,y=KING_AT[1]+1.5;if(CaveRooms.open(c,x,y)){a.x=x;a.y=y;}});say('👑 왕좌 지키기 — '+DATA.DEMON_REIGN.challenger+'가 남쪽 문으로 들어온다');}
+    if(!F.heroes.length && w.t>=F.openAt){
+      const t=c.abyss?.tier||1,mul=1+(t-1)*.25;
+      D.heroes.forEach((H,i)=>{const m=spawnFoe(w,c,p,H,[16+i*4,36],D.heroHp*H.hp*mul,D.heroAtk*H.atk);if(m)F.heroes.push(m.id);});
+      squires(w,c,p,D.squire.open);F.waveAt=w.t+D.squire.every;
+    }
+    if(F.heroes.length){
+      const left=F.heroes.filter(id=>{const m=w.horde.byId.get(id);return m && !m.dead && m.hp>0;}).length;
+      if(!left){defendWon(w,c,p);return;}
+      if(w.t>=F.waveAt){F.waveAt=w.t+D.squire.every;squires(w,c,p,D.squire.wave);}
+    }
+    // 사천왕 NPC(옛 친위 기사단장) 자리: 마왕 곁 무리를 일정 간격으로 쓸어 준다
+    const npc=window.GAME?.reignOf?.(ownerOf(w))?.npc|0;
+    if(npc && w.t>=F.npcAt){F.npcAt=w.t+1/(D.npc.rate*npc);let best=null,bd=1e9;for(const x of w.monsters)if(!x.dead && x.challenger){const d=Math.hypot(x.x-p.x,x.y-p.y);if(d<bd){bd=d;best=x;}}
+      if(best && bd<=9){for(const x of w.monsters.slice())if(!x.dead && x.challenger && Math.hypot(x.x-best.x,x.y-best.y)<=D.npc.splash)HordeTrial.hit(p,w,x,Math.max(1,x.max*D.npc.ratio*(F.heroes.includes(x.id)?.15:1)),false,{},null,true);c.flashes?.push({x:best.x,y:best.y,r:D.npc.splash,color:'#8c52ff',at:w.t});}}
+  }
+  function defendWon(w,c,p){
+    const O=c.throne,F=O.defend;if(F.won)return;F.won=true;O.stage=3;c.phase='clear';O.done=true;
+    for(const x of w.monsters.slice())if(!x.dead && x.challenger)HordeTrial.hit(p,w,x,x.hp+1,false,{},null,true);
+    for(const a of team(w).length?team(w):[p]){const r=window.GAME?.reignDefended?.(a,c.abyss?.tier||1);if(!r)continue;const b=HordeCave.share(c,a);b.gold=(b.gold||0)+r.gold;b.abyssCore=(b.abyssCore||0)+r.abyssCore;b.legionSeal=(b.legionSeal||0)+r.legionSeal;}
+    syncLocks(c);say(DATA.DEMON_REIGN.defend.winMsg+' · 북쪽 출구로');
+  }
+  function heroDamage(m,amount){return m.challenger?amount*DEF().playerAtk:amount;}
+  function heroTaken(w,value){return w.horde?.cave?.throne?.defend?value/DEF().playerHp:value;}
   // 35부 5-2 솔로 보완: [🛡 의용대 · 500G] 60초 동안 중갑병 넷이 마왕 곁 잔당을 쓸고 수레를 부숴 줌. 처음 값
   const MILITIA={gold:T.militiaGold,dur:60,rate:1.2,men:4,splash:{r:3,ratio:.12}};
   function militiaTick(w,c,p){
@@ -2731,13 +2771,14 @@ window.DemonThrone=(()=>{
   }
   function status(c){
     const O=c?.throne;if(!O)return '';
+    if(O.defend){if(c.phase==='clear')return '왕좌를 지켰다 · 북쪽 출구로';const w=window.GAME?.S?.world,n=O.defend.heroes.filter(id=>{const m=w?.horde?.byId?.get(id);return m && !m.dead && m.hp>0;}).length;return '👑 왕좌 지키기 · '+(O.defend.heroes.length?DATA.DEMON_REIGN.challenger+' '+n+'/4 남음':'도전자 입장 중');}   // v2.50c
     if(c.phase==='clear')return '심연 왕좌 파쇄 · 북쪽 출구로';
     if(O.stage===2)return '마왕 토벌! 왕좌의 심연 핵을 부숴라';
     const m=window.GAME?.S?.world?.horde?.byId?.get(O.kingId),pct=m?Math.ceil(100*Math.max(0,m.hp)/m.max):100;
     const form=m?.kind==='demonKingP2'?'2형태':'1형태',heat=O.lastWave?' · 과부하':'',oh=window.GAME?.S?.world&&GAME.S.world.t<O.overheatUntil?' · 심장 과열!':'';
     return '칠흑의 마왕 '+form+' '+pct+'% · '+(O.phase+1)+'페이즈'+heat+oh+(O.missing?' · 강행 '+O.missing+'날개':' · 약화 4/4');
   }
-  return {layout,reset,tick,blocked,broke,onBossDown,damage,onDeath,goal,status,isThrone,syncLocks,danger,inShape,ratio,action,MILITIA,P};
+  return {layout,reset,tick,blocked,broke,onBossDown,damage,onDeath,goal,status,isThrone,syncLocks,danger,inShape,ratio,action,MILITIA,P,heroDamage,heroTaken};
 })();
 
 // v2.49b 37부 작업 2: 심연 단수 배율 · 주간 변주(축복·저주) 전투 엔진. 마왕성 성안 6개 던전(외성·날개 넷·내성·왕좌)에만.

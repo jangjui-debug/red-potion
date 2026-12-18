@@ -607,6 +607,7 @@ window.UI = (() => {
         if (op.startsWith('tier:')) G.setDemonSiegeTier(G.S.p, Number(op.slice(5)));   // v2.49d
         if (op==='ascend') G.ascendDemonThrone(G.S.p);   // v2.50a
         if (op==='abdicate') G.abdicateDemonThrone(G.S.p);
+        if (op==='defend') G.enterThroneDefense(G.S.p);   // v2.50c
         if (op.startsWith('trophy:')) { const r=G.buildDemonTrophy(op.slice(7)); if (r!==true) p.tidyResult='🏗 '+r; }
         if (op==='defend' && G.takeCoach('basin')) { $('shop-close').onclick(); return; }
         if (op.startsWith('wing:') && G.enterDemonWing(op.slice(5))) { $('shop-close').onclick(); return; }   // v2.44a
@@ -4005,7 +4006,7 @@ window.UI = (() => {
       const button=(key,label,disabled=false)=>'<button type="button" data-camp="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
       // v2.41s 공성 야영지 빠른 단추 4개(26부 6-2): 탭을 오가지 않고 한 번에
       const siegeTop=G.S.region==='siege_camp' ? (()=>{const ds=G.siegeState(),R=window.DATA.DEMON_REIGN,r=ds.reign;   // v2.50a 39부 즉위·퇴위
-          if(r?.on) return '<div class="reign-line" style="text-align:center;color:#ffd166">👑 '+R.title+' '+r.weeks+'주째 · 막은 도전 '+r.defends+' · 사천왕 '+r.seats.length+(r.npc?'+NPC '+r.npc:'')+'</div><div class="guild-tools siege-quick"><button type="button" data-siege="abdicate" style="min-height:48px;border:2px solid #8c52ff">퇴위 · 왕관 내려놓기</button></div>';
+          if(r?.on) return '<div class="reign-line" style="text-align:center;color:#ffd166">👑 '+R.title+' '+r.weeks+'주째 · 막은 도전 '+r.defends+' · 사천왕 '+r.seats.length+(r.npc?'+NPC '+r.npc:'')+'</div><div class="guild-tools siege-quick">'+(()=>{const ch=G.reignChallenge();return '<button type="button" data-siege="defend" style="min-height:48px;border:2px solid #ffd166"'+(ch.due?'':' disabled')+'>⚔ '+(ch.due?R.challenger+' 맞기':'다음 도전 '+Math.ceil(ch.wait/60)+'분')+'</button>';})()+'<button type="button" data-siege="abdicate" style="min-height:48px;border:2px solid #8c52ff">퇴위 · 왕관 내려놓기</button></div>';
           const a=G.canAscend();return ds.throne?.cleared?'<div class="guild-tools siege-quick"><button type="button" data-siege="ascend" style="min-height:48px;border:2px solid #ffd166"'+(a.ok?'':' disabled title="'+a.why+'"')+'>👑 마왕의 자리에 앉기</button></div>':'';})()+
         (()=>{const ds=G.siegeState();if(!ds.throne?.firstEver || ds.reign?.on)return '';   // v2.49d 37부 7-1 · v2.50b 통치 중엔 숨김: 심연 단 고르기 · 이번 주 변주
           const A=window.DATA.DEMON_ABYSS_TIER,W=window.DATA.DEMON_WEEKLY_MODS,T=A.tiers[ds.tier]||A.tiers[1],inCave=!!(G.S.p.caveId || G.S.world?.horde?.cave),m=G.abyssModsOf(ds);
