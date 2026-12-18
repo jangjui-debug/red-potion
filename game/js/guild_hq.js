@@ -7,8 +7,12 @@
   const KEY = 'rp_hq_v1', SAVE_KEY = 'red-potion-save-v1';
   const phone = !/[?&]desk=1/.test(location.search) && (window.matchMedia?.('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent));
   const FIELD_CH_MAX = 6, WORKER_ADV_MAX = 24, MAX_REAL_WORKERS = phone ? 3 : 4;
-  const WORKER_STEPS = phone ? [2, 3, 4] : [2, 3, 4, 6];
-  const maxWorkers = () => WORKER_STEPS.includes(st?.workerLimit) ? st.workerLimit : MAX_REAL_WORKERS;
+  // v2.48c 36부 6-2: 기념비가 서면 작업자 선택지 +1(폰 [2,3,4,5]·기본 3 유지, 데스크톱 기본 5)
+  const monumentOn = () => { try { return !!(window.GAME?.S?.p?.demonSiege?.trophies?.monument || st?.trophies?.monument); } catch (_) { return false; } };
+  const WORKER_STEPS_BASE = phone ? [2, 3, 4] : [2, 3, 4, 6];
+  const workerSteps = () => monumentOn() ? (phone ? [2, 3, 4, 5] : [2, 3, 4, 5, 6]) : WORKER_STEPS_BASE;
+  const defaultWorkers = () => MAX_REAL_WORKERS + (monumentOn() && !phone ? 1 : 0);
+  const maxWorkers = () => workerSteps().includes(st?.workerLimit) ? st.workerLimit : defaultWorkers();
   const realWorkers = () => new Set(workers.values());
   const dungeonTask = task => !!D().AUTO_HUNT.aims[task?.aim]?.cave;
   const CLASSES = ['knight', 'archer', 'crossbow', 'wizard', 'mage', 'peddler'];   // v2.35a 소환 법사 · v2.45a 행상
@@ -149,7 +153,7 @@
     // 분지는 예전처럼 던전 '자동'(심층은 묘지), 바깥 돌파 땅만 던전 키를 박는다
     return { aim: best.aim, land: best.land, dungeon: best.land === 'basin' || best.meta.kind !== 'delve' ? null : best.dungeon, meta: best.meta };
   }
-  function hallCap(lv) { return 4 + 2 * lv; }   // v2.22i 길드 숙소: 모험가 정원
+  function hallCap(lv) { return 4 + 2 * lv + (monumentOn() ? 4 : 0); }   // v2.48c 기념비 +4   // v2.22i 길드 숙소: 모험가 정원
   function storeSlots(lv) { return 72 + 24 * lv; }   // 길드 창고 칸
   function guild() { const f = st.fac ||= {}, o = {}; for (const k in FAC) o[k] = f[k] ?? FAC[k].from; o.vaultSlots = storeSlots(o.store); o.lifts = { ...(st.lifts || {}) }; return o; }
   function facUp(k) {
@@ -1843,7 +1847,7 @@
     const stock = () => renderRack() + renderWorkshop();
     const fac = () => '<h3>마을 시설 <small>모든 모험가에게</small></h3><div class="hq-fac">' + Object.entries(FAC).map(([k, F]) => { const lv = guild()[k], c = F.cost[lv - F.from];
         return '<button type="button" data-act="fac" data-k="' + k + '"' + (c == null ? ' disabled' : '') + '><b>' + F.icon + ' ' + F.name + ' ' + (lv - F.from) + '/' + F.cost.length + '</b><small>' + (typeof F.desc === 'function' ? F.desc(Math.max(1, lv)) : F.desc) + '</small><small>' + (c == null ? '최고 단계' : c + '골드') + '</small></button>'; }).join('') + '</div>' +
-      '<h3>시험 <small>작업자 ' + realWorkers().size + '개 · 모험가 ' + workers.size + '명</small></h3><p class="hq-help">동시 작업자(땅) 수</p><div class="hq-pick">' + WORKER_STEPS.map(n => '<button type="button" data-act="maxw" data-n="' + n + '" aria-pressed="' + (n === maxWorkers()) + '">' + n + '개</button>').join('') + '</div>' +
+      '<h3>시험 <small>작업자 ' + realWorkers().size + '개 · 모험가 ' + workers.size + '명</small></h3><p class="hq-help">동시 작업자(땅) 수</p><div class="hq-pick">' + workerSteps().map(n => '<button type="button" data-act="maxw" data-n="' + n + '" aria-pressed="' + (n === maxWorkers()) + '">' + n + '개</button>').join('') + '</div>' +
       '<div class="hq-pick"><button type="button" data-act="tgold">금고 +10000</button><button type="button" data-act="thire">4명 공짜 고용</button><button type="button" data-act="tsend">쉬는 모험가 전부 출발</button></div>';
     const body = { roster, hire: hireRoom, stock, fac }[R]();
     if (setBox('<div class="sheet rpg-sheet hq-box hq-room-' + R + '">' + head + body +

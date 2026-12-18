@@ -3979,7 +3979,7 @@
     const ownerId=actor.id || 'local';
     const lv=Math.max(1,Number(d?.lv)|0 || actor.lv || 1);
     actor.adventurers=Array.isArray(d?.adventurers)
-      ?d.adventurers.filter(a=>!String(a?.id).startsWith('g:')).map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,D.ADVENTURER.rosterCap)
+      ?d.adventurers.filter(a=>!String(a?.id).startsWith('g:')).map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,advRosterCap())
       :[];
     actor.advCandidates=Array.isArray(d?.advCandidates)
       ?d.advCandidates.map(a=>sanitizeAdventurer(a,ownerId,lv)).filter(Boolean).slice(0,D.ADVENTURER.candidates)
@@ -6241,7 +6241,7 @@
           {name:'도윤',cls:'crossbow',fieldWeapon:1,gender:'male',look:{cloth:5,metal:1},nature:'focus'},
           {name:'서율',cls:'wizard',fieldWeapon:1,gender:'female',look:{cloth:4,metal:2},nature:'focus'},
         ];
-        while(roster.length<4 && roster.length<D.ADVENTURER.rosterCap) {
+        while(roster.length<4 && roster.length<advRosterCap()) {
           const pr=presets[roster.length];
           inputActor.advSeq=(inputActor.advSeq|0)+1;
           roster.push(sanitizeAdventurer({
@@ -6309,7 +6309,7 @@
         UI.dirty=true;return true;
       }
       if(action.type==='partyHire') {
-        if(roster.filter(a=>!a.id.startsWith('g:')).length>=A.rosterCap) return false;
+        if(roster.filter(a=>!a.id.startsWith('g:')).length>=advRosterCap()) return false;
         if(!cands.length) fillAdvCandidates(inputActor,ew,false);
         const idx=typeof action.candidateId==='string'
           ?cands.findIndex(c=>c.id===action.candidateId)
@@ -7250,6 +7250,30 @@
       wins: Math.max(0, r.wins | 0), losses: Math.max(0, r.losses | 0) };
   }
   // 노획 설비 3종: 한 번 세우면 영구
+  // v2.48c 36부 6절: 노획 설비. 켜졌는지(주인 기준) · 효과 배율
+  function trophyOn(key, p = S?.p) { return !!p?.demonSiege?.trophies?.[key]; }
+  function trophyMul(key, p) { return trophyOn(key, p) ? (D.DEMON_TROPHIES[key].mul || 1) : 1; }
+  function advRosterCap(p = S?.p) { return D.ADVENTURER.rosterCap + (trophyOn('monument', p) ? D.DEMON_TROPHIES.monument.hall : 0); }
+  function guildLimits(g, p = S?.p) { const L = D.GUILD.limits[g.level]; if (!L || !trophyOn('monument', p)) return L; const M = D.DEMON_TROPHIES.monument; return { ...L, roster: L.roster + M.hall, nests: L.nests + M.parties }; }
+  // 기념비: 길드 조 +1 (3단계 4조, 그 아래 3조). 이미 있으면 그대로
+  function guildPartyTarget(g, p = S?.p) { return (g.level >= 3 ? 3 : 2) + (trophyOn('monument', p) ? D.DEMON_TROPHIES.monument.parties : 0); }
+  function fillGuildParties(g, p = S?.p) { if (!g?.parties) return; while (g.parties.length < guildPartyTarget(g, p)) g.parties.push({ ids: [], mission: null, result: '' }); }
+  const TROPHY_UNLOCK = { west: ds => !!ds.wingFirst?.west, south: ds => !!ds.wingFirst?.south, throne: ds => !!ds.throne?.firstEver };
+  const TROPHY_RES = { gold: '골드', tokens: '들판 증표' };
+  function trophyStatus(key, p = S.p) {
+    const T = D.DEMON_TROPHIES[key]; if (!T) return null;
+    const ds = siegeState(p), built = !!ds.trophies[key], unlocked = TROPHY_UNLOCK[T.unlock](ds), miss = [];
+    for (const [k, n] of Object.entries(T.cost)) { const have = k === 'gold' ? p.gold || 0 : k === 'tokens' ? p.tokens | 0 : p.res?.[k] | 0; if (have < n) miss.push((TROPHY_RES[k] || D.KNIGHT_GEAR?.materials?.[k] || k) + ' ' + have + '/' + n); }
+    return { key, name: T.name, built, unlocked, ok: !built && unlocked && !miss.length, miss, cost: T.cost };
+  }
+  function buildDemonTrophy(key, p = S.p) {
+    const s = trophyStatus(key, p); if (!s) return '없는 설비';
+    if (s.built) return '이미 지음'; if (!s.unlocked) return '아직 못 지음'; if (s.miss.length) return '부족: ' + s.miss.join(', ');
+    for (const [k, n] of Object.entries(s.cost)) { if (k === 'gold') p.gold -= n; else if (k === 'tokens') p.tokens -= n; else p.res[k] -= n; }
+    siegeState(p).trophies[key] = true;
+    if (key === 'monument') { const gd = p.guild; if (gd) fillGuildParties(gd, p); if (NC.def) NC.def.guards = null; }
+    say('🏆 ' + s.name + ' 완공', 'gold'); saveGame?.(); return true;
+  }
   function cleanTrophies(v) { const t = v && typeof v === 'object' ? v : {}; return { turret: !!t.turret, furnace: !!t.furnace, monument: !!t.monument }; }
   // v2.46a 33부 7-2: 내성. 이번 주(bridgesOpen·chainsBroken·cleared)는 주간/재선포 때 초기화, 첫 돌파·누적·강행 기록은 영구
   function cleanInner(v) {
@@ -10633,7 +10657,8 @@
     return raw > PLUS.hero.awayCap ? Math.min(raw, plusCombatCap(side, world)) : raw;
   }
   // 타워 실제 전투 수치: v2.08a 형태 수치와 자리 강화 곡선 중 좋은 쪽(강화 0이면 v2.08a와 똑같다).
-  function towerStats(df, i, world = S.world, plusAt = null) {
+  function towerStats(df, i, world = S.world, plusAt = null) { const st = towerStats0(df, i, world, plusAt); if (st && st.dmg && trophyOn('turret')) st.dmg = Math.round(st.dmg * D.DEMON_TROPHIES.turret.mul); return st; }   // v2.48c 노획 흑철 포대 +25%
+  function towerStats0(df, i, world = S.world, plusAt = null) {
     const T = df && D.DEFENSE[df.t];
     if (!T) return null;
     const lv = df.lv | 0, lv0 = lv <= 0;
@@ -12632,7 +12657,7 @@
     const last = guildPick(['람', '온', '진', '솔', '율', '린', '결', '한', '민', '담', '별', '울'],random);
     const lv = meetingLevel || Math.max(1, Math.min(S.p.lv, D.MAX_LV, S.p.lv - 3 + Math.floor(random() * 5)));
     const classes=Object.keys(guildClasses);
-    const cls = guildPick(meetingLevel ? classes.concat(classes.filter(k=>guildClasses[k].line==='앞줄')) : classes,random), limits = D.GUILD.limits[g.level];
+    const cls = guildPick(meetingLevel ? classes.concat(classes.filter(k=>guildClasses[k].line==='앞줄')) : classes,random), limits = guildLimits(g);
     // One uniform draw partitions into 100 grade buckets and four independent personality slots.
     const draw = random() * 400, roll = Math.floor(draw), bucket = Math.floor(roll / 4), slot = roll % 4;
     let value=draw-roll, race=meetingLevel ? firstRace : 'human';
@@ -12651,7 +12676,7 @@
   }
   function guildHire(id) {
     const g = guildOf(), a = g.recruits.find(a => a.id === id);
-    if (!a || !caveFlows() || g.roster.length >= D.GUILD.limits[g.level].roster || S.p.gold < guildHireCost(a)) return false;
+    if (!a || !caveFlows() || g.roster.length >= guildLimits(g).roster || S.p.gold < guildHireCost(a)) return false;
     S.p.gold -= guildHireCost(a);
     g.recruits = g.recruits.filter(recruit => recruit !== a);
     delete a.wait;
@@ -12680,7 +12705,7 @@
     const g = guildOf(), cost = guildUpgradeCost();
     if (!cost || S.p.gold < cost) return false;
     S.p.gold -= cost;
-    if (++g.level === 3) g.parties.push({ ids: [], mission: null, result: '' });
+    if (++g.level === 3) fillGuildParties(g);
     saveGame();
     return true;
   }
@@ -12748,7 +12773,7 @@
     if (!a.hp || a.respawn) return '회복 중';
     if (g.parties.some(p => p.mission && p.ids.includes(id))) return '임무 중';
     if (g.posts[index] === id) return '근무 중';
-    if (!g.posts[index] && !g.posts.includes(id) && g.posts.filter(Boolean).length >= D.GUILD.limits[g.level].posts) return '사수 정원';
+    if (!g.posts[index] && !g.posts.includes(id) && g.posts.filter(Boolean).length >= guildLimits(g).posts) return '사수 정원';
     if (!g.posts.includes(id) && S.p.gold < guildPay([a])) return '보수 부족';
     return '';
   }
@@ -12797,7 +12822,7 @@
     } else if (type === 'escort') {
       if (!canFormEscort(actor,world) || escortParty(actor) || members.length > g.level) return false;
     } else if (type !== 'nest' || !Object.hasOwn(D.GUILD.dispatch, depth) || !NEST_ORDER.includes(target) || !nestReady(target) || guildDispatchAt(target) ||
-        g.parties.filter(p => p.mission?.type === 'nest').length >= D.GUILD.limits[g.level].nests) return false;
+        g.parties.filter(p => p.mission?.type === 'nest').length >= guildLimits(g).nests) return false;
     const pay = redirect ? 0 : guildPay(members);
     if (actor.gold < pay) return false;
     actor.gold -= pay;
@@ -14760,15 +14785,16 @@
     const st = NCInvasion.state(S.world);
     for (let i = NC.shots.length - 1; i >= 0; i--) if ((NC.shots[i].t += dt) >= NC.shots[i].life) NC.shots.splice(i, 1);
     // v2.40p 19부 작업 1·2: 경비병 4명. 예고 때 [수비대]를 눌렀거나 전투가 시작되면 공격 문 안쪽으로 달려간다(주인 결정 ①: 안 눌러도 전투 시작엔 자동).
-    if (!NC.def.guards) NCDefense.initGuards(NC.def, Math.max(1, ...(S.players?.values ? [...S.players.values()] : S.world.players).map(a => a.lv | 0)), walkable);
+    if (!NC.def.guards) NCDefense.initGuards(NC.def, Math.max(1, ...(S.players?.values ? [...S.players.values()] : S.world.players).map(a => a.lv | 0)), walkable, trophyOn('monument') ? D.DEMON_TROPHIES.monument.guardMul : 1);   // v2.48c 기념비 사기 +15%
     const gDeploy = st.phase === 'fight' || st.phase === 'warn' && !!st.guardCall;
     NCDefense.tickGuards(st, NC.def, dt, { fight: st.phase === 'fight', deploy: gDeploy, t: S.t, raiders: gDeploy ? ncRaiders() : [], walk: walkable, path: (a, b, c, d) => findPath(a, b, c, d, true), hit: (m, dmg) => hurtMon(m, dmg, { facility: true }) });
     const targets = S.mons.filter(m => targetable(m) && NC.inGrid(m.x, m.y));
     if (!targets.length) { NCDefense.tick(st, NC.def, dt, {}); return; }
     NCDefense.tick(st, NC.def, dt, { targets, fire(t, m, near) {
       NC.shots.push({ type: t.type, fx: t.x, fy: t.y, tx: m.x, ty: m.y, t: 0, life: t.type === 'ballista' ? .16 : .22 });
-      facilityHit(m, t.dmg, false, t.type);
-      for (const o of near) facilityHit(o, Math.round(t.dmg * .6), true, t.type);
+      const tm = trophyMul('turret'), dmg = Math.round(t.dmg * tm);   // v2.48c 노획 흑철 포대 +25%
+      facilityHit(m, dmg, false, t.type);
+      for (const o of near) facilityHit(o, Math.round(dmg * .6), true, t.type);
     } });
   }
   // v2.40d 침공 물결(17부 작업 4): 예고 → 물결이 문 밖에 모여 목책·성문을 치고, 뚫리면 내성문으로 달린다.
@@ -37332,7 +37358,7 @@
       if (b.progress+1e-9<rate) continue;
       b.progress=Math.max(0,b.progress-rate);
       b.fuel=+(b.fuel-1).toFixed(6);
-      b.yieldRem+=cfg.yields[world.well.lv-1];
+      b.yieldRem+=cfg.yields[world.well.lv-1]*trophyMul('furnace',actor.demonSiege?actor:S.p);   // v2.48c 심연 화로 +20%
       bottleYield(b,stock);
       if (b.fuel<1) {
         b.progress=0;
@@ -37372,7 +37398,7 @@
       const fuel=Math.floor(b.fuel*r.winInstantRatio);
       b.fuel-=fuel;
       const limit=Math.floor(D.DEPOT.cap*r.overflowCapMult);
-      const reward=Math.max(r.winMinRedEquiv,Math.floor(fuel*cfg.yields[world.well.lv-1]));
+      const reward=Math.max(r.winMinRedEquiv,Math.floor(fuel*cfg.yields[world.well.lv-1]*trophyMul('furnace',actor.demonSiege?actor:S.p)));
       let left=reward;
       while(left>0 && stockPoints(stock)<limit){
         if(stock.red>=cfg.concentrateRed && left>=cfg.orangeCost && stockPoints(stock)+D.DEPOT.pts.orange<=limit){
@@ -38439,7 +38465,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, addSiegeRetaliation, retaliationGates, cleanRetaliation, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, addSiegeRetaliation, retaliationGates, trophyStatus, buildDemonTrophy, trophyOn, advRosterCap, guildLimits, cleanRetaliation, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

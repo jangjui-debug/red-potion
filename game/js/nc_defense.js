@@ -175,8 +175,8 @@ window.NCDefense = (() => {
   // ---- v2.40p 19부 작업 1·2: 경비병 4명. 저장하지 않는다(P.guards). 평소엔 문 옆 보초, 침공 때 공격 문 안쪽에 선다. ----
   const GUARD = { hp: .90, atk: .35, every: .8, range: 1.5, respawn: 20, run: 4.5, walk: 2.4, block: 3, engage: 1.6 };
   const guardBase = lv => ({ hp: 122 + 15 * (Math.max(1, lv | 0) - 1), atk: 14 + 2 * (Math.max(1, lv | 0) - 1) });   // 기사 기본 능력치(data.js CLASSES.knight)
-  function initGuards(P, lv, walk) {
-    const b = guardBase(lv), max = Math.round(b.hp * GUARD.hp), atk = Math.max(1, Math.round(b.atk * GUARD.atk)), ok = p => !walk || walk(p[0], p[1]);
+  function initGuards(P, lv, walk, mul = 1) {   // v2.48c mul: 기념비 사기(체력·공격 ×1.15)
+    const b = guardBase(lv), max = Math.round(b.hp * GUARD.hp * mul), atk = Math.max(1, Math.round(b.atk * GUARD.atk * mul)), ok = p => !walk || walk(p[0], p[1]);
     P.guardSpots = {};
     for (const g of GATES) {   // 문 안쪽 통로 입구 2자리 + 그 뒤 2자리(막힌 칸이면 앞자리 옆으로)
       const d = P.gates[g], [dx, dy] = d.dir, px = -dy, py = dx, at = (back, side) => [d.inside[0] - dx * back + px * side, d.inside[1] - dy * back + py * side];

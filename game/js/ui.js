@@ -2866,7 +2866,7 @@ window.UI = (() => {
     const tabsHtml=`<nav class="party-tabs" role="tablist" aria-label="명단 및 모집 전환"><button type="button" role="tab" data-party-tab="roster" aria-selected="${partyTab==='roster'}">👥 보유 명단 (${roster.length}/${A.rosterCap})</button><button type="button" role="tab" data-party-tab="recruit" aria-selected="${partyTab==='recruit'}">✨ 새 모험가 모집 (${cands.length})</button></nav>`;
     let listInner='';
     if (partyTab==='recruit') {
-      const full=roster.length>=A.rosterCap;
+      const full=roster.length>=(GAME.advRosterCap?.()??A.rosterCap);
       const candHtml=cands.map(c=>{
         const wSpec=A.weapons[c.cls]?.[c.fieldWeapon] || A.weapons.knight[0];
         const nat=A.natures[c.nature] || A.natures.bold;
