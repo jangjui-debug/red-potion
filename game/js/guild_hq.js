@@ -932,6 +932,7 @@
     if (here !== a.task.land && R?.camp && R.meadow) g.dev.moveRegion(a.task.land, false, true, R.camp);
     else if (here !== a.task.land && a.task.land === 'basin' && R?.legacy) { g.dev.stashRegion(); g.dev.moveRegion(R.legacy.id, false, false, R.camp); }   // 분지로(역마차와 같은 길)
     if (p.twoOptions) p.twoOptions.enabled = true;
+    if (a.task.abyssTier && p.demonSiege?.throne?.firstEver) g.setDemonSiegeTier?.(p, Math.min(p.demonSiege.maxTier | 0 || 1, a.task.abyssTier));   // v2.49h
     g.dispatch({ type: 'autoHunt', op: 'start', route: a.task.route, homeRed: a.task.homeRed, aim: a.task.aim, dungeon: a.task.dungeon || null });
   }
   function setTask(id, task) { return enqueue(() => setTaskNow(id, task)); }
@@ -1893,6 +1894,13 @@
     if (st.viewing === a.id || all.size < maxWorkers() || open.has(l) || empties && [...all].filter(r => r !== mine).length < maxWorkers()) return '';
     return '<p class="hq-help" style="color:#ffd166">작업자 ' + all.size + '/' + maxWorkers() + ' 사용 중 — 열린 땅(' + [...open].map(landName).join(' · ') + ')으로 보내면 바로 합승해요</p>';
   }
+  // v2.49h 37부 작업 5: 마왕 첫 토벌을 한 모험가를 공성 야영지로 보낼 때 심연 단 고르기(그 모험가 저장의 최고 단까지)
+  function abyssOf(a) { try { const d = JSON.parse(a.blob || 'null'), ds = d?.demonSiege; return ds?.throne?.firstEver ? { max: Math.max(1, ds.maxTier | 0 || 2), tier: Math.max(1, ds.tier | 0 || 1) } : null; } catch { return null; } }
+  function abyssPick(a) {
+    const s = sending.land === 'siege_camp' && abyssOf(a); if (!s) return '';
+    const cur = Math.min(s.max, sending.abyssTier || s.tier);
+    return '<h3>심연 단 <small>최고 ' + s.max + '단까지</small></h3><div class="hq-pick">' + [1, 2, 3, 4, 5].map(t => '<button type="button" data-abyss="' + t + '" aria-pressed="' + (t === cur) + '"' + (t > s.max ? ' disabled' : '') + '>' + t + '단' + (t > s.max ? ' 🔒' : '') + '</button>').join('') + '</div>';
+  }
   function renderSend() {
     const a = adv(sending.id), A0 = D().AUTO_HUNT.aims[sending.aim] || {}, wideAim = A0.wide;
     // v2.27c 광역 소탕은 광역 던전이 있는 땅(야영지를 찾은 곳)만. v2.29a 심층·던전 목적도 그 던전이 있는 땅만
@@ -1911,7 +1919,7 @@
       (fixed ? '<p class="hq-help">땅: 붉은샘 분지' + (A.cave ? ' · 던전 끝까지 돌고 나와 채비 후 다시' : '') + '</p>' :
       '<h3>땅 <small>야영지를 찾은 땅만</small></h3><div class="hq-pick">' + lands.map(l => '<button type="button" data-land="' + l + '" aria-pressed="' + (l === sending.land) + '">' + landName(l) + (A.cave ? landPill(a, A, aim, l, rec) : '') + '</button>').join('') + '</div>' +
       (A.cave ? '' : '<h3>동선</h3><div class="hq-pick">' + routes.map(r => '<button type="button" data-route="' + r.id + '" aria-pressed="' + (r.id === sending.route) + '">' + r.name + '</button>').join('') + '</div>')) +
-      (A.cave ? dungeonCard(a, A, sending.land) : '') + fullHint(a, sending.land)) +
+      (A.cave ? dungeonCard(a, A, sending.land) : '') + fullHint(a, sending.land)) + abyssPick(a) +
       '<h3>빨간 물약이 몇 병 남으면 귀환</h3><div class="hq-pick">' + [...D().AUTO_HUNT.homeRed].sort((x, y) => x - y).map(n => '<button type="button" data-red="' + n + '" aria-pressed="' + (n === sending.homeRed) + '">' + n + '병</button>').join('') + '</div>' +
       '<div class="hq-act"><button type="button" data-act="go">출발</button><button type="button" class="ghost" data-act="back">뒤로</button></div><p id="hq-toast" hidden></p></div>');
   }
@@ -1965,10 +1973,11 @@
       if (b.dataset.land) { sending.land = b.dataset.land; if (!BASIN_KEYS.includes(sending.dungeon)) sending.dungeon = null; return render(); }
       if (b.dataset.route) { sending.route = b.dataset.route; return render(); }
       if (b.dataset.red) { sending.homeRed = +b.dataset.red; return render(); }
+      if (b.dataset.abyss) { sending.abyssTier = +b.dataset.abyss; return render(); }   // v2.49h
       if (b.dataset.dun != null) { sending.dungeon = b.dataset.dun || null; return render(); }
       if (b.dataset.act === 'back') { sending = null; return render(); }
       if (b.dataset.act === 'go' && sending.aim === 'raid') { const { id, homeRed, raidWith, raidKey } = sending; startRaid(id, raidWith || [], homeRed, raidKey).then(ok => { if (ok) { sending = null; render(); } }); return; }
-      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}) }); return; }
+      if (b.dataset.act === 'go') { const { id, land, route, homeRed, aim, dungeon, abyssTier } = sending, A = D().AUTO_HUNT.aims[aim] || {}; sending = null; const L = pinLand(A, land), dun = taskDungeon(A, L, dungeon); toast(adv(id).name + ' 출발! · ' + (A.name || '')); setTask(id, { land: L, route, homeRed, aim, ...(dun ? { dungeon: dun } : {}), ...(L === 'siege_camp' && abyssTier ? { abyssTier } : {}) }); return; }
       return;
     }
     const id = b.dataset.id, act = b.dataset.act;

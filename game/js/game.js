@@ -7289,7 +7289,8 @@
       cycleMinTier: Number.isInteger(s.cycleMinTier) ? clamp(s.cycleMinTier, 0, M) : (s.outer?.cleared || s.inner?.cleared ? 1 : 0),
       modRoll: Math.max(0, s.modRoll | 0) % 10000,
       tierClears: per(s.tierClears, { 1: s.tierClears ? 0 : s.throne?.clears | 0 }), tierBestSec: per(s.tierBestSec, {}),
-      firstWeekTier: Number.isInteger(s.firstWeekTier) ? clamp(s.firstWeekTier, 0, M) : (s.throne?.cleared ? 1 : 0) };
+      firstWeekTier: Number.isInteger(s.firstWeekTier) ? clamp(s.firstWeekTier, 0, M) : (s.throne?.cleared ? 1 : 0),
+      abyssWipes: Math.max(0, s.abyssWipes | 0), abyssSpecial5: !!s.abyssSpecial5 };   // v2.49e 자동 단 내림 셈 · v2.49h 5단 특화 보장 받음
   }
   // 단 고르기: 던전 밖에서만, 1..maxTier, 비용 없음(2-4 ①)
   function setDemonSiegeTier(p = S.p, tier) {

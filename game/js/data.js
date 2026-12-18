@@ -3968,10 +3968,11 @@ window.KnightGear=(()=>{
   // v2.29c 마지막 층 보스 + 2티어 이상 + [벼] 이상일 때만 난수를 쓴다(그 밖의 판은 난수 순서 그대로)
   function bossSpecial(p,w,dc,source,grade,tier) {
     const X=DATA.DUNGEON_SPECIAL,HC=window.HordeCave;
-    if(!dc || tier<X.minTier && !dc.sealRun || !(source in X.chance) || DATA.GEAR_GRADE[grade].rank<X.minRank) return null;
+    const force=dc?.forceSpecial;   // v2.49h 심연 5단 첫 대보상: 특화 1개 보장
+    if(!dc || !force && (tier<X.minTier && !dc.sealRun || !(source in X.chance)) || DATA.GEAR_GRADE[grade].rank<X.minRank) return null;
     if(!HC || HC.depthOf(dc)<HC.maxDepth(dc)) return null;
     const kinds=kindsFor(p),pool=(X.pools[dc.dungeon]||[]).filter(k=>C.recipes[k] && kinds.includes(C.recipes[k][1]));
-    const chance=!dc.sealRun?X.chance[source]:tier<X.minTier?X.sealTier1:X.chance[source]+X.sealBonus;
+    const chance=force?1:!dc.sealRun?X.chance[source]:tier<X.minTier?X.sealTier1:X.chance[source]+X.sealBonus;
     if(!pool.length || w.rng()>=chance) return null;
     return pool[Math.floor(w.rng()*pool.length)];
   }

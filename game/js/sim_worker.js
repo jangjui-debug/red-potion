@@ -106,6 +106,7 @@ function applyTask(mid, move) {
       else if (task.land && here !== task.land && task.land === 'basin' && R?.legacy) { G.dev.stashRegion(); G.dev.moveRegion(R.legacy.id, false, false, R.camp); }   // 분지로(역마차와 같은 길)
     }
     if (p.twoOptions) p.twoOptions.enabled = true;
+    if (task.abyssTier && p.demonSiege?.throne?.firstEver) p.demonSiege.tier = Math.max(1, Math.min(p.demonSiege.maxTier | 0 || 1, task.abyssTier | 0));   // v2.49h 본부에서 고른 심연 단
     // v2.30a D4a 레이드: 대장(raid.lead 없음)과 대장에 붙는 파티장. 대장이 아직 이 작업자에 없으면 linkRaids가 나중에 잇는다
     const R = task.raid, raid = R ? { id: R.id, size: R.size, lead: R.lead ? members.get(R.lead)?.actor || null : null, hq: R.lead || null } : null;
     G.dispatch({ type: 'autoHunt', op: 'start', route: task.route, homeRed: task.homeRed, aim: task.aim, dungeon: task.dungeon || null, actorId: p.id, follow: task.follow ? members.get(task.follow)?.actor || null : null, raid });

@@ -2790,6 +2790,8 @@ window.Abyss=(()=>{
     const a=c?.abyss;if(!a)return;
     for(const m of w.monsters)if(!m.dead && !m.abyssDone)prime(w,c,m);
     const team=w.players.filter(p=>p.caveInput && !p.dead && p.hp>0);
+    // v2.49h 37부 7: 3단부터 보스 발밑 룬 고리(3~4단 자수정, 5단 황금) — 기존 고리 그리기를 그대로 쓴다
+    if(a.tier>=3 && !(a.runeAt>w.t)){a.runeAt=w.t+1.1;for(const m of w.monsters)if(m.boss && !m.dead){ring(w,m.x,m.y,1.6,a.tier>=5?'#ffd166':'#8c52ff',1.2);if(a.tier>=5)ring(w,m.x,m.y,2.2,'#48e5e0',1.2);}}
     // 터지는 예고 원
     if(a.hazards.length){
       const keep=[];
@@ -2873,7 +2875,9 @@ window.Abyss=(()=>{
     const A=DATA.DEMON_ABYSS_TIER,diff=(tab,to,from)=>{const x=tab[to]||{},y=tab[Math.max(1,from)]||{};return {gold:Math.max(0,(x.gold|0)-(y.gold|0)),scroll:Math.max(0,(x.scroll|0)-(y.scroll|0)),core:Math.max(0,(x.core|0)-(y.core|0)),gear:Math.max(0,(x.gear|0)-(y.gear|0)),coreExtra:Math.max(0,(x.coreExtra||0)-(y.coreExtra||0))};};
     const tier=payTier(c,p),e=r?.weekFirst?diff(A.throneFirst,Math.min(r.weekFirst.to,tier),r.weekFirst.from||1):diff(A.throneRepeat,tier,1);
     b.gold=(b.gold||0)+e.gold;b.abyssCore=(b.abyssCore||0)+e.core+(e.coreExtra && w.rng()<e.coreExtra?1:0);scrolls(b,e.scroll);
-    for(let i=0;i<e.gear;i++)KnightGear.award(p,w,'throneFirst',at,c.marks);
+    const sp5=r?.weekFirst && r.weekFirst.to>=5 && (r.weekFirst.from|0)<5 && !p.demonSiege?.abyssSpecial5;   // v2.49h 5단 첫 대보상 중 1개는 특화 보장(모험가마다 한 번)
+    for(let i=0;i<e.gear;i++){if(sp5 && !i)c.forceSpecial=true;KnightGear.award(p,w,'throneFirst',at,c.marks);c.forceSpecial=false;}
+    if(sp5 && e.gear && p.demonSiege)p.demonSiege.abyssSpecial5=true;
     return e.gear;
   }
   // 질풍 진군: 마왕성 안 이동·공격 속도
