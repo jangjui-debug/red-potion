@@ -699,7 +699,7 @@ window.DIR8 = (() => {
   function astraMeta(unit) {
     if (unit in ASTRA.meta) return ASTRA.meta[unit];
     const u = window.DIR_ASTRA_META?.[unit];
-    if (!u?.acts?.idle) return ASTRA.meta[unit] = null;
+    if (!u?.acts?.idle && !(unit === 'peddlerpull' && u?.acts?.walk)) return ASTRA.meta[unit] = null;   // v2.43e 수레 끌기 유닛은 걷기·달리기만 있다
     const source = key => u.acts[key] ? key : (ASTRA_FALLBACK[key] || []).find(k => u.acts[k]);
     const timings = {};
     for (const key of Object.keys(DEFAULT_ACTS)) { const src = source(key); if (src) timings[key] = {...u.acts[src]}; }
@@ -723,7 +723,9 @@ window.DIR8 = (() => {
     if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
     return steppeColors[kind] || fallbackTints[kind] || null;
   }
+  const pullOf = (unit, act) => unit === 'peddler' && (act === 'walk' || act === 'run') && astraMeta('peddlerpull') ? 'peddlerpull' : unit;   // v2.43e 행상은 걷기·달리기를 수레 끌기로(주인 텔레그램 5634)
   function astraSheet(unit, act) {
+    unit = pullOf(unit, act);
     // 시트 한 장에 동작 여러 개가 세로로 쌓여 있다(acts[동작].sheet = 파일, .at = 몇 번째 5줄 묶음).
     const meta = astraMeta(unit), src = meta?.source(act);
     if (!src) return;
@@ -738,6 +740,7 @@ window.DIR8 = (() => {
     return im.naturalWidth ? im : undefined;
   }
   function astraFrame(unit, act, sec, frame, tintKind) {
+    unit = pullOf(unit, act);
     const im = astraSheet(unit, act);
     if (!im) return;
     const meta = astraMeta(unit), c = meta.cell, src = meta.source(act), spec = meta.acts[src], n = Math.max(1, spec.n | 0);

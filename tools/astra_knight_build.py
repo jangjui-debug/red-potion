@@ -114,6 +114,7 @@ UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, gro
 UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
 UNITS['summoner'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 소환 법사(두건·책). 원본: codex125_summoner + codex126_summoner(대각선·달리기)
 UNITS['peddler'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 행상(약병 선반·곤봉). 원본: codex125_peddler + codex126_peddler(대각선·달리기, front_run 흰 바탕은 지움 — 원본 orig_front_run.png)
+UNITS['peddlerpull'] = dict(cell=352, ax=176, ay=236, afrac={'side': (.77, 1), 'frontside': (.71, 1), 'backside': (.8, .69), 'back': (.5, .57), 'front': (.5, 1)}, stand=110, acts={'walk': (8, 95, None), 'run': (8, 70, None)}, groups={'move': ('walk', 'run')}, src='peddler', actsrc={'walk': 'pull', 'run': 'pull'}, dfrac={'side': .97, 'frontside': .72, 'backside': .69, 'front': .76, 'back': .57}, noidle=True)   # v2.43e 행상 수레 끌며 걷기(주인 텔레그램 5634: 이동 기본 동작). 원본 codex128_peddler raw_*_pull
 UNITS['wizard'] = dict(cell=192, ax=96, ay=184, stand=124, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 네 번째 주인공 마법사(지팡이 수정 끝까지 124 → 모자 포함 몸은 약 113). 원본: codex48_wizard + codex49_wizard
 UNITS['ogreboss'] = dict(cell=256, ax=128, ay=244, stand=132, acts=BOSS_ACTS, groups={'all': ('walk', 'atkA', 'hitM', 'spec')}, noidle=True, cut=200, extra=('spec',), ref={'spec': (0, 1.75)})   # 서문 대장 무쇠파괴자 오우거 군주(걷는 자세 머리까지 132 — 머리 위로 치켜든 파성추가 칸 256에 들어가게 작게 굽고 화면에서 키운다)
 # 성 안 사람(15부): 일하는 동작 4장이 곧 서 있는 그림(idle). 연금술사·경비대장만 걷기가 있다. 원본: codex39a_<유닛>/raw_front_work.png, raw_<방향>_walk.png
@@ -130,7 +131,7 @@ UNITS['alchemist'] = dict(cell=160, ax=80, ay=152, stand=102, acts=FOLK_WALK, gr
 UNITS['captain'] = dict(cell=160, ax=80, ay=152, stand=117, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 투구 볏 포함(볏 빼면 기사와 같은 키)
 # v2.39g 사람 키 0.88배(주인 12-16 "몬스터 대비 캐릭터가 크다, 조금만 작게"): 주인공 넷과 성 안 사람을 같이 줄여 서로 키는 그대로 맞는다
 HUMAN_K = .88
-for _u in ('knight', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
+for _u in ('knight', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'peddlerpull', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
 ALIAS = {'hit': 'hitM', 'work': 'idle'}
 REFU = {}
 CUT = 128
@@ -226,7 +227,7 @@ def build_row(path, n, act):
     if ref == 'mid': stand = float(np.median([f[2] for f in fr]))
     elif isinstance(ref, tuple): stand = fr[ref[0]][2] / ref[1]
     else: stand = fr[ref][2]
-    s = STAND / stand
+    s = STAND / (stand * UNITS[UNIT].get('dfrac', {}).get(DIRNOW, 1))   # v2.43e dfrac: 한 칸 높이 중 사람 키 비율(수레까지 든 그림은 사람만 STAND 가 되게)
     cells = []; lo = 1e9; hi = -1e9
     scaled = []
     for im, offx, h in fr:
@@ -235,17 +236,23 @@ def build_row(path, n, act):
         sm = Image.fromarray(a); x = offx * s
         scaled.append((sm, x)); lo = min(lo, x); hi = max(hi, x + w2)
     # 칸 밖으로 나가면 줄 전체를 같이 민다(프레임 사이 위치는 유지)
-    shift = 0
-    if lo < -AX + 1: shift = -AX + 1 - lo
+    shift = 0; ydown = 0
+    af = UNITS[UNIT].get('afrac', {}).get(DIRNOW)   # v2.43e 기준점을 덩어리 안의 한 점(사람 발)에: (가로 비율, 세로 비율)
+    if af:
+        shift = -float(np.mean([x + af[0] * sm.width for sm, x in scaled]))
+        ydown = round((1 - af[1]) * float(np.median([sm.height for sm, _ in scaled])))
+    if lo + shift < -AX + 1: shift = -AX + 1 - lo
     if hi + shift > CELL - AX - 1: shift = CELL - AX - 1 - hi
     row = Image.new('RGBA', (CELL * n, CELL))
     for i, (sm, x) in enumerate(scaled):
         cell = Image.new('RGBA', (CELL, CELL))
-        cell.alpha_composite(sm, (max(0, min(CELL - sm.width, round(AX + x + shift))), max(0, AY - sm.height)) if sm.width <= CELL and sm.height <= AY else (0, 0))
+        cell.alpha_composite(sm, (max(0, min(CELL - sm.width, round(AX + x + shift))), max(0, min(CELL - sm.height, AY - sm.height + ydown))) if sm.width <= CELL and sm.height <= AY + ydown else (0, 0))
         row.paste(cell, (i * CELL, 0))
     return row, stand
 
+DIRNOW = None
 def source(direction, act):
+    act = UNITS[UNIT].get('actsrc', {}).get(act, act)   # v2.43e 다른 이름의 원본(행상 수레 끌기: walk·run ← pull)
     names = [act] + [k for k, v in ALIAS.items() if v == act]
     srcname = UNITS[UNIT].get('src', UNIT)   # src: 다른 유닛의 원본을 그대로 쓰는 유닛(들판용 fwolf 등)
     mine = (lambda d: '_' not in d) if UNIT == 'knight' else (lambda d: d.endswith('_' + srcname))   # codex6_goblin 처럼 밑줄 뒤가 유닛 이름
@@ -260,6 +267,7 @@ def build_unit(unit):
     for act, (n, ms, imp) in ACTS.items():
         rows = {}
         for d in DIRS:
+            global DIRNOW; DIRNOW = d
             p = source(d, act)
             if not p: continue
             try: rows[d], _ = build_row(p, n, act)

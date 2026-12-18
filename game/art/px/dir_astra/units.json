@@ -3925,6 +3925,25 @@
   "ox": 0,
   "oy": 0
  },
+ "peddlerpull": {
+  "cell": 352,
+  "ax": 176,
+  "ay": 236,
+  "acts": {
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 1
+   }
+  }
+ },
  "wizard": {
   "cell": 192,
   "ax": 96,

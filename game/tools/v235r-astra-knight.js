@@ -34,7 +34,8 @@ for (const [unit, u] of Object.entries(DIR_ASTRA_META)) {
     check(w === n * u.cell && h === list.length * 5 * u.cell && w * h <= 16777216, unit + '_' + name + ' 시트 크기 ' + w + 'x' + h);
     allSheets.set(unit + '_' + name, [n, u.cell]);
   }
-  check(u.acts.idle && u.acts.walk && u.acts.atkA && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
+  const pullOnly = unit === 'peddlerpull';   // v2.43e 행상 수레 끌기: 걷기·달리기만 있는 유닛(서 있기·공격은 peddler 그림)
+  check((pullOnly ? u.acts.walk && u.acts.run && !u.acts.idle : u.acts.idle && u.acts.walk && u.acts.atkA) && u.ax === u.cell / 2 && u.ay < u.cell, unit + ' 기본 동작·발 기준점');
 }
 // 기사: 동작 두 기둥(move·atk)을 옆으로 붙인 한 파일(v2.37a). 동작의 ox 가 제 기둥
 { const [w, h] = pngSize('knight'); check(meta.file === 'knight.png' && w === 2 * 8 * 192 && h === 5 * 5 * 192 && meta.acts.walk.ox === 0 && meta.acts.atkA.ox === 8 * 192, '기사 한 파일 ' + w + 'x' + h + ', 공격 기둥은 오른쪽'); }

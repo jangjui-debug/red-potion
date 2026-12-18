@@ -17321,6 +17321,7 @@
   }
   function drawPeddlerCart(at,actor=S.world.localActor,world=S.world) {
     if (!at) return;
+    if (actor?.moving && actor.cls==='peddler' && window.DIR8?.astra>0 && window.DIR_ASTRA_META?.peddlerpull) return;   // v2.43e 걸을 땐 행상 그림이 수레를 끌고 있다
     const [sx,sy]=toScreen(at.x,at.y), horizontal=at.dx-at.dy;
     const endOn=Math.abs(horizontal)*2<Math.abs(at.dx+at.dy);
     const width=endOn ? 19 : 29;
