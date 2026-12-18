@@ -14927,10 +14927,13 @@
     if (ever) res.abyssCore = (res.abyssCore | 0) + rw.abyssCore; else res.royalCrest = (res.royalCrest | 0) + 1;
     res.legionSeal = (res.legionSeal | 0) + rw.legionSeal; res.obsidianShard = (res.obsidianShard | 0) + rw.shard; res.ash = (res.ash | 0) + rw.ash;
     p.tokens = (p.tokens | 0) + rw.tokens; const gold = Math.round(rw.gold * k); p.gold = (p.gold || 0) + gold;
-    let scrolls = 0; for (let i = 0; i < rw.scroll; i++) if (dropScroll(1, i % 2 ? 'armor' : 'weapon', p)) scrolls++;
+    // v2.49c 37부 4-2: 보복 수성 보상은 지금 고른 심연 단만큼 1단 위로 얹는다(골드·주문서·핵)
+    const AT = D.DEMON_ABYSS_TIER.retalReward, t1 = AT[1], tt = AT[Math.max(1, Math.min(5, ds.tier | 0 || 1))], tg = (tt.gold | 0) - (t1.gold | 0), ts = (tt.scroll | 0) - (t1.scroll | 0), tc = ever ? (tt.core | 0) - (t1.core | 0) : 0;
+    p.gold += tg; if (tc) res.abyssCore = (res.abyssCore | 0) + tc;
+    let scrolls = 0; for (let i = 0; i < rw.scroll + ts; i++) if (dropScroll(1, i % 2 ? 'armor' : 'weapon', p)) scrolls++;
     let gear = '';   // 장비 1점 확정: 마왕 첫 토벌 뒤 7티어(벼림·빛 반반), 전엔 6티어 빛
     if (KnightGear.supported(p) && Array.isArray(p.gearBag)) { const grade = ever ? (S.world.rng() < .5 ? 'forged' : 'radiant') : 'radiant', it = KnightGear.generate(p, S.world, grade, undefined, ever ? 7 : 6, false); gear = KnightGear.receive(p, it); }
-    return { core: ever ? rw.abyssCore : 0, crest: ever ? 0 : 1, gold, scrolls, gear };
+    return { core: ever ? rw.abyssCore + tc : 0, crest: ever ? 0 : 1, gold: gold + tg, scrolls, gear, tier: ds.tier };
   }
   function ncRaidWarn(st) { if (st.retaliation) return say('🟣 마왕군 보복 역침공! ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' (' + D.DEMON_RETALIATION.warn + '초 뒤)', 'gold');
     say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }

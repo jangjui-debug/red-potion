@@ -3564,6 +3564,7 @@ DATA.HQ_WORKSHOP = {
     throneFirst:[null,{gold:5000,scroll:8,core:3,gear:1},{gold:6500,scroll:10,core:4,gear:1},{gold:8200,scroll:12,core:6,gear:1},{gold:10200,scroll:15,core:8,gear:1,star:1},{gold:12500,scroll:18,core:11,gear:2,star:1,special:1}],
     throneRepeat:[null,{gold:1800,scroll:3,core:1},{gold:2300,scroll:4,core:1,coreExtra:.5},{gold:2900,scroll:5,core:2},{gold:3600,scroll:6,core:2,coreExtra:.5},{gold:4500,scroll:8,core:3}],
     retalReward:[null,{gold:1200,scroll:3,core:1},{gold:1500,scroll:4,core:1},{gold:1900,scroll:4,core:2},{gold:2400,scroll:5,core:2},{gold:3000,scroll:6,core:3}],
+    stageCore:{outer:[0,0,0,0,0,2],wing:[0,0,0,0,1,1],inner:[0,0,0,1,1,2]},   // 외성·날개·내성 주간 첫 보상에 더 얹는 심연 핵(단 1~5, 4-2절)
     unlockMsg:'👑 칠흑의 마왕 첫 토벌! 심연 2단과 주간 변주가 열렸다'
   };
   // 주간 변주: 마왕성 성안 6개 던전에만(본성 보복 역침공에는 안 건다). 색은 청록·보라·백금·황금만
@@ -3997,12 +3998,17 @@ window.KnightGear=(()=>{
     // v2.26d 심층 던전: 깊을수록 한 등급 위로 뛸 확률(층마다 +6%, 최대 60%)
     const dc=w.horde?.cave;
     if(dc && window.HordeCave?.isDeep(dc) && grade!=='radiant' && w.rng()<Math.min(.6,.06*((dc.depth||1)-1))) grade=grade==='rough'?'forged':'radiant';
-    const tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
-    const raid=CaveRooms.config[dc?.dungeon]?.kind==='raid';   // v2.30a 레이드 장비 ★
+    let tier=dc && CaveRooms.config[dc.dungeon]?.tier || 1;   // v2.29a 던전 티어
+    let raid=CaveRooms.config[dc?.dungeon]?.kind==='raid';   // v2.30a 레이드 장비 ★
+    // v2.49c 37부 4-2: 심연 단수 — 외성·날개·내성 보스 장비 7티어 섞임, 왕좌 [빛] 비중·★ 심연 승격(일반·정예 드랍은 그대로)
+    const AT=dc?.abyss?.T,bossy=AT && source!=='normal' && source!=='elite' && source!=='forkElite';
+    if(bossy && dc.throne){if(grade!=='radiant' && w.rng()<AT.light)grade='radiant';if(w.rng()<AT.star)raid=true;}
+    else if(bossy && tier<7 && w.rng()<AT.gear7)tier=7;
     const sp=tier>1 || dc?.sealRun?bossSpecial(p,w,dc,source,grade,tier):null;   // v2.29c D3b 특화 완제품
     const it=sp?generate(p,w,grade,C.recipes[sp][1],tier,raid):tier>1?generate(p,w,grade,undefined,tier,raid):generate(p,w,grade),escrow=w.horde?.cave?.plan && marks===w.horde.cave.marks;
     if(sp) it.special=sp;
     if(raid) it.raidKey=dc.dungeon;   // v2.34c 코덱스 검토 8: 레이드 ★의 출처(분해·정밀 재련 재료)
+    if(raid && dc?.throne) it.raid=1;   // v2.49c ★ 심연
     const text=ground?name(it):escrow?name(it)+' → 보따리':receive(p,it);   // v2.29g 던전 장비는 이미 보따리에 담김(나갈 때 가방으로) — 바닥 빛은 연출
     if(escrow && w.horde.cave.dungeon!=='cave')it.origin=CaveRooms.config[w.horde.cave.dungeon]?.origin||DATA.NESTS[w.horde.cave.dungeon]?.side||w.horde.cave.dungeon;
     if(escrow) HordeCave.share(w.horde.cave,p).gear.push(it);
@@ -4184,9 +4190,9 @@ window.KnightGear=(()=>{
     const list=[];
     for(const [key,def] of Object.entries(DATA.GEAR_OPTIONS)) {
       if(!def[2].includes(slot) || otherKeys.has(key)) continue;
-      const [low0,high]=def[3][g.rank-1],low=opts?.highHalf?Math.ceil((low0+high)/2):low0;
-      if(key===cur.key && low>=high && !opts?.highHalf) continue;
-      if(key===cur.key && opts?.highHalf){let any=false;for(let v=low;v<=high;v++) if(tierValue(it,v)!==cur.value) any=true;if(!any) continue;}
+      const [low0,high]=def[3][g.rank-1],low=opts?.topThird?Math.ceil(low0+(high-low0)*DATA.ABYSS_POLISH.topThird):opts?.highHalf?Math.ceil((low0+high)/2):low0;   // v2.49c 심연 정밀 뽑기: 위쪽 35%
+      if(key===cur.key && low>=high && !opts?.highHalf && !opts?.topThird) continue;
+      if(key===cur.key && (opts?.highHalf || opts?.topThird)){let any=false;for(let v=low;v<=high;v++) if(tierValue(it,v)!==cur.value) any=true;if(!any) continue;}
       list.push({key,label:def[0],short:def[1],low,high,showLow:tierValue(it,low),showHigh:tierValue(it,high),sameKey:key===cur.key,excludeVal:key===cur.key?cur.value:null});
     }
     return list;
@@ -4228,6 +4234,37 @@ window.KnightGear=(()=>{
       if(!newOpt) return '뽑을 수 있는 옵션이 없습니다';
       p.gearAsh-=cost;
       p.pendingTemper={itemId:it.id,optIndex:idx,oldOpt:{key:it.options[idx].key,value:it.options[idx].value},newOpt,cost};
+      return 'ok';
+    }
+    // v2.49c 37부 4-3: 7티어 다듬기(마왕 첫 토벌 뒤). 파괴 강화는 그대로 두고 옵션만 다듬는다
+    if(a.op==='abyssTemperRoll' || a.op==='abyssPolish') {
+      const ds=p.demonSiege,P=DATA.ABYSS_POLISH;
+      if(!ds?.throne?.firstEver) return '칠흑의 마왕을 먼저 쓰러뜨려야 합니다';
+      if(p.pendingTemper && findOwnedItem(p,p.pendingTemper.itemId).it) return '먼저 뽑은 옵션을 선택하세요';
+      const {it}=findOwnedItem(p,a.id);
+      if(!it) return '장비를 선택하세요';
+      if(it.tier!==7) return '7티어 장비만 다듬을 수 있습니다';
+      if(!it.grade || !Array.isArray(it.options) || !it.options.length) return '옵션이 없는 장비입니다';
+      const idx=Number.isInteger(a.optIndex)?a.optIndex:0;
+      if(idx<0 || idx>=it.options.length) return '옵션 칸을 선택하세요';
+      const cost=a.op==='abyssTemperRoll'?P.roll:P.polish,res=p.res ||= {};
+      if((p.gearAsh|0)<cost.ash) return '잿가루 부족';
+      if((res.abyssCore|0)<cost.abyssCore) return '심연 핵 부족';
+      if(cost.gold && (p.gold|0)<cost.gold) return '골드 부족';
+      if(a.op==='abyssTemperRoll') {
+        const newOpt=rollTemper(it,idx,w,(ds.maxTier|0)>=P.topThirdAtTier?{topThird:true}:{highHalf:true});
+        if(!newOpt) return '뽑을 수 있는 옵션이 없습니다';
+        p.gearAsh-=cost.ash;res.abyssCore-=cost.abyssCore;p.pendingTemper=null;
+        p.pendingTemper={itemId:it.id,optIndex:idx,oldOpt:{key:it.options[idx].key,value:it.options[idx].value},newOpt,cost:cost.ash};
+        return 'ok';
+      }
+      const cur=it.options[idx],def=DATA.GEAR_OPTIONS[cur.key],g=DATA.GEAR_GRADE[it.grade];
+      if(!def || !g) return '다듬을 수 없는 옵션입니다';
+      const [low0,high]=def[3][g.rank-1];let next=null;
+      for(let v=low0;v<=high;v++){const tv=tierValue(it,v);if(tv>cur.value){next=tv;break;}}   // 지금 값보다 큰 첫 눈금, 원래 최대치(showHigh) 안에서만
+      if(next==null) return '최고 수치 달성';
+      p.gearAsh-=cost.ash;res.abyssCore-=cost.abyssCore;p.gold-=cost.gold;
+      it.options[idx]={key:cur.key,value:next};
       return 'ok';
     }
     if(a.op==='temperApply') {
