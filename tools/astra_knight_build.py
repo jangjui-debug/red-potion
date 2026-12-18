@@ -102,6 +102,8 @@ UNITS['fironBreaker'] = dict(cell=256, ax=128, ay=240, stand=126, acts=MOB_ACTS,
 UNITS['fboneArchduke'] = dict(cell=256, ax=128, ay=240, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='boneArchduke')
 UNITS['fblightBeast'] = dict(cell=256, ax=128, ay=240, stand=118, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blightBeast')
 UNITS['fabyssDevourer'] = dict(cell=256, ax=128, ay=240, stand=118, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='abyssDevourer')   # v2.44d 남쪽 군단장 심연 포식수(코덱스 120, 31부 결정 ②의 256칸 시트, 화면에서 키움)
+UNITS['fdemonKingP1'] = dict(cell=256, ax=128, ay=240, stand=126, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='demonKing_p1')   # v2.47b 35부 8-1 칠흑의 마왕 1형태(코덱스 121, 256칸 · 화면에서 키움)
+UNITS['fdemonKingP2'] = dict(cell=256, ax=128, ay=240, stand=126, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='demonKing_p2')   # 2형태(코덱스 122)
 UNITS['fthornBrute'] = dict(cell=256, ax=128, ay=240, stand=162, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='thornBrute')   # v2.40t 코덱스 99: 정수리 봉오리까지 기사의 1.45배
 UNITS['fbrineHound'] = dict(cell=192, ax=96, ay=184, stand=76, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineHound')   # v2.40t 코덱스 100: 등 지느러미 끝까지 기사의 0.68배
 UNITS['fsulfurBomber'] = dict(cell=192, ax=96, ay=184, stand=66, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sulfurBomber')   # v2.40k 코덱스 94: 배주머니 끝까지 기사의 0.58배
@@ -163,7 +165,8 @@ PACKS = {
     'field28': dict(cols=[[['fabyssMage']], [['fhexBellringer']]], acts=None, rows3=True),   # v2.41p 심연 마도사 + 흑마력 종지기
     'field29': dict(cols=[[['fironBreaker']]], acts=None, rows3=True),   # v2.41p 강철 파성장(철벽령 수문장)
     'field30': dict(cols=[[['fboneArchduke']], [['fblightBeast']]], acts=None, rows3=True),
-    'field31': dict(cols=[[['fabyssDevourer']]], acts=None, rows3=True),   # v2.44d 심연 포식수   # v2.41u 백골 대공 + 역병 짐승
+    'field31': dict(cols=[[['fabyssDevourer']]], acts=None, rows3=True),
+    'field32': dict(cols=[[['fdemonKingP1']], [['fdemonKingP2']]], acts=None, rows3=True),   # v2.47b 칠흑의 마왕 1·2형태   # v2.44d 심연 포식수   # v2.41u 백골 대공 + 역병 짐승
     'field24': dict(cols=[[['fbronzeSentinel']], [['flodestoneOrb']]], acts=None, rows3=True),   # v2.41i 청동 태엽파수 + 자력 파편구
     'field25': dict(cols=[[['fcragIbex']], [['fgaleRider']]], acts=None, rows3=True),   # v2.41i 절벽 뿔산양 + 칼바람 매기수
     'field26': dict(cols=[[['ftempestRoc']]], acts=None, rows3=True),   # v2.41i 폭풍바위 거조

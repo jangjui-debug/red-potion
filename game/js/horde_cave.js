@@ -101,6 +101,7 @@ window.HordeCave=(()=>{
       if(m.alarm) return;
       if(c.dungeon==='crypt') CaveRooms.leaveBones(w,m);
       if(c.wing) DemonWings.onDeath(w,c,m);   // v2.44c 백골탑 부활
+      if(c.throne) DemonThrone.onDeath(w,c,m);   // v2.47b 왕좌 친위병 부활(북 날개를 안 깼을 때)
       if(c.inner) InnerSanctum.onDeath(w,c,m);   // v2.46b 내성 친위병 부활(북 날개를 안 깼을 때)
       if(m.revived || m.endlessSpawn || m.selfBlast){CaveRooms.checkClear(w,actor);return;}
       if(!m.boss && !c.bossCleanup)GAME.caveRelief(w,c.dungeon,m);
@@ -112,6 +113,7 @@ window.HordeCave=(()=>{
         for(const a of team.length?team:[actor])reward(w,a,'boss',m,gs);
       } else reward(w,actor,m.elite?'elite':'normal',m);
       if(c.killGoal && !m.boss && section(c).kind!=='boss')CaveGround.addGauge(w,actor,m.elite?DATA.WIDE_CAVE.score.elite:DATA.WIDE_CAVE.score.normal);   // v2.27b 광역 토벌 게이지
+      if(m.boss && c.throne && m.throneBoss){DemonThrone.onBossDown(w,c,m,actor);c.fight=null;c.bossCleanup=true;return;}   // v2.47c 마왕: 보상 먼저 확정, 판은 왕좌 핵을 부숴야 끝
       if(m.boss && c.inner && m.innerBoss && !InnerSanctum.down(w,c,m,actor))return;   // v2.46b 쌍보스: 하나만 쓰러지면 판이 끝나지 않음
       if(m.boss){
         if(c.altar)FieldRaid.finish(w,c);
@@ -224,7 +226,7 @@ window.HordeCave=(()=>{
   function clear(w,p){
     const c=w.horde.cave,s=section(c);
     if(c.phase==='clear') return;
-    if(c.wing && !c.wing.done || c.outer && !c.outer.done || c.inner && !c.inner.done) return;   // v2.44e 날개·외성은 군단장·수문장을 잡아야 끝(몹이 잠깐 비었다고 끝나지 않게)
+    if(c.wing && !c.wing.done || c.outer && !c.outer.done || c.inner && !c.inner.done || c.throne && !c.throne.done) return;   // v2.44e 날개·외성은 군단장·수문장을 잡아야 끝(몹이 잠깐 비었다고 끝나지 않게)
     if(c.plan) CaveRooms.loot(w,p,s);
     c.phase='clear';c.opened=w.t;
     if(s.kind!=='passage') reward(w,p,'room',p);
@@ -469,6 +471,14 @@ window.CaveRooms=(()=>{
       floors:[{melee:58,fast:12,shot:22,armor:12,elite:2},{melee:58,fast:12,shot:22,armor:12,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['armor','melee','shot','armor','chant','melee'],
       drop:{normal:{gold:7.8,scroll:.1},elite:{gold:96,scroll:.7,material:.3,ash:1},room:{gold:0},chest:{gold:160,scroll:.85,ash:2},boss:{gold:0,scroll:0,material:0,ash:0}}},
+    // v2.47b 마왕성 5단계(35부): 심연 왕좌의 방. 흐름은 DemonThrone, 보상은 DemonThrone.onBossDown. 7티어 심연 장비. 처음 값
+    demon_throne:{name:'심연 왕좌의 방',kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:65,maxDepth:1,tier:7,wideBudget:[240,260],
+      art:'mine',tile:'wnorth',material:'abyssCore',extra:.4,gradeShift:.25,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite:'hexBellringer',
+      kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker',bomb:'lodestoneOrb'},guard:{melee:7,fast:3,armor:5,shot:5},
+      bossName:'칠흑의 마왕',bossDef:{from:'mine',name:'칠흑의 마왕',kind:'demonKing',phases:DATA.OUTER_GATE_PHASES},bossHp:3.2,bossAdds:[12,12,12],
+      floors:[{melee:58,fast:12,shot:22,armor:12,elite:2},{melee:58,fast:12,shot:22,armor:12,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],
+      props:['ore_pile','lantern_post','support_arch'],roamRoles:['armor','melee','shot','armor','chant','melee'],
+      drop:{normal:{gold:8.2,scroll:.1},elite:{gold:100,scroll:.7,material:.25,ash:1},room:{gold:0},chest:{gold:170,scroll:.85,ash:2},boss:{gold:0,scroll:0,material:0,ash:0}}},
     jungle_temple:{name:'고대 밀림 지하 사원',kind:'wide',land:'jungle',origin:'jungle',reliefKey:null,level:35,maxDepth:2,tier:4,wideBudget:[284,316],
       art:'crypt',tile:'crypt',floor:'jungle',material:'venomSap',extra:.40,gradeShift:.15,riskGoal:2,melee:'jungleStalker',shooter:'blowgunner',elite:'thornBrute',
       kinds:{fast:'jungleStalker',armor:'barkShield',shield:'barkShield',giant:'thornBrute',slime:'vineSlime'},guard:{melee:6,armor:4,shot:5},
@@ -515,7 +525,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],demon_outer:['siege','siege','siege'],demon_wing_north:['wing','wing','wing'],demon_wing_west:['wing','wing','wing'],demon_wing_east:['wing','wing','wing'],demon_wing_south:['wing','wing','wing'],demon_inner:['inner','inner','inner'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],demon_outer:['siege','siege','siege'],demon_wing_north:['wing','wing','wing'],demon_wing_west:['wing','wing','wing'],demon_wing_east:['wing','wing','wing'],demon_wing_south:['wing','wing','wing'],demon_inner:['inner','inner','inner'],demon_throne:['throne','throne','throne'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -955,8 +965,9 @@ window.CaveRooms=(()=>{
       if(c.outer && OuterSiege.blocked(c,o)) continue;   // v2.42b 목책 셋을 부숴야 철문
       if(c.wing && DemonWings.blocked(c,o)) continue;   // v2.44b 봉인 기둥 전엔 기믹 안 맞음
       if(c.inner && InnerSanctum.blocked(c,o)) continue;   // v2.46b 사슬 전엔 제어석 무적
+      if(c.throne && DemonThrone.blocked(c,o)) continue;   // v2.47b 마왕 살아 있으면 왕좌 핵 무적
       let damage=['stone','broodNest'].includes(o.kind)?Math.max(1,p.atk):o.kind==='goal' && s.id==='R09'?Math.max(1,p.atk):1;
-      if(c.wing?.conq?.west || c.outer?.westDown || c.inner?.conq?.west) damage*=2;   // v2.44d 맞물림 ③: 서쪽 병기창을 깨면 구조물 1타 = 2
+      if(c.wing?.conq?.west || c.outer?.westDown || c.inner?.conq?.west || c.throne?.conq?.west) damage*=2;   // v2.44d 맞물림 ③: 서쪽 병기창을 깨면 구조물 1타 = 2
       o.hp=Math.max(0,o.hp-damage);
       if(o.hp>0) continue;
       if(c.map.freeRoam)CaveGround.breakObject(w,p,o);
@@ -1051,7 +1062,7 @@ window.CaveRooms=(()=>{
 
 // Free-roaming floors share the strip's combat, devices, loot and boss routines.
 window.CaveGround=(()=>{
-  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap,siege:135,wing:135,inner:DATA.DEMON_INNER.cap};   // v2.42b 외성 135(29부 4-3) · v2.44b 날개 135(31부 4절)
+  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap,siege:135,wing:135,inner:DATA.DEMON_INNER.cap,throne:DATA.DEMON_THRONE.cap};   // v2.42b 외성 135(29부 4-3) · v2.44b 날개 135(31부 4절)
   const WIDE=DATA.WIDE_CAVE={wakeRadius:14,sleepRadius:24,sleepIdleSec:5,sleepEvery:1,spawnStep:12,compactEvery:5,corpseKeepSec:1.5,goalRatio:.75,
     score:{normal:1,elite:5,node:18,chestBonus:6},node:{hits:4,splash:.55,radius:3.5,gold:30,ash:[2,3],material:.5},chest:{hits:3,red:10,ash:2,scroll:.6,guards:6}};
   const point=(x,y)=>({x:x+.5,y:y+.5});
@@ -1217,6 +1228,7 @@ window.CaveGround=(()=>{
     if(shape==='siege')return OuterSiege.layout(c,caps.siege);   // v2.42b
     if(shape==='wing')return DemonWings.layout(c,caps.wing);   // v2.44b
     if(shape==='inner')return InnerSanctum.layout(c,caps.inner);   // v2.46b
+    if(shape==='throne')return DemonThrone.layout(c,caps.throne);   // v2.47b
     if(shape==='altar'){
       const N=DATA.FIELD_RAID.arena.size,m={width:N,height:N,shape,cap:caps.altar,freeRoam:true,maze:true,bossGate:null,tiles:Array.from({length:N},()=>Array(N).fill('wall'))};
       altar(m,c);
@@ -1252,6 +1264,7 @@ window.CaveGround=(()=>{
     const m=c.map;c.lockedTiles=new Set();gate(c,true);
     if(m.shape!=='wing')c.wing=null;   // v2.44b 날개 뒤 다른 판
     if(m.shape!=='inner')c.inner=null;   // v2.46b
+    if(m.shape!=='throne')c.throne=null;   // v2.47b
     if(m.shape!=='siege')c.outer=null;   // v2.44d 외성 뒤 다른 판(외성 상태가 남아 구조물 부수기가 외성으로 가던 것)
     c.spawned=0;c.walkFields=new Map();c.sealed=false;c.start=w.t;c.hallsDone=0;c.guards=[];c.warnings=[];c.groups=[];c.reinforceAt=w.t;
     const put=(kind,at,hp)=>{const o={kind,...at,hp,max:hp};c.objects.push(o);return o;};
@@ -1283,6 +1296,7 @@ window.CaveGround=(()=>{
     else if(m.shape==='siege')OuterSiege.reset(w,c);   // v2.42b
     else if(m.shape==='wing')DemonWings.reset(w,c);   // v2.44b
     else if(m.shape==='inner')InnerSanctum.reset(w,c);   // v2.46b
+    else if(m.shape==='throne')DemonThrone.reset(w,c);   // v2.47b
     else if(m.shape==='nest'){
       const cfg=CaveRooms.config[c.dungeon],boar=DATA.MONSTERS[CaveRooms.config.den.kinds.armor];
       const grade=HordeTrial.grade(boar,DATA.HORDE_CAVE.level,false,0);
@@ -1350,6 +1364,7 @@ window.CaveGround=(()=>{
     if(c.outer)return OuterSiege.broke(w,p,o);   // v2.42b
     if(c.wing)return DemonWings.broke(w,p,o);   // v2.44b
     if(c.inner)return InnerSanctum.broke(w,p,o);   // v2.46b
+    if(c.throne)return DemonThrone.broke(w,p,o);   // v2.47b
     if(o.kind==='mazeChest'){
       if(o.prize!=='material')b[o.prize]++;
       else b[region]=(b[region]||0)+2;
@@ -1380,6 +1395,7 @@ window.CaveGround=(()=>{
     if(m.shape==='siege')return OuterSiege.tick(w,p,dt,api,alive);   // v2.42b
     if(m.shape==='wing')return DemonWings.tick(w,p,dt,api,alive);   // v2.44b
     if(m.shape==='inner')return InnerSanctum.tick(w,p,dt,api,alive);   // v2.46b
+    if(m.shape==='throne')return DemonThrone.tick(w,p,dt,api,alive);   // v2.47b
     CaveRooms.deviceTick(w,p,s,alive);
     if(s.kind==='boss'){
       if(c.fight)HordeCave.bossTick(w,alive,dt);
@@ -2480,4 +2496,235 @@ window.InnerSanctum=(()=>{
     return '3구간 · 발카르 '+pct('blade')+' · 모르가 '+pct('ward')+(O.rage?' · 혈맹 각성':'');   // 두 단장 체력(머리 위 막대와 함께)
   }
   return {layout,reset,tick,blocked,broke,finish,down,damage,onDeath,goal,status,isInner,syncLocks,danger,inShape,ratio,action,MILITIA};
+})();
+
+// v2.47b~c 마왕성 5단계(35부, 주인 결정 2026-12-18 '추천대로'): 심연 왕좌의 방 · 칠흑의 마왕 2형태. 44×44 기둥 없는 팔각 대전당. 처음 값
+window.DemonThrone=(()=>{
+  const T=DATA.DEMON_THRONE,WK=['north','west','east','south'];
+  const isThrone=c=>c?.map?.shape==='throne';
+  const point=(x,y)=>({x,y});
+  const ownerOf=w=>w.players.find(a=>a.caveInput) || w.localActor || w.players[0];
+  const stateOf=p=>window.GAME?.siegeState && p?.regions ? GAME.siegeState(p) : null;
+  const team=w=>w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead);
+  const say=t=>GAME.say?.(t,'gold');
+  const KING_AT=[22,11.5],CORE_AT=[22,6.2],RIFTS=[[6.5,11.5],[37.5,11.5],[5.5,22],[38.5,22]],CARTS1=[[9.5,16.5],[34.5,16.5]],CARTS2=[[9.5,27.5],[34.5,27.5]];
+  // 35부 6-2 예고 패턴(보라·청록·황금만). 위력·cap은 처음 값
+  const P={
+    slash:{kind:'circle',r:4.8,warn:1.15,cd:6.5,power:175,cap:.16,color:'#8c52ff'},
+    cross:{kind:'cross',w:2.4,len:32,warn:1.3,cd:8,power:165,cap:.15,color:'#48e5e0'},
+    grid:{kind:'grid',gap:4.5,w:2,warn:1.25,cd:8.5,power:185,cap:.16,color:'#48e5e0'},
+    pull:{kind:'circle',r:4.6,warn:1.35,cd:10.5,power:205,cap:.18,color:'#8c52ff',pull:{r:11,d:2.2}},
+    chase:{kind:'circle',r:2.6,warn:.85,cd:7,power:170,cap:.14,color:'#8c52ff',n:3,gap:.55},
+    donut:{kind:'donut',inner:2.8,r:7.8,warn:1.4,cd:8,power:195,cap:.17,color:'#48e5e0'},
+    pulse:{kind:'pulse',warn:1.5,every:9,cap:.30,color:'#ffd166'},
+    beam:{kind:'lane',w:3.6,len:24,warn:1.05,cd:7.5,power:240,cap:.24,color:'#48e5e0'},
+    heat:{base:14,step:.2,every:5,cap:.05}
+  };
+  const PHASE_PATTERNS=[['slash','cross'],['grid','pull','slash'],['chase','donut','cross'],['beam','chase','donut']];
+  function layout(c,cap){
+    const W=T.w,H=T.h,m={width:W,height:H,shape:'throne',cap,freeRoam:true,maze:true,bossGate:null,tiles:Array.from({length:H},()=>Array(W).fill('wall'))};
+    const set=(x0,y0,x1,y1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)m.tiles[y][x]=t;};
+    set(3,3,40,40,'tfloor');   // 기둥 0개 대전당
+    for(const [x0,y0] of [[3,3],[35,3],[3,35],[35,35]])set(x0,y0,x0+5,y0+5,'wall');   // 네 귀퉁이 성채벽 6×6
+    m.entry=point(22,38.5);m.exit=point(22,3.8);m.center=point(22,22);
+    m.sections=[{id:'THRONE',kind:'boss',room:0,top:0,bottom:H,center:22,holes:[0]}];
+    m.stairs=[m.exit.x,m.exit.y];m.entry=[m.entry.x,m.entry.y];return m;
+  }
+  function syncLocks(c){
+    const O=c.throne,W=T.w;c.lockedTiles.clear();
+    if(O.stage<3)for(let y=3;y<=4;y++)for(let x=19;x<=24;x++)c.lockedTiles.add(y*W+x);   // 북단 출구(왕좌 핵 파쇄 뒤 열림)
+    c.walkFields?.clear();
+  }
+  function reset(w,c){
+    const owner=ownerOf(w),ds=stateOf(owner),conq=Object.fromEntries(WK.map(k=>[k,!!ds?.wings?.[k]])),missing=WK.filter(k=>!conq[k]).length;
+    c.throne={stage:1,conq,missing,started:false,openAt:w.t+1.5,kingUp:false,kingId:null,phase:0,morphed:false,morphUntil:0,overheatUntil:0,heatFrom:0,heatAt:0,
+      waveAt:0,lastWave:false,carts1:false,carts2:false,warns:[],bolts:[],revives:[],next:0,pulseAt:0,boltAt:0,poisonAt:0,done:false,t0:w.t};
+    c.objects.push({kind:'throneCore',x:CORE_AT[0],y:CORE_AT[1],hp:T.hits.core,max:T.hits.core});
+    syncLocks(c);
+  }
+  function blocked(c,o){return !!c.throne && o.kind==='throneCore' && c.throne.stage<2;}
+  function spawnAt(w,c,p,n,at,spread=2.2,force=false){
+    const roles=CaveRooms.config[c.dungeon].roamRoles,cap=c.map.cap;if(force)c.map.cap=Infinity;
+    try{for(let i=0;i<n && w.horde.active<c.map.cap;i++){
+      const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
+      const role=roles[(c.spawned=(c.spawned||0)+1)%roles.length];
+      CaveRooms.spawn(w,p,1,[role],CaveRooms.open(c,x,y)?{x,y}:{x:at[0],y:at[1]});
+    }}finally{c.map.cap=cap;}
+  }
+  const kingOf=(w,c)=>{const m=w.horde.byId.get(c.throne.kingId);return m && !m.dead && m.hp>0?m:null;};
+  function raiseKing(w,c,p){
+    const O=c.throne;if(O.kingUp)return;O.kingUp=true;
+    const n=team(w).length,hp=Math.round(T.hp*(1+O.missing*T.missing.hp)*(1+Math.max(0,n-T.solo)*T.perExtra)),cut=Math.min(T.cutMax,O.missing*T.missing.cut);
+    const cap=c.map.cap;c.map.cap=Infinity;let m;
+    try{m=CaveRooms.spawn(w,p,1,['elite'],{x:KING_AT[0],y:KING_AT[1]});}finally{c.map.cap=cap;}
+    if(!m)return;
+    m.kind='demonKing';m.d={...m.d,...DATA.MONSTERS.demonKing,tier:m.d.tier};m.boss=true;m.hp=m.max=hp;m.throneBoss=true;m.throneCut=cut;m.noFlee=true;
+    O.kingId=m.id;O.next=w.t+2;c.bossId=m.id;c.waves=9;c.fight=null;
+    spawnAt(w,c,p,T.open,[22,15],8,true);
+    say('칠흑의 마왕이 왕좌에서 일어섰다!'+(O.missing?' · 강행 '+O.missing+'날개(체력 +'+Math.round(O.missing*T.missing.hp*100)+'%)':''));
+  }
+  function addCarts(c,list){for(const [x,y] of list)c.objects.push({kind:'throneCart',x,y,hp:c.throne.conq.west?Math.ceil(T.hits.cart/2):T.hits.cart,max:T.hits.cart});}
+  function morph(w,c,m){   // 45%: 같은 몹이 제자리에서 2형태로(표적·약화·어그로 유지)
+    const O=c.throne;O.morphed=true;O.morphUntil=w.t+T.morphSec;
+    m.kind='demonKingP2';m.d={...m.d,...DATA.MONSTERS.demonKingP2,tier:m.d.tier};
+    c.flashes?.push({x:m.x,y:m.y,r:3.5,color:'#48e5e0',at:w.t},{x:m.x,y:m.y,r:2.4,color:'#8c52ff',at:w.t+.2});
+    for(const a of team(w)){const dx=a.x-m.x,dy=a.y-m.y,d=Math.hypot(dx,dy)||1;if(d<=3.5){const nx=a.x+dx/d*1.8,ny=a.y+dy/d*1.8;if(CaveRooms.open(c,nx,ny)){a.x=nx;a.y=ny;}}}
+    if(!O.carts2){O.carts2=true;addCarts(c,CARTS2);}
+    say('흉갑이 깨지며 마왕이 각성했다! 드러난 심장 — 받는 피해 +'+Math.round((T.p2Taken-1)*100)+'% · 보급 수레 둘 더');
+  }
+  function ratio(w,c){const m=w.horde.byId.get(c.throne?.kingId);return m?(m.dead?0:Math.max(0,m.hp)/m.max):1;}
+  // HordeTrial.hit에서 부름: 강행 감쇄 · 변신 감쇄 · 2형태 약점 · 광선 과열
+  function damage(w,m,amount){
+    const c=w.horde?.cave,O=c?.throne;if(!O || !m.throneBoss)return amount;
+    amount*=1-(m.throneCut||0);
+    if(w.t<O.morphUntil)amount*=1-T.morphCut;
+    if(m.kind==='demonKingP2')amount*=T.p2Taken;
+    if(w.t<O.overheatUntil)amount*=T.overheat.mul;
+    if(!O.morphed && m.hp-amount<=m.max*T.morphAt){amount=Math.max(0,m.hp-Math.floor(m.max*T.morphAt));morph(w,c,m);}   // 45%에서 한 번 멈춰 변신
+    return amount;
+  }
+  // 마왕을 쓰러뜨림: 보상 먼저 확정(직후 귀환해도 안 사라짐) + 잔당 정리 + 왕좌 핵 무적 해제. 판은 왕좌 핵을 부숴야 끝남
+  function onBossDown(w,c,m,actor){
+    const O=c.throne;if(!O || O.stage>=2)return;O.stage=2;
+    const list=team(w),sec=w.t-O.t0;
+    for(const a of list.length?list:[actor]){
+      const r=stateOf(a)?GAME.clearDemonThrone(a,O.missing,sec):{first:false},R=r.first?T.first:T.repeat,b=HordeCave.share(c,a);
+      b.gold=(b.gold||0)+R.gold;b.abyssCore=(b.abyssCore||0)+R.abyssCore+(R.coreExtra && w.rng()<R.coreExtra?1:0);
+      b.royalCrest=(b.royalCrest||0)+R.royalCrest;b.legionSeal=(b.legionSeal||0)+R.legionSeal;b.obsidianShard=(b.obsidianShard||0)+R.shard;b.ash=(b.ash||0)+R.ash;
+      const sc=R.scroll+O.missing*(r.first?T.missing.scrollFirst:T.missing.scrollRepeat);for(let i=0;i<sc;i++)b[i%2?'armor':'weapon']=(b[i%2?'armor':'weapon']||0)+1;
+      GAME.awardXp?.(a,R.xp);
+      const at={x:m.x,y:m.y},n=R.gear+(R.gearExtra && w.rng()<R.gearExtra?1:0);for(let i=0;i<n;i++)KnightGear.award(a,w,r.first && !i?'throneFirst':'throneWin',at,c.marks);
+      if(r.ever && a===ownerOf(w))say('부러진 흑요석 왕관 — 영구히 들 수 있는 무게 +'+T.carry+' · 북서의 먹구름이 걷힌다');
+    }
+    O.warns.length=0;O.bolts.length=0;
+    for(const x of w.monsters.slice())if(!x.dead && !x.boss)HordeTrial.hit(actor,w,x,x.hp+1,false,{},null,true);
+    say('칠흑의 마왕 토벌! 왕좌의 심연 핵을 부숴 결전을 끝내라'+(O.missing?' · 강행 돌파 '+O.missing+'날개':''));
+  }
+  function broke(w,p,o){
+    const c=w.horde.cave,O=c.throne,b=HordeCave.share(c,p);
+    c.flashes?.push({x:o.x,y:o.y,r:2.6,color:'#48e5e0',at:w.t});
+    if(o.kind==='throneCart'){const K=T.cart,mul=O.conq.south?K.southMul:1,red=Math.round(K.red*mul),orange=Math.round(K.orange*mul);for(const a of team(w)){a.inv.red=(a.inv.red||0)+red;a.inv.orange=(a.inv.orange||0)+orange;}say('노획 보급 수레 · 빨간 물약 +'+red+' 주황 물약 +'+orange);}
+    if(o.kind==='throneCore'){
+      O.stage=3;c.phase='clear';O.done=true;for(const a of team(w).length?team(w):[p])HordeCave.share(c,a).gold+=T.coreGold;
+      c.flashes?.push({x:o.x,y:o.y-1,r:4,color:'#8c52ff',at:w.t+.15});
+      say('심연 왕좌가 무너졌다! +'+T.coreGold+'금 · 북쪽 출구가 열렸다');
+    }
+    syncLocks(c);
+  }
+  function inShape(s,x,y){
+    const dx=x-s.x,dy=y-s.y,d=Math.hypot(dx,dy);
+    if(s.kind==='circle')return d<=s.r;
+    if(s.kind==='donut')return d>=s.inner && d<=s.r;
+    if(s.kind==='pulse')return true;
+    if(s.kind==='lane'){const t=dx*s.ux+dy*s.uy;return t>=-.5 && t<=s.len && Math.abs(dx*s.uy-dy*s.ux)<=s.w/2;}
+    if(s.kind==='cross')return Math.abs(dy)<=s.w/2 && Math.abs(dx)<=s.len/2 || Math.abs(dx)<=s.w/2 && Math.abs(dy)<=s.len/2;
+    if(s.kind==='grid'){const mx=((x-s.x)%s.gap+s.gap)%s.gap,my=((y-s.y)%s.gap+s.gap)%s.gap;return mx<=s.w/2 || mx>=s.gap-s.w/2 || my<=s.w/2 || my>=s.gap-s.w/2;}
+    return false;
+  }
+  // 자동 사냥이 피할 곳(방 전체 심장 파동은 피할 수 없으니 빼고 물약으로 맞받음)
+  function danger(c,x,y){const O=c?.throne;return !!O && (O.warns.some(s=>s.kind!=='pulse' && inShape(s,x,y)) || O.bolts.some(b=>Math.hypot(x-b.x,y-b.y)<=b.r+.4));}
+  function phaseOf(r){return r<=T.phaseAt[2]?3:r<=T.phaseAt[1]?2:r<=T.phaseAt[0]?1:0;}
+  function cast(w,c,m,key,tg){
+    const O=c.throne,S=P[key],d=Math.hypot(tg.x-m.x,tg.y-m.y)||1,ux=(tg.x-m.x)/d,uy=(tg.y-m.y)/d;
+    if(key==='pull'){for(const a of team(w)){const dx=m.x-a.x,dy=m.y-a.y,dd=Math.hypot(dx,dy)||1;if(dd<=S.pull.r && dd>1.5){const k=Math.min(S.pull.d,dd-1.2),nx=a.x+dx/dd*k,ny=a.y+dy/dd*k;if(CaveRooms.open(c,nx,ny)){a.x=nx;a.y=ny;}}}O.warns.push({...S,x:m.x,y:m.y,at:w.t+S.warn});return;}
+    if(key==='chase'){for(let i=0;i<S.n;i++)O.warns.push({...S,x:tg.x,y:tg.y,follow:tg.id,at:w.t+S.warn+i*S.gap,lock:w.t+i*S.gap});return;}
+    if(key==='grid'){O.warns.push({...S,x:tg.x+(w.rng()-.5)*2,y:tg.y+(w.rng()-.5)*2,at:w.t+S.warn});return;}
+    if(key==='beam'){O.warns.push({...S,x:m.x,y:m.y,ux,uy,at:w.t+S.warn,beam:true});return;}
+    O.warns.push({...S,x:m.x,y:m.y,ux,uy,at:w.t+S.warn});
+  }
+  function bossTick(w,c,alive){
+    const O=c.throne,m=kingOf(w,c);if(!m)return;
+    const r=ratio(w,c),ph=phaseOf(r);
+    if(ph>O.phase){
+      O.phase=ph;
+      if(ph>=1 && !O.carts1){O.carts1=true;addCarts(c,CARTS1);say('2페이즈 · 네 군단의 권능 · 양옆에 노획 보급 수레');}
+      if(ph===3 && !O.lastWave){O.lastWave=true;O.heatFrom=w.t;O.heatAt=w.t+1;for(const at of RIFTS)spawnAt(w,c,ownerOf(w),Math.ceil(T.last/RIFTS.length),at,2.5);say('과부하! 최후의 친위대가 쏟아지고 방이 달아오른다 — 빨리 끝내라');}
+    }
+    if(w.t>=O.next && alive.length && w.t>=O.morphUntil){
+      const list=PHASE_PATTERNS[ph],key=list[(O.cast=(O.cast||0)+1)%list.length],S=P[key];
+      const tg=alive.reduce((a,b)=>Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a);
+      cast(w,c,m,key,tg);
+      O.next=w.t+S.warn+(key==='chase'?S.n*S.gap:0)+S.cd*(m.kind==='demonKingP2'?.77:1);
+    }
+    if(m.kind==='demonKingP2' && w.t>=O.pulseAt){O.pulseAt=w.t+P.pulse.every+P.pulse.warn;O.warns.push({...P.pulse,x:m.x,y:m.y,at:w.t+P.pulse.warn});}
+    if(O.lastWave && w.t>=O.heatAt){   // 4P 과부하: 5초마다 +20%
+      O.heatAt=w.t+1;const k=1+P.heat.step*Math.floor((w.t-O.heatFrom)/P.heat.every);
+      for(const a of alive)HordeTrial.hurt(a,w,{x:a.x,y:a.y,dead:true,d:null},P.heat.base*k,P.heat.cap);
+    }
+    for(const s of O.warns.splice(0)){
+      if(s.follow!=null && w.t<s.lock){const a=alive.find(x=>x.id===s.follow);if(a){s.x=a.x;s.y=a.y;}}
+      if(w.t<s.at){O.warns.push(s);continue;}
+      c.flashes?.push({x:s.x,y:s.y,r:s.kind==='pulse'?12:s.r||s.len/2||3,color:s.color,at:w.t});
+      if(s.kind==='pulse'){for(const a of alive)HordeTrial.hurt(a,w,{x:s.x,y:s.y,dead:true,d:null},a.maxhp,s.cap);continue;}
+      for(const a of alive)if(inShape(s,a.x,a.y))HordeTrial.hurt(a,w,{x:s.x,y:s.y,dead:true,d:null},s.power,T.hitCap>s.cap?s.cap:T.hitCap);
+      if(s.beam){O.overheatUntil=w.t+T.overheat.sec;say('심장 과열! '+T.overheat.sec+'초 동안 받는 피해 ×'+T.overheat.mul);}
+    }
+  }
+  // 안 깬 날개 지원(35부 6-2 2P③): 동=낙뢰, 북=친위병 부활, 남=다리 독기 대신 수레 줄임(addCarts), 서=수레·핵 타수 2배(addCarts·reset)
+  function effects(w,c,p,alive){
+    const O=c.throne;
+    if(!O.conq.east && O.phase>=1 && w.t>=O.boltAt && alive.length){
+      O.boltAt=w.t+9;
+      for(let i=0;i<4;i++){const a=alive[i%alive.length],x=a.x+(w.rng()-.5)*6,y=a.y+(w.rng()-.5)*5;if(CaveRooms.open(c,x,y))O.bolts.push({x,y,r:2.4,at:w.t+1.6});}
+    }
+    for(const b of O.bolts.splice(0)){
+      if(w.t<b.at){O.bolts.push(b);continue;}
+      c.flashes?.push({x:b.x,y:b.y,r:b.r,color:'#8c52ff',at:w.t});
+      for(const a of alive)if(Math.hypot(a.x-b.x,a.y-b.y)<=b.r)HordeTrial.hurt(a,w,{x:b.x,y:b.y,dead:true,d:null},110,.06);
+    }
+    for(const r of O.revives.splice(0)){
+      if(w.t<r.at){O.revives.push(r);continue;}
+      if(w.horde.active>=c.map.cap)continue;
+      const m=CaveRooms.spawn(w,p,1,['armor'],{x:r.x,y:r.y});
+      if(m){m.hp=Math.max(1,Math.round(m.max*.6));m.revived=true;}
+    }
+  }
+  function onDeath(w,c,m){
+    const O=c.throne;if(!O || O.conq.north || m.boss || m.revived || m.kind!=='obsidianGuard' || w.rng()>=.3)return;
+    O.revives.push({x:m.x,y:m.y,at:w.t+6});
+  }
+  function tick(w,p,dt,api,alive){
+    const c=w.horde.cave,O=c.throne;if(!O)return;
+    if(c.phase==='clear')return (w.activeInstance?Math.hypot(p.x-c.map.exit.x,p.y-c.map.exit.y)<=1.6:alive.some(a=>Math.hypot(a.x-c.map.exit.x,a.y-c.map.exit.y)<=1.6))?'exit':undefined;
+    if(c.phase==='entry'){c.phase='fight';c.start=w.t;}
+    if(!O.kingUp && (w.t>=O.openAt || alive.some(a=>a.y<=35)))raiseKing(w,c,p);
+    if(O.stage===1 && O.kingUp && !O.lastWave && w.t>=O.waveAt){O.waveAt=w.t+T.wave.every;const at=RIFTS[Math.floor(w.rng()*RIFTS.length)];spawnAt(w,c,p,T.wave.n,at,2.5);}
+    if(O.stage===1)bossTick(w,c,alive),effects(w,c,p,alive);
+    militiaTick(w,c,p);
+  }
+  // 35부 5-2 솔로 보완: [🛡 의용대 · 500G] 60초 동안 중갑병 넷이 마왕 곁 잔당을 쓸고 수레를 부숴 줌. 처음 값
+  const MILITIA={gold:T.militiaGold,dur:60,rate:1.2,men:4,splash:{r:3,ratio:.12}};
+  function militiaTick(w,c,p){
+    const O=c.throne,M=O.militia;if(!M)return;
+    if(w.t>=M.until || O.stage>=2){O.militia=null;return;}
+    const cart=c.objects.find(o=>o.kind==='throneCart' && o.hp>0),m=kingOf(w,c),o=cart||m;
+    M.at=o?{x:o.x,y:o.y}:null;if(!o || w.t<M.hitAt)return;
+    M.hitAt=w.t+1/MILITIA.rate;
+    if(cart){cart.hp=Math.max(0,cart.hp-1);if(cart.hp<=0)broke(w,p,cart);}
+    for(const x of w.monsters.slice())if(!x.dead && !x.boss && Math.hypot(x.x-o.x,x.y-o.y)<=MILITIA.splash.r)HordeTrial.hit(p,w,x,Math.max(1,x.max*MILITIA.splash.ratio),false,{},null,true);
+  }
+  function action(w,c,op,p){
+    const O=c?.throne;if(!O || op!=='militia')return false;
+    if(O.militia || O.stage>=2 || c.phase!=='fight')return false;
+    if((p.gold|0)<MILITIA.gold){GAME.say?.('의용대를 부르려면 '+MILITIA.gold+'금이 필요하다.','dim');return false;}
+    p.gold-=MILITIA.gold;O.militia={until:w.t+MILITIA.dur,hitAt:w.t+1.5,men:MILITIA.men};
+    say('의용대 중갑병 '+MILITIA.men+'명이 왕좌의 방에 들어선다');return true;
+  }
+  function goal(c,a,h){
+    const O=c?.throne;if(!O)return null;
+    if(c.phase==='clear')return c.map.exit;
+    if(O.stage===2)return c.objects.find(o=>o.kind==='throneCore' && o.hp>0)||c.map.exit;
+    const cart=c.objects.find(o=>o.kind==='throneCart' && o.hp>0);
+    if(cart && a && (a.hp<a.maxhp*.55 || (a.inv?.red|0)<60))return cart;
+    return null;
+  }
+  function status(c){
+    const O=c?.throne;if(!O)return '';
+    if(c.phase==='clear')return '심연 왕좌 파쇄 · 북쪽 출구로';
+    if(O.stage===2)return '마왕 토벌! 왕좌의 심연 핵을 부숴라';
+    const m=window.GAME?.S?.world?.horde?.byId?.get(O.kingId),pct=m?Math.ceil(100*Math.max(0,m.hp)/m.max):100;
+    const form=m?.kind==='demonKingP2'?'2형태':'1형태',heat=O.lastWave?' · 과부하':'',oh=window.GAME?.S?.world&&GAME.S.world.t<O.overheatUntil?' · 심장 과열!':'';
+    return '칠흑의 마왕 '+form+' '+pct+'% · '+(O.phase+1)+'페이즈'+heat+oh+(O.missing?' · 강행 '+O.missing+'날개':' · 약화 4/4');
+  }
+  return {layout,reset,tick,blocked,broke,onBossDown,damage,onDeath,goal,status,isThrone,syncLocks,danger,inShape,ratio,action,MILITIA,P};
 })();

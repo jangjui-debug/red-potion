@@ -604,6 +604,7 @@ window.UI = (() => {
         if (op==='reset') G.resetDemonSiege();
         if (op.startsWith('wing:') && G.enterDemonWing(op.slice(5))) { $('shop-close').onclick(); return; }   // v2.44a
         if (op==='inner' && G.enterDemonInner()) { $('shop-close').onclick(); return; }   // v2.46c
+        if (op==='throne' && G.enterDemonThrone()) { $('shop-close').onclick(); return; }   // v2.47c
         if ((op==='sortie' || op==='home') && G.takeCoach(op==='sortie'?'iron_ridge':'basin')) { $('shop-close').onclick(); return; }
         $('pane-camp').guildMarkup=''; renderShop(G.S.p); return;
       }
@@ -4004,6 +4005,7 @@ window.UI = (() => {
         '<div class="guild-tools siege-quick siege-wings">'+Object.entries(window.DATA.DEMON_WINGS).map(([k,W])=>{const a=G.wingAccess(k);return '<button type="button" data-siege="wing:'+k+'"'+(a.ok?'':' disabled title="'+a.why+'"')+'>'+W.icon+' '+W.short+(a.ok?(a.shortcut?' · ⚡지름길':'')+(a.focus?' · 📜×2':'')+(a.ambush?' · '+W.sideName+' 기습':''):' 🔒')+'</button>';}).join('')+'</div>'+
         // v2.46c 33부 1-3: 내성 회랑 돌입(사슬 배지)
         (()=>{const a=G.innerAccess();return '<div class="guild-tools siege-quick"><button type="button" data-siege="inner"'+(a.ok?'':' disabled title="'+a.why+'"')+'>⛓ 내성 회랑 돌입 · '+(a.ok?(a.missing?'사슬 '+a.unsealed+'/4 · 강행':'사슬 4/4 해제')+(a.shortcut?' · ⚡쌍둥이교':''):'🔒')+'</button></div>';})()+
+        (()=>{const a=G.throneAccess();return '<div class="guild-tools siege-quick"><button type="button" data-siege="throne"'+(a.ok?'':' disabled title="'+a.why+'"')+'>👑 심연 왕좌 결전 · '+(a.ok?(a.missing?'강행 '+a.missing+'날개 · 📜+'+3*a.missing:'약화 4/4')+(a.cleared?' · ⚡반복 토벌':''):'🔒 내성 돌파 필요')+'</button></div>';})()+   // v2.47c 35부 1-3
         (p.tidyResult?'<p>'+escapeGuild(p.tidyResult)+'</p>':'') : '';
       const html=siegeTop+'<h3>야영지 동행</h3><div class="guild-tools">'+g.parties.map((t,i)=>button('team:'+i,(i+1)+'조',i===guildParty)).join('')+
         '</div><p>선택 '+members.length+'명 · 동행 정원 '+g.level+'명 · 창고 빨강 '+G.depotOf().red+'병 · 주황 '+G.depotOf().orange+'병</p><div class="guild-tools four">'+

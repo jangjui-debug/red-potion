@@ -5892,7 +5892,7 @@
         tickCaveInput(actor,w);
         if(w.activeInstance && actor!==p){
           // v2.35b 필드 레이드: 파티장마다 자기 방위로(사냥 판단을 직접), 대원은 방장 대신 자기 파티장을 따른다 · v2.44e 외성·날개도(31부 5-1)
-          const field=FieldRaid.isAltar(c) || OuterSiege.isSiege(c) || DemonWings.isWing(c) || InnerSanctum.isInner(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
+          const field=FieldRaid.isAltar(c) || OuterSiege.isSiege(c) || DemonWings.isWing(c) || InnerSanctum.isInner(c) || DemonThrone.isThrone(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
           if(field && actor.autoHunt?.on && actor.autoHunt.follow==null)AutoHunt.caveTick(actor,w,autoHuntApi);
           else AutoHunt.caveFollowerTick(actor,head?.caveId===actor.caveId && head.hp>0?head:p,w,c);
         }
@@ -7344,7 +7344,7 @@
     if (ever && p.regions?.demon_castle) Object.assign(p.regions.demon_castle, { open: true, bossFirst: true });
     return { first, ever, missing };
   }
-  function siegeAction(op) { const c = S.world.horde?.cave; if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
+  function siegeAction(op) { const c = S.world.horde?.cave; if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
   function enterOuterSiege() {
     const p = S.p;
@@ -16901,7 +16901,7 @@
     violet: { core: '170,110,240', hi: '240,222,255', edge: '#c77dff', base: '#aa6ef014' },
     lime:  { core: '130,210,100', hi: '232,255,214', edge: '#9be37a', base: '#82d26414' },
   };
-  const CAVE_TONE = { demon_inner: 'violet', demon_outer: 'violet', demon_wing_north: 'frost', demon_wing_west: 'frost', demon_wing_east: 'violet', demon_wing_south: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
+  const CAVE_TONE = { demon_throne: 'violet', demon_inner: 'violet', demon_outer: 'violet', demon_wing_north: 'frost', demon_wing_west: 'frost', demon_wing_east: 'violet', demon_wing_south: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
   const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
   function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
     const c = toScreen(x, y);
@@ -33152,7 +33152,28 @@
       const g=InnerSanctum.goal(c);
       if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
     }
+    // v2.47b 심연 왕좌의 방(코덱스 135 소품: 심연 왕좌·균열문)
+    if(c.throne){
+      const O=c.throne,art=k=>PX.astraBox(k),bar=(o,wd=34,col='#48e5e0',dy=62)=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-dy,wd+2,5);cx.fillStyle=DemonThrone.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-dy+1,wd*o.hp/o.max,3);};
+      for(const [x,y] of [[6.5,11.5],[37.5,11.5],[5.5,22],[38.5,22]])if(art('throne/rift_arch_0'))prop(O.stage<2?'throne/rift_arch_0':'throne/rift_arch_closed',x,y);
+      for(const o of c.objects){
+        if(o.kind==='throneCore'){const k=o.hp<=0?'ruined':O.stage>=2?'core':'0';if(art('throne/abyss_throne_0'))prop('throne/abyss_throne_'+k,o.x,o.y);else prop(o.hp>0?'siege/chain_pillar_0':'siege/chain_pillar_ruined',o.x,o.y);if(o.hp>0 && O.stage>=2){glow(o.x,o.y-1,30+Math.sin(w.t*6)*5,'#48e5e0');bar(o,44,'#48e5e0',96);}}
+        else if(o.kind==='throneCart' && o.hp>0){prop('props/orc_supply_cart',o.x,o.y);glow(o.x,o.y,18,'#48e5e0');bar(o,30,'#d8dce8',46);}
+      }
+      for(const s of O.warns||[]){const k=1-Math.max(0,s.at-w.t)/s.warn*.5;   // 마왕 예고(보라·청록·황금, 빨강 없음)
+        if(s.kind==='pulse'){const [x,y]=toScreen(s.x,s.y);cx.save();cx.globalAlpha=.18*k;cx.strokeStyle=s.color;cx.lineWidth=6;cx.beginPath();cx.ellipse(x,y,(1-k)*900+60,(1-k)*450+30,0,0,Math.PI*2);cx.stroke();cx.restore();continue;}
+        if(s.kind==='circle' || s.kind==='donut'){for(let a=0;a<Math.PI*2;a+=Math.PI/10)glow(s.x+Math.cos(a)*s.r*.85,s.y+Math.sin(a)*s.r*.85,16*k,s.color);if(s.kind==='donut')glow(s.x,s.y,s.inner*30,'#181924');}
+        else if(s.kind==='grid'){for(let gx=-3;gx<=3;gx++)for(let t=-12;t<=12;t+=1.5){glow(s.x+gx*s.gap,s.y+t,s.w*9*k,s.color);glow(s.x+t,s.y+gx*s.gap,s.w*9*k,s.color);}}
+        else{const dirs=s.kind==='cross'?[[1,0],[-1,0],[0,1],[0,-1]]:[[s.ux,s.uy]],len=s.kind==='cross'?s.len/2:s.len;for(const [ux,uy] of dirs)for(let t=0;t<=len;t+=1.2)glow(s.x+ux*t,s.y+uy*t,s.w*14*k,s.color);}}
+      for(const b of O.bolts||[])glow(b.x,b.y,b.r*40*(1-Math.max(0,b.at-w.t)/1.6*.5),'#8c52ff');
+      if(w.t<O.overheatUntil){const m=S.world.horde.byId.get(O.kingId);if(m)glow(m.x,m.y-1.2,34+Math.sin(w.t*14)*6,'#48e5e0');}
+      if(O.stage<3)for(let x=19;x<=24;x+=1)glow(x+.5,4.2,9,'#8c52ff');
+      if(O.militia?.at){const M=O.militia;for(let i=0;i<M.men;i++){const a=i/M.men*Math.PI*2,mx=M.at.x+Math.cos(a)*1.8,my=M.at.y+1+Math.sin(a)*1,[x,y]=toScreen(mx,my);if(!PX.draw(cx,'npc/captain_atk',x,y,1,mx>M.at.x?-1:1,Math.floor(w.t*8+i*2)%6)){cx.fillStyle='#2a3a4a';cx.fillRect(x-5,y-16,10,14);}}}
+      const g=DemonThrone.goal(c,S.world.localActor);
+      if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
+    }
     for(const o of c.objects){
+      if(c.throne && /^throne/.test(o.kind))continue;
       if(c.inner && /^inner/.test(o.kind))continue;
       if(c.outer && o.kind?.startsWith('siege'))continue;
       if(c.wing && /^wing/.test(o.kind))continue;
@@ -36794,7 +36815,7 @@
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
         wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
         altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null,
-        siege:m.shape==='siege' || m.shape==='wing' || m.shape==='inner'?(a=>{const g=m.shape==='inner'?InnerSanctum.goal(c,a,h):m.shape==='wing'?DemonWings.goal(c,a,h):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
+        siege:m.shape==='siege' || m.shape==='wing' || m.shape==='inner' || m.shape==='throne'?(a=>{const g=m.shape==='throne'?DemonThrone.goal(c,a,h):m.shape==='inner'?InnerSanctum.goal(c,a,h):m.shape==='wing'?DemonWings.goal(c,a,h):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
         shells:c.outer?.shells||null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,

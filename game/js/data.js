@@ -3515,6 +3515,10 @@ DATA.HQ_WORKSHOP = {
   const OG=DATA.IRON_RIDGE_MONSTERS?.obsidianGuard || DATA.WASTE_MONSTERS?.obsidianGuard;   // 흑철 친위병(27부: 1.3배 + 물들이기, 새 시트 0장)
   DATA.MONSTERS.innerCaptainBlade={...OG,name:'검성 발카르',scale:(OG.scale||.64)*1.3/1.65,spd:2.1};
   DATA.MONSTERS.innerCaptainWard={...OG,name:'방패장 모르가',scale:(OG.scale||.64)*1.3/1.65,spd:1.75};
+  // v2.47b 35부 6-1 칠흑의 마왕 1·2형태(코덱스 121·122 → field32, 256칸). 2형태는 같은 몹이 제자리에서 kind만 바뀜. 처음 값
+  const IB=DATA.IRON_RIDGE_MONSTERS?.ironBreaker || DATA.MONSTERS.graveGiant;
+  DATA.MONSTERS.demonKing={...IB,name:'칠흑의 마왕',material:'armor',deathSplit:null,tombSlam:null,scale:.58,spd:2.05,atk:92,def:32,bodySize:'l'};
+  DATA.MONSTERS.demonKingP2={...DATA.MONSTERS.demonKing,name:'칠흑의 마왕 · 각성',scale:.62,spd:2.35,atk:104,def:26};
   DATA.DEMON_INNER={
     name:'마왕성 내성 회랑', level:63, w:52, h:48, cap:135,
     missing:{hp:.25,cut:.10,scrollFirst:2,scrollRepeat:1},   // 33부 결정 ①: 안 깬 날개 1곳마다
@@ -3630,7 +3634,8 @@ DATA.GEAR_OPTIONS = {
   weight:['가방 무게 한도','무',['armor','belt'],[[3,4],[4,6],[6,7]]]
 };
 DATA.GEAR_SCORE={atk:10,def:12,reduce:22,potion:20,multi:18,siphon:15,str:12,speed:2.5,block:2.5,range:2,move:2,reflect:4,hp:1.2,weight:3};
-DATA.GEAR_DROP={'demon_outer.outerFirst':[0,0,1],'demon_wing_north.wingWin':[0,.7,.3],'demon_wing_west.wingWin':[0,.7,.3],'demon_wing_east.wingWin':[0,.7,.3],'demon_wing_south.wingWin':[0,.7,.3],   // v2.44b 31부 6절 군단장 [빛] 30%·[연마] 70%
+DATA.GEAR_DROP={'demon_throne.throneFirst':[0,0,1],'demon_throne.throneWin':[0,.55,.45],'demon_inner.wingWin':[0,.7,.3],   // v2.47c 35부 6-3: 첫 토벌 1점 [빛] 확정 + [벼]55/[빛]45 · 내성도 표가 없어 빠지던 것
+  'demon_outer.outerFirst':[0,0,1],'demon_wing_north.wingWin':[0,.7,.3],'demon_wing_west.wingWin':[0,.7,.3],'demon_wing_east.wingWin':[0,.7,.3],'demon_wing_south.wingWin':[0,.7,.3],   // v2.44b 31부 6절 군단장 [빛] 30%·[연마] 70%
   'demon_outer.outerRepeat':[0,.6,.4],'demon_outer.outerExtra':[0,.6,.4],   // v2.42d 외성 수문장(29부 6-4) 처음 값
   squad:[.068,.011,.001],camp:[.18,.055,.015],fieldElite:[.135,.05,.015],
   normal:[.0024,.0005,.0001],elite:[.10,.04,.01],chest:[.15,.08,.02],boss:[.55,.35,.10]};
