@@ -7344,7 +7344,8 @@
     if (ever && p.regions?.demon_castle) Object.assign(p.regions.demon_castle, { open: true, bossFirst: true });
     return { first, ever, missing };
   }
-  function siegeAction(op) { const c = S.world.horde?.cave; if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
+  function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'throne' && c?.inner && c.phase === 'clear') { leaveHordeCave(S.p, S.world, false); return enterDemonThrone(S.p); }   // v2.47f 35부 1-3: 내성을 깨면 그 자리에서 왕좌로
+    if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
   function enterOuterSiege() {
     const p = S.p;
