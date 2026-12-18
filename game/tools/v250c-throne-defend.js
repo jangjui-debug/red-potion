@@ -53,4 +53,5 @@ let aw=0;for(let i=0;i<30*60*6 && !aw;i++){G.update(dt);if(q.hp<q.maxhp*.25)q.hp
 ok(aw && G.reignOf(q).defends===2,'자동으로 막아 냄 · 막은 도전 '+G.reignOf(q).defends);
 let again=0;for(let i=0;i<30*90;i++){G.update(dt);if(G.S.world.horde?.cave?.throne?.defend && !G.S.world.horde.cave.throne.defend.won)again++;}
 ok(again===0,'다음 도전 전엔 다시 안 들어감');
+ok(/if\(m\.challenger && !m\.dead\)\{const hero=m\.kind!=='knightSquire';pixelRing/.test(readFile(root+'/js/game.js')),'용사단 발밑 구분 고리');
 print('v250c-throne-defend 통과 · 단언 '+n+'개');

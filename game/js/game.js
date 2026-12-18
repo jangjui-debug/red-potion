@@ -32732,6 +32732,7 @@
       cx.textAlign='center';cx.font=canvasFont(11);dropLabel('잔영 핵',x,y-47,color);cx.restore();
       return;
     }
+    if(m.challenger && !m.dead){const hero=m.kind!=='knightSquire';pixelRing(x,y,hero?18:13,hero?8:6,hero?'#48e5e0':'#d8dce8');}   // v2.50c 떠돌이 용사단(영웅 그림을 빌려 써서 내 편과 구분): 용사 넷은 청록, 견습은 백금 고리
     const C=D.HORDE,mutedEnemy=w.fieldHorde?.layoutVersion===200 && m.packId!=null || w.horde?.escape || w.horde?.cave?.plan;
     const age=m.dead?(w.t-m.fell)/C.flightTime:0;
     const group=w.fieldHorde?.groups?.[m.packId];
