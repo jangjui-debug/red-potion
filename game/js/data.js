@@ -3561,7 +3561,8 @@ DATA.GEAR_OPTIONS = {
   weight:['가방 무게 한도','무',['armor','belt'],[[3,4],[4,6],[6,7]]]
 };
 DATA.GEAR_SCORE={atk:10,def:12,reduce:22,potion:20,multi:18,siphon:15,str:12,speed:2.5,block:2.5,range:2,move:2,reflect:4,hp:1.2,weight:3};
-DATA.GEAR_DROP={'demon_outer.outerFirst':[0,0,1],'demon_outer.outerRepeat':[0,.6,.4],'demon_outer.outerExtra':[0,.6,.4],   // v2.42d 외성 수문장(29부 6-4) 처음 값
+DATA.GEAR_DROP={'demon_outer.outerFirst':[0,0,1],'demon_wing_north.wingWin':[0,.7,.3],'demon_wing_west.wingWin':[0,.7,.3],'demon_wing_east.wingWin':[0,.7,.3],'demon_wing_south.wingWin':[0,.7,.3],   // v2.44b 31부 6절 군단장 [빛] 30%·[연마] 70%
+  'demon_outer.outerRepeat':[0,.6,.4],'demon_outer.outerExtra':[0,.6,.4],   // v2.42d 외성 수문장(29부 6-4) 처음 값
   squad:[.068,.011,.001],camp:[.18,.055,.015],fieldElite:[.135,.05,.015],
   normal:[.0024,.0005,.0001],elite:[.10,.04,.01],chest:[.15,.08,.02],boss:[.55,.35,.10]};
 // Drop chance and conditional grade weights for the two regional dungeons.

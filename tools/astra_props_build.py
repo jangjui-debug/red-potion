@@ -46,6 +46,11 @@ SHEETS = {
     'codex124_siegeprops/siege_turret.png': (1.3, ['siege/demon_turret_0', 'siege/demon_turret_ally', 'siege/demon_turret_ruined', '+']),
     'codex124_siegeprops/siege_chain.png': (2.0, ['siege/chain_pillar_0', 'siege/chain_pillar_ruined', 'siege/iron_palisade_0', 'siege/iron_palisade_ruined']),
     'codex124_siegeprops/siege_ram.png': (1.5, ['siege/siege_ram_0', 'siege/siege_ram_broken']),
+    # v2.44b 마왕성 네 날개 기믹(코덱스 129): 부활 비석·마력 도가니·대종 사슬 기둥+떨어진 대종·광폭 먹이통
+    'codex129_wingprops/wing_obelisk.png': (1.6, ['wing/bone_obelisk_0', 'wing/bone_obelisk_ruined']),
+    'codex129_wingprops/wing_crucible.png': (1.4, ['wing/arcane_crucible_0', 'wing/arcane_crucible_ruined']),
+    'codex129_wingprops/wing_bell.png': (2.0, ['wing/hex_bell_pillar_0', 'wing/hex_bell_pillar_ruined', 'wing/fallen_bell']),
+    'codex129_wingprops/wing_trough.png': (0.9, ['wing/blight_trough_0', 'wing/blight_trough_ruined']),
     'codex127_peddlercart/cart.png': (0.95, ['peddler/cart_0', 'peddler/cart_1', 'peddler/cart_2', 'peddler/cart_brew']),   # v2.43d 행상 물약 수레(빈·반·가득·달이기), 주인 텔레그램 5630 '크게, 퀄 올려'
 }
 # 기준점을 그림 안 비율로 직접 정하는 것(던전 입구: 문 한가운데 문턱. 옛 그림은 둥근 땅 받침이 있어 비율을 옮기면 건물이 땅에 묻힌다)

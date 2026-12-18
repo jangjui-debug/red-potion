@@ -7251,7 +7251,7 @@
   function wingAccess(key, p = S.p) {
     const W = D.DEMON_WINGS[key]; if (!W) return { ok: false, why: '없는 날개' };
     const ds = siegeState(p), gate = !!ds.outer.gateBroken, side = W.sideRoute && !!p.regions?.[W.sideRoute]?.bossFirst;
-    const ok = gate || side, shortcut = !!ds.wings[key];
+    const ok = !!(gate || side), shortcut = !!ds.wings[key];
     return { ok, gate, ambush: ok && !gate, shortcut, focus: ds.focusWing === key,
       why: ok ? '' : W.sideRoute ? '외성 철문을 부수거나 ' + D.WORLD_REGIONS[W.sideRoute].name + ' 수문장을 쓰러뜨려야 한다' : '이번 주 외성 철문을 먼저 부숴야 한다' };
   }
@@ -33020,8 +33020,31 @@
       const g=OuterSiege.goal(c);
       if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
     }
+    // v2.44b 마왕성 날개 구조물(기믹 그림은 코덱스 codex129가 오면 바꿈 — 지금은 공성 소품)
+    if(c.wing){
+      const bar=(o,wd=30,col='#48e5e0',dy=58)=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-dy,wd+2,5);cx.fillStyle=DemonWings.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-dy+1,wd*o.hp/o.max,3);};
+      const art=k=>PX.astraBox(k),O=c.wing,WP={wingObelisk:'wing/bone_obelisk',wingCrucible:'wing/arcane_crucible',wingBellPillar:'wing/hex_bell_pillar',wingTrough:'wing/blight_trough'};
+      for(const o of c.objects){
+        if(o.kind==='wingSeal' || o.relic){
+          const k=WP[o.kind];
+          if(k && art(k+'_0'))prop(o.hp>0?k+'_0':k+'_ruined',o.x,o.y);
+          else if(art('siege/chain_pillar_0'))prop(o.hp>0?'siege/chain_pillar_0':'siege/chain_pillar_ruined',o.x,o.y);
+          else prop(o.hp>0?'props/torch':'maze/cave/crack_rubble',o.x,o.y);
+          if(o.hp>0){glow(o.x,o.y,22,o.relic?'#48e5e0':'#8c52ff');bar(o,o.relic?34:40,o.relic?'#48e5e0':'#b48cff');}
+        }else if(o.kind==='wingTurret'){
+          if(art('siege/demon_turret_0'))prop(o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);else if(o.hp>0)prop('maze/common/brazier_0',o.x,o.y);
+          if(o.hp>0)bar(o,26,'#b48cff',40);
+        }else if(o.kind==='wingCart' && o.hp>0){prop('props/orc_supply_cart',o.x,o.y);glow(o.x,o.y,18,'#48e5e0');bar(o,30,'#d8dce8',46);}
+      }
+      const cxw=c.map.width/2,WM=D.DEMON_WING_MAPS[O.key];
+      if(O.stage<2)for(let x=cxw-4;x<cxw+4;x+=1)glow(x+.5,WM.seal+1,9,'#8c52ff');
+      if(O.stage<3)for(let x=cxw-4;x<cxw+4;x+=1)glow(x+.5,16,9,'#8c52ff');   // 단상 결계
+      const g=DemonWings.goal(c);
+      if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
+    }
     for(const o of c.objects){
       if(c.outer && o.kind?.startsWith('siege'))continue;
+      if(c.wing && /^wing/.test(o.kind))continue;
       if(o.kind==='vein'){
         if(o.intact)prop('maze/mine/ore_pile',o.x,o.y);
         continue;
@@ -33093,8 +33116,8 @@
     const c=w.horde.cave,L=c.map,s=HordeCave.section(c),mid=HordeCave.mid;
     cx.fillStyle='#25232a';cx.fillRect(0,0,VW,VH);
     const offset=(L.height+2)*32;
-    let cached=L.width+L.height>100?null:caveBackgrounds.get(L);
-    if(L.width+L.height>100){
+    let cached=L.width+L.height>=100?null:caveBackgrounds.get(L);   // v2.44b 31부 2-1: 정확히 100(56×44·58×42)도 통짜 캔버스 없이
+    if(L.width+L.height>=100){
       // v2.27a 큰 광역 맵: 통짜 배경 캔버스(아이폰 한도 위험)를 만들지 않고 시야 칸만 화면에 바로 그린다. 좌표는 통짜 판과 같다.
       const [ox,oy]=toScreen(0,0);
       const view={s0:Math.floor((-oy-48)/16),s1:Math.ceil((VH-oy+128)/16),d0:Math.floor((-ox-64)/32),d1:Math.ceil((VW-ox+64)/32)};
@@ -36660,7 +36683,7 @@
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
         wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
         altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null,
-        siege:m.shape==='siege'?(()=>{const g=OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
+        siege:m.shape==='siege' || m.shape==='wing'?(()=>{const g=m.shape==='wing'?DemonWings.goal(c):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
         shells:c.outer?.shells||null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,
