@@ -7312,7 +7312,7 @@
     Object.assign(I, { cleared: true, chainsBroken: true, bridgesOpen: true, firstEver: true }); I.clears++; I.rushBest = Math.max(I.rushBest, Math.max(0, Math.min(4, missing | 0)));
     return { first, missing };
   }
-  function siegeAction(op) { const c = S.world.horde?.cave; return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.42c 외성 공성추 단추
+  function siegeAction(op) { const c = S.world.horde?.cave; if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
   function enterOuterSiege() {
     const p = S.p;
@@ -33115,6 +33115,7 @@
       if(!O.conq.south)for(const x0 of [6,34])for(let y=22;y<34;y+=2)for(let x=x0;x<x0+12;x+=2)glow(x+1,y+1,12+Math.sin(w.t*3+x+y)*2,'#6b3fb0');   // 두 다리 독기
       if(O.stage<2)for(const x0 of [6,34])for(let x=x0;x<x0+12;x+=1)glow(x+.5,22.5,9,'#8c52ff');
       if(O.stage<3)for(let x=22;x<30;x+=1)glow(x+.5,14,9,'#8c52ff');
+      if(O.militia?.at){const M=O.militia;for(let i=0;i<M.men;i++){const a=i/M.men*Math.PI*2,mx=M.at.x+Math.cos(a)*1.5,my=M.at.y+1+Math.sin(a)*.9,[x,y]=toScreen(mx,my);if(!PX.draw(cx,'npc/captain_atk',x,y,1,mx>M.at.x?-1:1,Math.floor(w.t*8+i*2)%6)){cx.fillStyle='#2a3a4a';cx.fillRect(x-5,y-16,10,14);}}}   // v2.46d 의용대(마을 경비대장 그림을 빌림)
       const g=InnerSanctum.goal(c);
       if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
     }

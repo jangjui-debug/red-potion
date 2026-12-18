@@ -2431,6 +2431,32 @@ window.InnerSanctum=(()=>{
     if(O.stage<3 && w.t>=O.waveAt){O.waveAt=w.t+I.wave.every;const f=frontOf(c);spawnAt(w,c,p,I.wave.n,f[Math.floor(w.rng()*f.length)],2.5);}
     if(O.bossUp)bossTick(w,c,alive);
     effects(w,c,p,alive);
+    militiaTick(w,c,p);
+  }
+  // 33부 5-2: [🛡 의용대 · 500G] 혼자일 때 반대편 다리 봉인륜(2구간은 남은 사슬·제어석)을 1초에 1.2타로 두드리는 중갑병 넷(60초). 처음 값
+  const MILITIA={gold:500,dur:60,rate:1.2,men:4,splash:{r:2.6,ratio:.1}};
+  function militiaTarget(c){
+    const O=c.inner,M=O.militia;
+    if(O.stage===1)return c.objects.find(o=>o.kind==='innerWheel' && o.side===M.side && o.hp>0) || c.objects.find(o=>o.kind==='innerWheel' && o.hp>0) || null;
+    if(O.stage===2)return c.objects.find(o=>o.kind==='innerChain' && o.hp>0) || (blocked(c,c.objects.find(o=>o.kind==='innerCore'))?null:c.objects.find(o=>o.kind==='innerCore' && o.hp>0)) || null;
+    return null;
+  }
+  function militiaTick(w,c,p){
+    const O=c.inner,M=O.militia;if(!M)return;
+    if(w.t>=M.until || O.stage>=3){O.militia=null;return;}
+    const o=militiaTarget(c);M.at=o?{x:o.x,y:o.y}:null;if(!o || w.t<M.hitAt)return;
+    M.hitAt=w.t+1/MILITIA.rate;
+    o.hp=Math.max(0,o.hp-(O.conq.west?2:1));
+    for(const m of w.monsters.slice())if(!m.dead && !m.boss && Math.hypot(m.x-o.x,m.y-o.y)<=MILITIA.splash.r)HordeTrial.hit(p,w,m,Math.max(1,m.max*MILITIA.splash.ratio),false,{},null,true);
+    if(o.hp<=0)broke(w,p,o);
+  }
+  function action(w,c,op,p){
+    const O=c?.inner;if(!O || op!=='militia')return false;
+    if(O.militia || O.stage>=3 || c.phase!=='fight')return false;
+    if((p.gold|0)<MILITIA.gold){GAME.say?.('의용대를 부르려면 '+MILITIA.gold+'금이 필요하다.','dim');return false;}
+    p.gold-=MILITIA.gold;
+    O.militia={side:p.x<26?'east':'west',until:w.t+MILITIA.dur,hitAt:w.t+1.5,men:MILITIA.men};
+    say('의용대 중갑병 '+MILITIA.men+'명이 '+(O.militia.side==='east'?'동쪽':'서쪽')+' 다리로 간다');return true;
   }
   function goal(c,a,h){   // 자동 사냥 목표: 파티마다 다른 봉인륜(31부와 같은 방식, 거리 ×0.6)
     const O=c?.inner;if(!O)return null;
@@ -2453,5 +2479,5 @@ window.InnerSanctum=(()=>{
     const h=window.GAME?.S?.world?.horde,pct=s=>{const m=h?.byId?.get(O.bosses[s]);return !m || m.dead || m.hp<=0?'✕':Math.ceil(100*m.hp/m.max)+'%';};
     return '3구간 · 발카르 '+pct('blade')+' · 모르가 '+pct('ward')+(O.rage?' · 혈맹 각성':'');   // 두 단장 체력(머리 위 막대와 함께)
   }
-  return {layout,reset,tick,blocked,broke,finish,down,damage,onDeath,goal,status,isInner,syncLocks,danger,inShape,ratio};
+  return {layout,reset,tick,blocked,broke,finish,down,damage,onDeath,goal,status,isInner,syncLocks,danger,inShape,ratio,action,MILITIA};
 })();

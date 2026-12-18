@@ -76,6 +76,18 @@ ok(c.inner.missing===0,'강행 0');
 // 5 주간 초기화
 G.resetDemonSiege();
 ok(!G.siegeState().inner.bridgesOpen && !G.siegeState().inner.cleared && G.siegeState().inner.firstEver && G.siegeState().inner.clears===1,'새 공성 선포: 이번 주만 초기화');
+// 5b 의용대 500G: 혼자 서쪽에 서 있으면 동쪽 봉인륜을 두드려 깸
+{ G.siegeState().outer.gateBroken=true;p.gold=600;
+  G.dev.moveRegion('siege_camp',false,true,D.WORLD_REGIONS.siege_camp.camp);for(let i=0;i<3;i++)G.update(dt);
+  ok(G.enterDemonInner(),'새 주 입장');const c2=G.S.world.horde.cave;for(let i=0;i<30;i++)G.update(dt);
+  ok(c2.inner.stage===1,'새 공성 뒤 1구간부터');
+  [p.x,p.y]=[11.5,36];
+  ok(G.siegeAction('militia') && p.gold===100 && c2.inner.militia.side==='east','의용대 500G · 동쪽 다리');
+  ok(!G.siegeAction('militia'),'이미 나와 있으면 또 못 부름');
+  const B2=c2.objects.find(o=>o.kind==='innerWheel' && o.side==='east');
+  for(let i=0;i<20*30 && B2.hp>0;i++){p.hp=p.maxhp;G.update(1/20);}
+  ok(B2.hp===0 && B2.resonating,'의용대가 동쪽 봉인륜을 깸 → 공명');
+  [p.x,p.y]=[c2.map.exit.x,c2.map.exit.y];c2.phase='clear';c2.inner.done=true;for(let i=0;i<120 && G.S.world.horde?.cave;i++)G.update(dt); }
 // 6 공방 해금
 ok(D.HQ_WORKSHOP.recipes.some(r=>r.id==='raid_demon_inner' && r.cost.royalCrest),'공방 내성 ★ 제작식');
 print('v246a-inner 통과 · 단언 '+n+'개');
