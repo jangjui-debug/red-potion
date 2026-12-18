@@ -1197,10 +1197,10 @@
   }
   function recipeOpen(rc) {
     const u = rc.unlock; if (!u) return true;
-    if ((st.raidClears?.[u.raid] | 0) > 0) return true;
+    if ((u.raids || [u.raid]).some(k => (st.raidClears?.[k] | 0) > 0)) return true;   // v2.44a 네 날개 중 하나
     return !!u.land && st.advs.some(a => (a.sum?.lands || []).includes(u.land));
   }
-  const lockText = rc => !rc.unlock.raid ? landName(rc.unlock.land) + ' 야영지 필요' : (window.CaveRooms?.config?.[rc.unlock.raid]?.name || '레이드') + ' 1회 성공' + (rc.unlock.land ? ' 또는 ' + landName(rc.unlock.land) + ' 야영지' : '') + ' 필요';
+  const lockText = rc => rc.unlock.label ? rc.unlock.label + ' 필요' : !rc.unlock.raid ? landName(rc.unlock.land) + ' 야영지 필요' : (window.CaveRooms?.config?.[rc.unlock.raid]?.name || '레이드') + ' 1회 성공' + (rc.unlock.land ? ' 또는 ' + landName(rc.unlock.land) + ' 야영지' : '') + ' 필요';
   const costText = c => Object.entries(c).map(([k, n]) => (k === 'ash' ? '잿가루' : WS().mats[k]) + ' ' + n).join(' · ');
   const stashFull = () => (st.stash ||= []).length >= guild().vaultSlots;
   function stashItem(id, n) {   // 길드 창고에 물건 넣기(같은 것끼리 쌓임 · 새 칸이 없으면 실패)

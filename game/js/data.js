@@ -2219,6 +2219,15 @@ window.DATA = (() => {
     northEast: { name: '제2공성로', target: 'skull_strait', bosses: ['ice', 'skyridge'], mats: { north: 40 }, tokens: 10, alt: 'iceCrystal', altN: 5 },
     westSea: { name: '제3공성로', target: 'black_tide', bosses: ['skyridge'], seal: true, mats: { east: 30, south: 30 } },
   };
+  // v2.44a 31부: 마왕성 네 날개(3단계). sideRoute = 외성 정문 전에도 기습 진입 가능한 전초(결정 ③, 봉인 기둥 -50%). 처음 값
+  const DEMON_WINGS = {
+    north: { name: '북쪽 백골 사령탑', short: '북·백골탑', icon: '💀', boss: 'wingBoneLord', bossName: '백골 대공', sideRoute: 'skull_strait', sideName: '암문' },
+    west: { name: '서쪽 무쇠 병기창', short: '서·병기창', icon: '⚒', boss: 'wingIronLord', bossName: '병기창 총감 강철 파성장' },
+    east: { name: '동쪽 흑마력 종탑', short: '동·종탑', icon: '🔔', boss: 'wingBellLord', bossName: '흑마력 대종지기' },
+    south: { name: '남쪽 맹독 사육장', short: '남·사육장', icon: '🐾', boss: 'abyssDevourer', bossName: '심연 포식수', sideRoute: 'black_tide', sideName: '수문' },
+  };
+  const DEMON_WING_RULES = { focusMul: 1.35, focusScroll: 10, scroll: 5, seal: 2, sealFirstWeek: 2, shard: 6, ambushPillar: .5, shortcutHits: .5, militiaGold: 500 };
+  const DEMON_WING_BONUS = { legionSeal: 4, scroll: 8, gold: 2500 };   // 회차 4날개 완주 보너스
   const SIEGE_MAT_NAMES = { east: '누더기 깃', west: '무쇠', north: '묵은 뼈', south: '질긴 힘줄', whiteSulfur: '백열 유황', iceCrystal: '청빙 결정', tokens: '증표' };
 
   // 양방향 연결표. 좌표가 없는 길목·항로는 다음 버전용 배치안이다.
@@ -2804,7 +2813,8 @@ window.DATA = (() => {
     starIron: { name: '별빛 운석철', repeat: 'repeatStar' },   // v2.35f 별빛 거석원
     skyPlume: { name: '창공 깃털석', repeat: 'repeatPlume' },   // v2.35g 구름마루
     obsidianShard: { name: '흑요석 파편', repeat: 'repeatShard' },
-    siegeWedge: { name: '흑철 공성 쐐기', repeat: 'repeatWedge' },   // v2.42a 외성 문지기 군단장 재료(29부 결정 ③)   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
+    siegeWedge: { name: '흑철 공성 쐐기', repeat: 'repeatWedge' },
+    legionSeal: { name: '심연 군단 인장', repeat: 'repeatSeal' },   // v2.44a 31부 7-1: 네 날개 군단장 공통 재료   // v2.42a 외성 문지기 군단장 재료(29부 결정 ③)   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
   };
   const ENGRAVINGS = {
     sandwind: { name: '모래바람 각인', res: 'stormGlass',
@@ -3188,7 +3198,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore','legionSeal']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3298,7 +3308,7 @@ window.DATA = (() => {
     ],[[2,6,2,1],[8,5,2,1]]),
   };
   const HORDE_BOMBER = {...MONSTERS.bomber, volatile:{...MONSTERS.soulJar.volatile,selfMult:2,color:'#ff9b38'}};
-  return { SAVE_PILES: { after: 300, recentChests: 32 }, IRON_RIDGE_MONSTERS, IRON_RIDGE_BOSS, SKULL_STRAIT_MONSTERS, SKULL_STRAIT_BOSS, BLACK_TIDE_MONSTERS, BLACK_TIDE_BOSS, DEMON_SIEGE_ROUTES, SIEGE_MAT_NAMES, SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
+  return { SAVE_PILES: { after: 300, recentChests: 32 }, IRON_RIDGE_MONSTERS, IRON_RIDGE_BOSS, SKULL_STRAIT_MONSTERS, SKULL_STRAIT_BOSS, BLACK_TIDE_MONSTERS, BLACK_TIDE_BOSS, DEMON_SIEGE_ROUTES, DEMON_WINGS, DEMON_WING_RULES, DEMON_WING_BONUS, SIEGE_MAT_NAMES, SALT_MONSTERS, SALT_BOSS, MONOLITH_MONSTERS, MONOLITH_BOSS, SKYRIDGE_MONSTERS, SKYRIDGE_BOSS, GUILD_PARTY_XP, FIELD_FEEL, AUTO_HUNT, CHANNEL_SHARE, ICE_MONSTERS, ICE_COLOSSUS, VOLCANO_MONSTERS, VOLCANO_GIANT, DESERT_MONSTERS, DESERT_KING, CANYON_MONSTERS, CANYON_RIDER, CANYON_PILLAR, ICE_CRYSTAL, ICE_FORGE, WHITE_POLISH, ELITE_AFFIX, HQ_GUARD, JUNGLE_MONSTERS, JUNGLE_TREANT, JUNGLE_BLOOM, JUNGLE_FORGE, COOLING_STILL, LAND_MATS, ENGRAVINGS, GLASS_VIAL, HEAT_VENT, SULFUR_FORGE, OVERHEAT_STILL, HORDE_BOMBER, FIELD_ESCORT, ESCORT_158, FURNITURE:furnitureArt, INTERIORS, QUEUE_SLOTS, TOWN_LIFE, VAULT_BOX, PUBLIC_DEPOT_BOX, INNER_POSTS, INNER_SANCTUM, DEMO, HUB_TYPES, HOMELANDS, GUIDE, TARGETS, SWAMP_MONSTERS, SWAMP_MAW, SUNKEN_BOSS, TAIGA_MONSTERS, TAIGA_ALPHA, FROSTROOT_BOSS, WASTE_MONSTERS, WASTE_WARLORD, SMELTER_BOSS, ASH_MONSTERS, BOSS_BREW, SKILL_FX, SKILL_FX_LIMIT, WEAPON_LINES, STEPPE_CHIEF, RACES, STEPPE_MONSTERS, skills,skillOrder,skillOpen, WORLD_REGIONS, worldRegion, REGION_BUNDLES, REGIONS, GUILD, WALL_POSTS, VAULT_STEPS, BURST, BANNER, PARRY, STR, HUNT, WELL, DEPOT, NEWLANDS, FIELD1, FIELD_OFFSET, offsetFieldPoint, DUNGEON_ADD_BASE, HIT_STOP, HIT_BODY, HIT_FEEL, FEEL, DEFENSE, SIEGE_ROLE, SIEGE_PLANS, SIEGE_UNITS, SIEGE_MIX, CHAIN, FRONT, NESTS, CAVE, FIELDBIG, FORTIFY, COMMANDER, WALL, GEAR, GEAR_BENCH, CASTLE_BENCH, FIELDLINK, SLEEP, RECALL, TOWNMAP, PASS, TOWERS, CROSS, BOSS2, REGION2, HARD, BOSS1, REGION1, BUILDINGS, RAID2, STAGES, ALCHEMY, RAID, FIELD, CLASSES, XP_NEXT, MAX_LV, POTIONS, LOOT, ARROW, MONSTERS, legacyGoblin, SKELETON, skeletonCap, SKELETON_BOSS_PIERCE, CARRY, MP_REGEN, STAMINA, AUTO_POT, dmg, rage };
 })();
 
 // 아이디어노트 29(2026-12-01): 사냥터 권장 총인원(주인공 포함, 사람이든 길드 대원이든). 칸이 없는 사냥터는 1(혼자).
@@ -3419,7 +3429,7 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
-  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기'},
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기', legionSeal:'군단인장'},
   raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}},
   salvage:{tier:[0,2,4,7,10,14,19], raid:2, perLevel:1, raidMat:1},
   recipes:[
@@ -3434,7 +3444,8 @@ DATA.HQ_WORKSHOP = {
     {id:'raid_caldera', name:'칼데라 ★ 장비', cost:{ash:55, whiteSulfur:8}, gear:{tier:4, raid:'volcano_caldera', table:'raidBossHi', special:.5}, unlock:{raid:'volcano_caldera'}},
     {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}},
     {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}},
-    {id:'raid_demon_outer', name:'외성 ★ 장비', cost:{ash:110, obsidianShard:8, siegeWedge:4}, gear:{tier:6, raid:'demon_outer', table:'raidBossHi', special:.55}, unlock:{raid:'demon_outer'}}   // v2.42a 외성 문지기 군단장 1회 처치 뒤
+    {id:'raid_demon_outer', name:'외성 ★ 장비', cost:{ash:110, obsidianShard:8, siegeWedge:4}, gear:{tier:6, raid:'demon_outer', table:'raidBossHi', special:.55}, unlock:{raid:'demon_outer'}},   // v2.42a 외성 문지기 군단장 1회 처치 뒤
+    {id:'raid_demon_wing', name:'군단장 ★ 6티어 장비', cost:{ash:120, legionSeal:8, obsidianShard:12, siegeWedge:4}, gear:{tier:6, raid:'demon_wing_east', table:'raidBossTop', special:1}, unlock:{raid:'demon_wing_east', raids:['demon_wing_north','demon_wing_west','demon_wing_east','demon_wing_south'], label:'마왕성 날개 군단장 1회 처치'}}   // v2.44a 31부 7-1 처음 값
   ]
 };
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
