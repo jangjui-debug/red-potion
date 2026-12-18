@@ -5680,6 +5680,7 @@
   }
   function leaveActorFromCave(p,w,fallen=false){
     const inst=instOf(p,w);
+    if(inst?.horde?.bones?.length)inst.horde.bones=inst.horde.bones.filter(b=>b.ownerId!==p.id);   // v2.43b 던전을 나가면 그 던전의 내 소환수는 흩어진다
     if(!inst)return;
     const c=inst.horde.cave;
     HordeCave.payShare(p,c.shares[p.id],fallen,w.t);
@@ -22392,7 +22393,7 @@
     const a=S.players.get(id);
     if(!a?.sim)return null;
     const blob=guestBlob(id);
-    if(blob){leaveActorFromCave(a,S.world);S.players.delete(id);S.world.fieldRosterTick=-1;}
+    if(blob){leaveActorFromCave(a,S.world);HordeTrial.dropBones?.(S.world,id);S.players.delete(id);S.world.fieldRosterTick=-1;}   // v2.43b 소환수도 같이 정리
     return blob;
   }
   // 사냥 지시와 성과만 챙긴다. 목표 몹, 떨어진 물건, 길은 새 땅에서 찾는다.
@@ -36586,7 +36587,8 @@
     const town=!cave && (inTown(p.x,p.y) || !!currentWorld()?.meadow && insideCamp(p.x,p.y));
     const moving=!!(p.moveTo || p.destination || p.path?.length);
     const act=n ? 'fight' : p.recallT>0 ? 'recall' : town ? (moving ? 'townWalk' : 'town') : moving ? 'walk' : 'idle';
-    return {act,foes,n,cave,town,land,...at};
+    const pets=[...new Set(HordeTrial.bonesOf?.(instOf(p,w)?.horde || w.horde || w.fieldHorde,p).map(b=>b.unit).filter(Boolean) || [])].slice(0,2);   // v2.43b 본부 현황판: 소환수 그림 최대 2종
+    return {act,foes,n,cave,town,land,...at,...(pets.length?{pets}:{})};
   }
   const autoHuntApi = {
     say: (t,c)=>say(t,c),

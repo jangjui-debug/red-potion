@@ -918,6 +918,12 @@ window.HordeTrial = (() => {
   const MS=DATA.MAGE.summon,RES=DATA.MAGE.resonance;
   function boneArena(w){return w.horde || w.fieldHorde;}
   function bonesOf(h,p){return h?.bones?h.bones.filter(b=>b.ownerId===p.id):[];}
+  // v2.43b 30부 작업 3: 채널·던전을 떠난 주인의 소환수는 모든 전장에서 바로 흩어진다(고아 0기)
+  function dropBones(w,id){
+    let n=0;const cut=h=>{if(!h?.bones?.length)return;const k=h.bones.length;h.bones=h.bones.filter(b=>b.ownerId!==id);n+=k-h.bones.length;};
+    cut(w.horde);cut(w.fieldHorde);for(const inst of w.instances?.values?.()||[])cut(inst.horde);
+    return n;
+  }
   function boneParty(p,w){
     const reg=window.GAME?.S?.players,leadOf=o=>o.autoHunt?.on && o.autoHunt.follow!=null?reg?.get(o.autoHunt.follow):o;
     const lead=leadOf(p);
@@ -1038,6 +1044,7 @@ window.HordeTrial = (() => {
       const p=w.players.find(o=>o.id===b.ownerId);
       // 주인이 쓰러지면(동굴은 dead 없이 체력 0으로 남는다) 해골도 흩어진다
       if(!p || p.dead || !(p.hp>0) || !boneActor(p) || p.interior || b.dismiss){continue;}
+      if(Math.hypot(b.x-p.x,b.y-p.y)>16){const a=(b.seq||0)*2.4;b.x=p.x+Math.cos(a)*1.2;b.y=p.y+Math.sin(a)*1.2;b.path=null;}   // v2.43b 층 이동·순간이동 뒤 주인 곁으로 모인다
       const bf=buff(p,w),undying=bf.skelUndying;
       if(b.restUntil>w.t || b.hp<=1+1e-6){
         if(undying){b.hp=Math.max(b.hp,b.maxhp*.3);b.restUntil=0;}
@@ -3309,5 +3316,5 @@ window.HordeTrial = (() => {
     }
     return true;
   }
-  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
+  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,dropBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
 })();

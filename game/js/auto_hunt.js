@@ -224,7 +224,7 @@
     }
     if (best) {
       // v2.34n 원거리 파티원(활·주문은 서 있어야 쏜다): 적 발밑까지 걷지 않고 쏠 거리에서 멈춘다
-      const R = L && rangedCls(p) ? D().rangedStand : 0, d = dist(best, p);
+      const R = L && rangedCls(p) ? (p.cls === 'mage' ? (D().mageStand ?? 3.8) : D().rangedStand) : 0   /* v2.43b 소환 법사는 소환수 뒤 3.8칸 */, d = dist(best, p);
       if (R && d > R) return { x: best.x + (p.x - best.x) / d * R, y: best.y + (p.y - best.y) / d * R, id: best.id };
       return { x: best.x, y: best.y, id: best.id };
     }

@@ -1592,7 +1592,7 @@ window.DATA = (() => {
   const AUTO_HUNT = {
     basinGateR: 1,
     reward: .5, homeRed: [5, 10, 20, 3], stock: 150, full: 1, think: .25,
-    followR: 10, followFight: 9, rangedStand: 4.5, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
+    followR: 10, followFight: 9, rangedStand: 4.5, mageStand: 3.8 /* v2.43b 30부 */, rangedFollow: 6,   // v2.34n 원거리 파티원: 적에게서 3칸 앞에서 멈춤, 파티장과 6칸까지는 따라 걷지 않음
    
     offline: { rate: .5, capH: 8, minMin: 3, tau: 5, itemTau: 30, itemMinM: 5 },   // v2.22r 꺼 둔 동안: 최근 사냥 속도(5분 평균)의 50%로 최대 8시간, 3분 넘게 비웠을 때만. v2.22t 재료·주문서·장비도(30분 평균, 5분은 돌아야)
     crowdR: 8, crowdCost: 14,   // v2.22o 채널 나눠 쓰기: 다른 모험가(내 파티 아님)가 8칸 안에 있는 무리는 1명당 14칸 더 먼 것처럼   // v2.22m 파티원: 파티장에게서 10칸 넘게 떨어지면 따라가고, 9칸 안 몹만 친다

@@ -207,6 +207,10 @@
         }
       } });
     });
+    (L?.pets || []).slice(0, 2).forEach((u, k) => {   // v2.43b 소환 법사: 내 소환수가 주인 앞에서 함께 싸운다
+      const x = HERO_X + 14 + k * 8, y = GROUND + (k ? -7 : 7), a = fightLike ? 'atkA' : speed ? 'walk' : 'idle';
+      list.push({ y, draw: () => drawUnit(ctx, u, a, 0, s.t + .2 + k * .5, x, y, null, false) });
+    });
     list.sort((a, b) => a.y - b.y).forEach(o => o.draw());
     if (act === 'recall') {   // 귀환 주문: 발밑 파란 고리
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(120,180,255,' + (.5 + .3 * Math.sin(s.t * 8)) + ')'; ctx.lineWidth = 2;
