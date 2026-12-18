@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.48n';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.48p';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
@@ -275,20 +275,21 @@ window.MAP_TOUR = (() => {
   function hookMem() {
     const cvs = [], ims = []; let peakCv = 0, peakIm = 0;
     const ce = document.createElement, I0 = window.Image;
-    document.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas') cvs.push(new WeakRef(e)); return e; };
+    document.createElement = function (t, ...a) { const e = ce.call(this, t, ...a); if (String(t).toLowerCase() === 'canvas') { try { e.__st = ((new Error().stack || '').split('\n')[1] || '').replace(/^.*\//, '').replace(/^.*@/, '').slice(0, 40) + '<' + ((new Error().stack || '').split('\n')[1] || '').split('@')[0].slice(0, 20); } catch (_) {} cvs.push(new WeakRef(e)); } return e; };   // v2.48p 누가 만들었는지도
     const I1 = function (...a) { const i = new I0(...a); ims.push(new WeakRef(i)); return i; }; I1.prototype = I0.prototype; window.Image = I1;
-    const sum = (list, w, h) => { let b = 0, n = 0; for (let i = list.length - 1; i >= 0; i--) { const o = list[i].deref(); if (!o) { list.splice(i, 1); continue; } const px = (o[w] | 0) * (o[h] | 0); if (px) { b += px * 4; n++; } } return [Math.round(b / 1048576), n]; };
+    let tops = '';
+    const sum = (list, w, h) => { let b = 0, n = 0; const by = {}; for (let i = list.length - 1; i >= 0; i--) { const o = list[i].deref(); if (!o) { list.splice(i, 1); continue; } const px = (o[w] | 0) * (o[h] | 0); if (px) { b += px * 4; n++; if (o.__st) { const s = by[o.__st] ||= [0, 0]; s[0] += px * 4; s[1]++; } } } if (w === 'width') tops = Object.entries(by).sort((a, c) => c[1][0] - a[1][0]).slice(0, 4).map(([k, v]) => k + ' ' + Math.round(v[0] / 1048576) + 'MB×' + v[1]).join(' / '); return [Math.round(b / 1048576), n]; };
     const snap = () => { try {
       const [cm, cn] = sum(cvs, 'width', 'height'), [im, inn] = sum(ims, 'naturalWidth', 'naturalHeight'); peakCv = Math.max(peakCv, cm); peakIm = Math.max(peakIm, im);
       const sl = window.DIR8?.astraSlices || {};
-      ss.setItem(RBOX, JSON.stringify({ t: Date.now(), reg: run?.regionName || '', pt: run?.point | 0, pts: run?.points | 0, cm, cn, im, inn, peakCv, peakIm, sheets: sl.sheets ?? '?', slMb: sl.mb ?? '?', mons: (S()?.mons || []).length, drops: (G()?.drops || []).length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }));
+      ss.setItem(RBOX, JSON.stringify({ t: Date.now(), reg: run?.regionName || '', pt: run?.point | 0, pts: run?.points | 0, cm, cn, im, inn, peakCv, peakIm, sheets: sl.sheets ?? '?', slMb: sl.mb ?? '?', mons: (S()?.mons || []).length, drops: (G()?.drops || []).length, tops, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }));
     } catch (_) {} };
     const id = setInterval(snap, 5000); snap();
     return () => { clearInterval(id); document.createElement = ce; window.Image = I0; };
   }
   function boxLine(b) {
     if (!b) return '';
-    return '꺼지기 ' + Math.max(0, Math.round((Date.now() - b.t) / 1000)) + '초 전 기록(' + b.reg + ' ' + b.pt + '/' + b.pts + '곳): 캔버스 ' + b.cm + 'MB(' + b.cn + '개, 최고 ' + b.peakCv + ') · 새로 만든 그림 ' + b.im + 'MB(' + b.inn + '장, 최고 ' + b.peakIm + ') · 큰 장 ' + b.sheets + ' · 잘라 둔 칸 ' + b.slMb + 'MB · 몹 ' + b.mons + ' · 바닥 ' + b.drops + (b.heap != null ? ' · JS ' + b.heap + 'MB' : '') + ' (이번 페이지에서 만든 것만 셈)';
+    return '꺼지기 ' + Math.max(0, Math.round((Date.now() - b.t) / 1000)) + '초 전 기록(' + b.reg + ' ' + b.pt + '/' + b.pts + '곳): 캔버스 ' + b.cm + 'MB(' + b.cn + '개, 최고 ' + b.peakCv + ') · 새로 만든 그림 ' + b.im + 'MB(' + b.inn + '장, 최고 ' + b.peakIm + ') · 큰 장 ' + b.sheets + ' · 잘라 둔 칸 ' + b.slMb + 'MB · 몹 ' + b.mons + ' · 바닥 ' + b.drops + (b.tops ? ' · 캔버스 많은 곳: ' + b.tops : '') + (b.heap != null ? ' · JS ' + b.heap + 'MB' : '') + ' (이번 페이지에서 만든 것만 셈)';
   }
   function saveState(nextIdx, reg) {
     const r = run;

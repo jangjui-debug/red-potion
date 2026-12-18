@@ -32204,9 +32204,10 @@
     cx.strokeStyle=e.finish?'#ffe19b':'#f1f4d7';cx.lineWidth=e.finish?4:2;cx.globalAlpha=1-k;cx.stroke();cx.restore();
   }
   // Cache the downscaled atlas cell and foot shadow together at the current display density.
+  const STAMP_CAP=((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)?24:96)*1048576;
   function drawFieldSprite(h,f,x,y,alpha,scale,elite,size=1) {
     const density=Math.max(.5,Math.round(DPR*(zoomFrom?stageZoom():ZOOM)*4)/4);   // v2.48n 배율을 1/4 단위로 묶는다(확대가 움직일 때마다 전부 새로 굽던 것 — 폰 순회 꺼짐)
-    if(h.spriteDensity!==density || (h.spriteCvs?.length|0)>500) {h.spriteDensity=density;h.sprites=new WeakMap();for(const c of h.spriteCvs||[])c.width=c.height=0;h.spriteCvs=[];}   // 옛 도장은 바로 비운다(아이폰은 버린 캔버스 메모리를 늦게 돌려준다)
+    if(h.spriteDensity!==density || (h.spriteBytes|0)>STAMP_CAP) {h.spriteDensity=density;h.sprites=new WeakMap();for(const c of h.spriteCvs||[])c.width=c.height=0;h.spriteCvs=[];h.spriteBytes=0;}   // v2.48p 용량으로 묶는다(폰 24MB) — 아이폰은 배율 3이라 도장이 잘라 둔 칸보다 몇 배 컸다   // 옛 도장은 바로 비운다(아이폰은 버린 캔버스 메모리를 늦게 돌려준다)
     let frames=h.sprites.get(f.image);
     if(!frames) {frames=new Map();h.sprites.set(f.image,frames);}
     const key=[f.sx,f.sy,f.face,scale].join(',');
@@ -32221,7 +32222,7 @@
       g.fillStyle='rgba(21,28,20,.32)';g.beginPath();g.ellipse(0,0,foot,4,0,0,Math.PI*2);g.fill();
       g.imageSmoothingEnabled=false;g.scale(f.face*k,k);
       g.drawImage(f.image,f.sx,f.sy,f.w,f.h,-f.ax,-f.ay,f.w,f.h);
-      frames.set(key,stamp={cv,left,top});(h.spriteCvs||=[]).push(cv);
+      frames.set(key,stamp={cv,left,top});(h.spriteCvs||=[]).push(cv);h.spriteBytes=(h.spriteBytes|0)+cv.width*cv.height*4;
     }
     const old=cx.globalAlpha;cx.globalAlpha=old*alpha;
     cx.drawImage(stamp.cv,x+stamp.left*size,y+stamp.top*size,stamp.cv.width/density*size,stamp.cv.height/density*size);

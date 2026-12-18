@@ -75,6 +75,9 @@ UNITS['fhound'] = dict(cell=160, ax=80, ay=146, stand=58, acts=MOB_ACTS, groups=
 UNITS['fdesertScorpion'] = dict(cell=256, ax=128, ay=236, stand=96, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='desertScorpion')   # v2.40f 코덱스 81: 치켜든 꼬리 끝까지 96(기사의 0.85배), 옆으로 넓다
 UNITS['fsandBandit'] = dict(cell=192, ax=96, ay=184, stand=108, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sandBandit')   # v2.40f 코덱스 82: 터번 꼭대기까지 112(기사와 같은 키)
 UNITS['fmummy'] = dict(cell=192, ax=96, ay=184, stand=114, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='mummy')   # v2.40g 코덱스 83: 마른 장신(기사의 1.02배)
+UNITS['fashSlinger'] = dict(cell=160, ax=80, ay=152, stand=88, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ashSlinger')   # v2.48p 코덱스 166·167: 고원 투석꾼(기사의 0.8배)
+UNITS['fpowderRunner'] = dict(cell=160, ax=80, ay=152, stand=96, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='powderRunner')   # v2.48p 화약통 돌격병(몸 0.75배 + 등의 화약통)
+UNITS['fironOrc'] = dict(cell=256, ax=128, ay=240, stand=130, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironOrc')   # v2.48p 무쇠갑옷 오크(기사의 1.15배, 도끼를 들어 올려 칸을 넓게)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
 UNITS['fstoneSpirit'] = dict(cell=256, ax=128, ay=240, stand=166, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='stoneSpirit')   # v2.40i 코덱스 86: 암석 거구(기사의 1.5배)
@@ -174,6 +177,8 @@ PACKS = {
     'field34': dict(cols=[[['fhoundB']], [['fhoundC']]], acts=None, rows3=True),   # v2.48n 사냥개 차림 B·C
     'field35': dict(cols=[[['fsandBanditB']], [['fsandBanditC']]], acts=None, rows3=True),   # v2.48n 모래 도적 차림 B·C
     'field36': dict(cols=[[['fmummyB']], [['fmummyC']]], acts=None, rows3=True),   # v2.48n 미라 차림 B·C
+    'field37': dict(cols=[[['fashSlinger', 'fpowderRunner']]], acts=None, rows3=True),   # v2.48p 고원 투석꾼 + 화약통 돌격병
+    'field38': dict(cols=[[['fironOrc']]], acts=None, rows3=True),   # v2.48p 무쇠갑옷 오크
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
     'field18': dict(cols=[[['fcanyonRider']], [['ficeStag']]], acts=None, rows3=True),
     'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),

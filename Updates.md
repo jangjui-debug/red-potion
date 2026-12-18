@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.48p (12-18) 투석꾼·무쇠 오크·화약통 돌격병 자기 그림, 폰 들판 도장 용량 상한, 블랙박스 캔버스 출처
 - v2.48o (12-18) 바깥 땅 몹 차림 섞기: 사냥개·들소·모래 도적·미라 B·C
 - v2.48n (12-18) 폰 꺼짐: 버린 캔버스 바로 비우기, 순회 4개씩 나눠 돌기
 - v2.48m (12-18) 순회 블랙박스: 폰이 꺼지기 직전 메모리를 보고서에
