@@ -17324,6 +17324,12 @@
     const [sx,sy]=toScreen(at.x,at.y), horizontal=at.dx-at.dy;
     const endOn=Math.abs(horizontal)*2<Math.abs(at.dx+at.dy);
     const width=endOn ? 19 : 29;
+    if (PX?.astraBox?.('peddler/cart_0')) {   // v2.43d 새 화풍 물약 수레(빈·반·가득·달이기) — 주인 텔레그램 5630
+      const lg=cartLedger(actor), r=lg?.cart ? lg.cart.red/cartCapacityFor(actor,[],lg.cart) : 0;
+      const key=(actor.haul || lg?.sharp) && actor.tech?.brew ? 'peddler/cart_brew' : r>=.66 ? 'peddler/cart_2' : r>0 ? 'peddler/cart_1' : 'peddler/cart_0';
+      PX.draw(cx,key,sx,sy,1,horizontal<0?-1:1);
+      return;
+    }
     cx.save(); cx.translate(Math.round(sx),Math.round(sy)); cx.scale(horizontal<0?-1:1,1);
     const block=(x,y,w,h,color)=>{cx.fillStyle=color;cx.fillRect(x,y,w,h);};
     block(-width/2-2,-2,width+4,5,'rgba(22,18,16,.45)');

@@ -46,9 +46,10 @@ SHEETS = {
     'codex124_siegeprops/siege_turret.png': (1.3, ['siege/demon_turret_0', 'siege/demon_turret_ally', 'siege/demon_turret_ruined', '+']),
     'codex124_siegeprops/siege_chain.png': (2.0, ['siege/chain_pillar_0', 'siege/chain_pillar_ruined', 'siege/iron_palisade_0', 'siege/iron_palisade_ruined']),
     'codex124_siegeprops/siege_ram.png': (1.5, ['siege/siege_ram_0', 'siege/siege_ram_broken']),
+    'codex127_peddlercart/cart.png': (0.95, ['peddler/cart_0', 'peddler/cart_1', 'peddler/cart_2', 'peddler/cart_brew']),   # v2.43d 행상 물약 수레(빈·반·가득·달이기), 주인 텔레그램 5630 '크게, 퀄 올려'
 }
 # 기준점을 그림 안 비율로 직접 정하는 것(던전 입구: 문 한가운데 문턱. 옛 그림은 둥근 땅 받침이 있어 비율을 옮기면 건물이 땅에 묻힌다)
-ANCHOR_FRAC = {'siege/outer_gate_0': (.5, .9), 'siege/outer_gate_1': (.5, .9), 'siege/outer_gate_2': (.5, .9), 'siege/siege_ram_0': (.5, .88), 'siege/siege_ram_broken': (.47, .88), 'entrances/cave': (.57, .97), 'entrances/crypt': (.60, .95), 'entrances/den': (.56, .97), 'entrances/fort': (.62, .97), 'entrances/lookout': (.60, .97), 'entrances/mine': (.56, .93), 'entrances/spire': (.56, .98), 'entrances/watch': (.53, .97)}
+ANCHOR_FRAC = {'peddler/cart_0': (.6, .93), 'peddler/cart_1': (.6, .93), 'peddler/cart_2': (.6, .93), 'peddler/cart_brew': (.6, .93), 'siege/outer_gate_0': (.5, .9), 'siege/outer_gate_1': (.5, .9), 'siege/outer_gate_2': (.5, .9), 'siege/siege_ram_0': (.5, .88), 'siege/siege_ram_broken': (.47, .88), 'entrances/cave': (.57, .97), 'entrances/crypt': (.60, .95), 'entrances/den': (.56, .97), 'entrances/fort': (.62, .97), 'entrances/lookout': (.60, .97), 'entrances/mine': (.56, .93), 'entrances/spire': (.56, .98), 'entrances/watch': (.53, .97)}
 SCALE = {'siege/iron_palisade_0': .62, 'siege/iron_palisade_ruined': .62, 'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_heap': .62}   # 조각별 손질 배수(코덱스가 요청보다 크게·작게 그린 것)
 # 옛 그림의 기준점(art_px.js). 이 이름들은 밑동 가운데가 아니라 옛 그림에서 기준점이 놓인 비율 그대로 새 그림에 옮긴다(울타리처럼 비스듬한 것 때문)
 ANCHOR_OLD = {'hide_tent': (56, 94), 'campfire': (56, 94), 'spear_heap': (56, 94), 'bone_heap': (56, 94), 'orc_palisade': (38, 53), 'orc_skull_banner': (25, 72), 'torch': (17, 50), 'iron_fence': (56, 94), 'grave_0': (25, 49), 'grave_1': (25, 49), 'grave_2': (25, 49), 'grave_arch': (56, 94)}
