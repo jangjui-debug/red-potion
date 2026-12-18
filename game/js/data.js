@@ -3584,6 +3584,10 @@ DATA.DEMON_REIGN={
 };
 { const OG2=DATA.IRON_RIDGE_MONSTERS?.obsidianGuard || DATA.WASTE_MONSTERS?.obsidianGuard || DATA.MONSTERS.graveGiant;   // v2.50c 떠돌이 용사단: 몹 이름이 knight·lancer·archer·wizard로 시작하면 영웅 그림을 쓴다
   for(const H of [...DATA.DEMON_REIGN.defend.heroes,DATA.DEMON_REIGN.defend.squire])DATA.MONSTERS[H.kind]={...OG2,name:H.name,deathSplit:null,tombSlam:null,material:'armor',spd:H.kind==='knightSquire'?2.0:2.3,bodySize:'m'}; }
+// v2.51a 39부 ③ 침공 지휘(주인 12-19 "추천대로": 본성 모양 복사 · 마왕군 연출형 · 하루 1번). 처음 값
+DATA.HUMAN_KEEP={ name:'인간 왕국 성', cap:130, gates:['east','north'], hits:{gate:36,keepGate:28,flag:20},
+  army:{n:136,every:1.5,hit:1,loss:2}, garrison:{yard:34,wave:10,every:14}, captains:2, captainHp:1.2, squireHp:1.0,
+  reward:{gateGold:150,gold:2800,legionSeal:3,royalCrest:1,shard:12,perStreak:.1,streakCap:.5} };
 DATA.DEMON_REIGN.looks={knightWander:'knight',lancerWander:'lancer',archerWander:'archer',wizardWander:'wizard',knightSquire:'knight'};   // 영웅 그림을 빌려 씀
 DATA.DEMON_WEEKLY_MODS={
     blessings:[

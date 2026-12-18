@@ -1753,7 +1753,7 @@ window.HordeTrial = (() => {
     if(twoActive(p,w) && w.horde?.twoApi)twoCounter(p,w,m,w.horde.twoApi);
     if(m.role==='wraith' && p.caveInput)p.caveInput.slowUntil=w.t+CaveRooms.config.crypt.wraithDuration;
     if(m.boss && w.horde?.cave?.dungeon==='crypt')value*=1+DATA.HORDE_ROOM_DEVICES.stone.bonus*w.horde.cave.objects.filter(o=>o.kind==='stone' && o.hp).length;
-    if(w.horde?.cave?.throne?.defend)value=window.DemonThrone.heroTaken(w,value);   // v2.50c 마왕 체력 배율(받는 피해를 나눔)
+    if(w.horde?.cave?.throne?.defend || w.horde?.cave?.keep)value=window.DemonThrone.heroTaken(w,value);   // v2.51a 침공 지휘도 마왕 배율   // v2.50c 마왕 체력 배율(받는 피해를 나눔)
     if(w.horde?.cave?.abyss)value=window.Abyss.taken(w,w.horde.cave,p,m,value);   // v2.49b 패턴 단 배율·동료 감쇄·한 방 상한 42%
     value=shieldDamage(p,w,value*(m.attackMul||1));
     const balanced=twoActive(p,w) && w.horde?.cave?.dungeon==='cave';

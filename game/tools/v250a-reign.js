@@ -33,11 +33,11 @@ ok(G.ascendDemonThrone(p) && ds.reign.seats.join()===mem.join() && ds.reign.npc=
 const ui=readFile(root+'/js/ui.js'),gm=readFile(root+'/js/game.js'),ah=readFile(root+'/js/auto_hunt.js');
 const a=ui.indexOf("(()=>{const ds=G.siegeState(),R=window.DATA.DEMON_REIGN,r=ds.reign;"),b=ui.indexOf(":'';})()+",a)+4;
 const camp=new Function('G','window','return '+ui.slice(a,b+4)+';');
-let html=camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p)},globalThis);
+let html=camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p),keepRaidReady:()=>G.keepRaidReady(p)},globalThis);
 ok(/👑 칠흑의 마왕 \d+주째/.test(html) && /data-siege="abdicate"[^>]*min-height:48px/.test(html),'통치 줄 · 퇴위 단추 48px');
-G.abdicateDemonThrone(p);html=camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p)},globalThis);
+G.abdicateDemonThrone(p);html=camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p),keepRaidReady:()=>G.keepRaidReady(p)},globalThis);
 ok(/data-siege="ascend"[^>]*min-height:48px[^>]*>👑 마왕의 자리에 앉기/.test(html),'앉기 단추');
-ds.throne.cleared=false;ok(camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p)},globalThis)==='','왕좌 안 깬 주엔 숨김');
+ds.throne.cleared=false;ok(camp({siegeState:()=>ds,canAscend:()=>G.canAscend(p),reignChallenge:()=>G.reignChallenge(p),keepRaidReady:()=>G.keepRaidReady(p)},globalThis)==='','왕좌 안 깬 주엔 숨김');
 ok(/op==='ascend'\) G\.ascendDemonThrone/.test(ui) && /op==='abdicate'\) G\.abdicateDemonThrone/.test(ui),'단추 연결');
 ok(/\['마왕 통치',/.test(ui) && /👑 내가 통치 중/.test(ui),'여관 기록 · 세계지도');
 ok(/kind: 'reignBanner'/.test(gm) && /it\.kind==='reignBanner'\) drawReignBanner/.test(gm),'야영지 마왕 깃발');
