@@ -4281,6 +4281,165 @@
   "ox": 0,
   "oy": 0
  },
+ "wizard_female": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 184,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 70,
+    "imp": 4,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 1536
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 1536
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 1536
+   }
+  },
+  "file": "wizard_female.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "wizard_heavy": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 184,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 70,
+    "imp": 4,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 1536
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 1536
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 1536
+   }
+  },
+  "file": "wizard_heavy.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "wizard_light": {
+  "cell": 192,
+  "ax": 96,
+  "ay": 184,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 70,
+    "imp": 4,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 1536
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 1536
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 1536
+   }
+  },
+  "file": "wizard_light.png",
+  "ox": 0,
+  "oy": 0
+ },
  "summoner": {
   "cell": 192,
   "ax": 96,

@@ -117,6 +117,7 @@ UNITS['archer'] = dict(cell=192, ax=96, ay=184, stand=109, acts=ARCHER_ACTS, gro
 UNITS['crossbow'] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # 세 번째 주인공 석궁수(투구 꼭대기까지 114 ≈ 기사의 0.98배 + 투구). 원본: codex48_crossbow + codex49_crossbow
 for _k in ('female', 'heavy', 'light'): UNITS['knight_' + _k] = dict(cell=192, ax=96, ay=184, stand=112, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47e 새 화풍 기사 차림 3벌(코덱스 132~134, 주인 텔레그램 5654). 연속기(atkB~)는 게임에서 atkA로 대신
 for _k in ('female', 'heavy', 'light'): UNITS['crossbow_' + _k] = dict(cell=192, ax=96, ay=184, stand=114, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47e 새 화풍 석궁수 차림 3벌(코덱스 136~138)
+for _k in ('female', 'heavy', 'light'): UNITS['wizard_' + _k] = dict(cell=192, ax=96, ay=184, stand=124, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47g 새 화풍 마법사 차림 3벌(코덱스 139~141). stand는 지팡이 끝까지(기본 마법사와 같게)
 UNITS['summoner'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 소환 법사(두건·책). 원본: codex125_summoner + codex126_summoner(대각선·달리기)
 UNITS['peddler'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 행상(약병 선반·곤봉). 원본: codex125_peddler + codex126_peddler(대각선·달리기, front_run 흰 바탕은 지움 — 원본 orig_front_run.png)
 UNITS['peddlerpull'] = dict(cell=352, ax=176, ay=236, afrac={'side': (.77, 1), 'frontside': (.71, 1), 'backside': (.8, .69), 'back': (.5, .57), 'front': (.5, 1)}, stand=110, acts={'walk': (8, 95, None), 'run': (8, 70, None)}, groups={'move': ('walk', 'run')}, src='peddler', actsrc={'walk': 'pull', 'run': 'pull'}, dfrac={'side': .97, 'frontside': .72, 'backside': .69, 'front': .76, 'back': .57}, noidle=True)   # v2.43e 행상 수레 끌며 걷기(주인 텔레그램 5634: 이동 기본 동작). 원본 codex128_peddler raw_*_pull
@@ -136,7 +137,7 @@ UNITS['alchemist'] = dict(cell=160, ax=80, ay=152, stand=102, acts=FOLK_WALK, gr
 UNITS['captain'] = dict(cell=160, ax=80, ay=152, stand=117, acts=FOLK_WALK, groups={'all': ('idle', 'walk')}, cut=200)   # 투구 볏 포함(볏 빼면 기사와 같은 키)
 # v2.39g 사람 키 0.88배(주인 12-16 "몬스터 대비 캐릭터가 크다, 조금만 작게"): 주인공 넷과 성 안 사람을 같이 줄여 서로 키는 그대로 맞는다
 HUMAN_K = .88
-for _u in ('knight', 'knight_female', 'knight_heavy', 'knight_light', 'crossbow_female', 'crossbow_heavy', 'crossbow_light', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'peddlerpull', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
+for _u in ('knight', 'knight_female', 'knight_heavy', 'knight_light', 'crossbow_female', 'crossbow_heavy', 'crossbow_light', 'wizard_female', 'wizard_heavy', 'wizard_light', 'archer', 'crossbow', 'wizard', 'summoner', 'peddler', 'peddlerpull', 'sentry', 'villagerm', 'villagerf', 'adventurer', 'merchant', 'smith', 'coachman', 'alchemist', 'captain'): UNITS[_u]['stand'] = round(UNITS[_u]['stand'] * HUMAN_K)
 ALIAS = {'hit': 'hitM', 'work': 'idle'}
 REFU = {}
 CUT = 128
@@ -289,8 +290,10 @@ def build_unit(unit):
         built[act] = sheet
         report[act] = {'n': n, 'ms': ms, **({'imp': imp} if imp is not None else {}), 'dirs': sorted(rows)}
     # 게임용: 동작 여러 개를 세로로 쌓아 묶는다(웹 묶음 파일 수 한도 때문). 동작 하나 = 5줄, at = 몇 번째 묶음인지.
+    # v2.47g 다른 유닛 이름이 이 유닛 이름으로 시작해도(wizard → wizard_female) 남의 시트는 지우지 않는다
+    others = [u + '_' for u in UNITS if u != unit and u.startswith(unit + '_')]
     for old in os.listdir(OUT):
-        if old.endswith('.png') and old.startswith(unit + '_'): os.remove(os.path.join(OUT, old))
+        if old.endswith('.png') and old.startswith(unit + '_') and not any(old.startswith(o) for o in others): os.remove(os.path.join(OUT, old))
     if 'idle' not in built and not UNITS[unit].get('noidle'): return None
     for name, acts in GROUPS.items():
         acts = [a for a in acts if a in built]
