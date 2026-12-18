@@ -13,6 +13,7 @@ ok(D.STATS.classes.mage && D.STATS.classes.mage.hp.base>D.STATS.classes.wizard.h
 // 2 시작: 두 단추 몸체 + 장비
 let w=enter(2,'mage'),p=w.localActor;
 G.activateHordeClass?.(p);
+const lv0=p.lv;p.lv=Math.max(p.lv,10);   // v2.43a: 상한 4기는 2구간(Lv10)부터(30부 결정 ②)
 ok(p.c===D.MAGE.hero,'두 단추 몸체');
 ok(KnightGear.supported(p) && p.gear?.weapon?.kind==='oathGrimoire','시작 무기 서약의 백골서 '+p.gear?.weapon?.kind);
 ok(H.boneActor(p),'소환 법사 판정');
@@ -39,6 +40,7 @@ p.gear.weapon.kind='legionCodex';
 ok(H.boneCap(p,w)===5,'군단 묘비록 상한 5');
 ok(D.MAGE.summon?.partyCap===3 || DATA.MAGE.partyCap===3 || /partyCap:3/.test(readFile(root+'/js/data.js')),'파티 상한 3(v2.35c)');
 p.gear.weapon.kind='oathGrimoire';
+p.lv=lv0;   // 싸움 검사는 원래 레벨(몹 세기가 레벨을 따른다)
 // 7 실제로 싸운다: 30초 돌려 해골 피해가 들어가고 죽은 해골은 사라진다
 h.bones=[];for(let i=0;i<3;i++)H.boneSpawn(p,w,'mix',{});
 const foe=w.monsters.find(m=>!m.dead && m.packId!=null);

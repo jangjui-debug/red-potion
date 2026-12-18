@@ -527,10 +527,13 @@ window.DIR8 = (() => {
     obsidianGuard: ['orcShield','#2a2838',.84,'#48e5e0'], chainEnforcer: ['ogre','#302c3c',.86,'#48e5e0'],
     strandSkeleton: ['skelSoldier','#cfe3f2',.74,'#7fe0ff'], strandArcher: ['skelarcher','#d6e6f2',.74,'#8ad8ff'],   // v2.41u 해골 해협(청백 해골)
     boneArchduke: ['orcHorn','#d8e2ea',.84,'#9fd8ff'], blightBeast: ['bigbear','#3f4a3a',.84,'#b4ff6a'],
+    // v2.43a 30부 소환 법사 아군 소환수(적 그림을 영혼색으로 물들임 · 빨강 없음)
+    sum_t1_guard: ['skeleton','#73edce',0.65,'#d8fff4'], sum_t1_giant: ['skelSoldier','#73edce',0.72,'#ffffff'], sum_t2_guard: ['skelSoldier','#64d8f0',0.7,'#e6fbff'], sum_t2_archer: ['skelarcher','#64d8f0',0.7,'#e6fbff'], sum_t2_burst: ['bomber','#73edce',0.76,'#e8fff8'], sum_t2_giant: ['skelSoldier','#8be9fd',0.75,'#ffffff'], sum_t3_guard: ['orcSpear','#4de8c2',0.74,'#d4fff0'], sum_t3_archer: ['wraithCaster','#4de8c2',0.74,'#e0fff6'], sum_t3_burst: ['soulJar','#4de8c2',0.78,'#eafff8'], sum_t3_giant: ['graveGiant','#6ef2d6',0.76,'#f0fffb'], sum_t4_guard: ['ironShielder','#9ec8f2',0.76,'#f0f8ff'], sum_t4_archer: ['marshJavelineer','#9ec8f2',0.76,'#f0f8ff'], sum_t4_burst: ['mummy','#88d8ff',0.78,'#ffffff'], sum_t4_giant: ['frostTroll','#b8dcff',0.78,'#ffffff'], sum_t5_guard: ['bronzeSentinel','#d8e6f8',0.78,'#fff6cc'], sum_t5_archer: ['prismCaster','#d8e6f8',0.78,'#e2d4ff'], sum_t5_burst: ['lodestoneOrb','#73edce',0.8,'#fff8d6'], sum_t5_giant: ['wreckBrute','#e6f0ff',0.8,'#fff6cc'], sum_t6_guard: ['blightBeast','#b8c8ff',0.78,'#e8fbff'], sum_t6_archer: ['abyssMage','#b8c8ff',0.78,'#e4d4ff'], sum_t6_burst: ['hexBellringer','#73edce',0.8,'#e4d4ff'], sum_t6_giant: ['boneArchduke','#dce8ff',0.8,'#e4d4ff'],
     abyssMage: ['skelarcher','#3a2f58',.80,'#8c52ff'], outerGateLord: ['ogre','#4a2f7a',.88,'#48e5e0'],   // v2.42d 외성 수문장(29부 6-1: 사슬 집행자 보라 물들이기·확대)
     hexBellringer: ['ogre','#4a3a66',.84,'#48e5e0'], ironBreaker: ['graveGiant','#262434',.88,'#48e5e0'],
   };
   for (const [id,[base]] of Object.entries(steppeColors)) UNITS[id] = UNITS[base];
+  for (const [id,[base]] of Object.entries(steppeColors)) if (!UNITS[id]) UNITS[id] = UNITS[base];   // v2.43a 소환수: 바탕이 뒤에 적힌 물들이기 종이어도
   // v2.16 사막 종 전용 시트(코덱스 그림). 적힌 동작만 자기 시트를 쓰고, 나머지 동작은 물들인 바탕 종을 쓴다.
   const ownTinted = Object.fromEntries(['mummy','desertScorpion','sandBandit','duneJackal','canyonBoar','cliffQuill','canyonRider','faultGiant','emberGhoul','sulfurBomber','obsidianShield','cinderCaster','iceSlime','frostArcher','frostRider','permafrostShield'].map(id=>[id,['idle','walk','atkA','die']]));
   for (const id in ownTinted) legacyKinds.add(id);
@@ -709,7 +712,7 @@ window.DIR8 = (() => {
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
-    if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && !steppeColors[base]) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
+    if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && (!steppeColors[base] || /^sum_t/.test(kind))) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
   }
   // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.

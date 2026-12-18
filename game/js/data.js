@@ -3634,6 +3634,42 @@ DATA.MAGE={
   for(const key of ['base','grow']) hero[key]={...DATA.CLASSES.mage[key],hp:knight[key].hp*rules.hp,atk:knight[key].atk*rules.atk,
     mp:rules.mana.level+(key==='base'?rules.mana.base:0)};
 }
+// v2.43a 30부 소환 법사 레벨별 소환수(6구간, 주인 결정 2026-12-18: 여러 종족 정예를 영혼색으로, 상한 3→4→5기, 폭발병 3타 자폭). 처음 값
+{
+  const S=(name,base,hpMul,atkMul,every,range,front,extra={})=>({name,base,hpMul,atkMul,every,range,front,...extra});
+  const G=(name,base,hpMul,atkMul,every,range,front,cleave=2,x={})=>S(name,base,hpMul,atkMul,every,range,front,{spd:4.3,cleave,cleaveShare:.70,...x});
+  const A=(name,base,hpMul,atkMul,every,range,pierceCap=2,x={})=>S(name,base,hpMul,atkMul,every,range,0,{spd:3.9,pierceEvery:2,pierceCap,...x});
+  const B=(name,base,hpMul,atkMul,every,boom,front=1,x={})=>S(name,base,hpMul,atkMul,every,1.3,front,{spd:4.6,hits:3,boom,...x});
+  const J=(name,base,hpMul,atkMul,every,range,front,splashR,splashCap,scale,x={})=>S(name,base,hpMul,atkMul,every,range,front,{spd:3.8,splashR,splashCap,stagger:.15,scale,...x});
+  DATA.MAGE.tiers=[
+    {tier:1,from:1,title:'초혼 해골 패거리',soloCap:3,partyCap:2,notice:'',
+      kinds:{guard:G('초혼 해골병','skeleton',.44,.54,.95,1.30,2),giant:J('초혼 해골 투사','skelSoldier',.88,.98,1.20,1.55,3,1.5,4,1.18)}},
+    {tier:2,from:10,title:'백골 정규 분대',soloCap:4,partyCap:3,notice:'무덤 군단 2단계! 백골 방패창병·궁수·혼불 폭탄병 합류 (최대 4기)',
+      kinds:{guard:G('백골 방패창병','skelSoldier',.48,.58,.95,1.35,2),archer:A('백골 궁수','skelarcher',.34,.65,1.02,4.8),
+        burst:B('혼불 폭탄병','bomber',.30,.42,.72,{mult:1.15,r:2.2,cap:6}),giant:J('백골 선봉장','skelSoldier',.95,1.08,1.20,1.60,3,1.5,4,1.24)}},
+    {tier:3,from:20,title:'무덤 영혼 군단',soloCap:4,partyCap:3,notice:'무덤 군단 3단계! 비취 영혼 창병·망령 술사·영혼 단지·거신병 해금',
+      kinds:{guard:G('비취 영혼 창병','orcSpear',.52,.62,.92,1.50,2),archer:A('청혼 망령 술사','wraithCaster',.36,.70,1.00,5.0),
+        burst:B('비취 영혼 단지','soulJar',.34,.45,.72,{mult:1.28,r:2.4,cap:6,slow:.7}),giant:J('백골 거신병','graveGiant',1.02,1.15,1.22,1.65,3,1.6,4,.80)}},
+    {tier:4,from:30,title:'서리 철갑 망자단',soloCap:5,partyCap:3,notice:'무덤 군단 4단계! 서리 철갑 방패병·투창 사수·빙결 미라 합류 (최대 5기)',
+      kinds:{guard:G('서리 철갑 방패병','ironShielder',.57,.65,.92,1.45,3,2,{scale:.86}),archer:A('청빙 투창 사수','marshJavelineer',.39,.74,.98,5.0,3,{scale:.84}),
+        burst:B('빙결 봉인 미라','mummy',.37,.48,.70,{mult:1.36,r:2.4,cap:7,slow:.7}),giant:J('만년설 고대 거인','frostTroll',1.10,1.22,1.20,1.75,4,1.7,5,.84)}},
+    {tier:5,from:40,title:'성좌 청동 기갑단',soloCap:5,partyCap:3,notice:'무덤 군단 5단계! 백금 청동 파수병·성좌 광선 술사·자력 폭뢰구 강림',
+      kinds:{guard:G('백금 청동 파수병','bronzeSentinel',.62,.70,.90,1.50,3,3,{scale:.85}),archer:A('성좌 광선 술사','prismCaster',.42,.78,.96,5.2,2,{pierceEvery:1}),
+        burst:B('백금 자력 폭뢰구','lodestoneOrb',.40,.50,.68,{mult:1.44,r:2.6,cap:7,pull:.6}),giant:J('성좌 거석 파수장','wreckBrute',1.18,1.28,1.18,1.80,4,1.8,5,.86)}},
+    {tier:6,from:50,title:'심연 백골 대공군',soloCap:5,partyCap:3,notice:'무덤 군단 최종 각성! 심연 영혼 마수·마도사·종지기와 백골 대공 강림',
+      kinds:{guard:G('백금 영혼 마수','blightBeast',.66,.75,.88,1.55,3,3,{scale:.82}),archer:A('창백 심연 마도사','abyssMage',.45,.84,.94,5.4,2,{pierceEvery:1}),
+        burst:B('청혼 파동 종지기','hexBellringer',.44,.55,.72,{mult:1.55,r:2.8,cap:8,stun:.35},2,{scale:.82}),giant:J('백골 대공','boneArchduke',1.26,1.35,1.15,1.95,4,2.0,5,.88,{stagger:.25})}},
+  ];
+  for(const t of DATA.MAGE.tiers)for(const [role,k] of Object.entries(t.kinds))k.unit='sum_t'+t.tier+'_'+role;
+  DATA.MAGE.summon.worldCap=8;
+  Object.assign(DATA.MAGE.weapons.oathGrimoire,{mix:['guard','archer','guard','burst','guard']});
+  Object.assign(DATA.MAGE.weapons.legionCodex,{mix:['guard','archer','burst','archer','guard','burst']});
+  Object.assign(DATA.MAGE.weapons.soulBellBook,{mix:['guard','guard','burst','archer','guard']});
+  DATA.mageSummonTier=lv=>{const T=DATA.MAGE.tiers;let t=T[0];for(const x of T)if((lv|0)>=x.from)t=x;return t;};
+  // 1구간은 해골병 무리(궁수·폭발 자리도 해골병)
+  DATA.mageSummonSpec=(lv,kind)=>{const t=DATA.mageSummonTier(lv);return t.kinds[kind] || t.kinds.guard;};
+  DATA.mageBossPierce=lv=>5+Math.floor((lv|0)/6);
+}
 window.KnightGear=(()=>{
   const C=DATA.KNIGHT_GEAR, slots=['weapon','shield','armor','belt'];
   const weapons={archer:['longbow'],knight:C.weaponKinds,crossbow:Object.keys(DATA.CROSSBOW.weapons),wizard:Object.keys(DATA.WIZARD.weapons),mage:Object.keys(DATA.MAGE.weapons)};

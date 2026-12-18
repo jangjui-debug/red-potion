@@ -19,7 +19,7 @@ const T=D.TWO_BUTTON,H=HordeTrial,M=D.SKILL_MASTERY;
   ok(/mage:\{r1:'피해 경감\+해골 치료'/.test(ui),'짧은 판 설명에 소환 법사');
 }
 // 2~4 해골
-let w=enter(2,'mage'),p=w.localActor;G.activateHordeClass?.(p);
+let w=enter(2,'mage'),p=w.localActor;G.activateHordeClass?.(p);p.lv=Math.max(p.lv,10);   // v2.43a 상한 4기는 Lv10부터
 const h=w.fieldHorde,api={damage:()=>1};
 {
   h.bones=[];for(let i=0;i<4;i++)H.boneSpawn(p,w,'guard',api);

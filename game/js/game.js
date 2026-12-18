@@ -19688,6 +19688,10 @@
       p.hp = Math.min(p.maxhp, p.hp + Math.max(0, p.maxhp - oldMaxHp));
       p.mp = Math.min(p.maxmp, p.mp + Math.max(0, p.maxmp - oldMaxMp));
       if (p.twoFight && HordeTrial.bowActor(p)) p.twoFight.powder = Math.min(p.powderMax, p.twoFight.powder + Math.max(0, p.powderMax - oldPowMax));
+      if (p.cls === 'mage' && D.mageSummonTier(p.lv).tier > D.mageSummonTier(p.lv - 1).tier) {   // v2.43a 30부 군단 승급: 한 줄 알림 + 살아 있는 소환수 바로 변신
+        const t = D.mageSummonTier(p.lv), n = HordeTrial.upgradeBones?.(p, S.world) || 0;
+        if (p === S.world.localActor && !window.SIM_WORKER) { say(t.notice, 'skill'); floatText(p.x, p.y - 0.5, '군단 각성 · ' + t.title, '#73edce', true, { baseY: 86, life: 1.5 }); }
+      }
       fx.push({ type: 'pillar', x: p.x, y: p.y, t: 0, life: 1.2 });
       burst(p.x, p.y, 20, [P.goldHi, P.goldLt, P.white], 26, 1.2, 80);
       floatText(p.x, p.y, `레벨 업! Lv${p.lv}`, '#ffe066', true);

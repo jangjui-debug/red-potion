@@ -923,16 +923,18 @@ window.HordeTrial = (() => {
     const lead=leadOf(p);
     return !!(p.fieldParty?.enabled!==false && p.fieldParty?.slots?.length || (w.players||[]).some(o=>o!==p && !o.dead && leadOf(o)===lead) || w.horde?.cave && w.players.filter(o=>o.caveInput && !o.dead).length>1);
   }
+  const boneSpec=(p,kind)=>DATA.mageSummonSpec(p.lv,kind);   // v2.43a 30부: 주인 레벨 구간의 병종
   function boneCap(p,w){
-    const wpn=DATA.MAGE.weapons[p.gear?.weapon?.kind],party=boneParty(p,w);
-    return (party?MS.partyCap:MS.soloCap)+(wpn?.extraCap||0);
+    const wpn=DATA.MAGE.weapons[p.gear?.weapon?.kind],party=boneParty(p,w),t=DATA.mageSummonTier(p.lv);
+    return (party?t.partyCap:t.soloCap)+(wpn?.extraCap||0);
   }
   function boneScale(p,w){   // 파티에서 줄어든 머릿수만큼 개체가 세진다
     if(!boneParty(p,w))return 1;
     const wpn=DATA.MAGE.weapons[p.gear?.weapon?.kind];
-    return Math.min(MS.consolidateMax,1+MS.partyConsolidate*(MS.soloCap-MS.partyCap));
+    const t=DATA.mageSummonTier(p.lv);
+    return Math.min(MS.consolidateMax,1+MS.partyConsolidate*(t.soloCap-t.partyCap));
   }
-  function boneMix(p,n){const mix=DATA.MAGE.weapons[p.gear?.weapon?.kind]?.mix || ['guard','archer'];return mix[n%mix.length];}
+  function boneMix(p,n){const mix=DATA.MAGE.weapons[p.gear?.weapon?.kind]?.mix || ['guard','archer'],k=mix[n%mix.length];return DATA.mageSummonTier(p.lv).kinds[k]?k:'guard';}   // 1구간은 해골병만
   function boneSpawn(p,w,kind,api,near=null){
     const h=boneArena(w);if(!h)return null;
     h.bones ||= [];
@@ -955,13 +957,14 @@ window.HordeTrial = (() => {
       if(!weak)return null;
       h.bones.splice(h.bones.indexOf(weak),1);
     }
-    const k=MS.kinds[kind],sc=boneScale(p,w),seq=p.boneSeq=(p.boneSeq|0)+1;
+    if(!DATA.mageSummonTier(p.lv).kinds[kind])kind='guard';
+    const k=boneSpec(p,kind),sc=boneScale(p,w),seq=p.boneSeq=(p.boneSeq|0)+1;
     const ang=seq*2.4,at=near || p,maxhp=Math.max(8,Math.round(p.maxhp*k.hpMul*sc));
     const b={bone:true,ally:true,hordeParty:true,ownerId:p.id,id:'bone:'+p.id+':'+seq,kind,unit:k.unit,
       role:{front:k.front,reach:k.range},hordeOpen:h.open,prisonMove:true,takenMul:1,restSec:0,
       x:at.x+Math.cos(ang)*MS.spawnRadius,y:at.y+Math.sin(ang)*MS.spawnRadius,hp:maxhp,maxhp,
       until:w.t+(kind==='giant'?MS.giantLife:MS.life),atkCd:.3,attackT:0,attackDur:.3,hitT:0,lockT:0,walkT:0,moving:false,
-      aimX:p.aimX||1,aimY:p.aimY||0,face:1,shots:0,lv:p.lv,scale:k.scale||1,bornAt:w.t};
+      aimX:p.aimX||1,aimY:p.aimY||0,face:1,shots:0,hits:0,lv:p.lv,tier:DATA.mageSummonTier(p.lv).tier,scale:k.scale||1,bornAt:w.t};
     if(!(h.open||open)(b.x,b.y)){b.x=p.x;b.y=p.y;}
     h.bones.push(b);
     return b;
@@ -976,11 +979,29 @@ window.HordeTrial = (() => {
     let k=mult*(wpn?.skelMult||1)*(bf.skelPower||1)*(p.boneFrenzyUntil>w.t?p.boneFrenzyMult:1)*(p.boneDrinkUntil>w.t?RES.drinkDmg:1)*boneScale(p,w);
     if(b.nextBoost){k*=RES.hurtNextMult;b.nextBoost=false;}
     let dmg=api.damage(p,m,k);
-    if(m.boss || m.d?.tier==='boss')dmg+=MS.bossPierce;
+    if(m.boss || m.d?.tier==='boss')dmg+=DATA.mageBossPierce(p.lv);
     hit(b,w,m,Math.max(1,Math.round(dmg)),false,api,{ref:b,noCrit:true});
   }
+  function boneBoom(p,w,h,b,api){   // v2.43a 폭발병 대폭발(3타 또는 쓰러질 때)
+    if(b.boomed)return;b.boomed=true;
+    const k=boneSpec(p,'burst'),o=k.boom||{mult:1.15,r:2.2,cap:6};
+    for(const m of targets(h,b,o.r,o.cap)){
+      if(o.pull && !m.boss){const d=distance(m,b)||1,st=Math.min(o.pull,d-.4);if(st>0)move(m,(b.x-m.x)/d*st,(b.y-m.y)/d*st,h.open||open);}
+      boneStrike(p,w,h,b,m,o.mult,api);
+      if(!m.dead && o.slow)slow(m,w,1.2,o.slow);
+      if(!m.dead && o.stun && !m.boss)m.staggerUntil=Math.max(m.staggerUntil||0,w.t+o.stun);
+    }
+    emit(h,{type:'boneBurst',x:b.x,y:b.y,r:o.r});
+  }
   function boneAttack(p,w,h,b,first,api){
-    const k=MS.kinds[b.kind];
+    const k=boneSpec(p,b.kind);
+    if(b.kind==='burst'){   // 평타 → 3타째 스스로 대폭발, 빈자리는 다음 콤보가 다시 채운다
+      b.aimX=(first.x-b.x)/(distance(b,first)||1);b.aimY=(first.y-b.y)/(distance(b,first)||1);b.attackT=b.attackDur=.3;
+      boneStrike(p,w,h,b,first,k.atkMul,api);
+      b.hits=(b.hits|0)+1;
+      if(b.hits>=(k.hits||3)){boneBoom(p,w,h,b,api);b.spent=true;}
+      return;
+    }
     b.aimX=(first.x-b.x)/(distance(b,first)||1);b.aimY=(first.y-b.y)/(distance(b,first)||1);
     b.attackT=b.attackDur=.3;b.face=b.aimX-b.aimY>=0?1:-1;
     if(b.kind==='guard'){
@@ -997,6 +1018,7 @@ window.HordeTrial = (() => {
     }
   }
   function boneDie(p,w,h,b,api){
+    if(b.kind==='burst'){boneBoom(p,w,h,b,api);return;}
     const D=MS.deathBurst,g=b.kind==='giant',r=g?D.giantR:D.r;
     for(const m of targets(h,b,r,D.cap)){boneStrike(p,w,h,b,m,g?D.giantDamage:D.damage,api);if(!m.dead)slow(m,w,D.slowTime,D.slow);}
     emit(h,{type:'boneBurst',x:b.x,y:b.y,r});
@@ -1024,7 +1046,8 @@ window.HordeTrial = (() => {
       if(w.t>=b.until && !undying)continue;
       if(distance(b,p)>MS.returnDist){b.x=p.x;b.y=p.y;}
       for(const key of ['atkCd','attackT','hitT','lockT'])b[key]=Math.max(0,b[key]-dt);
-      const k=MS.kinds[b.kind],range=k.range;
+      if(b.spent)continue;   // 폭발병: 터지고 사라짐
+      const k=boneSpec(p,b.kind),range=k.range;
       // 표적: 주인이 찍은 표식 → 주인 둘레 고삐 안에서 나와 가까운 적
       let target=p.boneFocus && h.byId?.get?.(p.boneFocus);
       if(!target || target.dead || distance(target,p)>MS.leash)target=null;
@@ -1042,6 +1065,7 @@ window.HordeTrial = (() => {
       if(target && !b.atkCd && !b.lockT && distance(b,target)<=range+.15){
         const aspd=(bf.skelSpeed||1)*(p.boneHurtUntil>w.t?RES.hurtAspd:1);
         boneAttack(p,w,h,b,target,api);b.atkCd=k.every/aspd;
+        if(b.spent)continue;   // v2.43a 폭발병은 터진 그 자리에서 사라진다
       }
       b.face=b.aimX-b.aimY>=0?1:-1;
       keep.push(b);
@@ -1085,11 +1109,24 @@ window.HordeTrial = (() => {
         if(leap>0)move(b,(at.x-b.x)/d*leap,(at.y-b.y)/d*leap,h.open||open);
       }
       if(order.mode==='frenzy')continue;
-      const foes=order.mode==='slam'?targets(h,b,1.6,3):targets(h,b,order.mode==='volley'?MS.kinds.archer.range:2.2,1,true);
-      for(const m of foes)boneStrike(p,w,h,b,m,MS.kinds[b.kind].atkMul*order.mult,api);
+      const foes=order.mode==='slam'?targets(h,b,1.6,3):targets(h,b,order.mode==='volley'?boneSpec(p,'archer').range:2.2,1,true);
+      for(const m of foes)boneStrike(p,w,h,b,m,boneSpec(p,b.kind).atkMul*order.mult,api);
       if(o.mode==='squad' && order.mode==='volley' && foes.length)b.shotAt={x:foes[0].x,y:foes[0].y,t:w.t};
       b.attackT=b.attackDur=.3;
     }
+  }
+  // v2.43a 레벨 구간이 바뀌면 살아 있는 내 소환수를 바로 새 병종으로(완충·수명 새로)
+  function upgradeBones(p,w){
+    const h=boneArena(w);if(!h?.bones)return 0;let n=0;
+    const t=DATA.mageSummonTier(p.lv),sc=boneScale(p,w);
+    for(const b of bonesOf(h,p)){
+      if(!t.kinds[b.kind])b.kind='guard';
+      const k=t.kinds[b.kind];
+      Object.assign(b,{unit:k.unit,tier:t.tier,scale:k.scale||1,role:{front:k.front,reach:k.range},lv:p.lv,hits:0});
+      b.maxhp=Math.max(8,Math.round(p.maxhp*k.hpMul*sc));b.hp=b.maxhp;b.until=w.t+(b.kind==='giant'?MS.giantLife:MS.life);
+      emit(h,{type:'boneBurst',x:b.x,y:b.y,r:.8,upgrade:true});n++;
+    }
+    return n;
   }
   function boneHurt(p,w){   // 혼백 공명 ①: 주인이 맞으면 해골 공속 +25%, 다음 한 방 +35%
     if(!boneActor(p))return;
@@ -3272,5 +3309,5 @@ window.HordeTrial = (() => {
     }
     return true;
   }
-  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
+  return {twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
 })();

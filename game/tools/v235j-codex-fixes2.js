@@ -97,7 +97,7 @@ load(root+'/tools/basin-fixture.js');
 const api={damage:()=>1};
 function mage(combo){
   const w=enter(2,'mage'),p=w.localActor,h=w.fieldHorde;
-  p.twoOptions={enabled:true,combo,auto:false};
+  p.twoOptions={enabled:true,combo,auto:false};p.lv=Math.max(p.lv,10);   // v2.43a 궁수는 2구간(Lv10)부터
   p.gear.weapon=KnightGear.item(p,'oathGrimoire');p.gear.shield=KnightGear.item(p,'shield');
   const m=h.members.find(o=>!o.dead && !o.asleep);
   p.x=m.x-1;p.y=m.y;h.bones=[];
@@ -111,6 +111,8 @@ function mage(combo){
 }
 {
   const {w,p,h,m}=mage(false);
+  const wc0=D.MAGE.summon.worldCap;D.MAGE.summon.worldCap=6;   // v2.43a 전장 상한은 8로 늘었다 — 몫 나누기 규칙 자체는 상한 6에서 그대로 본다
+  p.lv=Math.max(p.lv,10);
   for(const giant of [false,true]){
     h.bones=[];
     const owners=[p,{...p,id:'B'},{...p,id:'C'}];
@@ -118,6 +120,7 @@ function mage(combo){
     const counts=owners.map(o=>H.bonesOf(h,o).length);
     ok(counts.join()==='2,2,2' && (!giant || h.bones.filter(b=>b.kind==='giant').length===2),'2 배분 '+counts);
   }
+  D.MAGE.summon.worldCap=wc0;
   h.bones=[];for(let i=0;i<4;i++)H.boneSpawn(p,w,'guard',api);
   const b=h.bones[0];Object.assign(b,{x:m.x,y:m.y,hp:1});p.fieldParty={enabled:true,slots:[{id:'x'}]};
   G.update(.05);
