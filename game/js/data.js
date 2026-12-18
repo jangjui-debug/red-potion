@@ -3546,6 +3546,19 @@ DATA.HQ_WORKSHOP = {
     coreGold:300, carry:10,   // 결정 ③: 첫 토벌 영구 들 수 있는 무게 +10
     open:32, wave:{every:9,n:12}, last:44, militiaGold:500
   };
+  // v2.48a 36부(마왕성 6단계, 주인 결정 2026-12-18 '추천으로'): 마왕군 보복 역침공 · 본성 노획 설비. 처음 값
+  DATA.DEMON_RETALIATION={
+    max:3, add:{wing:1,inner:1,throneFirst:2,throneRepeat:1},   // 날개·내성·왕좌를 깰 때 쌓는 칸(외성은 0)
+    warn:12, perGate:68, captains:2, weakShare:.70,              // 예고 12초 · 문당 68마리 ×2문 + 대장 2 · 정복한 날개 방면 평시 침공 -30%
+    skipLimit:3, skipPotionCap:40, losePotionCap:60, safeFloor:50, skipShare:.05, supplyCut:.5,   // 결정 ①: 무시 3판 → 자동 해소(가벼운 대가)
+    reward:{abyssCore:1,legionSeal:2,shard:14,ash:18,tokens:12,scroll:6,gold:2400,streak:.1,gear:1},
+    allWingsGates:['west','north']                               // 네 날개를 다 깬 뒤엔 마왕성을 마주 보는 서·북문
+  };
+  DATA.DEMON_TROPHIES={
+    turret:{name:'노획 흑철 포대',unlock:'west',cost:{siegeWedge:8,legionSeal:4,obsidianShard:24,gold:2500},mul:1.25},
+    furnace:{name:'심연 화로 가마솥',unlock:'south',cost:{legionSeal:6,royalCrest:3,obsidianShard:20,gold:2800},mul:1.20},
+    monument:{name:'부러진 흑요석 왕관 기념비',unlock:'throne',cost:{abyssCore:4,royalCrest:4,legionSeal:4,tokens:15,gold:4000},guardMul:1.15,parties:1,hall:4,workers:1}
+  };
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],

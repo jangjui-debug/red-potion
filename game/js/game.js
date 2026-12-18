@@ -7232,8 +7232,19 @@
       wingFirst: Object.fromEntries(WING_KEYS.map(k => [k, !!(s.wingFirst?.[k] || w[k])])),
       wingClears: Object.fromEntries(WING_KEYS.map(k => [k, Math.max(0, s.wingClears?.[k] | 0)])),
       focusWing: WING_KEYS.includes(s.focusWing) ? s.focusWing : 'east', allWingsBonus: !!s.allWingsBonus,
-      inner: cleanInner(s.inner), throne: cleanThrone(s.throne) };
+      inner: cleanInner(s.inner), throne: cleanThrone(s.throne), retaliation: cleanRetaliation(s.retaliation), trophies: cleanTrophies(s.trophies) };
   }
+  // v2.48a 36부 2-2: 보복 게이지. gauge·armed·gates·skipped·supplyCut는 주간 리셋 때만 초기화(결정 ③ 재선포는 유지), wins·losses 영구
+  const RETAL_GATES = ['east', 'north', 'south', 'west'];
+  function cleanRetaliation(v) {
+    const r = v && typeof v === 'object' ? v : {}, R = D.DEMON_RETALIATION;
+    const gates = Array.isArray(r.gates) ? [...new Set(r.gates.filter(g => RETAL_GATES.includes(g)))].slice(0, 2) : [];
+    const gauge = Math.max(0, Math.min(R.max, r.gauge | 0)), armed = !!r.armed && gauge >= R.max && gates.length === 2;
+    return { gauge, armed, gates: armed ? gates : [], skipped: armed ? Math.max(0, Math.min(R.skipLimit, r.skipped | 0)) : 0, supplyCut: !!r.supplyCut,
+      wins: Math.max(0, r.wins | 0), losses: Math.max(0, r.losses | 0) };
+  }
+  // 노획 설비 3종: 한 번 세우면 영구
+  function cleanTrophies(v) { const t = v && typeof v === 'object' ? v : {}; return { turret: !!t.turret, furnace: !!t.furnace, monument: !!t.monument }; }
   // v2.46a 33부 7-2: 내성. 이번 주(bridgesOpen·chainsBroken·cleared)는 주간/재선포 때 초기화, 첫 돌파·누적·강행 기록은 영구
   function cleanInner(v) {
     const i = v && typeof v === 'object' ? v : {};
@@ -7253,6 +7264,8 @@
     ds.allWingsBonus = false;
     ds.inner = cleanInner(ds.inner); Object.assign(ds.inner, { bridgesOpen: false, chainsBroken: false, cleared: false });   // v2.46a
     ds.throne = cleanThrone(ds.throne); ds.throne.cleared = false;   // v2.47a
+    if (!ds._redeclare) { const r = ds.retaliation = cleanRetaliation(ds.retaliation); Object.assign(r, { gauge: 0, armed: false, gates: [], skipped: 0, supplyCut: false }); }   // v2.48a 결정 ③: 보복 게이지는 월요일에만 0
+    ds.trophies = cleanTrophies(ds.trophies);
     const pool = WING_KEYS.filter(k => k !== ds.focusWing); ds.focusWing = pool[Math.floor(rng() * pool.length) % pool.length];   // 31부 3-4 집중 증원 날개
   }
   function siegeState(p = S.p, now = Date.now()) {
@@ -7268,7 +7281,7 @@
     if ((p.gold | 0) >= SIEGE_RESET.gold) p.gold -= SIEGE_RESET.gold;
     else if (spareBasinTokens(p) >= SIEGE_RESET.tokens) { if (S.region === 1) p.tokens -= SIEGE_RESET.tokens; else p.towns[1].tokens -= SIEGE_RESET.tokens; }
     else return say('새 공성 선포에 ' + SIEGE_RESET.gold + '금(또는 분지 증표 ' + SIEGE_RESET.tokens + '개)이 필요하다.', 'dim'), false;
-    weeklySiegeReset(ds); ds.resets++;
+    ds._redeclare = true; weeklySiegeReset(ds); delete ds._redeclare; ds.resets++;
     say('새 공성을 선포했다 · 외성 목책과 철문이 다시 세워졌다 · 집중 증원: ' + D.DEMON_WINGS[ds.focusWing].short, 'gold'); saveGame(); return true;
   }
   // v2.44a 31부 1-2·결정 ③: 날개 출격 조건. 정문 파쇄(이번 주) 또는 북쪽 암문(해골 해협)·남쪽 수문(검은 해일) 기습
@@ -7294,7 +7307,8 @@
     ds.wings[key] = true; ds.wingFirst[key] = true; ds.wingClears[key]++;
     let bonus = null;
     if (!ds.allWingsBonus && WING_KEYS.every(k => ds.wings[k])) { ds.allWingsBonus = true; bonus = D.DEMON_WING_BONUS; }
-    return { first, bonus, focus: ds.focusWing === key };
+    const retal = addSiegeRetaliation(p, D.DEMON_RETALIATION.add.wing);
+    return { first, bonus, focus: ds.focusWing === key, retal };
   }
   // v2.46a 33부 1-4·결정 ①: 내성 회랑. 손으로는 외성 철문만 부수면(안 깬 날개 1곳당 쌍보스 체력 +25%·감쇄 +10%p, 주문서 더), 자동 사냥·본부 파견은 네 날개 다 깬 뒤
   function innerAccess(p = S.p, auto = false) {
@@ -7317,7 +7331,7 @@
     const ds = siegeState(p); ds.inner ||= cleanInner(null);
     const I = ds.inner, first = !I.cleared;
     Object.assign(I, { cleared: true, chainsBroken: true, bridgesOpen: true, firstEver: true }); I.clears++; I.rushBest = Math.max(I.rushBest, Math.max(0, Math.min(4, missing | 0)));
-    return { first, missing };
+    return { first, missing, retal: addSiegeRetaliation(p, D.DEMON_RETALIATION.add.inner) };
   }
   // v2.47a 35부 1-3·결정 ①: 왕좌의 방. 이번 주 내성을 깨 두면 그 주 내내 직행. 손으로는 날개 0~4개 강행, 자동은 네 날개 + 내성 뒤
   function throneAccess(p = S.p, auto = false) {
@@ -7342,7 +7356,23 @@
     Object.assign(T, { cleared: true, firstEver: true }); T.clears++; T.rushBest = Math.max(T.rushBest, Math.max(0, Math.min(4, missing | 0)));
     if (sec > 0) T.bestSec = T.bestSec ? Math.min(T.bestSec, Math.round(sec)) : Math.round(sec);
     if (ever && p.regions?.demon_castle) Object.assign(p.regions.demon_castle, { open: true, bossFirst: true });
-    return { first, ever, missing };
+    return { first, ever, missing, retal: addSiegeRetaliation(p, first ? D.DEMON_RETALIATION.add.throneFirst : D.DEMON_RETALIATION.add.throneRepeat) };
+  }
+  // v2.48a 36부 2-1·3-2: 보복 게이지 쌓기. 3칸이 차면 공격 성문 2곳을 정해 대기(armed). 대기 중이면 skipped만 올라 3판에 자동 해소(결정 ①, v2.48b에서 정산)
+  function retaliationGates(ds, rand = Math.random) {
+    const open = RETAL_GATES.filter(g => !ds.wings?.[g]);
+    if (!open.length) return D.DEMON_RETALIATION.allWingsGates.slice();
+    if (open.length >= 2) { const pick = open.slice(); while (pick.length > 2) pick.splice(Math.floor(rand() * pick.length) % pick.length, 1); return pick; }
+    const threat = S.world?.ncInvasion?.threat || {}, rest = RETAL_GATES.filter(g => g !== open[0]).sort((a, b) => (threat[b] || 0) - (threat[a] || 0));
+    return [open[0], rest[0]];
+  }
+  function addSiegeRetaliation(p, n, rand = Math.random) {
+    const ds = siegeState(p), R = D.DEMON_RETALIATION, r = ds.retaliation = cleanRetaliation(ds.retaliation);
+    if (!(n > 0)) return { gauge: r.gauge, armed: r.armed, skipped: r.skipped };
+    if (r.armed) { r.skipped = Math.min(R.skipLimit, r.skipped + 1); return { gauge: r.gauge, armed: true, skipped: r.skipped, autoResolve: r.skipped >= R.skipLimit }; }
+    r.gauge = Math.min(R.max, r.gauge + n);
+    if (r.gauge >= R.max) { r.armed = true; r.gates = retaliationGates(ds, rand); r.skipped = 0; }
+    return { gauge: r.gauge, armed: r.armed, gates: r.gates.slice(), skipped: r.skipped, armedNow: r.armed };
   }
   function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'throne' && c?.inner && c.phase === 'clear') { leaveHordeCave(S.p, S.world, false); return enterDemonThrone(S.p); }   // v2.47f 35부 1-3: 내성을 깨면 그 자리에서 왕좌로
     if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
@@ -14739,7 +14769,8 @@
     st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = 0; S.ncLook = null;
   }
   function ncRaidWarn(st) { say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
-  function ncRaidStart(st) { NCDefense.startRaid(NC.def, st); say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
+  function ncRaidStart(st) { NCDefense.startRaid(NC.def, st, Math.random, S.p?.demonSiege ? siegeState(S.p).wings : null);   // v2.48a 정복한 날개 방면 평시 침공 -30%
+    say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
   function ncRaidEnd(st, result, gates) {
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
@@ -38364,7 +38395,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, addSiegeRetaliation, retaliationGates, cleanRetaliation, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

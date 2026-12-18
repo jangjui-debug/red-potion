@@ -127,10 +127,12 @@ window.NCDefense = (() => {
     return out;
   }
   // 침공 한 판(저장하지 않는다: 도중에 끄면 NCInvasion.save 가 그 문을 95점으로 되돌린다)
-  function startRaid(P, st, rand = Math.random) {
+  // weak: 이번 주 마왕성에서 정복한 날개 방면(v2.48a 36부 2-1). 평시 침공(보복이 아닌)이면 그 문 물량 × weakShare
+  function startRaid(P, st, rand = Math.random, weak = null) {
     const stage = NCInvasion.stageOf(st.defenseScore), share = st.attack.length > 1 ? NCInvasion.C.dualShare : 1;
+    const weakShare = !st.retaliation && weak ? (window.DATA?.DEMON_RETALIATION?.weakShare ?? .7) : 1;
     P.raid = { t: 0, stage, queue: [], spawned: 0, killed: 0, total: 0, result: null };
-    for (const g of st.attack) for (const w of waveFor(g, stage, share, rand)) P.raid.queue.push({ at: w.at, kind: w.kind, gate: g });
+    for (const g of st.attack) for (const w of waveFor(g, stage, share * (weak?.[g] ? weakShare : 1), rand)) P.raid.queue.push({ at: w.at, kind: w.kind, gate: g });
     P.raid.queue.sort((a, b) => a.at - b.at); P.raid.total = P.raid.queue.length;
     return P.raid;
   }
