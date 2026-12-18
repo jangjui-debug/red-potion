@@ -1915,7 +1915,7 @@ window.OuterSiege=(()=>{
     b.gold=(b.gold||0)+(o.kind==='siegeGate'?120:o.kind==='siegePillar'?60:25);
     c.flashes?.push({x:o.x,y:o.y,r:o.kind==='siegeGate'?4:2.2,color:'#48e5e0',at:w.t});
     if(o.kind==='siegeGate')c.outer.gateDown=true;
-    if(o.kind==='siegeCart'){const K=OS.lord.cart;for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
+    if(o.kind==='siegeCart'){const sc=w.horde?.cave?.supplyCut||1,K={red:Math.round(OS.lord.cart.red*sc),orange:Math.round(OS.lord.cart.orange*sc)};for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
     stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
   }
   function tick(w,p,dt,api,alive){
@@ -2130,7 +2130,7 @@ window.DemonWings=(()=>{
       const [bx,by]=DW.east.bellAt;c.wing.bellDown=true;c.wing.bolts.length=0;hitR(bx,by,FX.bell.r,FX.bell.ratio);c.flashes?.push({x:bx,y:by,r:FX.bell.r,color:'#8c52ff',at:w.t});GAME.say?.('흑마력 대종이 광장 한가운데로 떨어졌다!','gold');}
     if(o.kind==='wingCrucible'){c.wing.floods.push({at:w.t+FX.crucible.warn,until:w.t+FX.crucible.warn+FX.crucible.flood,hit:false,allyAt:0});GAME.say?.('도가니가 기울었다 · 청백 쇳물이 수로로 쏟아진다!','gold');}
     if(o.kind==='wingTrough'){hitR(o.x,o.y,FX.trough.r,FX.trough.ratio);for(const m of foes())if(Math.hypot(m.x-o.x,m.y-o.y)<=FX.trough.r)m.wingWeak=true;c.flashes?.push({x:o.x,y:o.y,r:FX.trough.r,color:'#8c52ff',at:w.t});}
-    if(o.kind==='wingCart'){const K=RULE.cart;for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
+    if(o.kind==='wingCart'){const sc=w.horde?.cave?.supplyCut||1,K={red:Math.round(RULE.cart.red*sc),orange:Math.round(RULE.cart.orange*sc)};for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
     stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
   }
   function tick(w,p,dt,api,alive){
@@ -2321,7 +2321,7 @@ window.InnerSanctum=(()=>{
     }
     if(o.kind==='innerChain'){const n=left(c,x=>x.kind==='innerChain');say(n?'사슬 기둥 하나가 끊어졌다 · '+n+'개 남음':'사슬이 모두 끊어졌다! 가운데 친위 결계 제어석을 부숴라');}
     if(o.kind==='innerCore'){O.stage=3;setState(w,s=>s.chainsBroken=true);raiseBosses(w,c,p);say('친위 대문이 열렸다! 검성 발카르와 방패장 모르가가 나섰다');}
-    if(o.kind==='innerCart'){const K=I.cart,mul=O.conq.south?K.southMul:1,red=Math.round(K.red*mul),orange=Math.round(K.orange*mul);for(const a of team(w)){a.inv.red=(a.inv.red||0)+red;a.inv.orange=(a.inv.orange||0)+orange;}say('보급 수레 · 빨간 물약 +'+red+' 주황 물약 +'+orange);}
+    if(o.kind==='innerCart'){const K=I.cart,mul=(O.conq.south?K.southMul:1)*(w.horde?.cave?.supplyCut||1),red=Math.round(K.red*mul),orange=Math.round(K.orange*mul);for(const a of team(w)){a.inv.red=(a.inv.red||0)+red;a.inv.orange=(a.inv.orange||0)+orange;}say('보급 수레 · 빨간 물약 +'+red+' 주황 물약 +'+orange);}
     syncLocks(c);
   }
   function raiseBosses(w,c,p){
@@ -2603,7 +2603,7 @@ window.DemonThrone=(()=>{
   function broke(w,p,o){
     const c=w.horde.cave,O=c.throne,b=HordeCave.share(c,p);
     c.flashes?.push({x:o.x,y:o.y,r:2.6,color:'#48e5e0',at:w.t});
-    if(o.kind==='throneCart'){const K=T.cart,mul=O.conq.south?K.southMul:1,red=Math.round(K.red*mul),orange=Math.round(K.orange*mul);for(const a of team(w)){a.inv.red=(a.inv.red||0)+red;a.inv.orange=(a.inv.orange||0)+orange;}say('노획 보급 수레 · 빨간 물약 +'+red+' 주황 물약 +'+orange);}
+    if(o.kind==='throneCart'){const K=T.cart,mul=(O.conq.south?K.southMul:1)*(w.horde?.cave?.supplyCut||1),red=Math.round(K.red*mul),orange=Math.round(K.orange*mul);for(const a of team(w)){a.inv.red=(a.inv.red||0)+red;a.inv.orange=(a.inv.orange||0)+orange;}say('노획 보급 수레 · 빨간 물약 +'+red+' 주황 물약 +'+orange);}
     if(o.kind==='throneCore'){
       O.stage=3;c.phase='clear';O.done=true;for(const a of team(w).length?team(w):[p])HordeCave.share(c,a).gold+=T.coreGold;
       c.flashes?.push({x:o.x,y:o.y-1,r:4,color:'#8c52ff',at:w.t+.15});

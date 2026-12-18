@@ -25,7 +25,7 @@ window.NCInvasion = (() => {
   ];
   const gateOfKind = kind => { for (const [g, re] of RACE) if (re.test(kind || '')) return g; return null; };
   const fresh = () => ({ v: 1, threat: { ...C.start }, focusGate: 'east', defenseScore: 0, winStreak: 0, bossCounter: 0, truceRemainSec: 0,
-    phase: 'idle', phaseT: 0, attack: [], gates: {}, scorchedBuildingIds: [], groundRewardBoxes: [], log: { warns: 0, fights: 0 } });
+    phase: 'idle', phaseT: 0, attack: [], retaliation: false, gates: {}, scorchedBuildingIds: [], groundRewardBoxes: [], log: { warns: 0, fights: 0 } });
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   function stageOf(score) { let s = 1; for (let i = 0; i < C.stageAt.length; i++) if (score >= C.stageAt[i]) s = i + 1; return s; }
   function state(world) { return world.ncInvasion || (world.ncInvasion = fresh()); }
@@ -69,6 +69,7 @@ window.NCInvasion = (() => {
     if (st.phase === 'idle') return st;
     if (result === 'win' || result === 'bossWin') { st.defenseScore += result === 'bossWin' ? 2 : 1; st.winStreak = Math.min(C.streakMax, st.winStreak + 1); }
     else if (result === 'lose') { st.defenseScore = Math.max(0, st.defenseScore - 1); st.winStreak = 0; }
+    if (st.retaliation) { const ended = st.attack; st.focusGate = st.focusGate || 'east'; st.truceRemainSec = result === 'cancel' ? 0 : C.truce; st.phase = 'idle'; st.phaseT = 0; st.attack = []; env.onEnd?.(st, result, ended); st.retaliation = false; return st; }   // v2.48b 보복 침공은 문 위협도를 건드리지 않는다
     for (const g of st.attack) st.threat[g] = 0;
     const rest = GATES.filter(g => !st.attack.includes(g));
     st.focusGate = top(st, rest.length ? rest : GATES);
@@ -81,6 +82,7 @@ window.NCInvasion = (() => {
   // v2.40r 싸우던 판을 접어 둔다(분지를 떠날 때): 저장 복원과 같은 규칙 — 공격 문 95점, 휴전 0초. 점수·연승은 그대로.
   function shelve(world) {
     const st = state(world); if (st.phase === 'idle') return st;
+    if (st.retaliation) { st.retaliation = false; st.phase = 'idle'; st.phaseT = 0; st.attack = []; return st; }   // v2.48b 접힌 보복 침공은 p.demonSiege.retaliation.armed 가 남아 다음에 다시 열린다
     for (const g of st.attack) st.threat[g] = C.restore;
     st.phase = 'idle'; st.phaseT = 0; st.attack = []; st.truceRemainSec = 0;
     return st;
@@ -98,9 +100,10 @@ window.NCInvasion = (() => {
     const st = world.ncInvasion; if (!st) return undefined;
     const out = JSON.parse(JSON.stringify(st));
     if (out.phase !== 'idle') {   // 예고·전투 도중에 끈 저장: 싸우던 몹은 버리고 공격 문을 95점, 휴전 0초로
-      for (const g of out.attack) out.threat[g] = C.restore;
+      if (!out.retaliation) for (const g of out.attack) out.threat[g] = C.restore;
       out.phase = 'idle'; out.phaseT = 0; out.attack = []; out.truceRemainSec = 0;
     }
+    out.retaliation = false;
     return out;
   }
   function load(world, data) {
@@ -117,5 +120,14 @@ window.NCInvasion = (() => {
     }
     return world.ncInvasion = st;
   }
-  return { C, GATES, gateOfKind, stageOf, state, tick, finish, shelve, add, onKill, onGroupCleared, save, load, fresh };
+  // v2.48b 36부 3-1·3-2: 마왕군 보복 역침공. 휴전을 무시하고 두 문을 동시에, 예고는 12초(warn초만 남기고 시작). 판이 돌고 있으면 열지 않는다.
+  function beginRetaliation(world, gates, env = {}, warn = 12) {
+    const st = state(world); if (st.phase !== 'idle' || !Array.isArray(gates) || gates.length < 1) return false;
+    st.attack = gates.filter(g => GATES.includes(g)).slice(0, 2); st.retaliation = true;
+    st.phase = 'warn'; st.phaseT = Math.max(0, C.warn - warn); st.log.warns++;
+    env.onWarn?.(st); return true;
+  }
+  // 예고 중 [즉시 개전]
+  function startNow(world) { const st = state(world); if (st.phase === 'warn') st.phaseT = C.warn; return st.phase === 'warn'; }
+  return { beginRetaliation, startNow, C, GATES, gateOfKind, stageOf, state, tick, finish, shelve, add, onKill, onGroupCleared, save, load, fresh };
 })();

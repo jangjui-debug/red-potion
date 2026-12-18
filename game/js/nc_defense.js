@@ -132,6 +132,21 @@ window.NCDefense = (() => {
     const stage = NCInvasion.stageOf(st.defenseScore), share = st.attack.length > 1 ? NCInvasion.C.dualShare : 1;
     const weakShare = !st.retaliation && weak ? (window.DATA?.DEMON_RETALIATION?.weakShare ?? .7) : 1;
     P.raid = { t: 0, stage, queue: [], spawned: 0, killed: 0, total: 0, result: null };
+    const RT = st.retaliation && window.DATA?.DEMON_RETALIATION;
+    if (RT) {   // v2.48b 36부 4-2: 문당 선봉 30(그 문 종족, 5단계 물결 표) + 마왕군 38, 3차 물결 맨 앞에 대장 1기씩
+      P.raid.stage = 5; P.raid.retaliation = true;
+      st.attack.forEach((g, gi) => {
+        const lead = waveFor(g, 5, RT.vanguard / W.total[4], rand), demons = [];
+        for (const [k, n] of RT.mix) for (let i = 0; i < n; i++) demons.push(k);
+        for (let i = demons.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)) % (i + 1); [demons[i], demons[j]] = [demons[j], demons[i]]; }
+        const n = lead.length + demons.length, kinds = lead.map(w => w.kind).concat(demons);
+        for (let i = 0; i < n; i++) { const b = Math.min(W.batches - 1, Math.floor(i * W.batches / n)), first = Math.ceil(b * n / W.batches);
+          P.raid.queue.push({ at: b * W.gap + (i - first) * W.burst, kind: kinds[i], gate: g }); }
+        P.raid.queue.push({ at: (W.batches - 1) * W.gap - .01, kind: RT.captainKinds[gi % RT.captainKinds.length], gate: g, captain: true });
+      });
+      P.raid.queue.sort((a, b) => a.at - b.at); P.raid.total = P.raid.queue.length;
+      return P.raid;
+    }
     for (const g of st.attack) for (const w of waveFor(g, stage, share * (weak?.[g] ? weakShare : 1), rand)) P.raid.queue.push({ at: w.at, kind: w.kind, gate: g });
     P.raid.queue.sort((a, b) => a.at - b.at); P.raid.total = P.raid.queue.length;
     return P.raid;

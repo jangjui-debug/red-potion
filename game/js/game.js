@@ -5749,7 +5749,7 @@
       if(options.shuffle!==false && (c.plan || options.shuffle===true)) c.plan=CaveRooms.assemble(c.dungeon,c.seed);
       else c.plan=null;
       c.depthMax=Math.max(1,Math.min(20,options.floors|0||CaveRooms.config[c.dungeon]?.maxDepth||3));c.startDepth=Math.max(1,Math.min(c.depthMax,options.startDepth|0||1));c.planBlock=0;   // v2.26d 심층
-      HordeCave.resetFloor(w,HordeCave.startDepth(w.horde.cave));return true;
+      markSupplyCut(p,w);HordeCave.resetFloor(w,HordeCave.startDepth(w.horde.cave));return true;
     }
     if(w.fieldHorde?.gearMarks) w.fieldHorde.gearMarks=w.fieldHorde.gearMarks.filter(m=>!w.players.some(a=>KnightGear.supported(a) && a.id===m.owner));
     const source={horde:w.horde,mons:S.mons,actors:new Map(),fx,projs,drops};
@@ -5761,7 +5761,13 @@
     h.source=source;
     prepareCaveCargo(w,h);
     p.target=p.moveTo=p.path=null;p.hp=Math.max(1,p.hp);p.dead=false;
-    HordeCave.resetFloor(w,HordeCave.startDepth(w.horde.cave));return true;
+    markSupplyCut(p,w);HordeCave.resetFloor(w,HordeCave.startDepth(w.horde.cave));return true;
+  }
+  // v2.48b 36부 3-3: 보복 역침공을 놓친 뒤 첫 마왕성 한 판만 보급 수레 물약 ×0.5(들어갈 때 바로 해제)
+  function markSupplyCut(p,w){
+    const c=w.horde?.cave;if(!c)return;c.supplyCut=null;
+    const r=p?.demonSiege?.retaliation;
+    if(r?.supplyCut && /^demon_/.test(c.dungeon||'')){c.supplyCut=D.DEMON_RETALIATION.supplyCut;r.supplyCut=false;say('🟣 본성 보복을 놓쳐 이번 판 보급 수레 물약이 절반이다.','dim');}
   }
   function prepareCaveCargo(w,h){
     h.cave.cargo={};h.cave.legacyAllowance={};
@@ -7369,10 +7375,21 @@
   function addSiegeRetaliation(p, n, rand = Math.random) {
     const ds = siegeState(p), R = D.DEMON_RETALIATION, r = ds.retaliation = cleanRetaliation(ds.retaliation);
     if (!(n > 0)) return { gauge: r.gauge, armed: r.armed, skipped: r.skipped };
-    if (r.armed) { r.skipped = Math.min(R.skipLimit, r.skipped + 1); return { gauge: r.gauge, armed: true, skipped: r.skipped, autoResolve: r.skipped >= R.skipLimit }; }
+    if (r.armed) { r.skipped = Math.min(R.skipLimit, r.skipped + 1);
+      if (r.skipped >= R.skipLimit) { const lost = autoResolveRetaliation(p); return { gauge: 0, armed: false, skipped: R.skipLimit, autoResolve: true, lost }; }
+      return { gauge: r.gauge, armed: true, skipped: r.skipped }; }
     r.gauge = Math.min(R.max, r.gauge + n);
     if (r.gauge >= R.max) { r.armed = true; r.gates = retaliationGates(ds, rand); r.skipped = 0; }
     return { gauge: r.gauge, armed: r.armed, gates: r.gates.slice(), skipped: r.skipped, armedNow: r.armed };
+  }
+  // v2.48b 36부 3-3·결정 1: 보복을 3판 무시하면 본성 수비대가 스스로 막은 것으로 끝(창고 물약 50 위로 5%, 최대 40 잃음 · 다음 마왕성 한 판 수레 절반)
+  function autoResolveRetaliation(p) {
+    const R = D.DEMON_RETALIATION, r = siegeState(p).retaliation, dp = S.world?.depot;
+    let lost = 0;
+    if (dp && !D.DEFENSE?.noPotionLoot) { lost = Math.min(R.skipPotionCap, Math.floor(Math.max(0, (dp.red | 0) - R.safeFloor) * R.skipShare)); dp.red = (dp.red | 0) - lost; }
+    Object.assign(r, { gauge: 0, armed: false, gates: [], skipped: 0, supplyCut: true }); r.losses++;
+    say('🟣 본성 수비대가 마왕군 보복을 겨우 막아 냈다' + (lost ? ' · 창고 빨간 물약 -' + lost : '') + ' · 다음 마왕성 한 판 보급 수레 절반', 'gold');
+    return lost;
   }
   function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'throne' && c?.inner && c.phase === 'clear') { leaveHordeCave(S.p, S.world, false); return enterDemonThrone(S.p); }   // v2.47f 35부 1-3: 내성을 깨면 그 자리에서 왕좌로
     if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
@@ -14733,6 +14750,7 @@
     // v2.40a 새 성 침공(17부 작업 1·2): 성문 4곳 위협도만 먼저 돈다. 물결을 내보내는 작업 4가 붙을 때까지 live=false(100점에서 기다림)
     // v2.40n 안티 20부 고칠 것 4: 굴·탑뿐 아니라 무리 던전·주인이 굴 안인 때도 '자리 비움'. 다른 땅으로 떠나면 싸우던 판은 물러난 것으로 끝낸다(돌아왔을 때 빈 들판을 보고 승리로 치지 않게).
     if (NC.on && NC.def && (S.region !== 1 || S.hard)) ncShelve();
+    if (NC.on && NC.def && S.region === 1 && !S.hard && !ncAway()) ncRetaliationCheck();   // v2.48b 36부 3-1: 본성 들판에 선 첫 프레임에 보복 역침공 개막
     if (NC.on && S.region === 1 && !S.hard) NCInvasion.tick(S.world, dt, { away: ncAway(), paused: !ncAway() && frontClock(dt) === 0, live: NC.def && NCInvasion.live !== false, onWarn: ncRaidWarn, onFight: ncRaidStart, onEnd: ncRaidEnd });
     if (NC.on && NC.def && S.region === 1 && !S.hard && !ncAway()) { updateNcDefense(dt); updateNcRaid(dt); }
     else if (ncBarEl && !ncBarEl.hidden) { ncBarEl.hidden = true; ncBarKey = ''; }   // 분지 밖·던전 안에서는 침공 띠를 숨긴다
@@ -14768,9 +14786,31 @@
     NC.def.raid = null; NC.def.sweep = true; NC.def.guards = null; ncRdAt = -1;
     st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = 0; S.ncLook = null;
   }
-  function ncRaidWarn(st) { say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
+  function ncRetaliationCheck() {
+    const p = S.world.localActor || S.p, r = p?.demonSiege && siegeState(p).retaliation;
+    if (!r?.armed || NCInvasion.state(S.world).phase !== 'idle') return false;
+    return NCInvasion.beginRetaliation(S.world, r.gates, { onWarn: ncRaidWarn }, D.DEMON_RETALIATION.warn);
+  }
+  // v2.48b 36부 3-3: 보복 역침공 정산(승리 대보상 · 패배/시간 초과는 가볍게). 무시 3판 자동 해소도 여기로
+  function settleRetaliation(p, result) {
+    const ds = siegeState(p), r = ds.retaliation, R = D.DEMON_RETALIATION, win = result === 'win' || result === 'bossWin';
+    Object.assign(r, { gauge: 0, armed: false, gates: [], skipped: 0 });
+    if (!win) { r.losses++; if (result !== 'timeout') r.supplyCut = true; return null; }
+    r.wins++; r.supplyCut = false;
+    const st = NCInvasion.state(S.world), k = 1 + R.reward.streak * Math.max(0, (st.winStreak | 0) - 1), rw = R.reward, res = p.res ||= {};
+    const ever = !!ds.throne?.firstEver;
+    if (ever) res.abyssCore = (res.abyssCore | 0) + rw.abyssCore; else res.royalCrest = (res.royalCrest | 0) + 1;
+    res.legionSeal = (res.legionSeal | 0) + rw.legionSeal; res.obsidianShard = (res.obsidianShard | 0) + rw.shard; res.ash = (res.ash | 0) + rw.ash;
+    p.tokens = (p.tokens | 0) + rw.tokens; const gold = Math.round(rw.gold * k); p.gold = (p.gold || 0) + gold;
+    let scrolls = 0; for (let i = 0; i < rw.scroll; i++) if (dropScroll(1, i % 2 ? 'armor' : 'weapon', p)) scrolls++;
+    let gear = '';   // 장비 1점 확정: 마왕 첫 토벌 뒤 7티어(벼림·빛 반반), 전엔 6티어 빛
+    if (KnightGear.supported(p) && Array.isArray(p.gearBag)) { const grade = ever ? (S.world.rng() < .5 ? 'forged' : 'radiant') : 'radiant', it = KnightGear.generate(p, S.world, grade, undefined, ever ? 7 : 6, false); gear = KnightGear.receive(p, it); }
+    return { core: ever ? rw.abyssCore : 0, crest: ever ? 0 : 1, gold, scrolls, gear };
+  }
+  function ncRaidWarn(st) { if (st.retaliation) return say('🟣 마왕군 보복 역침공! ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' (' + D.DEMON_RETALIATION.warn + '초 뒤)', 'gold');
+    say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
   function ncRaidStart(st) { NCDefense.startRaid(NC.def, st, Math.random, S.p?.demonSiege ? siegeState(S.p).wings : null);   // v2.48a 정복한 날개 방면 평시 침공 -30%
-    say('⚔ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + NC.def.raid.stage + '단계 · ' + NC.def.raid.total + '마리', 'gold'); }
+    say((st.retaliation ? '🟣 마왕군 보복 역침공 · ' : '⚔ ') + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + (st.retaliation ? '' : NC.def.raid.stage + '단계 · ') + NC.def.raid.total + '마리', 'gold'); }
   function ncRaidEnd(st, result, gates) {
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
@@ -14780,7 +14820,11 @@
     // v2.40h 17부 작업 8: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝으로 닫힌 채 [수리]를 기다린다
     const W = NCDefense.W, broken = NCDefense.settle(st, NC.def), win = result === 'win' || result === 'bossWin', names = (gates || []).map(g => NC_GATE_NAME[g]).join('·');
     let msg = win ? '🛡 침공을 막아 냈다 (' + names + ')' : result === 'lose' ? '💥 내성문까지 밀렸다 — 침공군이 물러간다' : '침공군이 물러갔다';
-    if (win) {
+    if (st.retaliation) {   // v2.48b 보복 역침공: 평시 보상 대신 마왕성 보상
+      const p = S.world.localActor || S.p, got = settleRetaliation(p, result);
+      msg = win ? '🟣 마왕군 보복을 막아 냈다 (' + names + ') · ' + (got.core ? '심연 핵 +' + got.core : '친위 휘장 +' + got.crest) + ' · 주문서 ' + got.scrolls + ' · ' + got.gold + 'G' + (got.gear ? ' · ' + got.gear : '')
+        : result === 'lose' ? '💥 보복군이 내성문까지 밀고 들어왔다 — 다음 마왕성 한 판 보급 수레 절반' : '보복군이 물러갔다';
+    } else if (win) {
       const p = S.world.localActor || S.p, stage = NC.def.raid?.stage || 1, k = 1 + W.reward.streak * (st.winStreak | 0), list = gates && gates.length ? gates : ['east'];
       const tokens = stage * W.reward.tokens, gold = Math.round(stage * W.reward.gold * k), mat = Math.ceil((W.reward.mat[0] + stage * W.reward.mat[1]) * k / list.length);
       p.tokens = (p.tokens | 0) + tokens; p.gold = (p.gold || 0) + gold; p.inv ||= {};
@@ -14925,7 +14969,7 @@
     if (goal.hit) {
       m.state = 'idle'; faceTo(m, { x: goal.at[0], y: goal.at[1] });
       if ((m.ncHitCd = (m.ncHitCd || 0) - dt) <= 0) {
-        m.ncHitCd = W.structEvery; const dmg = Math.max(1, Math.round((m.d.atk || 10) * W.structDmg));
+        m.ncHitCd = W.structEvery; const dmg = Math.max(1, Math.round((m.d.atk || 10) * W.structDmg * (m.d.gateMul || 1)));   // v2.48b 파성집행관 ×2.5
         if (goal.hit === 'gate') NCDefense.hitGate(st, NC.def, m.ncRaid, dmg); else NCDefense.hitPalisade(st, NC.def, m.ncRaid, dmg);
         m.atkAnimT = S.t; fx.push({ type: 'bang', x: goal.at[0], y: goal.at[1], t: 0, life: .25 });
       }

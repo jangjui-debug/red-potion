@@ -22,12 +22,13 @@ ok(JSON.stringify(ds.retaliation.gates)==='["west"]'.replace(']',',"'+ds.retalia
 G.clearDemonWing(p,'west');const sk=G.clearDemonInner(p,0);
 ok(ds.retaliation.skipped===2 && ds.retaliation.gauge===3,'대기 중엔 skipped만 '+ds.retaliation.skipped);
 const t3=G.clearDemonThrone(p,0,200);
-ok(t3.retal.autoResolve===true && ds.retaliation.skipped===3,'세 판 무시 → 자동 해소 신호');
+ok(t3.retal.autoResolve===true && !ds.retaliation.armed && ds.retaliation.gauge===0 && ds.retaliation.supplyCut,'세 판 무시 → 자동 해소(v2.48b부터 실제로 해소)');
+ds.retaliation.gauge=2;G.addSiegeRetaliation(p,1);   // 재선포 유지 검사용으로 다시 대기
 // 4 재선포 유지, 주간 리셋 0
 p.gold=5000;ds.outer.gateBroken=true;
 ok(G.resetDemonSiege(p),'새 공성 선포');
 ds=G.siegeState();
-ok(ds.retaliation.gauge===3 && ds.retaliation.armed && ds.retaliation.skipped===3,'재선포 뒤 보복 게이지 유지(결정 ③)');
+ok(ds.retaliation.gauge===3 && ds.retaliation.armed,'재선포 뒤 보복 게이지 유지(결정 ③)');
 ok(ds.wings.east===false && ds.inner.cleared===false,'재선포는 공성 진척만 초기화');
 ds.cycleWeek='1999-W01';ds=G.siegeState();
 ok(ds.retaliation.gauge===0 && !ds.retaliation.armed && ds.retaliation.gates.length===0,'월요일 주간 리셋 → 0');
@@ -52,5 +53,6 @@ const full=NCDefense.startRaid(P,st,rng(1),null).total;
 const weak=NCDefense.startRaid(P,st,rng(1),{east:true}).total;
 ok(full===90 && weak===63,'정복한 날개 방면 90 → 63 ('+full+'→'+weak+')');
 st.retaliation=true;
-ok(NCDefense.startRaid(P,st,rng(1),{east:true}).total===90,'보복 침공은 약화 없음');
+const rw=NCDefense.startRaid(P,st,rng(1),{east:true}).total,rf=NCDefense.startRaid(P,st,rng(1),null).total;
+ok(rw===rf && rw===69,'보복 침공은 약화 없음(v2.48b부터 문당 68+대장 1) '+rw+'/'+rf);
 print('v248a-retaliation-save 통과 · 단언 '+n+'개');

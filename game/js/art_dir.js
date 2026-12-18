@@ -530,6 +530,7 @@ window.DIR8 = (() => {
     // v2.43a 30부 소환 법사 아군 소환수(적 그림을 영혼색으로 물들임 · 빨강 없음)
     sum_t1_guard: ['skeleton','#73edce',0.65,'#d8fff4'], sum_t1_giant: ['skelSoldier','#73edce',0.72,'#ffffff'], sum_t2_guard: ['skelSoldier','#64d8f0',0.7,'#e6fbff'], sum_t2_archer: ['skelarcher','#64d8f0',0.7,'#e6fbff'], sum_t2_burst: ['bomber','#73edce',0.76,'#e8fff8'], sum_t2_giant: ['skelSoldier','#8be9fd',0.75,'#ffffff'], sum_t3_guard: ['orcSpear','#4de8c2',0.74,'#d4fff0'], sum_t3_archer: ['wraithCaster','#4de8c2',0.74,'#e0fff6'], sum_t3_burst: ['soulJar','#4de8c2',0.78,'#eafff8'], sum_t3_giant: ['graveGiant','#6ef2d6',0.76,'#f0fffb'], sum_t4_guard: ['ironShielder','#9ec8f2',0.76,'#f0f8ff'], sum_t4_archer: ['marshJavelineer','#9ec8f2',0.76,'#f0f8ff'], sum_t4_burst: ['mummy','#88d8ff',0.78,'#ffffff'], sum_t4_giant: ['frostTroll','#b8dcff',0.78,'#ffffff'], sum_t5_guard: ['bronzeSentinel','#d8e6f8',0.78,'#fff6cc'], sum_t5_archer: ['prismCaster','#d8e6f8',0.78,'#e2d4ff'], sum_t5_burst: ['lodestoneOrb','#73edce',0.8,'#fff8d6'], sum_t5_giant: ['wreckBrute','#e6f0ff',0.8,'#fff6cc'], sum_t6_guard: ['blightBeast','#b8c8ff',0.78,'#e8fbff'], sum_t6_archer: ['abyssMage','#b8c8ff',0.78,'#e4d4ff'], sum_t6_burst: ['hexBellringer','#73edce',0.8,'#e4d4ff'], sum_t6_giant: ['boneArchduke','#dce8ff',0.8,'#e4d4ff'],
     abyssMage: ['skelarcher','#3a2f58',.80,'#8c52ff'], outerGateLord: ['ogre','#4a2f7a',.88,'#48e5e0'],   // v2.42d 외성 수문장(29부 6-1: 사슬 집행자 보라 물들이기·확대)
+    retalBellringer: ['ogre','#4a3a66',.84,'#48e5e0'], retalCaptainBlade: ['orcShield','#3a2a66',.88,'#9b58f5'], retalCaptainBreaker: ['ogre','#1c3a48',.88,'#28c3d2'],   // v2.48b 보복 역침공
     hexBellringer: ['ogre','#4a3a66',.84,'#48e5e0'], wingBellLord: ['ogre','#3a2f58',.88,'#8c52ff'], wingBoneLord: ['orcHorn','#c8d4e4',.88,'#48e5e0'], wingIronLord: ['graveGiant','#262434',.9,'#48e5e0'], abyssDevourer: ['bigbear','#241c38',.9,'#8c52ff'], ironBreaker: ['graveGiant','#262434',.88,'#48e5e0'], demonKing: ['graveGiant','#181924',.92,'#48e5e0'], demonKingP2: ['graveGiant','#241c38',.95,'#8c52ff'],   // v2.47b 옛 화풍 대체
    
   };
@@ -710,25 +711,27 @@ window.DIR8 = (() => {
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
   const FIELD2 = {demonKing:'fdemonKingP1', demonKingP2:'fdemonKingP2',   // v2.47b 35부 칠흑의 마왕
+    retalBellringer:'fhexBellringer', retalCaptainBlade:'fobsidianGuard', retalCaptainBreaker:'fchainEnforcer',   // v2.48b 36부 보복 역침공
     innerCaptainBlade:'fobsidianGuard', innerCaptainWard:'fobsidianGuard', wingBoneLord:'fboneArchduke', wingBellLord:'fhexBellringer', wingIronLord:'fironBreaker', abyssDevourer:'fabyssDevourer',   // v2.44c 날개 군단장
     boneArchduke:'fboneArchduke', blightBeast:'fblightBeast', obsidianGuard:'fobsidianGuard', chainEnforcer:'fchainEnforcer', outerGateLord:'fchainEnforcer', abyssMage:'fabyssMage', hexBellringer:'fhexBellringer', ironBreaker:'fironBreaker', bronzeSentinel:'fbronzeSentinel', lodestoneOrb:'flodestoneOrb', cragIbex:'fcragIbex', galeRider:'fgaleRider', tempestRoc:'ftempestRoc', skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear', desertScorpion:'fdesertScorpion', sandBandit:'fsandBandit', mummy:'fmummy', ironShielder:'fironShielder', shellToad:'fshellToad', stoneSpirit:'fstoneSpirit', canyonRider:'fcanyonRider', iceStag:'ficeStag', frostTroll:'ffrostTroll', marshJavelineer:'fmarshJavelineer', carapaceCrab:'fcarapaceCrab', sulfurBomber:'fsulfurBomber', jungleStalker:'fjungleStalker', blowgunner:'fblowgunner', thornBrute:'fthornBrute', brineHound:'fbrineHound', wreckBrute:'fwreckBrute', prismCaster:'fprismCaster'};
   // v2.47e 새 화풍 차림: 성별(…W)·모양 꼬리(_b 경장·두건, _c 중장·쇠모자)를 코덱스 132~138 차림 시트로. 여성이 먼저(모양 그림이 따로 없다).
   function astraLook(unit, kind) {
-    const m = /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
+    const wz = unit === 'wizard' && /^wizard[SB]?(M)?(?:_([bc]))?$/.exec(kind), m = wz || /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
     if (!m) return null;
-    const look = m[1] ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
+    const female = wz ? !m[1] : !!m[1];   // 법사는 거꾸로: 이름에 M이 없으면 여성(옛 그림이 소녀라 남성판이 wizardM)
+    const look = female ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
     return look && astraMeta(unit + '_' + look) ? unit + '_' + look : null;
   }
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^mage/.test(kind) && astraMeta('summoner') ? 'summoner' : /^peddler/.test(kind) && astraMeta('peddler') ? 'peddler' : /^(wizard|mage)/.test(kind) ? 'wizard' :   /* v2.43c 소환 법사·행상 전용 새 그림 */ /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
-    if ((unit === 'knight' || unit === 'crossbow') && kind !== unit) { const look = astraLook(unit, kind); if (look) return look; }   // v2.47e 새 화풍 차림(여성·경장/두건·중장/쇠모자)
+    if ((unit === 'knight' || unit === 'crossbow' || unit === 'wizard' && /^wizard/.test(kind))) { const look = astraLook(unit, kind); if (look) return look; }   // v2.47e 새 화풍 차림(여성·경장/두건·중장/쇠모자)
     if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && (!steppeColors[base] || /^sum_t/.test(kind))) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
   }
   // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.
   const ASTRA_OWN_OLD = new Set();
-  const OVER_TINT = {outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a'], innerCaptainBlade: ['obsidianGuard', '#28c3d2', .34, '#1c3a48'], innerCaptainWard: ['obsidianGuard', '#9b58f5', .36, '#3a2a66']};   // v2.46b 33부 6-1 친위 기사단장(창백 청록·심연 자수정)   // v2.42d 자기 새 그림 위에 다시 물들이는 종
+  const OVER_TINT = {retalCaptainBlade: ['obsidianGuard', '#9b58f5', .36, '#3a2a66'], retalCaptainBreaker: ['chainEnforcer', '#28c3d2', .34, '#1c3a48'], outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a'], innerCaptainBlade: ['obsidianGuard', '#28c3d2', .34, '#1c3a48'], innerCaptainWard: ['obsidianGuard', '#9b58f5', .36, '#3a2a66']};   // v2.46b 33부 6-1 친위 기사단장(창백 청록·심연 자수정)   // v2.42d 자기 새 그림 위에 다시 물들이는 종
   function astraTint(kind) {
     if (OVER_TINT[kind]) return OVER_TINT[kind];
     if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker|peddler)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;

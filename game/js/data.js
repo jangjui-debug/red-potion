@@ -339,6 +339,10 @@ window.DATA = (() => {
       hornCall: { afterSec: 1.5, mix: [['obsidianGuard', 2], ['abyssMage', 2]], spawnDist: 5.5, maxActive: 110 } },   // 무리 110 넘게 깨어 있으면 증원 안 부름(증원은 무리 수에 안 잡혀 본거지에서 170까지 불었다)
     ironBreaker: { ...MONSTERS.graveGiant, name: '강철 파성장', material: 'armor', deathSplit: null, tombSlam: null, hp: 1900, atk: 142, def: 23, spd: 1.6, xp: 250, gold: 36, aggro: 6.5, loot: 'fang' },   // 수문장 전용
   };
+  // v2.48b 36부 4-2: 본성 보복 역침공 전용(종지기는 부하를 부르지 않음 — 침공 집계 밖 몹이 생기지 않게). 대장 2기. 처음 값
+  IRON_RIDGE_MONSTERS.retalBellringer = { ...IRON_RIDGE_MONSTERS.hexBellringer, name: '보복 주술 종지기', hornCall: null };
+  IRON_RIDGE_MONSTERS.retalCaptainBlade = { ...IRON_RIDGE_MONSTERS.obsidianGuard, name: '심연 추격단장', tier: 'elite', bodySize: 'l', poiseMax: 120, hp: 18000, atk: 170, def: 24, xp: 2400, gold: 300, retalCaptain: true };
+  IRON_RIDGE_MONSTERS.retalCaptainBreaker = { ...IRON_RIDGE_MONSTERS.chainEnforcer, name: '흑철 파성집행관', tier: 'elite', bodySize: 'l', poiseMax: 120, hp: 20000, atk: 176, def: 26, xp: 2600, gold: 320, gateMul: 2.5, retalCaptain: true };
   Object.assign(WASTE_MONSTERS, IRON_RIDGE_MONSTERS);
   // v2.41u 얼어붙은 해골 해협(28부 9절 2번 틀): 백골 대공이 해골병을 불러 세우는 불사 군단 + 철벽령 마왕군 일부. 청백 색, 빨강 없음. 처음 값(철벽령 ×1.05 안팎)
   const SKULL_STRAIT_MONSTERS = {
@@ -3552,7 +3556,8 @@ DATA.HQ_WORKSHOP = {
     warn:12, perGate:68, captains:2, weakShare:.70,              // 예고 12초 · 문당 68마리 ×2문 + 대장 2 · 정복한 날개 방면 평시 침공 -30%
     skipLimit:3, skipPotionCap:40, losePotionCap:60, safeFloor:50, skipShare:.05, supplyCut:.5,   // 결정 ①: 무시 3판 → 자동 해소(가벼운 대가)
     reward:{abyssCore:1,legionSeal:2,shard:14,ash:18,tokens:12,scroll:6,gold:2400,streak:.1,gear:1},
-    allWingsGates:['west','north']                               // 네 날개를 다 깬 뒤엔 마왕성을 마주 보는 서·북문
+    allWingsGates:['west','north'],
+    mix:[['obsidianGuard',17],['abyssMage',10],['chainEnforcer',7],['retalBellringer',4]], vanguard:30, captainKinds:['retalCaptainBlade','retalCaptainBreaker']   // 문당 선봉(그 문 종족) 30 + 마왕군 38                               // 네 날개를 다 깬 뒤엔 마왕성을 마주 보는 서·북문
   };
   DATA.DEMON_TROPHIES={
     turret:{name:'노획 흑철 포대',unlock:'west',cost:{siegeWedge:8,legionSeal:4,obsidianShard:24,gold:2500},mul:1.25},
