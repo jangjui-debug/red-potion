@@ -122,6 +122,8 @@ for _k in ('female', 'heavy', 'light'): UNITS['crossbow_' + _k] = dict(cell=192,
 for _k in ('female', 'heavy', 'light'): UNITS['wizard_' + _k] = dict(cell=192, ax=96, ay=184, stand=124, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47g 새 화풍 마법사 차림 3벌(코덱스 139~141). stand는 지팡이 끝까지(기본 마법사와 같게)
 for _k in ('peddler', 'summoner', 'archer'): UNITS[_k + '_female'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47h 여성 행상·여성 소환 법사(코덱스 142~144)
 for _k in ('archer_heavy', 'archer_light'): UNITS[_k] = dict(UNITS['archer_female'])
+for _b in ('hound', 'bison', 'sandBandit', 'mummy'):   # v2.48n 바깥 땅 몹 차림 B·C(코덱스 164·165)
+    for _s in ('B', 'C'): UNITS['f' + _b + _s] = dict(UNITS['f' + _b], src=_b + _s)
 for _k in ('lancer_light', 'lancer_heavy'): UNITS[_k] = dict(UNITS['lancer_female'])   # v2.47n 코덱스 161~163
 for _k in ('greatsword_light', 'greatsword_heavy'): UNITS[_k] = dict(UNITS['greatsword_female'])
 for _k in ('peddler_light', 'peddler_heavy', 'summoner_light', 'summoner_heavy'): UNITS[_k] = dict(UNITS[_k.split('_')[0] + '_female'])   # v2.47m 행상·소환 법사 경장·중갑(코덱스 158~160)   # v2.47l 장궁수 중갑·경장(코덱스 155~157)
@@ -168,6 +170,10 @@ PACKS = {
     'field14': dict(cols=[[['fhound']], [['fraiderSpear']]], acts=None, rows3=True),   # 대초원: 사냥개 + 투창 약탈자
     'field15': dict(cols=[[['fdesertScorpion']], [['fsandBandit']]], acts=None, rows3=True),
     'field16': dict(cols=[[['fmummy']], [['fironShielder']]], acts=None, rows3=True),
+    'field33': dict(cols=[[['fbisonB']], [['fbisonC']]], acts=None, rows3=True),   # v2.48n 들소 차림 B·C
+    'field34': dict(cols=[[['fhoundB']], [['fhoundC']]], acts=None, rows3=True),   # v2.48n 사냥개 차림 B·C
+    'field35': dict(cols=[[['fsandBanditB']], [['fsandBanditC']]], acts=None, rows3=True),   # v2.48n 모래 도적 차림 B·C
+    'field36': dict(cols=[[['fmummyB']], [['fmummyC']]], acts=None, rows3=True),   # v2.48n 미라 차림 B·C
     'field17': dict(cols=[[['fshellToad']], [['fstoneSpirit']]], acts=None, rows3=True),   # v2.40i 바위두꺼비 + 바위 정령
     'field18': dict(cols=[[['fcanyonRider']], [['ficeStag']]], acts=None, rows3=True),
     'field19': dict(cols=[[['ffrostTroll']], [['fmarshJavelineer']]], acts=None, rows3=True),

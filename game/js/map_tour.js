@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.48m';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.48n';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
@@ -40,6 +40,7 @@ window.MAP_TOUR = (() => {
   // ---- 2) 순회 ----
   const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8, reloadEvery: 60 };   // v2.41k 폰이 120걸음 안에도 꺼져서 60으로   // v2.41j 한 땅 안에서도 120번 걸을 때마다 페이지를 새로 열어 메모리를 비운다
   let run = null;
+  const landCount = () => regionsToVisit().filter(id => id !== '@demon').length;
   const regionsToVisit = () => { const W = G().D.WORLD_REGIONS, legacy = ['basin', 'steppe', 'plateau', 'waste', 'taiga', 'swamp'];
     if (CFG.only) return CFG.only.filter(id => W[id] || id === '@demon');   // 시험용
     return Object.values(W).filter(r => legacy.includes(r.id) || r.meadow).map(r => r.id).concat(G().qaDemonJump ? ['@demon'] : []); };   // v2.48i 주인: 마왕성까지 다 돌게
@@ -301,7 +302,8 @@ window.MAP_TOUR = (() => {
     if (!window.DEV_PANEL?.goRegion || !window.AutoHunt) return '순회에 필요한 기능이 없어요';
     if (!opts.backedUp) { try { backup(); } catch (e) { return '저장을 떠 둘 자리가 모자라서 시작하지 않았어요'; } }
     try { const mx = G().D.MAX_LV; const p = S().world.localActor; if (p.lv < mx) window.DEV_PANEL.setLevel(mx, p); } catch (e) { console.warn('만렙 실패', e); }   // 시험용 만렙(끝나면 저장은 되돌림)
-    const list = regionsToVisit();
+    let list = regionsToVisit();
+    if (opts.range) { const [a, b] = opts.range; list = opts.range[0] === 'demon' ? list.filter(id => id === '@demon') : list.filter(id => id !== '@demon').slice(a - 1, b); if (!list.length) return '그 번호의 땅이 없어요'; }   // v2.48n 주인: 4개씩 나눠 돌기
     run = { t0: Date.now(), legs: 0, dropsCleared: 0, list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false, heroId: opts.heroId || null, crashes: 0, reloads: 0 };
     const rs = opts.resume;
     if (rs) {
@@ -400,5 +402,5 @@ window.MAP_TOUR = (() => {
     const kick = () => setTimeout(tryGo, 800);
     if (document.readyState === 'loading') addEventListener('DOMContentLoaded', kick); else kick();
   }
-  return { start, stop, backup: backup.safe, get running() { return !!run; }, CFG };
+  return { start, stop, backup: backup.safe, get running() { return !!run; }, CFG, landCount };
 })();

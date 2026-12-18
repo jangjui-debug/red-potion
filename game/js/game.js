@@ -242,7 +242,7 @@
   }
   function genTiles(region) {
     tiles.length = 0;
-    chunkCache.clear(); groundWarmJob = null;   // v0.22b 바닥 조각 그림도 새로
+    freeChunks();   // v0.22b 바닥 조각 그림도 새로
     if (String(region).startsWith('home:')) {
       tiles.push(...homeTileRows(D.HOMELANDS[region.slice(5)]));
       return;
@@ -1062,8 +1062,12 @@
   // v2.19 성능: 바닥 조각은 대각선 줄 단위로 나눠 그릴 수 있다. 화면 밖 다음 조각을 몇 프레임에 걸쳐 조금씩 미리 구워
   //   걸어서 새 조각에 들어설 때 한 프레임에 통째로 굽느라 멈칫하던 것을 없앤다(사파리는 requestIdleCallback이 없다).
   function buildChunk(ci, cj) { const job = chunkJob(ci, cj); job.step(CH * 2); return job.finish(); }
+  // v2.48n 바닥 조각 캔버스를 버리지 않고 다시 쓴다(아이폰은 버린 캔버스 메모리를 늦게 돌려줘 순회 중 수십 장이 쌓였다)
+  var chunkPool = [];
+  function freeChunkCv(cv) { if (!cv || chunkPool.includes(cv) || !cv.width) return; if (chunkPool.length < 3) chunkPool.push(cv); else cv.width = cv.height = 0; }
+  function freeChunks() { for (const c of chunkCache.values()) freeChunkCv(c.cv); chunkCache.clear(); if (groundWarmJob) freeChunkCv(groundWarmJob.cv); groundWarmJob = null; }
   function chunkJob(ci, cj) {
-    const cv = document.createElement('canvas'); cv.width = CH_W; cv.height = CH_H;
+    const cv = chunkPool.pop() || document.createElement('canvas'); cv.width = CH_W; cv.height = CH_H;   // 너비를 다시 넣으면 비워지고 상태도 처음으로
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     const [ox, oy] = chunkOrigin(ci, cj);
     let any = false; const deco = [], water = [];
@@ -1100,9 +1104,10 @@
     next = last + 1;
     return next > (CH - 1) * 2;
     };
-    return { key: ci + ',' + cj, step, finish() {
+    return { key: ci + ',' + cj, cv, step, finish() {
       step(CH * 2);
       if (deco.length) flushHDDeco(g, deco);
+      if (!any) freeChunkCv(cv);
       return { cv: any ? cv : null, water, used: 0 };
     } };
   }
@@ -1116,7 +1121,7 @@
       if (chunkCache.size > CH_MAX) {                            // 제일 오래 안 쓴 조각 버리기
         let ok = null, ou = Infinity;
         for (const [k2, v] of chunkCache) if (v.used < ou && k2 !== key) { ou = v.used; ok = k2; }
-        if (ok) chunkCache.delete(ok);
+        if (ok) { freeChunkCv(chunkCache.get(ok).cv); chunkCache.delete(ok); }
       }
     }
     c.used = performance.now();
@@ -1128,7 +1133,7 @@
     if (!groundWarmTarget) return;
     const [ci, cj] = groundWarmTarget, key = ci + ',' + cj;
     if (chunkCache.has(key)) return;
-    if (groundWarmJob?.key !== key) groundWarmJob = chunkJob(ci, cj);
+    if (groundWarmJob?.key !== key) { if (groundWarmJob) freeChunkCv(groundWarmJob.cv); groundWarmJob = chunkJob(ci, cj); }
     if (groundWarmJob.step(GROUND_WARM_ROWS)) getChunk(ci, cj);   // 다 구웠으면 캐시에 넣는다
   }
 
@@ -1901,7 +1906,7 @@
     }
   }
   // v0.23h HD 바닥 그림이 다 불러와지면 지금 들판 바닥·조각을 다시 그림
-  if (window.HDTILE) window.HDTILE.whenReady(() => (chunkCache.clear(), groundWarmJob = null));
+  if (window.HDTILE) window.HDTILE.whenReady(() => freeChunks());
   PX.loaded.then(()=>{ if (curMapRegion === 'steppe' || (curMapRegion==='waste' || (curMapRegion==='taiga' || curMapRegion==='swamp'))) drawGround(curMapRegion); });
 
   // ---------------------------------------------------------------------
@@ -16422,7 +16427,7 @@
     c.lowFence=null; c.carts=[]; c.paws=[]; c.nextScent=0; c.scent={trail:[],trailSeq:0}; c.fallAt=null;
     if (c.layout.devices) {state.devices ||= {}; state.peek ||= {};}
     refreshDungeonDoors(c,state);
-    tiles.length = 0; tiles.push(...c.layout.tiles); (chunkCache.clear(), groundWarmJob = null);
+    tiles.length = 0; tiles.push(...c.layout.tiles); freeChunks();
     S.mons = []; resetClassCombat(); fx.length = projs.length = drops.length = 0;
     const landing=c.layout.maze ? c.layout.zones[c.layout.start].center.map(v=>v+.5) : [21.5,25.5];
     resetDungeonActors(fallen ? landing : c.layout.entry);
@@ -19074,7 +19079,7 @@
           spec.blocks.some(([i,j,w,h])=>x>=i && x<i+w && y>=j && y<j+h)) return 'tbld';
       return 'tfloor';
     }));
-    S.mons=[]; drops=[]; (chunkCache.clear(), groundWarmJob = null);
+    S.mons=[]; drops=[]; freeChunks();
     S.interior.saved.effects=fx.splice(0);S.interior.saved.projectiles=projs.splice(0);
     S.townNear=S.gateCamera=S.siegeSelection=null;
     [actor.x,actor.y]=spec.entry;
@@ -19086,7 +19091,7 @@
     const room=S.interior;
     if (!room || actor!==world.localActor) return false;
     ({tiles,area:AREA,mons:S.mons,drops}=room.saved);
-    curMapRegion=room.returnRegion; (chunkCache.clear(), groundWarmJob = null);
+    curMapRegion=room.returnRegion; freeChunks();
     fx.length=0;fx.push(...room.saved.effects);projs.length=0;projs.push(...room.saved.projectiles);
     [actor.x,actor.y]=restoreFieldPosition(...room.returnPos) || F1.spawn;
     S.interiorLock=room.id; S.interior=actor.interior=null;
@@ -23709,6 +23714,10 @@
     return e._d8 ?? (e.face < 0 ? 4 : 0);
   }
   function monsterOutfit(m,kind,w) {
+    if (DIR8.astra && !(m.elite || m.boss || m.midBoss || m.dungeonBoss || m.d?.tier==='elite' || m.ally) && m.id!=null) {   // v2.48n 새 화풍 바깥 땅 몹 차림: 개체 ID로 원래·B·C 중 하나
+      const vs=DIR8.astraLooks?.(kind);
+      if (vs?.length) { let h=2166136261; for (const ch of String(m.id)) h=Math.imul(h^ch.charCodeAt(0),16777619); h>>>=0; const s=['',...vs][h%(vs.length+1)]; return s&&DIR8.has(kind+s,'idle')?{art:kind+s,scale:1}:null; }   // 차림 시트가 아직 안 실렸으면 원래 그림으로
+    }
     const inBasin=w.fieldHorde?.layoutVersion===200 && (m.packId!=null || m.siege?.invasion);
     if (DIR8.style==='old' && gfx?.outfits!==false && (inBasin || w.horde?.cave && (m.prisonMove || m.revived)))
       return DIR8.costume(m,kind);
@@ -32196,8 +32205,8 @@
   }
   // Cache the downscaled atlas cell and foot shadow together at the current display density.
   function drawFieldSprite(h,f,x,y,alpha,scale,elite,size=1) {
-    const density=DPR*(zoomFrom?stageZoom():ZOOM);
-    if(h.spriteDensity!==density) {h.spriteDensity=density;h.sprites=new WeakMap();}
+    const density=Math.max(.5,Math.round(DPR*(zoomFrom?stageZoom():ZOOM)*4)/4);   // v2.48n 배율을 1/4 단위로 묶는다(확대가 움직일 때마다 전부 새로 굽던 것 — 폰 순회 꺼짐)
+    if(h.spriteDensity!==density || (h.spriteCvs?.length|0)>500) {h.spriteDensity=density;h.sprites=new WeakMap();for(const c of h.spriteCvs||[])c.width=c.height=0;h.spriteCvs=[];}   // 옛 도장은 바로 비운다(아이폰은 버린 캔버스 메모리를 늦게 돌려준다)
     let frames=h.sprites.get(f.image);
     if(!frames) {frames=new Map();h.sprites.set(f.image,frames);}
     const key=[f.sx,f.sy,f.face,scale].join(',');
@@ -32212,7 +32221,7 @@
       g.fillStyle='rgba(21,28,20,.32)';g.beginPath();g.ellipse(0,0,foot,4,0,0,Math.PI*2);g.fill();
       g.imageSmoothingEnabled=false;g.scale(f.face*k,k);
       g.drawImage(f.image,f.sx,f.sy,f.w,f.h,-f.ax,-f.ay,f.w,f.h);
-      frames.set(key,stamp={cv,left,top});
+      frames.set(key,stamp={cv,left,top});(h.spriteCvs||=[]).push(cv);
     }
     const old=cx.globalAlpha;cx.globalAlpha=old*alpha;
     cx.drawImage(stamp.cv,x+stamp.left*size,y+stamp.top*size,stamp.cv.width/density*size,stamp.cv.height/density*size);
@@ -37971,7 +37980,7 @@
   //   값은 브라우저에 저장(rp_feel). "값 복사"로 숫자를 텔레그램에 보내면 기본값으로 굳힘.
   // =========================================================================
   function refreshEnvironmentArt() {
-    (chunkCache.clear(), groundWarmJob = null);
+    freeChunks();
     if (S?.cave) drawDungeonGround();
   }
   PX.loaded.then(refreshEnvironmentArt);

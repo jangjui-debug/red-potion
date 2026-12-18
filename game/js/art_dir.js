@@ -731,6 +731,7 @@ window.DIR8 = (() => {
   }
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
+    { const vm = /^(.+?)([BC])$/.exec(kind), fu = vm && FIELD2[vm[1]]; if (fu && astraMeta(fu + vm[2])) return fu + vm[2]; }   // v2.48n 바깥 땅 몹 차림(houndB → fhoundB)
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^mage/.test(kind) && astraMeta('summoner') ? 'summoner' : /^peddler/.test(kind) && astraMeta('peddler') ? 'peddler' : /^(wizard|mage)/.test(kind) ? 'wizard' :   /* v2.43c 소환 법사·행상 전용 새 그림 */ /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
     if (unit === 'lancer' && (/^knightPW/.test(kind) || kind === 'lancer_female') && astraMeta('lancer_female')) return 'lancer_female';
     if (unit === 'greatsword' && kind === 'berserker_female' && astraMeta('greatsword_female')) return 'greatsword_female';
@@ -842,8 +843,7 @@ window.DIR8 = (() => {
     const keepNames = new Set();
     for (const kind of keepKinds) {
       if (typeof kind !== 'string') continue;
-      const au = astraUnit(kind);
-      if (au) for (const n of astraSheetNames(au)) keepNames.add(n);
+      for (const k of [kind, kind + 'B', kind + 'C']) { const au = astraUnit(k); if (au) for (const n of astraSheetNames(au)) keepNames.add(n); }   // v2.48n 차림 시트도 남긴다
     }
     let freed = 0;
     for (const [name, im] of Object.entries(ASTRA.images)) {
@@ -992,5 +992,5 @@ window.DIR8 = (() => {
     if (ASTRA.mode > 0 && astraUnit(kind)) continue;   // v2.41l 새 화풍이 그리는 종은 옛 그림 묶음을 미리 부르지 않는다(폰 메모리: 옛 묶음 90개 약 67MB를 켜자마자 다 불렀다)
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, astraUnitOf: k => astraUnit(k), astraImgs: () => Object.fromEntries(Object.entries(ASTRA.images).map(([k, i]) => [k, i.naturalWidth || (i.rpFailed ? 'ERR' : 0)])), trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, astraLooks: kind => (FIELD2[kind] && ASTRA.mode > 0) ? ['B', 'C'].filter(s => astraMeta(FIELD2[kind] + s)) : [], astraUnitOf: k => astraUnit(k), astraImgs: () => Object.fromEntries(Object.entries(ASTRA.images).map(([k, i]) => [k, i.naturalWidth || (i.rpFailed ? 'ERR' : 0)])), trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();
