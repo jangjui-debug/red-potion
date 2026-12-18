@@ -78,6 +78,10 @@ UNITS['fmummy'] = dict(cell=192, ax=96, ay=184, stand=114, acts=MOB_ACTS, groups
 UNITS['fashSlinger'] = dict(cell=160, ax=80, ay=152, stand=88, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ashSlinger')   # v2.48p 코덱스 166·167: 고원 투석꾼(기사의 0.8배)
 UNITS['fpowderRunner'] = dict(cell=160, ax=80, ay=152, stand=96, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='powderRunner')   # v2.48p 화약통 돌격병(몸 0.75배 + 등의 화약통)
 UNITS['fironOrc'] = dict(cell=256, ax=128, ay=240, stand=130, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironOrc')   # v2.48p 무쇠갑옷 오크(기사의 1.15배, 도끼를 들어 올려 칸을 넓게)
+UNITS['fsnowWolf'] = dict(cell=192, ax=96, ay=176, stand=62, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='snowWolf')   # v2.48s 코덱스 170·171: 눈늑대(어깨 기사의 0.55배)
+UNITS['ffrostBear'] = dict(cell=256, ax=128, ay=236, stand=100, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostBear')   # v2.48s 설원 큰곰(어깨 0.9배, 일어서면 높다)
+UNITS['fgiantMireSlime'] = dict(cell=192, ax=96, ay=176, stand=56, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='giantMireSlime')   # v2.48s 거대 늪슬라임(0.8배)
+UNITS['fshellGuard'] = dict(cell=256, ax=128, ay=240, stand=124, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellGuard')   # v2.48s 등껍질 방패병(1.1배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
 UNITS['fstoneSpirit'] = dict(cell=256, ax=128, ay=240, stand=166, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='stoneSpirit')   # v2.40i 코덱스 86: 암석 거구(기사의 1.5배)
@@ -177,6 +181,8 @@ PACKS = {
     'field34': dict(cols=[[['fhoundB']], [['fhoundC']]], acts=None, rows3=True),   # v2.48n 사냥개 차림 B·C
     'field35': dict(cols=[[['fsandBanditB']], [['fsandBanditC']]], acts=None, rows3=True),   # v2.48n 모래 도적 차림 B·C
     'field36': dict(cols=[[['fmummyB']], [['fmummyC']]], acts=None, rows3=True),   # v2.48n 미라 차림 B·C
+    'field43': dict(cols=[[['fsnowWolf', 'fgiantMireSlime']]], acts=None, rows3=True),   # v2.48s 눈늑대 + 거대 늪슬라임
+    'field44': dict(cols=[[['ffrostBear']], [['fshellGuard']]], acts=None, rows3=True),   # v2.48s 설원 큰곰 · 등껍질 방패병
     'field39': dict(cols=[[['ficeStagB']], [['ficeStagC']]], acts=None, rows3=True),   # v2.48q 얼음뿔 큰사슴 차림 B·C
     'field40': dict(cols=[[['ffrostTrollB']], [['ffrostTrollC']]], acts=None, rows3=True),   # v2.48q 서리 숲트롤 차림 B·C
     'field41': dict(cols=[[['fmarshJavelineerB']], [['fmarshJavelineerC']]], acts=None, rows3=True),   # v2.48q 습지 투창병 차림 B·C
