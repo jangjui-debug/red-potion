@@ -36610,7 +36610,9 @@
         liveGroups:CaveGround.isWide(m.shape)?(c.groups||[]).filter(g=>g.left>0 || (instOf(p)?.mons || S.world.monsters).some(o=>!o.dead && o.groupTag===g.id)).map(g=>({x:g.x,y:g.y,id:g.id})):[],
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
         wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
-        altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
+        altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null,
+        siege:m.shape==='siege'?(()=>{const g=OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
+        shells:c.outer?.shells||null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,
     leaveOldCave: ()=>exitCave(false),

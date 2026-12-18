@@ -53,12 +53,14 @@
     if (D().aims[aim].raid && !cv && !rKey) { api.say('🤖 레이드는 본부에서 소집해 그 땅에서 · 여기서는 레벨업으로', 'dim'); aim = 'xp'; }
     if (!D().aims[aim].wide && !dKey && !vKey && !rKey && (D().aims[aim].cave || D().aims[aim].basin) && !basin && !cv) { api.say('🤖 ' + AIM.name + '은(는) 붉은샘 분지에서 · 이 땅에선 레벨업으로', 'dim'); aim = 'xp'; }
     let toCave = false;
-    if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
+    const sKey = !cv && land?.id === 'siege_camp' && CFG.demon_outer ? 'demon_outer' : null;   // v2.42e 합동 공성 야영지에서 켜면 외성 역공성으로(29부 작업 5)
+    if (sKey) { route = 'cave3'; toCave = true; }
+    else if (D().aims[aim].cave && !cv && api.caveOk?.(p) !== false) { route = 'cave3'; toCave = true; }   // 던전 목적: 채비 뒤 던전 입구로 걸어가 들어간다(v2.29g 분지도 둥지 입구로 · 입구를 못 찾으면 예전처럼 그 자리)
     else if (aim === 'defend' || D().aims[aim].cave && !cv) route = routes(api,p).some(r => r.id === 'sweep') ? 'sweep' : route;
     if (cv && !/^cave/.test(route)) route = 'cave3';
     p.autoHunt = {
       on: true, route, homeRed, aim, phase: !cv && api.inTown(p) ? 'town' : toCave ? 'toCave' : 'hunt', land: land.id,
-      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey || rKey ? siteCave(dKey || vKey || rKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: api.nestEntry?.(AIM.deep) || { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: api.nestEntry?.(dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : 'cave') || { x: p.x, y: p.y }, floors: 3 }) : null,
+      floors: D().routes[route].floors, cave: cv ? { dungeon: cv.dungeon, entry: null, floors: cv.floors > 3 ? cv.floors : D().routes[route].floors } : toCave ? (wKey ? wideCave(wKey, land) : dKey || vKey || rKey || sKey ? siteCave(dKey || vKey || rKey || sKey, land) : AIM.deep ? { dungeon: AIM.deep, entry: api.nestEntry?.(AIM.deep) || { x: p.x, y: p.y }, floors: DATA.DEEP_CAVE?.floors || 10, deep: true } : { dungeon: dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : null, entry: api.nestEntry?.(dungeon && window.CaveRooms?.config?.[dungeon] ? dungeon : 'cave') || { x: p.x, y: p.y }, floors: 3 }) : null,
       anchor: { x: p.x, y: p.y }, wp: 0, next: 0, goal: null, goalAt: 0, lastPos: { x: p.x, y: p.y, t: w.t }, skip: {},
       recallTry: 0, recallSince: 0, deadAt: 0, townAt: 0,
       prev: { auto: !!p.twoOptions?.auto, swing: !!p.autoSwing, pot: !!p.autoPot },
@@ -622,8 +624,9 @@
     const c = w.horde?.cave;
     // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험. v2.35b 필드 레이드는 수호자 넷의 예고도 본다
     const list = [c?.fight?.action, ...(window.FieldRaid?.actions(c) || [])].filter(a => a && (a.remaining > 0 || a.type === 'flurry' && a.index < (a.part?.beats?.length || 0)));
-    const danger = (x, y) => list.some(a => inDanger(a, x, y));
-    if (!list.length || !danger(p.x, p.y)) return false;
+    const shells = c?.outer?.shells || [], sr = (DATA.OUTER_SIEGE?.shell.r || 2) + .4;   // v2.42e 외성 포대 예고 원
+    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= sr);
+    if ((!list.length && !shells.length) || !danger(p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
       if ((!open || open(x, y)) && !danger(x, y)) { p.destination = { x, y }; return true; }
@@ -677,6 +680,16 @@
     if (unwall(p, cv.open)) { s.path = null; return; }
     if (dodge(p, w, cv.open)) { s.path = null; return; }   // v2.30b 보스 예고 피하기
     if (cv.altar && seekCore(p,w,w.horde.cave))return;
+    if (cv.siege) {   // v2.42e 외성 공성: 목책·철문 → 포대 → 사슬기둥 → 수문장 → 출구. 몹은 걸으며 친다(무리가 끝없이 나와 다 잡고 갈 수 없다)
+      const g = cv.siege(p);
+      if (g) {
+        if (dist(g, p) <= (g.boss ? 1.4 : 1.15)) { p.destination = null; s.path = null; return; }
+        if (!s.path || !s.path.length || w.t - (s.pathAt || 0) > 1) { const r = bfs(api, p, [g]); s.path = r ? r.path.slice(1) : null; s.pathAt = w.t; }
+        while (s.path?.length && dist(s.path[0], p) < .35) s.path.shift();
+        p.destination = s.path?.length ? { x: s.path[Math.min(1, s.path.length - 1)].x, y: s.path[Math.min(1, s.path.length - 1)].y } : { x: g.x, y: g.y };
+        return;
+      }
+    }
     const foes = api.caveFoes(p), near = foes.some(m => dist(m, p) <= A.engage), kills = p.kills || 0;
     // 진전 = 처치가 늘거나 가까운 몹 피가 줄었을 때(굴은 둥지에서 계속 나와 몹 수로는 못 잰다)
     const nearHp = foes.reduce((n, m) => n + (dist(m, p) <= A.engage ? m.hp : 0), 0);
