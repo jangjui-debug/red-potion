@@ -155,7 +155,7 @@ window.HordeTrial = (() => {
     const cost=red || bow || free || activeBuff.full?0:mage?(job.mana[p.gear?.weapon?.kind]||0):job.blueCost;
     const pMax=powderMaxOf(p);
     const wet=s.combo || free || p.inv[color]>0 || !red && (bow?s.powder>pMax-job.powderDrinkGap:p.mp>=cost);
-    const interval=red && (p.cls==='knight' || pedActor(p))?1/(activeBuff.speed||1)/(pedActor(p) && p.pedAspdUntil>w.t?p.pedAspd:1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1;
+    const interval=(red && (p.cls==='knight' || pedActor(p))?1/(activeBuff.speed||1)/(pedActor(p) && p.pedAspdUntil>w.t?p.pedAspd:1):(red && (bow || job.wheelJob) || !red && mage) && activeBuff.interval || 1)/(1+(window.Abyss?.haste(w,p,'speed')||0));   // v2.49b 질풍 진군
     const fastBolt=red && (bow || job.wheelJob) && activeBuff.speed && s.buffUntil-w.t>(activeBuff.duration??T.duration[s.buffLevel-1])-activeBuff.speedTime;
     s.next=w.t+T.gap*interval/(1+(activeBuff.aspdMul||0))/(fastBolt?activeBuff.speed:1)/(s.fever>w.t?T.feverSpeed:1);
     if(!manual) p.twoCount=(p.twoCount||0)+1;
@@ -1270,6 +1270,7 @@ window.HordeTrial = (() => {
     if(pedActor(p))pedDrink(p,w,healed);   // v2.45b 32부 결정 ②·③
     window.GAME?.overheatDrink?.(p,w);   // v2.18 과열 증류기
     boneDrink(p,w);   // v2.35b
+    if(w.horde?.cave?.abyss)window.Abyss.drink(w,p);   // v2.49b 끓는 약기운
     const time=power(p,w,'boil');
     if(time && (w.fieldHorde || w.horde?.escape || spellActor(p) && w.horde?.cave) && w.t>=(p.boilReady || 0)) {p.boilUntil=w.t+time;p.boilReady=w.t+K.boilCooldown;gearCall(p,w,'boil');}
   }
@@ -1556,6 +1557,7 @@ window.HordeTrial = (() => {
     if(m.brewVulnUntil>w.t)amount*=1+Math.min(.15,m.brewVuln||0);   // v2.45b 행상 산성(겹쳐도 15%)
     if(m.innerBoss)amount=window.InnerSanctum.damage(w,m,amount);   // v2.46b 내성 쌍보스 감쇄·혈맹 결계막
     if(m.throneBoss)amount=window.DemonThrone.damage(w,m,amount);   // v2.47c 마왕 강행 감쇄·변신·약점·과열
+    if(h?.cave?.abyss && !source?.abyss)amount=window.Abyss.dealt(w,h.cave,p,m,amount);   // v2.49b 공성 강타·선봉 합창·강철 맹약
     if(breaker && !m.shieldBroken && !source?.backfire){
       if(finish || source?.lv===3 || source?.skill || source?.finish || source?.swing && !source.swing.basic || skill && !source?.basicTap && !source?.bowBolt){
         m.shieldBroken=true;m.guardBreakAt=w.t;m.specialAct='hitH';m.specialActUntil=w.t+.35;m.castEnds=0;
@@ -1750,6 +1752,7 @@ window.HordeTrial = (() => {
     if(twoActive(p,w) && w.horde?.twoApi)twoCounter(p,w,m,w.horde.twoApi);
     if(m.role==='wraith' && p.caveInput)p.caveInput.slowUntil=w.t+CaveRooms.config.crypt.wraithDuration;
     if(m.boss && w.horde?.cave?.dungeon==='crypt')value*=1+DATA.HORDE_ROOM_DEVICES.stone.bonus*w.horde.cave.objects.filter(o=>o.kind==='stone' && o.hp).length;
+    if(w.horde?.cave?.abyss)value=window.Abyss.taken(w,w.horde.cave,p,m,value);   // v2.49b 패턴 단 배율·동료 감쇄·한 방 상한 42%
     value=shieldDamage(p,w,value*(m.attackMul||1));
     const balanced=twoActive(p,w) && w.horde?.cave?.dungeon==='cave';
     if(balanced){

@@ -89,6 +89,7 @@ window.HordeCave=(()=>{
     c.plan=options.shuffle===false?null:CaveRooms.assemble(c.dungeon,c.seed);
     c.riskDoorCount=0;c.choices=[];c.sealRun=!!options.sealRun;   // v2.29d 토벌 인장 판
     c.depthMax=Math.max(1,Math.min(20,options.floors|0||CaveRooms.config[c.dungeon]?.maxDepth||3));c.startDepth=Math.max(1,Math.min(c.depthMax,options.startDepth|0||1));
+    window.Abyss?.setup(w,c,p,options);   // v2.49b 37부 심연 단수·주간 변주(마왕성 6던전만)
     h.autoSkills=p.fieldAutoSkills;
     h.open=(x,y)=>{
       if(c.plan) return CaveRooms.open(c,x,y);
@@ -104,6 +105,7 @@ window.HordeCave=(()=>{
       if(c.throne) DemonThrone.onDeath(w,c,m);   // v2.47b 왕좌 친위병 부활(북 날개를 안 깼을 때)
       if(c.inner) InnerSanctum.onDeath(w,c,m);   // v2.46b 내성 친위병 부활(북 날개를 안 깼을 때)
       if(m.revived || m.endlessSpawn || m.selfBlast){CaveRooms.checkClear(w,actor);return;}
+      if(c.abyss)Abyss.onKill(w,c,actor,m);   // v2.49b
       if(!m.boss && !c.bossCleanup)GAME.caveRelief(w,c.dungeon,m);
       c.kills++;actor.kills++;
       GAME.brewKills(actor,w,1);
@@ -1877,6 +1879,7 @@ window.OuterSiege=(()=>{
     return false;
   }
   function spawnAt(w,c,p,n,at,spread=2.2){
+    n=Abyss.count(c,n);   // v2.49b 증원 물량
     const roles=CaveRooms.config[c.dungeon].roamRoles;
     for(let i=0;i<n && w.horde.active<c.map.cap;i++){
       const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
@@ -2000,6 +2003,7 @@ window.OuterSiege=(()=>{
     const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),R=OS.reward;
     for(const a of team.length?team:[actor]){
       const ds=stateOf(a),first=!ds?.outer.cleared,r=first?R.first:R.repeat,b=HordeCave.share(c,a);
+      if(ds)GAME.noteAbyssStageClear?.(ds,c.abyss?.tier||ds.tier);   // v2.49b 37부 2-4 이번 주기 최저 단
       b.gold+=r.gold;b.siegeWedge=(b.siegeWedge||0)+r.siegeWedge;b.obsidianShard=(b.obsidianShard||0)+r.obsidianShard;b.ash=(b.ash||0)+r.ash;
       for(let i=0;i<r.scroll;i++)b[i%2?'armor':'weapon']++;
       GAME.awardXp?.(a,r.xp);
@@ -2087,6 +2091,7 @@ window.DemonWings=(()=>{
   const left=(c,f)=>c.objects.filter(o=>o.hp>0 && f(o)).length;
   function blocked(c,o){ return !!c.wing && o.relic && c.wing.stage<2; }
   function spawnAt(w,c,p,n,at,spread=2.2){
+    n=Abyss.count(c,n);   // v2.49b 증원 물량
     const roles=CaveRooms.config[c.dungeon].roamRoles;
     for(let i=0;i<n && w.horde.active<c.map.cap;i++){
       const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
@@ -2211,7 +2216,7 @@ window.DemonWings=(()=>{
     const O=c.wing;if(!O || O.done)return;O.done=true;O.stage=4;c.phase='clear';
     const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),R=RULE.reward,WR=DATA.DEMON_WING_RULES,D=DW[O.key];
     for(const a of team.length?team:[actor]){
-      const ds=stateOf(a),weekFirst=!ds?.wings?.[O.key],r=ds?GAME.clearDemonWing(a,O.key):null,b=HordeCave.share(c,a),focus=ds?.focusWing===O.key;
+      const ds=stateOf(a),weekFirst=!ds?.wings?.[O.key],r=ds?GAME.clearDemonWing(a,O.key,c.abyss?.tier):null,b=HordeCave.share(c,a),focus=ds?.focusWing===O.key;
       b.gold+=R.gold;b.obsidianShard=(b.obsidianShard||0)+R.shard;b.ash=(b.ash||0)+R.ash;b.legionSeal=(b.legionSeal||0)+WR.seal+(weekFirst?WR.sealFirstWeek:0);
       const sc=focus?WR.focusScroll:WR.scroll;for(let i=0;i<sc;i++)b[i%2?'armor':'weapon']++;
       if(r?.bonus){const B=r.bonus;b.legionSeal+=B.legionSeal;b.gold+=B.gold;for(let i=0;i<B.scroll;i++)b[i%2?'armor':'weapon']++;GAME.say?.('네 날개 완주! 군단 인장 +'+B.legionSeal+' · 주문서 +'+B.scroll+' · '+B.gold+'금','gold');}
@@ -2296,6 +2301,7 @@ window.InnerSanctum=(()=>{
     return false;
   }
   function spawnAt(w,c,p,n,at,spread=2.2,force=false){
+    n=Abyss.count(c,n);   // v2.49b 증원 물량
     const roles=CaveRooms.config[c.dungeon].roamRoles,cap=c.map.cap;if(force)c.map.cap=Infinity;
     try{for(let i=0;i<n && w.horde.active<c.map.cap;i++){
       const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
@@ -2367,7 +2373,7 @@ window.InnerSanctum=(()=>{
     const O=c.inner;if(!O || O.done)return;O.done=true;O.stage=4;c.phase='clear';
     const list=team(w);
     for(const a of list.length?list:[actor]){
-      const r=stateOf(a)?GAME.clearDemonInner(a,O.missing):{first:false},R=r.first?I.first:I.repeat,b=HordeCave.share(c,a);
+      const r=stateOf(a)?GAME.clearDemonInner(a,O.missing,c.abyss?.tier):{first:false},R=r.first?I.first:I.repeat,b=HordeCave.share(c,a);
       b.gold=(b.gold||0)+R.gold;b.royalCrest=(b.royalCrest||0)+R.royalCrest;b.obsidianShard=(b.obsidianShard||0)+R.shard;
       b.legionSeal=(b.legionSeal||0)+R.legionSeal+(R.sealExtra && w.rng()<R.sealExtra?1:0);
       const sc=R.scroll+O.missing*(r.first?I.missing.scrollFirst:I.missing.scrollRepeat);for(let i=0;i<sc;i++)b[i%2?'armor':'weapon']=(b[i%2?'armor':'weapon']||0)+1;
@@ -2544,6 +2550,7 @@ window.DemonThrone=(()=>{
   }
   function blocked(c,o){return !!c.throne && o.kind==='throneCore' && c.throne.stage<2;}
   function spawnAt(w,c,p,n,at,spread=2.2,force=false){
+    n=Abyss.count(c,n);   // v2.49b 증원 물량
     const roles=CaveRooms.config[c.dungeon].roamRoles,cap=c.map.cap;if(force)c.map.cap=Infinity;
     try{for(let i=0;i<n && w.horde.active<c.map.cap;i++){
       const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
@@ -2588,7 +2595,7 @@ window.DemonThrone=(()=>{
     const O=c.throne;if(!O || O.stage>=2)return;O.stage=2;
     const list=team(w),sec=w.t-O.t0;
     for(const a of list.length?list:[actor]){
-      const r=stateOf(a)?GAME.clearDemonThrone(a,O.missing,sec):{first:false},R=r.first?T.first:T.repeat,b=HordeCave.share(c,a);
+      const r=stateOf(a)?GAME.clearDemonThrone(a,O.missing,sec,c.abyss?.tier):{first:false},R=r.first?T.first:T.repeat,b=HordeCave.share(c,a);
       b.gold=(b.gold||0)+R.gold;b.abyssCore=(b.abyssCore||0)+R.abyssCore+(R.coreExtra && w.rng()<R.coreExtra?1:0);
       b.royalCrest=(b.royalCrest||0)+R.royalCrest;b.legionSeal=(b.legionSeal||0)+R.legionSeal;b.obsidianShard=(b.obsidianShard||0)+R.shard;b.ash=(b.ash||0)+R.ash;
       const sc=R.scroll+O.missing*(r.first?T.missing.scrollFirst:T.missing.scrollRepeat);for(let i=0;i<sc;i++)b[i%2?'armor':'weapon']=(b[i%2?'armor':'weapon']||0)+1;
@@ -2727,4 +2734,128 @@ window.DemonThrone=(()=>{
     return '칠흑의 마왕 '+form+' '+pct+'% · '+(O.phase+1)+'페이즈'+heat+oh+(O.missing?' · 강행 '+O.missing+'날개':' · 약화 4/4');
   }
   return {layout,reset,tick,blocked,broke,onBossDown,damage,onDeath,goal,status,isThrone,syncLocks,danger,inShape,ratio,action,MILITIA,P};
+})();
+
+// v2.49b 37부 작업 2: 심연 단수 배율 · 주간 변주(축복·저주) 전투 엔진. 마왕성 성안 6개 던전(외성·날개 넷·내성·왕좌)에만.
+// 몹은 어느 길로 생겨나든 처음 보이는 틱에 한 번만 배율을 건다(abyssDone). 장판·예고 색은 청록·보라·백금만.
+window.Abyss=(()=>{
+  const RE=/^demon_(outer$|wing_|inner$|throne$)/;
+  const isDemonSiege=c=>RE.test(c?.dungeon||'');
+  const NONE={tier:1,bless:[],curses:[],blessMul:1,curseMul:1};
+  function setup(w,c,p,options={}){
+    if(!isDemonSiege(c))return null;
+    const ds=window.GAME?.siegeState?.(p),A=DATA.DEMON_ABYSS_TIER;
+    const tier=Math.max(1,Math.min(A.max,(options.abyssTier|0)||ds?.tier||1));
+    const mods=options.abyssMods || (ds && window.GAME.abyssModsOf?GAME.abyssModsOf(ds,tier):{...NONE,tier});
+    c.abyss={tier,T:A.tiers[tier],mods:{...mods,bless:(mods.bless||[]).slice(),curses:(mods.curses||[]).slice()},startedAt:w.t,kills:{},hazards:[],barrageAt:w.t+8,echoAt:w.t+12};
+    return c.abyss;
+  }
+  // 변주 수치: 켜져 있으면 표의 값 × (축복 5단 1.30 · 저주 3·5단 1.25), 꺼져 있으면 0
+  function mod(c,key,field){
+    const a=c?.abyss;if(!a)return 0;
+    const W=DATA.DEMON_WEEKLY_MODS;
+    if(a.mods.bless.includes(key)){const b=W.blessings.find(x=>x.key===key);return (b?.[field]||0)*(a.mods.blessMul||1);}
+    if(a.mods.curses.includes(key)){const k=W.curses.find(x=>x.key===key);return (k?.[field]||0)*(a.mods.curseMul||1);}
+    return 0;
+  }
+  const on=(c,key)=>!!c?.abyss && (c.abyss.mods.bless.includes(key)||c.abyss.mods.curses.includes(key));
+  const hpMul=c=>c?.abyss?c.abyss.T.hp:1, atkMul=c=>c?.abyss?c.abyss.T.atk:1;
+  const lootMul=c=>c?.abyss?c.abyss.T.loot:1;
+  function count(c,n){   // 예비 증원 물량(packMul) + 검은 증원. 동시 활성 상한은 spawnAt 이 그대로 지킨다
+    if(!c?.abyss)return n;
+    return Math.max(0,Math.round(n*c.abyss.T.pack*(1+mod(c,'endless_vanguard','reserve'))));
+  }
+  // 몹 첫 틱: 체력·공격·정예 승격·광란 속도·강철 맹약 보호막
+  function prime(w,c,m){
+    m.abyssDone=true;
+    const a=c.abyss,T=a.T,h=w.horde;
+    if(!m.boss && !m.elite && !m.alarm && !m.remnant){
+      const add=T.elite+mod(c,'obsidian_captains','elite');
+      if(add>0 && w.rng()<add){m.elite=true;m.abyssElite=true;m.hp*=2.5;m.max*=2.5;h.elites=(h.elites|0)+1;}
+    }
+    m.hp=Math.round(m.hp*T.hp);m.max=Math.round(m.max*T.hp);
+    m.attackMul=(m.attackMul||1)*T.atk;
+    const fr=mod(c,'frenzy_march','move');
+    if(fr){m.baseSpeed=(m.baseSpeed||1)*(1+fr);m.roomSpeed=(m.roomSpeed||m.baseSpeed)*(1+fr);}
+    const sh=mod(c,'iron_oath','shield');
+    if(sh && (m.boss || m.elite))m.abyssShield=Math.round(m.max*sh);
+  }
+  const ring=(w,x,y,radius,color,life)=>{const h=w.horde;if(!h?.rings)return;if(h.rings.length>=60)h.rings.shift();h.rings.push({x,y,radius,color,end:w.t+life});};
+  function hazard(w,c,x,y,r,warn,frac,color){c.abyss.hazards.push({x,y,r,at:w.t+warn,frac,color});ring(w,x,y,r,color,warn);}
+  function tick(w,c,dt){
+    const a=c?.abyss;if(!a)return;
+    for(const m of w.monsters)if(!m.dead && !m.abyssDone)prime(w,c,m);
+    const team=w.players.filter(p=>p.caveInput && !p.dead && p.hp>0);
+    // 터지는 예고 원
+    if(a.hazards.length){
+      const keep=[];
+      for(const z of a.hazards){
+        if(w.t<z.at){keep.push(z);continue;}
+        ring(w,z.x,z.y,z.r,z.color,.25);
+        for(const p of team)if((p.x-z.x)**2+(p.y-z.y)**2<=z.r*z.r)HordeTrial.hurt(p,w,{x:z.x,y:z.y,dead:true,d:null,abyssDone:true},p.maxhp*z.frac,z.frac);
+      }
+      a.hazards=keep;
+    }
+    const lead=team[0];if(!lead)return;
+    // 심연 탄막: 포격 예고 원을 더(예고 1.4초, 주인공 근처)
+    const extra=mod(c,'abyss_barrage','extraShots');
+    if(extra && w.t>=a.barrageAt){
+      const n=a.mods.curseMul>1?2:1,every=6*(1-mod(c,'abyss_barrage','reload'));a.barrageAt=w.t+every;
+      for(let i=0;i<n;i++){const ang=w.rng()*Math.PI*2,d=1+w.rng()*2.5;hazard(w,c,lead.x+Math.cos(ang)*d,lead.y+Math.sin(ang)*d,2,1.4,.08,'#8c52ff');}
+    }
+    // 공명 여진: 보스 둘레 원형(예고 1.2초)
+    const echo=mod(c,'echo_shock','dmg');
+    if(echo && w.t>=a.echoAt){
+      a.echoAt=w.t+12;
+      const boss=w.monsters.find(m=>m.boss && !m.dead && m.hp>0 && Math.hypot(m.x-lead.x,m.y-lead.y)<10);
+      if(boss)hazard(w,c,boss.x,boss.y,DATA.DEMON_WEEKLY_MODS.curses.find(k=>k.key==='echo_shock').radius,1.2,.12*echo,'#48e5e0');
+    }
+  }
+  // 처치: 사슬 파쇄(정예 격파 → 둘레 졸개 최대 체력 25% + 경직) · 흑요석 친위(정예 사망 폭발 예고) · 혼백 수확(12처치마다 회복·파랑)
+  function onKill(w,c,actor,m){
+    const a=c?.abyss;if(!a)return;
+    const W=DATA.DEMON_WEEKLY_MODS;
+    if(m.elite && !m.boss){
+      const cs=mod(c,'chain_shatter','maxHp');
+      if(cs){const r=W.blessings.find(b=>b.key==='chain_shatter');ring(w,m.x,m.y,r.radius,r.color,.4);
+        for(const o of w.monsters)if(o!==m && !o.dead && !o.elite && !o.boss && (o.x-m.x)**2+(o.y-m.y)**2<=r.radius*r.radius){o.stunUntil=Math.max(o.stunUntil||0,w.t+r.stun);HordeTrial.hit(actor,w,o,o.max*cs,false,w.horde.twoApi||{},{noCrit:true,abyss:true},true);}}
+      const cap=mod(c,'obsidian_captains','blastHp');
+      if(cap){const k=W.curses.find(x=>x.key==='obsidian_captains');hazard(w,c,m.x,m.y,k.blastRadius,k.blastWarn,cap,k.color);}
+    }
+    const sh=mod(c,'soul_harvest','heal');
+    if(sh && actor && !actor.ally){
+      const k=a.kills[actor.id]=(a.kills[actor.id]|0)+1,every=W.blessings.find(b=>b.key==='soul_harvest').every;
+      if(k%every===0){actor.hp=Math.min(actor.maxhp,actor.hp+actor.maxhp*sh);HordeTrial.addLap?.(actor,w);}
+    }
+  }
+  // 때릴 때(horde.js hit): 공성 강타(보스) · 선봉 합창(동료) · 강철 맹약 보호막
+  function dealt(w,c,p,m,amount){
+    if(!c?.abyss)return amount;
+    if(m.boss)amount*=1+mod(c,'breaker_might','bossDmg');
+    if(p?.ally || p?.summoned || p?.bone)amount*=1+mod(c,'vanguard_chorus','allyAtk');
+    if(m.abyssShield>0){
+      const take=Math.min(m.abyssShield,amount);m.abyssShield-=take;amount-=take;
+      if(m.abyssShield<=0){const k=DATA.DEMON_WEEKLY_MODS.curses.find(x=>x.key==='iron_oath');m.abyssShield=0;ring(w,m.x,m.y,k.breakRadius,k.color,.4);
+        for(const o of w.monsters)if(o!==m && !o.dead && (o.x-m.x)**2+(o.y-m.y)**2<=k.breakRadius*k.breakRadius)o.stunUntil=Math.max(o.stunUntil||0,w.t+k.breakStun);}
+    }
+    return amount;
+  }
+  // 맞을 때(horde.js hurt): 패턴(가짜 몹)은 단 공격 배율, 동료는 선봉 합창 감쇄, 한 방 상한 최대 체력 42%
+  function taken(w,c,p,m,value){
+    if(!c?.abyss)return value;
+    if(!m?.abyssDone)value*=c.abyss.T.atk;
+    if(p?.ally)value*=1-mod(c,'vanguard_chorus','allyTaken');
+    return p?.maxhp?Math.min(value,p.maxhp*DATA.DEMON_ABYSS_TIER.hitCap):value;
+  }
+  // 물약을 마실 때: 끓는 약기운(둘레 최대 8기에 공격력 75%)
+  function drink(w,p){
+    const c=w.horde?.cave,v=mod(c,'boiling_blood','atk');if(!v || p.ally)return;
+    const b=DATA.DEMON_WEEKLY_MODS.blessings.find(x=>x.key==='boiling_blood'),atk=(p.atk||p.c?.atk||50)*v;
+    ring(w,p.x,p.y,b.radius,b.color,.35);
+    const foes=w.monsters.filter(m=>!m.dead && m.hp>0 && (m.x-p.x)**2+(m.y-p.y)**2<=b.radius*b.radius).sort((x,y)=>((x.x-p.x)**2+(x.y-p.y)**2)-((y.x-p.x)**2+(y.y-p.y)**2)).slice(0,b.targets);
+    for(const m of foes)HordeTrial.hit(p,w,m,atk,false,w.horde.twoApi||{},{noCrit:true,abyss:true},true);
+  }
+  // 질풍 진군: 마왕성 안 이동·공격 속도
+  const haste=(w,p,field)=>mod(w?.horde?.cave,'haste_draught',field);
+  return {isDemonSiege,setup,mod,on,hpMul,atkMul,lootMul,count,tick,onKill,dealt,taken,drink,haste,prime};
 })();

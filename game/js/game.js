@@ -5931,6 +5931,7 @@
     }
     const biteOf=w.activeInstance && S.players.get(w.activeInstance.ownerId) || p;   // v2.26h 안티 검토 11: 리더가 바뀌어도 몹 물기는 방 주인 기준
     h.bite=HordeTrial.biteDamage(potHeal('red',biteOf)-KnightGear.bonus(biteOf,'potion'))*D.WORLD_REGIONS.basin.wideHorde.tune.bite*D.HORDE_CAVE.bite*(c.plan?CaveRooms.config[c.dungeon].damage:D.HORDE_CAVE.scale)[c.floor-1]*HordeCave.depthDamage(c);
+    if(c.abyss)Abyss.tick(w,c,dt);   // v2.49b 심연 단수 배율·주간 변주
     if (p.autoHunt?.on) AutoHunt.caveTick(p,w,autoHuntApi);   // v2.21 던전 자동 사냥
     HordeTrial.tick(p,w,dt,hordeApi);
     if(p.beaconSide && p.recallT>0){
@@ -14042,7 +14043,7 @@
   function heroMoveSpeed(p,world) {
     const chest=p.trailUntil>world.t && !p.target && !S.cave?.engaged.size && !world.monsters.some(m=>!m.dead && m.target===p) ? 1.25 : 1;
     return p.c.spd*HordeTrial.twoMove(p,world)*(1+KnightGear.bonus(p,'move')/100)*chest*(weight(p)>=carrySlow(p) ? D.CARRY.slowMul : 1)*
-      (hasVillage() && inTown(p.x,p.y) ? D.TOWNMAP.speed : 1)*(p.haste1T>0 ? D.POTIONS.green.move : 1);
+      (hasVillage() && inTown(p.x,p.y) ? D.TOWNMAP.speed : 1)*(p.haste1T>0 ? D.POTIONS.green.move : 1)*(1+(window.Abyss?.haste(world,p,'move')||0));   // v2.49b 질풍 진군
   }
   // One shared reinforcement group per ordinary field zone, even for overlapping parties.
   function updateFieldEscorts(world) {
@@ -15072,6 +15073,7 @@
     const res = NCDefense.raidTick(NC.def, dt, { alive: S.mons.reduce((n, m) => n + (m.dead || ncAsleep(m) ? 0 : 1), 0) /* v2.48d 잠든 먼 들판 몹(물량 모드 200마리)은 상한에서 뺀다 — 전엔 침공군이 한 마리도 안 나왔다 */, raiders: raiders.length, spawn(kind, gate, at) {
       const [x, y] = walkable(at[0], at[1]) ? at : NC.def.gates[gate].out, m = spawnMon(kind, x, y);
       m.ncRaid = gate; m.ncLeg = 0; m.noRespawn = true; ncRdAt = -1;
+      if (R.retaliation) { const k = 1 + (siegeState(S.p).tier - 1) * D.DEMON_ABYSS_TIER.retalStep; if (k > 1) { m.d = { ...m.d, hp: Math.round(m.d.hp * k), atk: Math.round((m.d.atk || 0) * k) }; m.hp = m.max = m.d.hp; m.retalTier = siegeState(S.p).tier; } }   // v2.49b 37부 결정 ③: 보복 역침공은 단수 배율만(변주 없음)
     } });
     if (res === 'win') NCInvasion.finish(S.world, 'win', { onEnd: ncRaidEnd });
   }

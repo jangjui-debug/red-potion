@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.49b (12-19) 심연 단수에 따라 마왕성 몹·마왕이 세지고, 주간 축복 6·저주 6이 실제로 터짐(37부 2)
 - v2.49a (12-19) 마왕 이후 심연 1~5단: 단 고르기·다음 단 해금·주간 축복/저주 뽑기(37부 1)
 - v2.48v (12-19) 침공·보복 중엔 싸우던 들판 무리만 깨어 있음(150 상한), 새 성 1단계 분지에도 4인 동행
 - v2.48u (12-19) 잿빛 멧돼지·사슬 늑대기병·수문장 셋(무쇠 대족장·잿빛 엄니왕·고대 늪아귀) 자기 그림
