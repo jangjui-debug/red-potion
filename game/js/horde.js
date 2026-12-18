@@ -855,7 +855,7 @@ window.HordeTrial = (() => {
     const route=w.horde?'destination':'moveTo';
     if((p.cls==='knight' || pedActor(p)) && p.hp<=p.maxhp*T.standHealth && s.autoStep && p[route]===s.autoStep)p[route]=null;
     const job=T.jobs[p.cls],wizard=spellActor(p);
-    const range=p.cls==='archer'?T.basic.weapons.longbow.reach*rangeScale(p,w):bowActor(p) || boneActor(p) && T.basic.weapons[p.gear?.weapon?.kind]?T.basic.weapons[p.gear.weapon.kind].reach*rangeScale(p,w):basicRange(p,w,api),foes=targets(h,p,range,Infinity,p.cls==='archer'||bowActor(p)||wizard||boneActor(p));
+    const range=p.cls==='archer'?T.basic.weapons.longbow.reach*rangeScale(p,w):bowActor(p) || (boneActor(p) || pedActor(p)) && T.basic.weapons[p.gear?.weapon?.kind]?T.basic.weapons[p.gear.weapon.kind].reach*rangeScale(p,w):basicRange(p,w,api),foes=targets(h,p,range,Infinity,p.cls==='archer'||bowActor(p)||wizard||boneActor(p));
     const close=targets(h,p,job.crowdRange||range,T.autoClose).length;
     const blueSkill=twoSkill(p,'blue',1);
     const blueCount=targets(h,p,blueSkill.r*twoArea(s,w),Infinity,true).filter(m=>!blueSkill.arc || !foes[0] ||
@@ -915,6 +915,7 @@ window.HordeTrial = (() => {
     if(device && !foes.length)color='red';
     // 콤보 방식 자동: 한 놈이면 1+1, 둘러싸이면 2+1, 그 밖에는 끝까지 쌓아 4+1.
     if(s.combo)color=foes.length && (s.comboN||0)>=(foes.length<=1 && !surrounded || surrounded?CB.minFinish:CB.max)?'blue':'red';
+    if(s.combo && pedActor(p) && (s.comboN||0)===3 && foes.length && pedMates(p,w,h,PD().scent.r).some(a=>a.hp<(a.maxhp||a.max)*.65))color='blue';   // v2.45c 다친 동료가 있으면 3+1 활력 향로 파동
     s.autoLast=color;
     twoTap(p,w,color,false,api);
     if(canSpend(color)){spend(color);return;}
@@ -1196,13 +1197,18 @@ window.HordeTrial = (() => {
     p.brewCharge=(p.brewCharge||0)+n;
     if(p.brewCharge>=PD().brew.charge){p.brewCharge=0;p.freeBrews=1;}
   }
+  // v2.45c 32부 5-2: 같은 파티(전경 동행·자동 사냥 따라가기·같은 파티장·같은 던전 방)만, 가장 다친 4명까지. 남남 손님은 빼고
+  function pedMates(p,w,h,r){
+    const lead=p.autoHunt?.follow,same=o=>o.autoHunt?.follow===p.id || lead!=null && (o.id===lead || o.autoHunt?.follow===lead) || p.caveId && o.caveId===p.caveId || w.viewParty && w.viewParty.has?.(o.id) && w.viewParty.has?.(p.id);
+    const list=[...w.players.filter(o=>o!==p && same(o)),...(h?.party||[]).filter(a=>a.ownerId===p.id || a.ownerId===lead)];
+    return list.filter(a=>a && !a.dead && a.hp>0 && distance(a,p)<=r).sort((a,b)=>a.hp/(a.maxhp||a.max)-b.hp/(b.maxhp||b.max)).slice(0,4);
+  }
   function pedPartyHeal(p,w,h,pct,r=PD().scent.r){
     if(!pct)return;
-    for(const a of [...w.players,...(h?.party||[])]){
-      if(!a || a.dead || !(a.hp>0) || a.caveId!==p.caveId && !a.ally || distance(a,p)>r)continue;
-      const max=a.maxhp||a.max;if(!max)continue;
-      a.hp=Math.min(max,a.hp+max*pct);
-    }
+    for(const a of pedMates(p,w,h,r)){const max=a.maxhp||a.max;if(max)a.hp=Math.min(max,a.hp+max*pct);}
+  }
+  function dropBrews(w,id){   // v2.45c 던전·채널을 나가면 그 행상의 장판·약병을 바로 지운다
+    const a=w.players.find(o=>o.id===id);const s=a?.twoFight;if(s){s.brewZones=[];s.brewThrows=[];}
   }
   function pedTick(p,w,h,s,api){
     if(s.brewThrows?.length){
@@ -1251,10 +1257,7 @@ window.HordeTrial = (() => {
     const W=pedWeapon(p),share=W.scentShare||PD().scent.share,r=W.scentR||PD().scent.r;
     if(healed>0 && !(p.scentAt>w.t)){
       p.scentAt=w.t+1.8;
-      for(const a of [...w.players,...(h.party||[])]){
-        if(!a || a===p || a.dead || !(a.hp>0) || a.caveId!==p.caveId && !a.ally || distance(a,p)>r)continue;
-        const max=a.maxhp||a.max;if(max && a.hp<max)a.hp=Math.min(max,a.hp+healed*share);
-      }
+      for(const a of pedMates(p,w,h,r)){const max=a.maxhp||a.max;if(max && a.hp<max)a.hp=Math.min(max,a.hp+healed*share);}
     }
     p.pedAspdUntil=w.t+4;p.pedAspd=Math.max(p.pedAspd||1,1.2);   // 마신 뒤 4초 공속 +20%
     p.brewDrinks=(p.brewDrinks||0)+1;
@@ -1710,6 +1713,7 @@ window.HordeTrial = (() => {
       return value;
     }
     if(boneActor(p) && p.gear?.shield && twoActive(p,w))value*=DATA.SKILL_MASTERY.shieldTaken(p.cls,p.gear.weapon?.kind);
+    if(pedActor(p) && p.gear?.shield && KnightGear.oneHand(p.gear.weapon?.kind) && twoActive(p,w))value*=T.jobs.peddler.shieldTaken;   // v2.45c 곤봉+방패 -20%
     if(!p.ally && weaponOf(p,w)===2) {
       value*=twoActive(p,w)?T.jobs.knight.shieldTaken:C.shield.taken;p.shieldHits=Math.min(C.shield.counterHits,(p.shieldHits || 0)+1);
     }
@@ -3416,5 +3420,5 @@ window.HordeTrial = (() => {
     }
     return true;
   }
-  return {pedActor,pedTick,brewMark,pedTwoState:twoState,twoPotionOf:(p,w)=>twoPotion(p,w,twoState(p,w)),twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,dropBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
+  return {pedActor,pedTick,brewMark,pedMates,dropBrews,pedTwoState:twoState,twoPotionOf:(p,w)=>twoPotion(p,w,twoState(p,w)),twoRedHeal,potionNow:(p,w)=>twoActive(p,w) && twoPotion(p,w,twoState(p,w)),comboOn,blueShare:p=>comboOn(p)?0:T.jobs[p.cls]?.blueShare||0,twoPer:per,twoCells:cellsOf,party,summon,monsterAction,monsterDeath,caveRelief,strongholdAlarm,fallStronghold,rebuildStronghold,targets,visible,basicLevel,twoSkill,addLap(p,w){if(!twoActive(p,w))return false;const s=twoState(p,w);for(const c of ['red','blue']){s[c]=Math.min(cellsOf(s,c),s[c]+per(s,c));s[c+'Locked']=s[c]>per(s,c);}return true;},escortAbsorb,saveTwo,loadTwo,escortTick,escortBuff,twoCounter,buff,twoEnabled,twoActive,twoMove,twoCombat,twoPress,twoTick,spellActor,boneActor,boneHurt,bonesOf,upgradeBones,dropBones,boneSpawn,boneSkill,boneDrink,boneCap,bonesTick,spellRange,tickSpell,absorb,blueCharge,bowActor,bowWeapon,tickBow,fieldLesson,hurt,afterDrink,weaponOf,huntTarget,huntEvent,huntKill,reviveFieldGroup,patrolRoute,patrolPhase,placePatrol,returnPatrol,cast,fieldKnight,shieldDamage,create,grade,monsterDef,biteDamage,tick,fieldTick,index,swing,impact,command,hit,spawn,open,terrain,defaults};
 })();
