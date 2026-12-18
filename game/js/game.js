@@ -31577,6 +31577,16 @@
     if (siegeCampPropsNow.t !== t + ':' + reign) { siegeCampPropsNow.t = t + ':' + reign; siegeCampPropsNow.list = [...siegeCampProps, ...(t >= 2 ? [{ kind: 'abyssObelisk', tier: t, x: 31.6, y: 24.6, depth: 56.2, hw: 20, topH: 72 }] : []), ...(reign ? [{ kind: 'reignBanner', x: 31.6, y: 26.6, depth: 58.2, hw: 16, topH: 90 }] : [])].sort((a, b) => a.depth - b.depth); }
     return siegeCampPropsNow.list;
   }
+  function drawReignMark(sx, sy, tt) {
+    const k = Math.sin(tt * 2.4) * .5 + .5, x = Math.round(sx), y = Math.round(sy), hy = y - 64 - Math.round(k * 2);
+    cx.save();
+    cx.globalAlpha = .55 + k * .25; cx.strokeStyle = '#8c52ff'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(x, y, 17, 8, 0, 0, Math.PI * 2); cx.stroke();
+    cx.globalAlpha = .35; cx.strokeStyle = '#48e5e0'; cx.beginPath(); cx.ellipse(x, y, 21, 10, 0, 0, Math.PI * 2); cx.stroke();
+    cx.globalAlpha = 1; cx.fillStyle = '#1b1626'; cx.fillRect(x - 9, hy - 1, 18, 8);
+    cx.fillStyle = '#ffd166'; cx.fillRect(x - 8, hy + 2, 16, 4); cx.fillRect(x - 8, hy - 3, 3, 5); cx.fillRect(x - 1, hy - 5, 3, 7); cx.fillRect(x + 5, hy - 3, 3, 5);
+    cx.fillStyle = '#8c52ff'; cx.fillRect(x - 1, hy + 2, 2, 2);
+    cx.restore();
+  }
   function drawReignBanner(it, tt, alpha = 1) {   // v2.50a 마왕 깃발: 칠흑 장대 + 자수정 천 + 금 왕관
     const [sx, sy] = toScreen(it.x, it.y), sway = Math.round(Math.sin(tt * 2.2) * 2);
     cx.save(); cx.translate(Math.round(sx), Math.round(sy)); cx.globalAlpha = alpha;
@@ -35433,6 +35443,7 @@
         if (p.cls==='knight' && D.rage(p.hp/p.maxhp)>1.01) heroAura('knight.rage',p,'under');
         if (p.cls==='berserker' && (p.tech.blood>=50 || p.tech.reactionUntil>S.t)) heroAura('berserker.reflux',p,'under');
         if (p.cls==='lancer' && p.tech.thrusts>0) heroAura('lancer.charge',p,'under',{count:p.tech.thrusts});
+        if (p.demonSiege?.reign?.on) drawReignMark(psx, psy, tt);   // v2.50b 39부 마왕 차림(발밑 자수정 고리 + 머리 위 금 왕관)
         drawStanceAura(p, tt);   // v0.26 말뚝 발밑 기운 (몸 뒤)
         // 물약 치솟는 빛줄기 (몸 뒤/주위) — HD 기사면 사장님 물약 이펙트 그림
         const hdK = hdOn(p.cls);

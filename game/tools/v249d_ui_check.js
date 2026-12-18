@@ -8,7 +8,7 @@ GAME.newGame('knight', 'male'); GAME.unlockStage(2, true);
 const p = GAME.S.p, ds = GAME.siegeState();
 const ui = readFile(root + '/js/ui.js'), hu = readFile(root + '/js/horde_ui.js'), gm = readFile(root + '/js/game.js');
 // 야영지 묶음: 소스에서 꺼내 가짜 G로 그려 본다
-const a = ui.indexOf("(()=>{const ds=G.siegeState();if(!ds.throne?.firstEver)return '';"), b = ui.indexOf("})()+", a);
+const a = ui.indexOf("(()=>{const ds=G.siegeState();if(!ds.throne?.firstEver || ds.reign?.on)return '';"), b = ui.indexOf("})()+", a);
 ok(a > 0 && b > a, '야영지 심연 묶음 코드');
 const camp = new Function('G', 'window', 'return ' + ui.slice(a, b + 4) + ';');
 const fakeG = { siegeState: () => ds, S: { p, world: { horde: null } }, abyssModsOf: GAME.abyssModsOf };

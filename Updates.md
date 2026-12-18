@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.50b (12-19) 마왕 통치 중 머리 위 왕관·발밑 고리, 통치 중 공성 단추 숨김
 - v2.50a (12-19) 39부 시작: 왕좌를 깨면 마왕의 자리에 앉기(칭호·깃발·퇴위, 통치 중 내 마왕성 못 침)
 - v2.49i (12-19) 화산 몹 넷 자기 그림, 39부 마왕 되기 설계 초안
 - v2.49h (12-19) 본부에서 심연 단 골라 보내기, 5단 첫 보상 특화 보장, 보스 발밑 룬 고리
