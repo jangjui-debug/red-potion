@@ -3010,7 +3010,7 @@
     if (d.activeDungeon) enterCave(d.activeDungeon);
     if(curMapRegion===1 && S.world.fieldHorde)restoreFieldRecord(S.world,d);
     if(S.world.fieldHorde?.layoutVersion===200 && !S.world.fieldHorde.disabled && !S.hard)ensureDefaultTowers(wallOf(1,S.world),S.world);
-    if(curMapRegion===1 && S.world.fieldHorde?.layoutVersion===200 && p.fieldParty?.enabled!==false && fieldPartyOf(p).slots.length)
+    if(curMapRegion===1 && partyHorde(S.world.fieldHorde) && p.fieldParty?.enabled!==false && fieldPartyOf(p).slots.length)
       HordeTrial.party(p,S.world,0,fieldApi);
     if(d.parkedBasin?.fieldLayout===200)S.world.basinRecord={at:S.world.t,data:d.parkedBasin};
     if(d.fieldLayout===200 && S.world.fieldHorde?.layoutVersion!==200)
@@ -3834,7 +3834,7 @@
     fp.slots=fp.slots.slice(0,A.partyCap);
     if (list?.length) fp.enabled=true;
     syncPartyMembersFromSlots(fp); delete fp.savedUnits;
-    if (S.world.fieldHorde?.layoutVersion===200) HordeTrial.party(p,S.world,0,fieldApi);
+    if (partyHorde(S.world.fieldHorde)) HordeTrial.party(p,S.world,0,fieldApi);
     UI.dirty=true;
     return true;
   }
@@ -3945,6 +3945,8 @@
     for(const r of actor.fieldParty?.members || []) extra.push(r);
     return cleanPartyMembers([...DEFAULT_FIELD_PARTY,...extra]);
   }
+  // v2.48v 38부: 들판 4인 동행이 도는 들판 — 2단계(926마리) 또는 새 성 1단계 분지(두 단추)
+  function partyHorde(h) { return !!h && (h.layoutVersion===200 || !!h.partyField); }
   function fieldPartyOf(actor=S?.world?.localActor) {
     if(!actor) return {enabled:true,order:'follow',slots:[],members:[]};
     let raw=actor.fieldParty;
@@ -4004,7 +4006,7 @@
   }
   function serializeFieldParty(actor,world) {
     const fp=fieldPartyOf(actor);
-    const live=world?.fieldHorde?.layoutVersion===200?world.fieldHorde.party.filter(a=>a.ownerId===actor.id):[];
+    const live=partyHorde(world?.fieldHorde)?world.fieldHorde.party.filter(a=>a.ownerId===actor.id):[];
     const packUnit=a=>({
       ...(a.advId?{advId:a.advId}:{resident:a.resident}),
       x:+a.x.toFixed(2),y:+a.y.toFixed(2),hp:Math.max(1,Math.round(a.hp)),
@@ -4380,7 +4382,7 @@
   }
   function invasionDefender(m,w){
     let nearest=null,best=Infinity;
-    const units=w.fieldHorde?.layoutVersion===200 && w.fieldHorde.party.length
+    const units=partyHorde(w.fieldHorde) && w.fieldHorde.party.length
       ? [...w.players,...w.fieldHorde.party] : w.players;
     for(const p of units){
       if(p.dead || p.hp<=0 || p.restUntil>w.t || p.caveInput || p.interior || p.id===w.localId && (w.cave || w.tower) ||
@@ -4884,7 +4886,7 @@
     } else if(config.loop && !config.outer) {
       // v2.48j 38부 작업 1: 1단계 분지(200마리)도 두 단추. 전엔 huntConfig 가 2단계(926마리)에만 있어 본성에 돌아오면 옛 평타로만 싸웠다.
       const {x0,x1,y0,y1}=F1.town,c=F1.center;
-      h.basinLoop=true;h.camps=[];h.huntConfig=config.loop;
+      h.basinLoop=true;h.camps=[];h.huntConfig=config.loop;h.partyField=NC.on;h.party ||= [];   // v2.48v 새 성 분지는 1단계에도 4인 동행
       h.loop=KnightGear.supported(w.localActor)?config.loop:null;
       h.gates=[[x0,c],[x1+1,c],[c,y0],[c,y1+1]].map(([x,y])=>({x:x+.5,y:y+.5}));
       h.invasionTargets=()=>{
@@ -5162,8 +5164,12 @@
     }
     candidates.sort((a,b)=>Number(b.g.state==='chase')-Number(a.g.state==='chase') || a.d-b.d);
     const awake=new Set();
-    let slots=h.layoutVersion===200?frontRules.caps.worldActiveCap-(h.siegeCount||0):S.region==='iron_ridge' || S.region==='skull_strait' || S.region==='black_tide'?150:D.HORDE.fieldCap;   // v2.41q 철벽령 무리 상한 150 — 본거지 호위대·종지기 증원이 위에 얹혀도 160 안팎(28부 3.3, 폰 목표 150~170)
+    let slots=h.layoutVersion===200?frontRules.caps.worldActiveCap-(h.siegeCount||0):S.region==='iron_ridge' || S.region==='skull_strait' || S.region==='black_tide'?150:D.HORDE.fieldCap;
+    // v2.48v 38부: 새 성 침공·보복 전투 중엔 이미 싸우던(chase) 무리만 깨어 있고, 침공군까지 합쳐 150마리 안
+    const ncFight=NC.on && w===S.world && S.region===1 && w.ncInvasion?.phase==='fight';
+    if(ncFight) slots=Math.min(slots,NCDefense.W.activeCap-(h.siegeCount||0));   // v2.41q 철벽령 무리 상한 150 — 본거지 호위대·종지기 증원이 위에 얹혀도 160 안팎(28부 3.3, 폰 목표 150~170)
     for(const {g} of candidates){
+      if(ncFight && g.state!=='chase')continue;
       const cost=g.type==='camp' || g.holdId || g.wave?g.members.reduce((n,m)=>n+Number(!m.dead),0):g.members.length;
       if(cost>slots)continue;
       if(g.asleep && !relocated && h.outside && !g.deploying &&
@@ -6232,7 +6238,7 @@
         if(action.order!==undefined && action.order!=='hold' && action.order!=='follow') return false;
         const want=action.order || (fp.order==='hold'?'follow':'hold');
         if(want==='hold') {
-          const out=ew.fieldHorde?.layoutVersion===200 && !ew.horde && !inputActor.dead && !inputActor.interior && ew.fieldHorde.party.some(a=>a.ownerId===inputActor.id);
+          const out=partyHorde(ew.fieldHorde) && !ew.horde && !inputActor.dead && !inputActor.interior && ew.fieldHorde.party.some(a=>a.ownerId===inputActor.id);
           if(!out || inTown(inputActor.x,inputActor.y)) return false;
           fp.order='hold';fp.holdAt={x:inputActor.x,y:inputActor.y,ax:inputActor.aimX||1,ay:inputActor.aimY||0};
         } else {fp.order='follow';delete fp.holdAt;}
@@ -6247,7 +6253,7 @@
         fp.slots=nextIds.map(id=>({kind:'resident',id}));
         syncPartyMembersFromSlots(fp);
         delete fp.savedUnits;
-        if(ew.fieldHorde?.layoutVersion===200) HordeTrial.party(inputActor,ew,0,fieldApi);
+        if(partyHorde(ew.fieldHorde)) HordeTrial.party(inputActor,ew,0,fieldApi);
         if(inputActor===ep) saveGame();
         UI.dirty=true;return true;
       }
@@ -6276,7 +6282,7 @@
         fp.slots=roster.slice(0,4).map(a=>({kind:'adventurer',id:a.id}));
         syncPartyMembersFromSlots(fp);
         delete fp.savedUnits;
-        if(ew.fieldHorde?.layoutVersion===200) HordeTrial.party(inputActor,ew,0,fieldApi);
+        if(partyHorde(ew.fieldHorde)) HordeTrial.party(inputActor,ew,0,fieldApi);
         if(inputActor===ep) saveGame();
         UI.dirty=true;return true;
       }
@@ -6285,7 +6291,7 @@
         if(fp.slots.length || townUnderAttack()) return false;
         fp.slots=DEFAULT_FIELD_PARTY.map(id=>({kind:'resident',id}));
         fp.enabled=true;syncPartyMembersFromSlots(fp);delete fp.savedUnits;
-        if(ew.fieldHorde?.layoutVersion===200) HordeTrial.party(inputActor,ew,0,fieldApi);
+        if(partyHorde(ew.fieldHorde)) HordeTrial.party(inputActor,ew,0,fieldApi);
         ew.events.push({kind:'roomMessage',actorId:inputActor.id,message:'약장수·경비대장이 들판 동료로 합류했어요.'});
         if(inputActor===ep) saveGame();
         UI.dirty=true;return true;
@@ -6293,7 +6299,7 @@
       if(action.op==='toggle') {
         if(!fp.slots.length) return false;
         fp.enabled=!fp.enabled;delete fp.savedUnits;
-        if(ew.fieldHorde?.layoutVersion===200) HordeTrial.party(inputActor,ew,0,fieldApi);
+        if(partyHorde(ew.fieldHorde)) HordeTrial.party(inputActor,ew,0,fieldApi);
         ew.events.push({kind:'roomMessage',actorId:inputActor.id,message:fp.enabled?'들판 동료를 데려갑니다.':'들판 동료를 마을에 두고 갑니다.'});
         if(inputActor===ep) saveGame();
         UI.dirty=true;return true;
@@ -6306,7 +6312,7 @@
       const syncLive=()=>{
         syncPartyMembersFromSlots(fp);
         delete fp.savedUnits;
-        if(ew.fieldHorde?.layoutVersion===200) HordeTrial.party(inputActor,ew,0,fieldApi);
+        if(partyHorde(ew.fieldHorde)) HordeTrial.party(inputActor,ew,0,fieldApi);
         if(inputActor===ep) saveGame();
         UI.dirty=true;
       };
@@ -7593,7 +7599,7 @@
       dispatch({type:'autoHunt',actorId:a.id,op:'start',aim:'xp',follow:p.id,route:p.autoHunt?.route,homeRed:p.autoHunt?.homeRed});
     }
     if(!S.world.fieldHorde?.paused) S.world.fieldHorde?.refreshGroups?.();
-    if(!restoringSave && S.world.fieldHorde?.layoutVersion===200 && p.fieldParty?.enabled!==false && fieldPartyOf(p).slots.length)
+    if(!restoringSave && partyHorde(S.world.fieldHorde) && p.fieldParty?.enabled!==false && fieldPartyOf(p).slots.length)
       HordeTrial.party(p,S.world,0,fieldApi);
     p.target = p.moveTo = p.talkTo = p.path = null;
     p.recallT = 0;
@@ -14050,7 +14056,7 @@
     const members=guildMembers(party,p), ps=updateTrail(p,world);
     const safe=safeTown(p);
     const foes=world.monsters.filter(f=>!f.dead && !f.dummy && dist(f,p)<=8 &&
-      (f.target===p || members.includes(f.target) || f===p.target || f.siege && f.arrived) && sightBetween(p,f));
+      (f.target===p || members.includes(f.target) || f===p.target || f.siege && f.arrived || f.ncRaid) && sightBetween(p,f));   // v2.48v 새 성 침공군도 호위대가 친다
     const focus=p.target && !p.target.dead ? p.target : world.monsters.find(f=>f.id===ps.focusMobId && !f.dead && f.target===p);
     const opponent=focus || foes[0];
     if (!safe && opponent && dist(p,opponent)<=8 && sightBetween(p,opponent)) {
@@ -14886,12 +14892,14 @@
   function ncRaidWarn(st) { if (st.retaliation) return say('🟣 마왕군 보복 역침공! ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' (' + D.DEMON_RETALIATION.warn + '초 뒤)', 'gold');
     say('⚠ ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 쪽에서 침공군이 모이고 있다 (30초 뒤)', 'gold'); }
   function ncRaidStart(st) { NCDefense.startRaid(NC.def, st, Math.random, S.p?.demonSiege ? siegeState(S.p).wings : null);   // v2.48a 정복한 날개 방면 평시 침공 -30%
-    say((st.retaliation ? '🟣 마왕군 보복 역침공 · ' : '⚔ ') + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + (st.retaliation ? '' : NC.def.raid.stage + '단계 · ') + NC.def.raid.total + '마리', 'gold'); }
+    say((st.retaliation ? '🟣 마왕군 보복 역침공 · ' : '⚔ ') + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 침공 시작 · ' + (st.retaliation ? '' : NC.def.raid.stage + '단계 · ') + NC.def.raid.total + '마리', 'gold');
+    S.world.fieldHorde?.refreshGroups?.(true); }   // v2.48v 싸우지 않던 들판 무리는 재운다
   function ncRaidEnd(st, result, gates) {
     for (const m of S.mons) if (m.ncRaid) m.expiresAt = S.world.t;   // 남은 침공군은 물러나고, 쓰러진 것도 치운다
     if (NC.def.raid) NC.def.raid.result ||= result;
     NC.def.sweep = true; st.rally = false; st.boostAll = false; st.guardCall = false; st.guardFocus = 0; S.ncLook = null;
     NC.def.guards = null;   // 다음 갱신 때 지금 레벨로 다시 세운다(전원 체력 가득, 보초 자리)
+    S.world.fieldHorde?.refreshGroups?.(true);   // v2.48v 재웠던 들판 무리를 다시 깨운다
     for (const g of NCDefense.GATES) NCDefense.dropPalisade(st, NC.def, g);
     // v2.40h 17부 작업 8: 안 뚫린 문은 그냥 고쳐지고, 뚫린 문은 임시 문짝으로 닫힌 채 [수리]를 기다린다
     const W = NCDefense.W, broken = NCDefense.settle(st, NC.def), win = result === 'win' || result === 'bossWin', names = (gates || []).map(g => NC_GATE_NAME[g]).join('·');

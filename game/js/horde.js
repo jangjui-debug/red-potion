@@ -2093,7 +2093,7 @@ window.HordeTrial = (() => {
   function party(p,w,dt,api) {
     if(!w.horde) {
       const h=w.fieldHorde;
-      if(!h || h.layoutVersion!==200) return;
+      if(!h || h.layoutVersion!==200 && !h.partyField) return;   // v2.48v 새 성 1단계 분지도
       const fp=!p.dead && !p.interior && p.fieldParty;
       const rawSlots=fp && fp.enabled!==false
         ?(Array.isArray(fp.slots)?fp.slots:Array.isArray(fp.members)?fp.members.map(id=>({kind:'resident',id})):[])
@@ -3232,7 +3232,7 @@ window.HordeTrial = (() => {
       for(let i=0;i<3;i++) cast(p,w,i,api);
     }
     if(h.zones.length) advanceZones(null,w,dt,api);
-    if(h.layoutVersion===200) {
+    if(h.layoutVersion===200 || h.partyField) {
       const hasParty=p=>!p.dead && !p.interior && p.fieldParty?.enabled!==false && !!(p.fieldParty?.slots?.length || p.fieldParty?.members?.length);
       if(h.party.length) h.party=h.party.filter(a=>observers.some(p=>p.id===a.ownerId && hasParty(p)));
       for(const actor of observers) if(hasParty(actor)) party(actor,w,dt,api);

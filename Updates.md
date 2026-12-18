@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.48v (12-19) 침공·보복 중엔 싸우던 들판 무리만 깨어 있음(150 상한), 새 성 1단계 분지에도 4인 동행
 - v2.48u (12-19) 잿빛 멧돼지·사슬 늑대기병·수문장 셋(무쇠 대족장·잿빛 엄니왕·고대 늪아귀) 자기 그림
 - v2.48t (12-19) 벽 앞 제자리걸음 고침: 막혀서 찾은 길은 끝까지 따라감(철벽령·해협·초소 막힘)
 - v2.48s (12-19) 눈늑대·설원 큰곰·거대 늪슬라임·등껍질 방패병 자기 그림, 순회 블랙박스 처음 30초 1초마다
