@@ -442,7 +442,7 @@ window.CaveRooms=(()=>{
     demon_outer:{name:'마왕성 외성 공성 마당',kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:60,maxDepth:1,tier:6,wideBudget:[300,330],
       art:'mine',tile:'fort',material:'siegeWedge',extra:.45,gradeShift:.18,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite:'ironBreaker',
       kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker'},guard:{melee:7,fast:3,armor:5,shot:5},
-      bossName:'수문장 철갑 집행관',bossDef:{from:'mine',name:'수문장 철갑 집행관',kind:'chainEnforcer'},bossHp:3.1,bossAdds:[15,15],
+      bossName:'수문장 철갑 집행관',bossDef:{from:'mine',name:'수문장 철갑 집행관',kind:'outerGateLord',phases:DATA.OUTER_GATE_PHASES},bossHp:3.1,bossAdds:[9,14],   // v2.42d 66%·33% 친위 9·14(29부 6-3)
       floors:[{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['melee','shot','armor','fast','chant','giant'],
       drop:{normal:{gold:7,scroll:.1},elite:{gold:84,scroll:.7,material:.8,ash:1},room:{gold:0},chest:{gold:140,scroll:.85,ash:2},boss:{gold:960,scroll:12,material:4,ash:11}}},
@@ -1776,7 +1776,8 @@ window.OuterSiege=(()=>{
     captured:{at:[[24.5,17.5],[47.5,17.5]],every:6,r:2.5,ratio:.18,bossRatio:.015},
     routeQuiet:{2:[2,5],3:[2,5,4]},   // 열린 공성로 수 → 처음부터 꺼진 포대(양 끝부터)
     wave:{every:7,n:10,first:36,cap:135},
-    reward:{siegeWedge:3,siegeWedgeFirst:5,obsidianShard:4}
+    reward:{first:{gold:1600,xp:12000,scroll:6,obsidianShard:8,siegeWedge:4,ash:15,gear:'outerFirst'},repeat:{gold:850,xp:6000,scroll:4,obsidianShard:4,siegeWedge:2,ash:10,gear:'outerRepeat',extra:.35}},   // v2.42d 29부 6-4 처음 값
+    lord:{hp:46000,perExtra:.15,solo:4,cart:{at:[28.5,6.5],hits:10,red:30,orange:4}}
   };
   const isSiege=c=>c?.map?.shape==='siege';
   const point=(x,y)=>({x,y});
@@ -1849,9 +1850,10 @@ window.OuterSiege=(()=>{
     const h=w.horde,cfg=CaveRooms.config[c.dungeon],b=CaveRooms.bossOf(c),cap=c.map.cap;c.map.cap=Infinity;
     let m;try{m=CaveRooms.spawn(w,p,1,['elite'],{x:OS.boss[0],y:OS.boss[1]});}finally{c.map.cap=cap;}
     if(!m)return;
-    m.kind=b.kind;m.boss=true;m.hp=m.max=Math.round(m.max*cfg.bossHp);m.outerBoss=true;
-    m.dungeonBoss={...b,name:cfg.bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
-    c.bossId=m.id;c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
+    const nTeam=w.players.filter(a=>a.caveInput && !a.dead).length,B=OS.lord;
+    m.kind=b.kind;m.d={...m.d,...DATA.MONSTERS.outerGateLord,tier:m.d.tier};m.boss=true;m.hp=m.max=Math.round(B.hp*(1+Math.max(0,nTeam-B.solo)*B.perExtra));m.outerBoss=true;
+    m.dungeonBoss={...b,name:cfg.bossName||b.name,thresholds:[.66,.33],phases:b.phases.map(({patterns})=>({patterns}))};
+    c.waves=9;c.outer.addWave=0;c.bossId=m.id;c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
     spawnAt(w,c,p,10,OS.boss,4);
   }
   function broke(w,p,o){
@@ -1859,6 +1861,7 @@ window.OuterSiege=(()=>{
     b.gold=(b.gold||0)+(o.kind==='siegeGate'?120:o.kind==='siegePillar'?60:25);
     c.flashes?.push({x:o.x,y:o.y,r:o.kind==='siegeGate'?4:2.2,color:'#48e5e0',at:w.t});
     if(o.kind==='siegeGate')c.outer.gateDown=true;
+    if(o.kind==='siegeCart'){const K=OS.lord.cart;for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
     stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
   }
   function tick(w,p,dt,api,alive){
@@ -1872,6 +1875,9 @@ window.OuterSiege=(()=>{
       const f=frontOf(c);if(f.length){const at=f[Math.floor(w.rng()*f.length)];spawnAt(w,c,p,OS.wave.n,at,2.5);}
     }
     ramTick(w,c,p,dt);shellTick(w,c,p,alive);allyTick(w,c,p);
+    if(O.bossUp){const m=w.horde.byId.get(c.bossId),adds=CaveRooms.config[c.dungeon].bossAdds,th=[.66,.33];   // v2.42d 친위 9·14(29부 6-3)
+      while(m && O.addWave<th.length && m.hp<=m.max*th[O.addWave]){const cap=c.map.cap;c.map.cap=Infinity;try{spawnAt(w,c,p,adds[O.addWave],[36,12.5],6);}finally{c.map.cap=cap;}O.addWave++;}}
+    if(O.bossUp && !O.cartUp){const m=w.horde.byId.get(c.bossId);if(m && m.hp<=m.max*.66){O.cartUp=true;const K=OS.lord.cart;c.objects.push({kind:'siegeCart',x:K.at[0],y:K.at[1],hp:K.hits,max:K.hits});GAME.say?.('노획 보급 수레가 나타났다 · 부수면 물약','gold');}}
     if(c.fight)HordeCave.bossTick(w,alive,dt);
   }
   const foes=w=>w.monsters.filter(m=>!m.dead && m.hp>0);
@@ -1939,8 +1945,12 @@ window.OuterSiege=(()=>{
     if(!c.outer || c.outer.done)return;c.outer.done=true;c.phase='clear';
     const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),R=OS.reward;
     for(const a of team.length?team:[actor]){
-      const ds=stateOf(a),first=ds && !ds.outer.firstEver,b=HordeCave.share(c,a);
-      b.siegeWedge=(b.siegeWedge||0)+(first?R.siegeWedgeFirst:R.siegeWedge);b.obsidianShard=(b.obsidianShard||0)+R.obsidianShard;
+      const ds=stateOf(a),first=!ds?.outer.cleared,r=first?R.first:R.repeat,b=HordeCave.share(c,a);
+      b.gold+=r.gold;b.siegeWedge=(b.siegeWedge||0)+r.siegeWedge;b.obsidianShard=(b.obsidianShard||0)+r.obsidianShard;b.ash=(b.ash||0)+r.ash;
+      for(let i=0;i<r.scroll;i++)b[i%2?'armor':'weapon']++;
+      GAME.awardXp?.(a,r.xp);
+      const at={x:OS.boss[0],y:OS.boss[1]};KnightGear.award(a,w,r.gear,at,c.marks);
+      if(r.extra && w.rng()<r.extra)KnightGear.award(a,w,'outerExtra',at,c.marks);
       if(ds)Object.assign(ds.outer,{gateBroken:true,turretsDown:true,cleared:true,firstEver:true,clears:(ds.outer.clears|0)+1});
     }
     c.lockedTiles.clear();c.walkFields?.clear();

@@ -3455,6 +3455,13 @@ DATA.HQ_WORKSHOP = {
   const roots=P('제단 뿌리',.8,{type:'impact',count:3,radius:1.6,warn:1.2,power:96,linger:5,tickPower:5});
   const thorns=P('가시 세 줄기',.8,{type:'lines',angles:[-25,0,25],aimed:true,width:.6,warn:.9,power:104});
   const sweep=P('가시왕 휩쓸기',.7,{type:'sweep',radius:3,warn:.85,power:100,parryable:true});
+  // v2.42d 마왕성 외성 수문장 철갑 집행관(29부 6-2, 처음 값). 바닥 예고는 보라·청록만
+  const gateSweep=P('집행의 사슬 반월추',.8,{type:'sweep',radius:4,warn:.85,power:168,cap:.16,parryable:true});
+  const gateCross=P('교차 형틀 사슬선',.8,{type:'lines',angles:[0,90,180,270],width:.8,warn:.95,power:162,cap:.15},{type:'lines',angles:[45,135,225,315],width:.8,warn:.8,power:166,cap:.15});
+  const gateWard=P('흑철 형장 결계',.9,{type:'shield',warn:9,hits:18,pass:.45,down:3,release:{type:'ring',inner:2.2,radius:7.5,warn:.9,power:188,cap:.2}});
+  const gateFlurry=P('처형인의 지진추',.9,{type:'flurry',radius:3.3,warn:.75,beats:[0,.3,.6,.9],power:245,cap:.22},{type:'impact',count:3,radius:1.8,warn:1.1,power:158,linger:4,tickPower:12,cap:.15});
+  DATA.MONSTERS.outerGateLord={...DATA.MONSTERS.chainEnforcer,name:'수문장 철갑 집행관',scale:.7};   // 무리 보스 배율 1.65에 곱한다 → 보통 집행자(.64)의 약 2배(29부 6-1)
+  DATA.OUTER_GATE_PHASES=[{patterns:[gateSweep,gateCross]},{patterns:[gateWard,gateSweep,gateCross]},{patterns:[gateFlurry,gateWard,gateSweep]}];
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],
@@ -3543,7 +3550,8 @@ DATA.GEAR_OPTIONS = {
   weight:['가방 무게 한도','무',['armor','belt'],[[3,4],[4,6],[6,7]]]
 };
 DATA.GEAR_SCORE={atk:10,def:12,reduce:22,potion:20,multi:18,siphon:15,str:12,speed:2.5,block:2.5,range:2,move:2,reflect:4,hp:1.2,weight:3};
-DATA.GEAR_DROP={squad:[.068,.011,.001],camp:[.18,.055,.015],fieldElite:[.135,.05,.015],
+DATA.GEAR_DROP={'demon_outer.outerFirst':[0,0,1],'demon_outer.outerRepeat':[0,.6,.4],'demon_outer.outerExtra':[0,.6,.4],   // v2.42d 외성 수문장(29부 6-4) 처음 값
+  squad:[.068,.011,.001],camp:[.18,.055,.015],fieldElite:[.135,.05,.015],
   normal:[.0024,.0005,.0001],elite:[.10,.04,.01],chest:[.15,.08,.02],boss:[.55,.35,.10]};
 // Drop chance and conditional grade weights for the two regional dungeons.
 for(const [dungeon,elite,shift] of [['mine',.18,.04],['crypt',.20,.09]]){

@@ -527,7 +527,8 @@ window.DIR8 = (() => {
     obsidianGuard: ['orcShield','#2a2838',.84,'#48e5e0'], chainEnforcer: ['ogre','#302c3c',.86,'#48e5e0'],
     strandSkeleton: ['skelSoldier','#cfe3f2',.74,'#7fe0ff'], strandArcher: ['skelarcher','#d6e6f2',.74,'#8ad8ff'],   // v2.41u 해골 해협(청백 해골)
     boneArchduke: ['orcHorn','#d8e2ea',.84,'#9fd8ff'], blightBeast: ['bigbear','#3f4a3a',.84,'#b4ff6a'],
-    abyssMage: ['skelarcher','#3a2f58',.80,'#8c52ff'], hexBellringer: ['ogre','#4a3a66',.84,'#48e5e0'], ironBreaker: ['graveGiant','#262434',.88,'#48e5e0'],
+    abyssMage: ['skelarcher','#3a2f58',.80,'#8c52ff'], outerGateLord: ['ogre','#4a2f7a',.88,'#48e5e0'],   // v2.42d 외성 수문장(29부 6-1: 사슬 집행자 보라 물들이기·확대)
+    hexBellringer: ['ogre','#4a3a66',.84,'#48e5e0'], ironBreaker: ['graveGiant','#262434',.88,'#48e5e0'],
   };
   for (const [id,[base]] of Object.entries(steppeColors)) UNITS[id] = UNITS[base];
   // v2.16 사막 종 전용 시트(코덱스 그림). 적힌 동작만 자기 시트를 쓰고, 나머지 동작은 물들인 바탕 종을 쓴다.
@@ -704,7 +705,7 @@ window.DIR8 = (() => {
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
-  const FIELD2 = {boneArchduke:'fboneArchduke', blightBeast:'fblightBeast', obsidianGuard:'fobsidianGuard', chainEnforcer:'fchainEnforcer', abyssMage:'fabyssMage', hexBellringer:'fhexBellringer', ironBreaker:'fironBreaker', bronzeSentinel:'fbronzeSentinel', lodestoneOrb:'flodestoneOrb', cragIbex:'fcragIbex', galeRider:'fgaleRider', tempestRoc:'ftempestRoc', skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear', desertScorpion:'fdesertScorpion', sandBandit:'fsandBandit', mummy:'fmummy', ironShielder:'fironShielder', shellToad:'fshellToad', stoneSpirit:'fstoneSpirit', canyonRider:'fcanyonRider', iceStag:'ficeStag', frostTroll:'ffrostTroll', marshJavelineer:'fmarshJavelineer', carapaceCrab:'fcarapaceCrab', sulfurBomber:'fsulfurBomber', jungleStalker:'fjungleStalker', blowgunner:'fblowgunner', thornBrute:'fthornBrute', brineHound:'fbrineHound', wreckBrute:'fwreckBrute', prismCaster:'fprismCaster'};
+  const FIELD2 = {boneArchduke:'fboneArchduke', blightBeast:'fblightBeast', obsidianGuard:'fobsidianGuard', chainEnforcer:'fchainEnforcer', outerGateLord:'fchainEnforcer', abyssMage:'fabyssMage', hexBellringer:'fhexBellringer', ironBreaker:'fironBreaker', bronzeSentinel:'fbronzeSentinel', lodestoneOrb:'flodestoneOrb', cragIbex:'fcragIbex', galeRider:'fgaleRider', tempestRoc:'ftempestRoc', skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear', desertScorpion:'fdesertScorpion', sandBandit:'fsandBandit', mummy:'fmummy', ironShielder:'fironShielder', shellToad:'fshellToad', stoneSpirit:'fstoneSpirit', canyonRider:'fcanyonRider', iceStag:'ficeStag', frostTroll:'ffrostTroll', marshJavelineer:'fmarshJavelineer', carapaceCrab:'fcarapaceCrab', sulfurBomber:'fsulfurBomber', jungleStalker:'fjungleStalker', blowgunner:'fblowgunner', thornBrute:'fthornBrute', brineHound:'fbrineHound', wreckBrute:'fwreckBrute', prismCaster:'fprismCaster'};
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^(wizard|mage)/.test(kind) ? 'wizard' : /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
@@ -713,7 +714,9 @@ window.DIR8 = (() => {
   }
   // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.
   const ASTRA_OWN_OLD = new Set();
+  const OVER_TINT = {outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a']};   // v2.42d 자기 새 그림 위에 다시 물들이는 종
   function astraTint(kind) {
+    if (OVER_TINT[kind]) return OVER_TINT[kind];
     if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;
     return steppeColors[kind] || fallbackTints[kind] || null;
   }
