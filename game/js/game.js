@@ -14868,13 +14868,16 @@
   // 모두 부르는가: [집결]을 눌렀거나, 공격받는 문 체력이 절반 아래
   function ncCallAll(st) { return st.phase !== 'idle' && (!!st.rally || (st.attack || []).some(g => st.gates?.[g] && st.gates[g].hp <= NC.def.gates[g].hpMax * NC_PREP.halfHp)); }
   // 자동 사냥 모험가가 설 자리(없으면 null): '성 방어' 목적은 예고부터, 나머지는 ncCallAll 일 때
+  function ncRallyGate(st, rank) { const hpR = k => (st.gates?.[k]?.hp ?? 1) / (NC.def.gates[k]?.hpMax || 1);
+    return st.attack.length < 2 ? st.attack[0] : rank < 2 ? st.attack[rank] : (hpR(st.attack[0]) <= hpR(st.attack[1]) ? st.attack[0] : st.attack[1]); }
   function ncRallyPoint(a) {
     if (!NC.on || !NC.def) return null;
     const st = NCInvasion.state(S.world);
-    if (st.phase === 'idle' || !(st.attack || []).length || !(a.autoHunt?.aim === 'defend' || ncCallAll(st))) return null;
+    if (st.phase === 'idle' || !(st.attack || []).length || !(a.autoHunt?.aim === 'defend' || a.autoHunt?.defendTrip || st.retaliation && a.autoHunt?.on || ncCallAll(st))) return null;   // v2.48d 보복 역침공엔 분지에 있는 자동 사냥 모험가 모두
     // v2.40l 문은 파티 단위로 정한다(안티 20부 3번: 파티원이 파티장과 다른 문을 받아 6초마다 순간 이동하던 것). 따라다니는 사람은 파티장의 문으로.
     const list = S.world.players, i = Math.max(0, list.indexOf(a)), lead = a.autoHunt?.follow != null ? list.find(x => x.id === a.autoHunt.follow) : null, gi = Math.max(0, list.indexOf(lead || a));
-    const g = st.attack[st.attack.length > 1 ? gi % 2 : 0], d = NC.def.gates[g];
+    // v2.48d 36부 5-1: 파티장 순번 0·1은 두 문에 하나씩, 세 번째 파티부터는 체력 비율이 낮은 문으로
+    const leads = list.filter(x => x.autoHunt?.on && x.autoHunt.follow == null), g = ncRallyGate(st, Math.max(0, leads.indexOf(lead || a))), d = NC.def.gates[g];
     // 설 자리: 근접은 목책 바로 안쪽(문 밖), 원거리는 문 바로 앞 — 성벽에 시야가 막히지 않게 문 축 위에 선다
     const side = [-d.dir[1], d.dir[0]], k = (i % 3) - 1, ranged = /archer|wizard|mage|crossbow/.test(a.cls || ''), palD = Math.hypot(d.pal[0] - d.x, d.pal[1] - d.y);
     const out = ranged ? 1.2 : Math.max(1.5, palD - 1.6), x = d.x + d.dir[0] * out + side[0] * k * .9, y = d.y + d.dir[1] * out + side[1] * k * .9;
@@ -14899,6 +14902,7 @@
       say('성문을 고쳤다 (' + br.map(g => NC_GATE_NAME[g]).join('·') + ' · -' + cost + 'G)', 'gold'); UI.dirty = true; ncBarKey = ''; return;
     }
     if (st.phase === 'idle') return; NCDefense.ensure(st, NC.def);
+    if ((act === 'look' && st.retaliation || act === 'startNow') && st.phase === 'warn') { NCInvasion.startNow(S.world); ncBarKey = ''; return; }   // v2.48d 보복 예고 중 즉시 개전
     if (act === 'look') { const i = ((S.ncLook?.i ?? -1) + 1) % st.attack.length, d = NC.def.gates[st.attack[i]]; S.ncLook = { x: d.x, y: d.y, i, until: S.t + 4 }; }
     else if (act === 'guard') {   // v2.40p 무료. 예고 때 누르면 경비병이 미리 달려가 자리를 잡는다. 양문이면 한 번 더 눌러 둘째 문에 4명 집중.
       if (!st.guardCall) { st.guardCall = true; say('수비대 출동 — 경비병이 ' + st.attack.map(g => NC_GATE_NAME[g]).join('·') + ' 안쪽에 선다', 'gold'); }
@@ -14935,13 +14939,15 @@
     NCDefense.ensure(st, NC.def);
     const g0 = st.attack[0], names = st.attack.map(g => NC_GATE_NAME[g] + ' ' + NC_RACE[g]).join(' · '), R = NC.def.raid;
     const hp = Math.round(Math.min(...st.attack.map(g => st.gates[g].hp / NC.def.gates[g].hpMax)) * 100);
-    const text = st.phase === 'warn' ? names + ' 침공 — ' + Math.max(0, Math.ceil(NCInvasion.C.warn - st.phaseT)) + '초'
+    const RT = st.retaliation, rnames = st.attack.map(g => NC_GATE_NAME[g]).join('·');   // v2.48d 보복 역침공 띠: 보라, 예고 중 띠를 누르면 즉시 개전
+    const text = RT ? (st.phase === 'warn' ? '🟣 마왕군 보복 · ' + rnames + ' — ' + Math.max(0, Math.ceil(NCInvasion.C.warn - st.phaseT)) + '초 · 눌러 즉시 개전' : '🟣 마왕군 보복 · ' + rnames + ' · 적 ' + ncRaiders().length + (R ? '/' + R.total : '') + ' · 문 ' + hp + '%')
+      : st.phase === 'warn' ? names + ' 침공 — ' + Math.max(0, Math.ceil(NCInvasion.C.warn - st.phaseT)) + '초'
       : names + ' 침공 · 적 ' + ncRaiders().length + (R ? '/' + R.total : '') + ' · 문 ' + hp + '%';
     const palUp = st.attack.every(g => st.gates[g].pal.up), gold = Math.floor(S.p.gold || 0);
     const gUp = NCDefense.guardsUp(NC.def), gOn = st.phase === 'fight' || !!st.guardCall;
     const key = [text, st.rally, palUp, st.boostAll, gold >= NC_PREP.palisade, gold >= NC_PREP.turret, gUp, gOn, st.guardFocus].join('|');
     if (key === ncBarKey) return; ncBarKey = key;
-    ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', NC_RACE_COL[g0]);
+    ncBarEl.hidden = false; ncBarEl.style.setProperty('--ncr', RT ? '#8c52ff' : NC_RACE_COL[g0]);
     // v2.40o 단추 4개는 한 번만 만들고 글자·켜짐·막힘만 바꾼다(전투 중 매초 통째로 갈아 끼워 폰에서 누르던 단추가 사라지던 것, 안티 20부 성능 4)
     if (ncBarMode !== 'raid' || !ncBarBtns) {
       ncBarMode = 'raid';
@@ -14950,7 +14956,7 @@
     }
     const put = (b, t, on, dis) => { if (!b) return; if (b.textContent !== t) b.textContent = t; const c = on ? 'on' : ''; if (b.dataset.ncr !== 'look' && b.className !== c) b.className = c; if (b.disabled !== !!dis) b.disabled = !!dis; };
     if (ncBarBtns) {
-      put(ncBarBtns[0], '⚠ ' + text, false, false);
+      put(ncBarBtns[0], (RT ? '' : '⚠ ') + text, false, false);
       put(ncBarBtns[1], (st.guardFocus && st.attack[1] ? NC_GATE_NAME[st.attack[st.guardFocus - 1]] + ' ' : '수비 ') + gUp + '/4', gOn, false);
       put(ncBarBtns[2], st.rally ? '집결 중' : '집결', st.rally, false);
       put(ncBarBtns[3], palUp ? '목책 세움' : '목책 ' + NC_PREP.palisade + 'G', palUp, !palUp && gold < NC_PREP.palisade);
@@ -14963,7 +14969,7 @@
     if (NC.def.sweep && st.phase === 'idle') { NC.def.sweep = false; for (let i = S.mons.length - 1; i >= 0; i--) if (S.mons[i].ncRaid) partApi.removeProp(S.mons[i]); }   // 몬스터 갱신 고리 밖에서 한 번 더 치운다(멀리 있어 갱신이 안 도는 것까지)
     if (st.phase !== 'fight' || !R || R.result) return;
     const raiders = ncRaiders();
-    const res = NCDefense.raidTick(NC.def, dt, { alive: S.mons.reduce((n, m) => n + (m.dead ? 0 : 1), 0), raiders: raiders.length, spawn(kind, gate, at) {
+    const res = NCDefense.raidTick(NC.def, dt, { alive: S.mons.reduce((n, m) => n + (m.dead || ncAsleep(m) ? 0 : 1), 0) /* v2.48d 잠든 먼 들판 몹(물량 모드 200마리)은 상한에서 뺀다 — 전엔 침공군이 한 마리도 안 나왔다 */, raiders: raiders.length, spawn(kind, gate, at) {
       const [x, y] = walkable(at[0], at[1]) ? at : NC.def.gates[gate].out, m = spawnMon(kind, x, y);
       m.ncRaid = gate; m.ncLeg = 0; m.noRespawn = true; ncRdAt = -1;
     } });
@@ -36967,8 +36973,10 @@
     },
     unstick: p=>{ const i0=Math.floor(p.x),j0=Math.floor(p.y); let n=0; for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++) if((di||dj)&&walkTile(i0+di,j0+dj)) n++; if(walkTile(i0,j0)&&n>=2) return false; for(let r=1;r<=6;r++) for(let dj=-r;dj<=r;dj++) for(let di=-r;di<=r;di++){ if(Math.max(Math.abs(di),Math.abs(dj))!==r) continue; const i=i0+di,j=j0+dj; if(walkTile(i,j)&&walkTile(i+1,j)&&walkTile(i-1,j)&&walkTile(i,j+1)&&walkTile(i,j-1)){ p.x=i+.5;p.y=j+.5;p.moveTo=null;return true; } } return false; },   // v2.22j 벽·물건 칸에 끼면 가장 가까운 트인 칸으로
     topUp: p=>{ if (!(p.inv?.red>0) || p.hp>=p.maxhp) return false; if (p.twoOptions?.enabled && HordeTrial.twoActive(p,S.world)) return !!HordeTrial.potionNow(p,S.world); if ((p.autoCd||0)>0) return false; const ok=!!drink('red',true,false,p); if (ok) p.autoCd=D.AUTO_POT.every; return ok; },   // v2.22j 자동 사냥: 싸움 사이 물약으로 채우기
-    invading: ()=>{ let n=0; for(const sg of S.world.sieges||[]) if(sg.invasion) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) n++; if(NC.on && NC.def && ncCallAll(NCInvasion.state(S.world))) n+=Math.max(1,ncRaiders().length); return n; },
+    invading: ()=>{ let n=0; for(const sg of S.world.sieges||[]) if(sg.invasion) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) n++; if(NC.on && NC.def){const ns=NCInvasion.state(S.world);if(ncCallAll(ns) || ns.retaliation && ns.phase!=='idle') n+=Math.max(1,ncRaiders().length);} return n; },   // v2.48d 보복 역침공은 예고부터 모두 모인다
     rallyPoint: p=>ncRallyPoint(p),
+    retalArmed: p=>!!(NC.on && p?.demonSiege && siegeState(p).retaliation.armed),   // v2.48d 자동 사냥 본성 방어 귀환
+    retalBusy: p=>!!(NC.on && (p?.demonSiege && siegeState(p).retaliation.armed || NCInvasion.state(S.world).phase !== 'idle' && NCInvasion.state(S.world).retaliation)),
     sieges: ()=>{ const out=[]; for(const sg of S.world.sieges||[]) for(const m of sg.mons||[]) if(!m.dead && m.hp>0) out.push(m); if(NC.on && NC.def) for(const m of ncRaiders()) if(!m.dead && m.hp>0) out.push(m); return out; },
     strongholds: ()=>Object.values(S.world.strongholds||{}).map(c=>({id:c.id,x:c.x,y:c.y,ratio:c.pop/(D.STRONGHOLD_FRONT.tiers[c.tier]?.cap||1),fallen:c.fallUntil>S.world.t})),
     tidyGear: (p,sellAll)=>{   // 장비 가방 정리: 대표·잠금 장비는 그대로, 좋은 것(벼린·빛나는·지금보다 나은 것)은 금고에, 나머지는 판다

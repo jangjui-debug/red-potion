@@ -169,7 +169,7 @@
     if (p.hp < p.maxhp * A.eliteFull && (p.inv?.red || 0) > s.homeRed) { const plain = list.filter(m => !m.elite || m.guard || s.aim === 'hq' && m.holdId); if (plain.length) list = plain; }   // 정예 무리는 피를 거의 다 채웠을 때만
     let center = null, radius = Infinity;
     // 성 방어 호출: 분지 들판에서 다른 목적으로 사냥하다가도 침공대가 오면 먼저 막는다
-    s.calling = s.aim !== 'defend' && api.land()?.id === 'basin' && !s.cave && (api.invading?.() || 0) > 0;
+    s.calling = s.aim !== 'defend' && api.land()?.id === 'basin' && (!s.cave || !!s.defendTrip) && (api.invading?.() || 0) > 0;
     if (s.calling) { const g = defendGoal(p, w, api, s, list); if (!g.center) return g; }
     const L = s.follow ? api.actor?.(s.follow) : null;
     // v2.22o 채널 나눠 쓰기: 같은 세계의 다른 자동 사냥 모험가(내 파티는 빼고)가 붙어 있는 거점·무리는 덜 고른다
@@ -285,7 +285,7 @@
       }
       return;
     }
-    if (land?.id !== s.land) {
+    if (land?.id !== s.land && !(s.defendTrip && land?.id === 'basin')) {   // v2.48d 본성 방어 귀환 중엔 분지가 맞는 땅
       if (s.phase === 'town' && api.inTown(p)) { /* 큰 마을에서 채비만 하고 돌아갈 길은 없으니 멈춘다 */ }
       else return void stop(p, w, api, '다른 땅으로 넘어감');
     }
@@ -329,6 +329,7 @@
       s.phase = 'hunt'; s.cave = null; s.goal = null; p.moveTo = null;
     }
     if (s.cave && s.phase === 'hunt') { s.phase = 'recall'; s.recallSince = w.t; }   // 동굴 밖인데 사냥 중이면(쓰러져 나옴) 채비부터
+    if (s.phase === 'defend') return defendTrip(p, w, api, s);
     if (s.phase === 'toCave') return toCave(p, w, api, s);
     if (s.phase === 'hunt') return hunt(p, w, api, s);
     if (s.phase === 'recall') return recall(p, w, api, s);
@@ -497,9 +498,23 @@
       if (!api.coach?.(s.land)) return void stop(p, w, api, '사냥하던 땅으로 돌아갈 역마차가 없음');
       s.stats.coach = (s.stats.coach || 0) + 1;
     }
+    if (s.defendTrip?.done) s.defendTrip = null;   // v2.48d 본성 방어를 마치고 야영지로 돌아왔다
     if (s.aim === 'mats') s.side = matSide(p);   // 마을 들를 때마다 다시 고른다
+    // v2.48d 36부 5-3: 마왕성 자동 공성 중 보복 대기면 본성으로 귀환해 막고 온다(야영지 [역침공 자동 귀환 방어] 기본 켬)
+    if (s.cave?.siegePick && p.autoHunt?.autoDefend !== false && api.retalArmed?.(p) && api.coach?.('basin')) {
+      s.defendTrip = { back: s.land, at: w.t }; s.phase = 'defend'; s.goal = null; s.townAt = 0; s.skip = {}; s.stats.defends = (s.stats.defends || 0) + 1;
+      api.say?.('🟣 마왕군 보복 — 본성으로 귀환해 막는다', 'gold'); combat(p, true); return;
+    }
     s.phase = s.cave ? 'toCave' : 'hunt'; s.goal = null; s.townAt = 0; s.skip = {};
     combat(p, true);
+  }
+  // v2.48d 본성 방어 귀환: 보복이 끝나면(대기 풀림·판 끝) 야영지로 돌아가 다음 공성 판
+  function defendTrip(p, w, api, s) {
+    if (!api.retalBusy?.(p) || w.t - (s.defendTrip?.at || 0) > 600) {   // 끝나면 성 안으로 들어가 채비 → 채비 끝에 역마차로 야영지(town 의 '사냥하던 땅으로')
+      s.defendTrip = { ...s.defendTrip, done: true }; s.goal = null; p.moveTo = null;
+      s.phase = 'recall'; s.recallSince = w.t; s.recallTry = 0; return;
+    }
+    return hunt(p, w, api, s);
   }
   function pickHelp(p, w, api, s) {
     const H = window.DATA.HELP_RAID;
