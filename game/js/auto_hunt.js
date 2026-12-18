@@ -503,7 +503,7 @@
     if (s.defendTrip?.done) s.defendTrip = null;   // v2.48d 본성 방어를 마치고 야영지로 돌아왔다
     if (s.aim === 'mats') s.side = matSide(p);   // 마을 들를 때마다 다시 고른다
     // v2.48d 36부 5-3: 마왕성 자동 공성 중 보복 대기면 본성으로 귀환해 막고 온다(야영지 [역침공 자동 귀환 방어] 기본 켬)
-    if (s.cave?.siegePick && p.autoHunt?.autoDefend !== false && api.retalArmed?.(p) && api.coach?.('basin')) {
+    if (s.cave?.siegePick && p.autoHunt?.autoDefend !== false && api.retalAuto?.(p) !== false && api.retalArmed?.(p) && api.coach?.('basin')) {
       s.defendTrip = { back: s.land, at: w.t }; s.phase = 'defend'; s.goal = null; s.townAt = 0; s.skip = {}; s.stats.defends = (s.stats.defends || 0) + 1;
       api.say?.('🟣 마왕군 보복 — 본성으로 귀환해 막는다', 'gold'); combat(p, true); return;
     }

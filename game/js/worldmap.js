@@ -169,6 +169,7 @@ window.WORLD_MAP = (() => {
           if (lit) { g.fillStyle = '#5b2fc0'; g.fillRect(x - 4, y - 7, 8, 7); g.fillStyle = '#8c52ff'; g.fillRect(x - 3, y - 11, 6, 9); g.fillRect(x - 1, y - 14, 2, 3); g.fillStyle = '#48e5e0'; g.fillRect(x - 1, y - 7, 2, 5); } else { g.fillStyle = 'rgba(150,150,160,.8)'; g.fillRect(x - 2, y - 5, 3, 3); g.fillRect(x, y - 10, 3, 3); g.fillRect(x - 1, y - 15, 2, 2); } }
         // v2.46c 33부 1-3 ②: 외성이 뚫린 주에 내성을 아직 안 깼으면 중앙 성채에 청록 봉인륜 고리(깨면 꺼짐)
         if (storm.inner === 1) { const x = dc.at[0], y = dc.at[1] - 40; g.strokeStyle = '#48e5e0'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 13, 6, 0, 0, Math.PI * 2); g.stroke(); g.strokeStyle = '#8c52ff'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, 8, 3.5, 0, 0, Math.PI * 2); g.stroke(); }
+        if (storm.retal) { const hb = DATA.WORLD_REGIONS.basin?.at || [800, 480]; g.save(); g.translate(hb[0] - 800, hb[1] - 480); g.lineWidth = 3; g.strokeStyle = '#8c52ff'; g.beginPath(); g.ellipse(800, 480, 64, 30, 0, 0, Math.PI * 2); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#48e5e0'; g.beginPath(); g.ellipse(800, 480, 72, 35, 0, 0, Math.PI * 2); g.stroke(); g.restore(); }   // v2.48f 36부 2-3
         if (storm.fallen) { const x = dc.at[0] + 30, y = dc.at[1] - 36; g.fillStyle = '#1c1a26'; g.fillRect(x - 8, y + 2, 17, 3); g.fillStyle = '#d8b54a'; g.fillRect(x - 7, y - 2, 6, 4); g.fillRect(x + 1, y - 1, 7, 3); g.fillRect(x - 7, y - 5, 2, 3); g.fillRect(x - 3, y - 6, 2, 4); g.fillRect(x + 4, y - 4, 2, 3); g.fillStyle = '#f4e2a0'; g.fillRect(x - 6, y - 2, 2, 1); } } if (sc) G.tent(sc.at[0], sc.at[1] - 22); }
     // 지금 만든 곳
     { const [x, y] = REGIONS[0].at;
@@ -200,8 +201,8 @@ window.WORLD_MAP = (() => {
     const ds = window.GAME?.S?.p?.demonSiege, wings = (ds?.outer?.gateBroken || ds?.outer?.firstEver) && ds.wings ? { ...ds.wings } : null;   // v2.44e 외성을 한 번이라도 깼으면 네 날개 불꽃
     const inner = ds?.outer?.gateBroken ? (ds.inner?.cleared ? 2 : 1) : 0;   // v2.46c 내성 봉인륜 불빛
     const fallen = !!ds?.throne?.firstEver;   // v2.47d 35부 결정 ③: 마왕 첫 토벌 → 첨탑 불이 꺼지고 부러진 왕관
-    const storm = { state: routes >= 3 || progress.demon_castle?.bossFirst || fallen ? 2 : wind || routes ? 1 : 0, wings: fallen ? null : wings, inner: fallen ? 0 : inner, fallen };
-    const signature = REGIONS.map(r => Number(open[r.id])).join('') + ':' + storm.state + ':' + (wings ? ['north', 'east', 'south', 'west'].map(k => Number(!!wings[k])).join('') : '-') + ':' + inner + ':' + Number(fallen);
+    const storm = { state: routes >= 3 || progress.demon_castle?.bossFirst || fallen ? 2 : wind || routes ? 1 : 0, wings: fallen ? null : wings, inner: fallen ? 0 : inner, fallen, retal: !!ds?.retaliation?.armed };   // v2.48f 보복 대기면 본성 둘레 보라 경보 고리
+    const signature = REGIONS.map(r => Number(open[r.id])).join('') + ':' + storm.state + ':' + (wings ? ['north', 'east', 'south', 'west'].map(k => Number(!!wings[k])).join('') : '-') + ':' + inner + ':' + Number(fallen) + ':' + Number(storm.retal);
     if (lastCanvas === canvas && lastSignature === signature) return false;
     paintTerrain(open);
     const g = canvas.getContext('2d');

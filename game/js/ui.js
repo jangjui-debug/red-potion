@@ -602,6 +602,9 @@ window.UI = (() => {
         if (op==='scout') G.siegeScout();
         if (op==='assault' && G.enterOuterSiege()) { $('shop-close').onclick(); return; }   // v2.42a
         if (op==='reset') G.resetDemonSiege();
+        if (op==='autodef') G.toggleRetalAuto();   // v2.48f
+        if (op.startsWith('trophy:')) { const r=G.buildDemonTrophy(op.slice(7)); if (r!==true) p.tidyResult='🏗 '+r; }
+        if (op==='defend' && G.takeCoach('basin')) { $('shop-close').onclick(); return; }
         if (op.startsWith('wing:') && G.enterDemonWing(op.slice(5))) { $('shop-close').onclick(); return; }   // v2.44a
         if (op==='inner' && G.enterDemonInner()) { $('shop-close').onclick(); return; }   // v2.46c
         if (op==='throne' && G.enterDemonThrone()) { $('shop-close').onclick(); return; }   // v2.47c
@@ -4006,6 +4009,13 @@ window.UI = (() => {
         // v2.46c 33부 1-3: 내성 회랑 돌입(사슬 배지)
         (()=>{const a=G.innerAccess();return '<div class="guild-tools siege-quick"><button type="button" data-siege="inner"'+(a.ok?'':' disabled title="'+a.why+'"')+'>⛓ 내성 회랑 돌입 · '+(a.ok?(a.missing?'사슬 '+a.unsealed+'/4 · 강행':'사슬 4/4 해제')+(a.shortcut?' · ⚡쌍둥이교':''):'🔒')+'</button></div>';})()+
         (()=>{const a=G.throneAccess();return '<div class="guild-tools siege-quick"><button type="button" data-siege="throne"'+(a.ok?'':' disabled title="'+a.why+'"')+'>👑 심연 왕좌 결전 · '+(a.ok?(a.missing?'강행 '+a.missing+'날개 · 📜+'+3*a.missing:'약화 4/4')+(a.cleared?' · ⚡반복 토벌':''):'🔒 내성 돌파 필요')+'</button></div>';})()+   // v2.47c 35부 1-3
+        // v2.48f 36부 2-3·6-1: 보복 경보 ◆◆◇ · 본성 방어 귀환 · 자동 방어 켜기 · 노획 설비 3종
+        (()=>{const r=G.retalStatus?.(); if(!r || !r.shown) return ''; const dia='<b style="color:#8c52ff">'+'◆'.repeat(r.gauge)+'</b><span style="color:#4a4458">'+'◆'.repeat(Math.max(0,r.max-r.gauge))+'</span>';
+          return (r.armed && r.newCastle?'<div class="guild-tools siege-quick"><button type="button" data-siege="defend" class="retal-go" style="min-height:48px;border:2px solid #8c52ff"'+(G.canCoach('basin')?'':' disabled')+'>🟣 본성 보복 역침공! · '+r.gates.join('·')+' 방어 귀환</button></div>':'')+
+            '<p>보복 경보 '+dia+' ('+r.gauge+'/'+r.max+')'+(r.armed&&r.skipped?' · 무시 '+r.skipped+'/3':'')+(r.wins||r.losses?' · 막음 '+r.wins+' · 뚫림 '+r.losses:'')+(r.newCastle?'':' · 새 성에서만 쳐들어옴')+'</p>'+(()=>{const m=['turret','furnace','monument'].map(k=>G.trophyStatus?.(k)).find(t=>t&&t.unlocked&&!t.built&&t.miss.length);return m?'<p>'+m.name+' 부족: '+m.miss.join(', '):'<p hidden>';})()+'</p>'+
+            '<div class="guild-tools siege-quick"><button type="button" data-siege="autodef" style="min-height:48px">🤖 자동 사냥 보복 방어 귀환 · '+(r.autoDefend?'켬':'끔')+'</button></div>';})()+
+        (()=>{const ts=['turret','furnace','monument'].map(k=>G.trophyStatus?.(k)).filter(Boolean); if(!ts.some(t=>t.unlocked||t.built)) return '';
+          return '<h3>노획 설비</h3><div class="guild-tools siege-quick">'+ts.map(t=>'<button type="button" data-siege="trophy:'+t.key+'" data-trophy="'+t.key+'" style="min-height:56px"'+(t.ok?'':' disabled')+'>'+(t.built?'✓ ':t.unlocked?'🏗 ':'🔒 ')+t.name+(t.built?' · 완공':t.unlocked?(t.miss.length?' · 재료 '+t.miss.length+'가지 부족':' · 짓기'):' · 아직 잠김')+'</button>').join('')+'</div>';})()+
         (p.tidyResult?'<p>'+escapeGuild(p.tidyResult)+'</p>':'') : '';
       const html=siegeTop+'<h3>야영지 동행</h3><div class="guild-tools">'+g.parties.map((t,i)=>button('team:'+i,(i+1)+'조',i===guildParty)).join('')+
         '</div><p>선택 '+members.length+'명 · 동행 정원 '+g.level+'명 · 창고 빨강 '+G.depotOf().red+'병 · 주황 '+G.depotOf().orange+'병</p><div class="guild-tools four">'+
