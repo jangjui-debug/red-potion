@@ -164,7 +164,7 @@
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
     document.addEventListener('click', e => {
-      const qa = e.target?.closest?.('[data-qa-demon]'); if (qa) { if (qaDemonJump(qa.dataset.qaDemon)) { const d = document.getElementById('gfx-settings'); if (d) d.open = false; } return; }   // v2.48g
+      const qa = e.target?.closest?.('[data-qa-demon]'); if (qa && !qa.closest('.hq-qa-demon')) { if (qaDemonJump(qa.dataset.qaDemon)) { const d = document.getElementById('gfx-settings'); if (d) d.open = false; } return; }   // v2.48g
       if (!e.target?.closest?.('[data-new-castle]')) return;
       try {
         window.GAME?.saveGame?.();

@@ -1734,6 +1734,7 @@
       '<button type="button" data-hq-astra aria-pressed="' + (am > 0) + '">새 화풍 ' + (am > 0 ? '켬' : '끔') + '</button>' +
       '<button type="button" data-castle-lab>성문 방어전</button></div>' +
       '<div class="hq-pick hq-test"><button type="button" data-hq-tour>🧭 전 맵 순회(자동전투)</button></div>' +   // v2.41b
+      '<small class="hq-test-lb">🏰 마왕성까지 바로 · Lv65·7티어·물약 (보는 모험가 저장을 덮어씀)</small><div class="hq-pick hq-test hq-qa-demon">' + [['outer', '외성'], ['wings', '날개'], ['inner', '내성'], ['throne', '왕좌'], ['retal', '보복']].map(([k, t]) => '<button type="button" data-qa-demon="' + k + '">' + t + '</button>').join('') + '</div>' +   // v2.48h 주인: 순회 단추 옆으로
       '<div class="hq-pick hq-test"><button type="button" data-hq-lite="light" aria-pressed="' + !!window.RP_LITE?.on + '">가볍게(폰) ' + (window.RP_LITE?.on ? '켬' : '끔') + '</button>' +
       '<button type="button" data-hq-lite="perf" aria-pressed="' + !!window.RP_LITE?.perf + '">속도 표시 ' + (window.RP_LITE?.perf ? '켬' : '끔') + '</button></div>';   // v2.39m
   }
@@ -1763,6 +1764,15 @@
     if (!id) return toast('모험가를 불러오지 못했어요');
     const r = await window.MAP_TOUR.start({ backedUp: true, heroId: id });
     if (r !== true && r) toast(r);
+  });
+  document.addEventListener('click', async e => {   // v2.48h 마왕성까지 바로: 모험가 한 명을 보기로 열고(순회와 같은 방법) 그 모험가를 마왕성 야영지로
+    const b = e.target?.closest?.('.hq-qa-demon [data-qa-demon]'); if (!b || !window.GAME?.qaDemonJump) return;
+    const label = b.textContent;
+    if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = '한 번 더'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = label; }, 5100); return; }
+    b._armAt = 0; b.textContent = label;
+    const id = await tourPrep();
+    if (!id) return toast('모험가를 불러오지 못했어요');
+    if (!window.GAME.qaDemonJump(b.dataset.qaDemon)) toast('마왕성으로 못 보냈어요');
   });
   document.addEventListener('click', e => {   // v2.39m 가볍게·속도 표시
     const b = e.target?.closest?.('[data-hq-lite]'); if (!b || !window.RP_LITE) return;

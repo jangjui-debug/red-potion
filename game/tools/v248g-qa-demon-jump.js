@@ -5,6 +5,8 @@ load(root+'/tools/party-engine.js');
 let n=0;const ok=(c,m)=>{n++;check(c,m);};
 const html=readFile(root+'/index.html');
 ok(['outer','wings','inner','throne','retal'].every(k=>html.includes('data-qa-demon="'+k+'"')),'설정 창에 단추 5개');
+const hq=readFile(root+'/js/guild_hq.js');
+ok(/hq-qa-demon/.test(hq) && /\['throne', '왕좌'\]/.test(hq) && /tourPrep\(\);\n    if \(!id\) return toast\('모험가를 불러오지 못했어요'\);\n    if \(!window\.GAME\.qaDemonJump/.test(hq),'v2.48h 본부 시험 줄(전 맵 순회 아래)에도 단추 5개 · 모험가를 보기로 연 뒤 보냄');
 const go=(stage,seed)=>{localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(seed);
   G.newGame('knight',null,{seed,selection:true});const q=G.S.p;ok(G.qaDemonJump(stage)===true,stage+' 누름');for(let i=0;i<3;i++)G.update(dt);return q;};
 let q=go('outer',4801);
