@@ -112,6 +112,7 @@ window.HordeCave=(()=>{
       if(c.killGoal && !m.boss && section(c).kind!=='boss')CaveGround.addGauge(w,actor,m.elite?DATA.WIDE_CAVE.score.elite:DATA.WIDE_CAVE.score.normal);   // v2.27b 광역 토벌 게이지
       if(m.boss){
         if(c.altar)FieldRaid.finish(w,c);
+        if(c.outer)OuterSiege.finish(w,c,actor);   // v2.42b
         c.fight=null;c.bossCleanup=true;
         if(c.dungeon==='crypt'){c.sealed=true;for(const o of c.objects)if(o.kind==='bone')o.hp=0;}
         if(c.plan){
@@ -437,8 +438,8 @@ window.CaveRooms=(()=>{
       floors:[{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:58,fast:16,shot:20,armor:8,elite:2},{melee:34,fast:10,shot:14,armor:8,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['fast','shot','armor','melee','chant','giant'],
       drop:{normal:{gold:6.2,scroll:.09},elite:{gold:76,scroll:.65,material:.8,ash:1},room:{gold:0},chest:{gold:125,scroll:.8,ash:2},boss:{gold:840,scroll:11,material:5,ash:10}}},
-    // v2.42a 마왕성 2단계 작업 1(29부): 외성 입구를 먼저 열려고 광역 던전 틀을 임시로 빌림. 작업 2에서 72×48 공성 마당(OuterSiege)으로 바꾼다. 처음 값
-    demon_outer:{name:'마왕성 외성 공성 마당',kind:'wide',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:60,maxDepth:2,tier:6,wideBudget:[300,330],
+    // v2.42a 마왕성 2단계(29부): 외성 공성 마당. v2.42b부터 72×48 한 판(OuterSiege가 4단계 흐름을 돌린다). 처음 값
+    demon_outer:{name:'마왕성 외성 공성 마당',kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:60,maxDepth:1,tier:6,wideBudget:[300,330],
       art:'mine',tile:'fort',material:'siegeWedge',extra:.45,gradeShift:.18,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite:'ironBreaker',
       kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker'},guard:{melee:7,fast:3,armor:5,shot:5},
       bossName:'수문장 철갑 집행관',bossDef:{from:'mine',name:'수문장 철갑 집행관',kind:'chainEnforcer'},bossHp:3.1,bossAdds:[15,15],
@@ -491,7 +492,7 @@ window.CaveRooms=(()=>{
   };
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
-    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],demon_outer:['expanse','expanse','expanse'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
+    desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],jungle_temple:['expanse','expanse','expanse'],demon_outer:['siege','siege','siege'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -928,6 +929,7 @@ window.CaveRooms=(()=>{
     for(const o of c.objects){
       if(o.hp<=0 || Math.hypot(p.x-o.x,p.y-o.y)>range) continue;
       if(o.kind==='goal' && s.id==='R08' && c.objects.some(b=>b.kind==='bar' && b.hp)) continue;
+      if(c.outer && OuterSiege.blocked(c,o)) continue;   // v2.42b 목책 셋을 부숴야 철문
       const damage=['stone','broodNest'].includes(o.kind)?Math.max(1,p.atk):o.kind==='goal' && s.id==='R09'?Math.max(1,p.atk):1;
       o.hp=Math.max(0,o.hp-damage);
       if(o.hp>0) continue;
@@ -1023,7 +1025,7 @@ window.CaveRooms=(()=>{
 
 // Free-roaming floors share the strip's combat, devices, loot and boss routines.
 window.CaveGround=(()=>{
-  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap};
+  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap,siege:135};   // v2.42b 외성 135(29부 4-3)
   const WIDE=DATA.WIDE_CAVE={wakeRadius:14,sleepRadius:24,sleepIdleSec:5,sleepEvery:1,spawnStep:12,compactEvery:5,corpseKeepSec:1.5,goalRatio:.75,
     score:{normal:1,elite:5,node:18,chestBonus:6},node:{hits:4,splash:.55,radius:3.5,gold:30,ash:[2,3],material:.5},chest:{hits:3,red:10,ash:2,scroll:.6,guards:6}};
   const point=(x,y)=>({x:x+.5,y:y+.5});
@@ -1186,6 +1188,7 @@ window.CaveGround=(()=>{
     m.shrines=Object.fromEntries(Object.entries(DATA.FIELD_RAID.sides).map(([k,v])=>[k,point(o+v.at[0]*A.ring,o+v.at[1]*A.ring)]));
   }
   function layout(c,shape){
+    if(shape==='siege')return OuterSiege.layout(c,caps.siege);   // v2.42b
     if(shape==='altar'){
       const N=DATA.FIELD_RAID.arena.size,m={width:N,height:N,shape,cap:caps.altar,freeRoam:true,maze:true,bossGate:null,tiles:Array.from({length:N},()=>Array(N).fill('wall'))};
       altar(m,c);
@@ -1246,6 +1249,7 @@ window.CaveGround=(()=>{
       c.killGauge=0;c.killGoal=Math.max(40,Math.round((normals*S.normal+elites*S.elite+m.deviceSpots.length*S.node)*WIDE.goalRatio));
       c.sleepCheckAt=w.t+WIDE.sleepEvery;c.compactAt=w.t+WIDE.compactEvery;
     }else if(m.shape==='altar')FieldRaid.reset(w,c);
+    else if(m.shape==='siege')OuterSiege.reset(w,c);   // v2.42b
     else if(m.shape==='nest'){
       const cfg=CaveRooms.config[c.dungeon],boar=DATA.MONSTERS[CaveRooms.config.den.kinds.armor];
       const grade=HordeTrial.grade(boar,DATA.HORDE_CAVE.level,false,0);
@@ -1310,6 +1314,7 @@ window.CaveGround=(()=>{
   const near=(alive,at,r)=>alive.some(a=>Math.hypot(a.x-at.x,a.y-at.y)<=r);
   function breakObject(w,p,o){
     const c=w.horde.cave,b=HordeCave.share(c,p),region=CaveRooms.config[c.dungeon].material||'east';
+    if(c.outer)return OuterSiege.broke(w,p,o);   // v2.42b
     if(o.kind==='mazeChest'){
       if(o.prize!=='material')b[o.prize]++;
       else b[region]=(b[region]||0)+2;
@@ -1337,6 +1342,7 @@ window.CaveGround=(()=>{
   function tick(w,p,dt,api,alive){
     const h=w.horde,c=h.cave,m=c.map,s=HordeCave.section(c);
     if(m.shape==='altar')return FieldRaid.tick(w,p,dt,api,alive);   // v2.35b
+    if(m.shape==='siege')return OuterSiege.tick(w,p,dt,api,alive);   // v2.42b
     CaveRooms.deviceTick(w,p,s,alive);
     if(s.kind==='boss'){
       if(c.fight)HordeCave.bossTick(w,alive,dt);
@@ -1752,4 +1758,137 @@ window.FieldRaid=(()=>{
     Object.assign(c.altar,{blessings:{},cores:{},reclaimed:{},deadline:0,healed:0,nextAdds:0});
   }
   return {reset,tick,down,goal,actions,summary,hpPercent,isAltar,coreFor,bonus,breakCore,finish,partsApi};
+})();
+// v2.42b 마왕성 2단계 작업 2(29부 2·3절): 외성 공성 마당 72×48 한 판 + 역공성 4단계(처음 값).
+//   1 목책 세 줄 → 외성 철문(목책을 다 부숴야 철문이 맞는다) · 2 성벽 위 마력 포대 6기 · 3 안마당 증원 사슬기둥 2개 · 4 수문장 철갑 집행관.
+//   부술 것은 c.objects(때릴 때마다 1씩, 둥지·기물과 같은 규칙), 막힌 길은 c.lockedTiles. 같은 주에 철문을 부쉈으면 3단계부터(29부 결정 ①).
+//   공성추 호위·포대 탄막·아군 노포·의용대는 작업 3, 자동 사냥·본부 합류는 작업 5.
+window.OuterSiege=(()=>{
+  const W=72,H=48,LANE=[30,41];
+  const OS=DATA.OUTER_SIEGE={
+    entry:[36,43.5],exit:[36,3.5],boss:[36,8.5],gateAt:[36,22.2],
+    palisades:[34,29,24],turrets:[[24.5,17.5],[17.5,17.5],[10.5,17.5],[47.5,17.5],[54.5,17.5],[61.5,17.5]],pillars:[[11.5,9.5],[60.5,9.5]],arches:[[5.5,9.5],[66.5,9.5]],
+    hits:{palisade:14,gate:32,turret:10,pillar:18},   // 처음 값: 한 번 칠 때 1씩
+    wave:{every:7,n:10,first:36,cap:135},
+    reward:{siegeWedge:3,siegeWedgeFirst:5,obsidianShard:4}
+  };
+  const isSiege=c=>c?.map?.shape==='siege';
+  const point=(x,y)=>({x,y});
+  function layout(c,cap){
+    const m={width:W,height:H,shape:'siege',cap,freeRoam:true,maze:true,bossGate:null,tiles:Array.from({length:H},()=>Array(W).fill('wall'))};
+    const set=(x0,y0,x1,y1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)m.tiles[y][x]=t;};
+    set(4,3,67,45,'tfloor');
+    set(4,20,29,21,'wall');set(42,20,67,21,'wall');                 // 성벽 앞 절벽(두께 2)
+    set(4,15,23,15,'wall');set(28,15,29,15,'wall');set(42,15,43,15,'wall');set(48,15,67,15,'wall');   // 성벽 뒷턱(계단 24..27·44..47, 철문 통로 30..41만 열림)
+    set(4,15,5,19,'wall');set(66,15,67,19,'wall');                  // 성벽 양 끝
+    m.entry=point(...OS.entry);m.exit=point(...OS.exit);m.center=point(36,24);
+    m.sections=[{id:'SIEGE',kind:'boss',room:0,top:0,bottom:H,center:36,holes:[0]}];
+    m.stairs=[m.exit.x,m.exit.y];m.entry=[m.entry.x,m.entry.y];return m;
+  }
+  const lockRow=(c,y,x0,x1)=>{for(let x=x0;x<=x1;x++)c.lockedTiles.add(y*W+x);};
+  function syncLocks(c){
+    const O=c.outer;c.lockedTiles.clear();
+    for(const o of c.objects)if(o.kind==='siegePalisade' && o.hp>0)lockRow(c,o.row,...LANE);
+    if(!O.gateDown)for(let y=18;y<=21;y++)lockRow(c,y,...LANE);
+    if(!O.turretsDown){lockRow(c,14,...LANE);lockRow(c,15,24,27);lockRow(c,15,44,47);}   // 안마당 결계(계단 포함)
+    c.walkFields?.clear();
+  }
+  const ownerOf=w=>w.players.find(a=>a.caveInput) || w.localActor || w.players[0];
+  const stateOf=p=>window.GAME?.siegeState && p?.regions ? GAME.siegeState(p) : null;
+  function reset(w,c){
+    const H_=OS.hits,put=(kind,x,y,hp,extra={})=>{const o={kind,x,y,hp,max:hp,...extra};c.objects.push(o);return o;};
+    const ds=stateOf(ownerOf(w)),o=ds?.outer||{};
+    c.outer={stage:1,gateDown:!!o.gateBroken,turretsDown:!!(o.gateBroken && o.turretsDown),pillarsDown:false,waveAt:w.t+3,started:false,shortcut:!!o.gateBroken,bossUp:false};
+    for(const y of OS.palisades)put('siegePalisade',36,y+.5,c.outer.gateDown?0:H_.palisade,{row:y});
+    put('siegeGate',...OS.gateAt,c.outer.gateDown?0:H_.gate);
+    OS.turrets.forEach(([x,y],i)=>put('siegeTurret',x,y,c.outer.turretsDown?0:H_.turret,{side:i<3?'west':'east'}));
+    OS.pillars.forEach(([x,y],i)=>put('siegePillar',x,y,H_.pillar,{side:i?'east':'west'}));
+    c.outer.stage=c.outer.turretsDown?3:c.outer.gateDown?2:1;
+    syncLocks(c);
+  }
+  const left=(c,kind)=>c.objects.filter(o=>o.kind===kind && o.hp>0).length;
+  function blocked(c,o){
+    if(!c.outer)return false;
+    if(o.kind==='siegeGate')return left(c,'siegePalisade')>0;
+    if(o.kind==='siegePillar')return !c.outer.turretsDown;
+    return false;
+  }
+  function spawnAt(w,c,p,n,at,spread=2.2){
+    const roles=CaveRooms.config[c.dungeon].roamRoles;
+    for(let i=0;i<n && w.horde.active<c.map.cap;i++){
+      const x=at[0]+(w.rng()-.5)*spread*2,y=at[1]+(w.rng()-.5)*spread*2;
+      const pos=CaveRooms.open(c,x,y)?{x,y}:{x:at[0],y:at[1]};
+      const role=roles[(c.spawned=(c.spawned||0)+1)%roles.length];
+      const m=CaveRooms.spawn(w,p,1,[role],pos);if(m)m.outerWave=c.outer.stage;
+    }
+  }
+  function frontOf(c){
+    const O=c.outer;
+    if(O.stage===1){const row=OS.palisades.find(y=>c.objects.some(o=>o.kind==='siegePalisade' && o.row===y && o.hp>0));return [[12,(row??22)-1],[60,(row??22)-1],[36,(row??24)-2.5]];}
+    if(O.stage===2)return OS.turrets.filter((t,i)=>c.objects.find(o=>o.kind==='siegeTurret' && o.x===t[0] && o.y===t[1])?.hp>0).map(([x,y])=>[x,y]);
+    if(O.stage===3)return OS.arches.filter((a,i)=>c.objects.filter(o=>o.kind==='siegePillar')[i]?.hp>0);
+    return [];
+  }
+  function stageUp(w,c,p,say){
+    const O=c.outer,ds=stateOf(p);
+    if(O.stage===1 && O.gateDown){O.stage=2;if(ds){ds.outer.gateBroken=true;ds.gateBroken=true;}say&&say('외성 철문이 무너졌다! 성벽 위 마력 포대를 부숴라.');}
+    if(O.stage===2 && !left(c,'siegeTurret')){O.turretsDown=true;O.stage=3;if(ds)ds.outer.turretsDown=true;say&&say('포대가 잠잠해졌다. 안마당 증원 사슬기둥 둘을 끊어라!');}
+    if(O.stage===3 && O.turretsDown && !left(c,'siegePillar')){O.pillarsDown=true;O.stage=4;raiseBoss(w,c,p);say&&say(CaveRooms.config[c.dungeon].bossName+'이(가) 안마당에 나타났다!');}
+    syncLocks(c);
+  }
+  function raiseBoss(w,c,p){
+    if(c.outer.bossUp)return;c.outer.bossUp=true;
+    const h=w.horde,cfg=CaveRooms.config[c.dungeon],b=CaveRooms.bossOf(c),cap=c.map.cap;c.map.cap=Infinity;
+    let m;try{m=CaveRooms.spawn(w,p,1,['elite'],{x:OS.boss[0],y:OS.boss[1]});}finally{c.map.cap=cap;}
+    if(!m)return;
+    m.kind=b.kind;m.boss=true;m.hp=m.max=Math.round(m.max*cfg.bossHp);m.outerBoss=true;
+    m.dungeonBoss={...b,name:cfg.bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
+    c.bossId=m.id;c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
+    spawnAt(w,c,p,10,OS.boss,4);
+  }
+  function broke(w,p,o){
+    const c=w.horde.cave,b=HordeCave.share(c,p);
+    b.gold=(b.gold||0)+(o.kind==='siegeGate'?120:o.kind==='siegePillar'?60:25);
+    c.flashes?.push({x:o.x,y:o.y,r:o.kind==='siegeGate'?4:2.2,color:'#48e5e0',at:w.t});
+    if(o.kind==='siegeGate')c.outer.gateDown=true;
+    stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
+  }
+  function tick(w,p,dt,api,alive){
+    const h=w.horde,c=h.cave,O=c.outer;
+    if(!O)return;
+    if(c.phase==='clear')return (w.activeInstance?Math.hypot(p.x-c.map.exit.x,p.y-c.map.exit.y)<=1.6:alive.some(a=>Math.hypot(a.x-c.map.exit.x,a.y-c.map.exit.y)<=1.6))?'exit':undefined;
+    if(c.phase==='entry'){c.phase='fight';c.start=w.t;}
+    if(!O.started){O.started=true;const f=frontOf(c);for(const at of f)spawnAt(w,c,p,Math.ceil(OS.wave.first/Math.max(1,f.length)),at,3);}
+    if(O.stage<4 && w.t>=O.waveAt){
+      O.waveAt=w.t+OS.wave.every;
+      const f=frontOf(c);if(f.length){const at=f[Math.floor(w.rng()*f.length)];spawnAt(w,c,p,OS.wave.n,at,2.5);}
+    }
+    if(c.fight)HordeCave.bossTick(w,alive,dt);
+  }
+  function finish(w,c,actor){
+    if(!c.outer || c.outer.done)return;c.outer.done=true;c.phase='clear';
+    const team=w.players.filter(a=>a.caveInput && a.hp>0 && !a.dead),R=OS.reward;
+    for(const a of team.length?team:[actor]){
+      const ds=stateOf(a),first=ds && !ds.outer.firstEver,b=HordeCave.share(c,a);
+      b.siegeWedge=(b.siegeWedge||0)+(first?R.siegeWedgeFirst:R.siegeWedge);b.obsidianShard=(b.obsidianShard||0)+R.obsidianShard;
+      if(ds)Object.assign(ds.outer,{gateBroken:true,turretsDown:true,cleared:true,firstEver:true,clears:(ds.outer.clears|0)+1});
+    }
+    c.lockedTiles.clear();c.walkFields?.clear();
+    for(const m of w.monsters.slice())if(!m.dead && !m.boss)HordeTrial.hit(actor,w,m,m.hp+1,false,{},null,true);
+  }
+  function goal(c){   // 지금 칠 것(자동 사냥·안내 화살표)
+    if(!c?.outer)return null;
+    if(c.phase==='clear')return c.map.exit;
+    const pick=kind=>c.objects.find(o=>o.kind===kind && o.hp>0 && !blocked(c,o));
+    return c.outer.stage===1?(pick('siegePalisade')||pick('siegeGate')):c.outer.stage===2?pick('siegeTurret'):c.outer.stage===3?pick('siegePillar'):null;
+  }
+  function status(c){
+    const O=c?.outer;if(!O)return '';
+    if(c.phase==='clear')return '외성 제압 · 위쪽 출구로';
+    if(O.stage===1){const n=left(c,'siegePalisade');return n?'1단계 · 흑철 목책 '+n+'줄 남음':'1단계 · 외성 철문 '+Math.ceil(100*(c.objects.find(o=>o.kind==='siegeGate')?.hp||0)/OS.hits.gate)+'%';}
+    if(O.stage===2)return '2단계 · 성벽 마력 포대 '+left(c,'siegeTurret')+'기';
+    if(O.stage===3)return '3단계 · 증원 사슬기둥 '+left(c,'siegePillar')+'/2';
+    return '4단계 · '+CaveRooms.config[c.dungeon].bossName;
+  }
+  return {layout,reset,tick,blocked,broke,finish,goal,status,isSiege,syncLocks};
 })();

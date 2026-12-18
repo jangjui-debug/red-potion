@@ -50,7 +50,8 @@ window.HordeControls=(()=>{
       el('cave-goal').textContent=c.phase==='choose'?'문 선택':c.phase==='clear'?'열린 문':c.phase==='rest'?'쉼터':CaveRooms.traps[s.id]?'기물 파쇄':s.id==='R07'?'상자 타격':s.id==='R05'&&!c.lit?'화로 타격':'남은 무리 '+h.active;
     }
     if(c.map.freeRoam && c.phase!=='rest'){
-      el('cave-goal').textContent=c.phase==='clear'?(s.kind==='boss'?(HordeCave.depthOf(c)<HordeCave.maxDepth(c)?'쉼터로(아래층)':'출구로'):c.map.bossGate?'열린 보스문으로':'계단으로'):
+      el('cave-goal').textContent=c.outer && c.phase==='clear'?OuterSiege.status(c):c.phase==='clear'?(s.kind==='boss'?(HordeCave.depthOf(c)<HordeCave.maxDepth(c)?'쉼터로(아래층)':'출구로'):c.map.bossGate?'열린 보스문으로':'계단으로'):
+        c.outer?OuterSiege.status(c):   // v2.42b 외성 4단계
         s.kind==='boss'?(CaveRooms.config[c.dungeon].bossName||CaveRooms.bossOf(c).name):
         CaveGround.isWide(c.map.shape)?'토벌 '+Math.floor(100*(c.killGauge||0)/(c.killGoal||1))+'% · '+((n=>n?'기물 '+n+' · ':'')(c.objects.filter(o=>o.kind==='wideNode' && o.hp>0).length))+'적 '+h.active:
         c.map.shape==='maze'?'홀 정리 '+c.hallsDone+'/2 · 남은 적 '+h.active:

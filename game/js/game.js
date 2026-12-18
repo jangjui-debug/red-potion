@@ -16789,7 +16789,7 @@
     violet: { core: '170,110,240', hi: '240,222,255', edge: '#c77dff', base: '#aa6ef014' },
     lime:  { core: '130,210,100', hi: '232,255,214', edge: '#9be37a', base: '#82d26414' },
   };
-  const CAVE_TONE = { waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
+  const CAVE_TONE = { demon_outer: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
   const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
   function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
     const c = toScreen(x, y);
@@ -32929,7 +32929,30 @@
         }
       }
     }
+    // v2.42b 외성 공성 마당 구조물(임시 그림 — 코덱스 공성 소품이 오면 바꾼다)
+    if(c.outer){
+      const bar=(o,wd=34,col='#48e5e0')=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-31,wd+2,5);cx.fillStyle=OuterSiege.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-30,wd*o.hp/o.max,3);};
+      for(const o of c.objects){
+        if(o.kind==='siegePalisade'){
+          for(let x=31.2;x<42;x+=2.6)prop(o.hp>0?'props/orc_palisade':'maze/cave/crack_rubble',x,o.row+.5);
+          if(o.hp>0)bar(o,44);
+        }else if(o.kind==='siegeGate'){
+          if(o.hp>0){for(let x=30.5;x<42;x+=2.2)prop('props/iron_fence',x,21.4);glow(36,20,o.hp<o.max/2?30:22,'#8c52ff');bar(o,56);}
+          else for(let x=31;x<42;x+=3)prop('maze/cave/crack_rubble',x,21);
+        }else if(o.kind==='siegeTurret'){
+          if(o.hp>0){prop('maze/common/brazier_0',o.x,o.y);glow(o.x,o.y,16+Math.sin(w.t*5+o.x)*3,'#8c52ff');bar(o,26,'#b48cff');}
+          else prop('maze/cave/crack_rubble',o.x,o.y);
+        }else if(o.kind==='siegePillar'){
+          if(o.hp>0){prop('props/torch',o.x,o.y);glow(o.x,o.y,22,c.outer.turretsDown?'#8c52ff':'#4a3f66');bar(o,30,'#b48cff');}
+          else prop('maze/cave/crack_rubble',o.x,o.y);
+        }
+      }
+      if(!c.outer.turretsDown)for(let x=30.5;x<42;x+=1)glow(x,14.5,9,'#8c52ff');   // 안마당 결계
+      const g=OuterSiege.goal(c);
+      if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
+    }
     for(const o of c.objects){
+      if(c.outer && o.kind?.startsWith('siege'))continue;
       if(o.kind==='vein'){
         if(o.intact)prop('maze/mine/ore_pile',o.x,o.y);
         continue;
