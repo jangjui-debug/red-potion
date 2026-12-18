@@ -164,6 +164,7 @@
   if (typeof document !== 'undefined' && document.addEventListener) {   // 설정 단추: 켜고 끄면 저장하고 다시 읽는다(지도를 처음부터 다시 만들어야 해서)
     const mark = () => { const s = document.querySelector?.('[data-new-castle] span'); if (s) s.textContent = NC.on ? '켬' : '끔'; };
     document.addEventListener('click', e => {
+      const qa = e.target?.closest?.('[data-qa-demon]'); if (qa) { if (qaDemonJump(qa.dataset.qaDemon)) { const d = document.getElementById('gfx-settings'); if (d) d.open = false; } return; }   // v2.48g
       if (!e.target?.closest?.('[data-new-castle]')) return;
       try {
         window.GAME?.saveGame?.();
@@ -7248,6 +7249,33 @@
     const gauge = Math.max(0, Math.min(R.max, r.gauge | 0)), armed = !!r.armed && gauge >= R.max && gates.length === 2;
     return { gauge, armed, gates: armed ? gates : [], skipped: armed ? Math.max(0, Math.min(R.skipLimit, r.skipped | 0)) : 0, supplyCut: !!r.supplyCut,
       wins: Math.max(0, r.wins | 0), losses: Math.max(0, r.losses | 0), autoDefend: r.autoDefend !== false };   // v2.48f 자동 사냥 본성 방어 귀환 켜기/끄기
+  }
+  // v2.48g 시험 단추 '마왕성까지 바로'(주인 텔레그램 5684): 레벨 65·7티어 장비·물약·재료를 채우고 고른 단계 직전 상태로 야영지에 내려 준다. 폰에서 설정 창 단추 하나로.
+  const QA_DEMON_STAGES = ['outer', 'wings', 'inner', 'throne', 'retal'];
+  function qaDemonJump(stage = 'outer') {
+    const p = S.p; if (!p || !QA_DEMON_STAGES.includes(stage)) return false;
+    if (p.prologue) p.prologue.done = true;
+    if (S.stage < 2) unlockStage(2, true);
+    p.lv = D.MAX_LV; p.xp = 0; p.twoOptions = { ...(p.twoOptions || {}), enabled: true };
+    try { localStorage.setItem('redpotion.fieldHorde', '1'); } catch (_) {}
+    for (const id of ['iron_ridge', 'skull_strait', 'black_tide', 'siege_camp', 'basin']) if (p.regions[id]) Object.assign(p.regions[id], { open: true, arrived: true, campFound: true, bossFirst: true });
+    for (const R of Object.values(D.DEMON_SIEGE_ROUTES || {})) if (p.regions[R.target]) Object.assign(p.regions[R.target], { open: true, arrived: true });
+    p.inv.red = Math.max(p.inv.red | 0, 400); p.inv.orange = Math.max(p.inv.orange | 0, 80); p.gold = Math.max(p.gold || 0, 30000);
+    p.res ||= {}; for (const [k, n] of Object.entries({ obsidianShard: 60, siegeWedge: 16, legionSeal: 16, royalCrest: 10, abyssCore: 6 })) p.res[k] = Math.max(p.res[k] | 0, n);
+    if (KnightGear.supported(p) && p.gear) {   // 칸마다 7티어 빛남 장비를 바로 낀다(무기 먼저 — 방패는 한손 무기일 때만)
+      const kinds = KnightGear.kindsFor(p), wk = KnightGear.weaponKinds(p), pick = slot => kinds.filter(k => KnightGear.slotOf(k) === slot && (slot !== 'weapon' || wk.includes(k)));
+      for (const slot of ['weapon', 'shield', 'armor', 'belt']) { const ks = slot === 'weapon' ? pick(slot).filter(k => KnightGear.oneHand(k)).concat(pick(slot)) : pick(slot); if (ks.length) KnightGear.equipDirect(p, KnightGear.generate(p, S.world, 'radiant', ks[0], 7, false)); }
+    }
+    const ds = siegeState(p), at = QA_DEMON_STAGES.indexOf(stage);
+    if (at >= 1) Object.assign(ds.outer, { gateBroken: true, firstEver: true });
+    if (at >= 2) for (const k of ['north', 'west', 'east', 'south']) { ds.wings[k] = true; ds.wingFirst[k] = true; }
+    if (at >= 3) Object.assign(ds.inner, { cleared: true, firstEver: true });
+    if (at >= 4) { ds.throne.firstEver = true; ds.throne.cleared = true; const r = ds.retaliation; if (!r.armed) addSiegeRetaliation(p, D.DEMON_RETALIATION.max - r.gauge); }
+    refreshStats(p);
+    p.hp = p.maxhp; if (p.mp != null && p.maxmp) p.mp = p.maxmp;
+    if (S.region !== 'siege_camp') moveRegion('siege_camp', false, true, D.WORLD_REGIONS.siege_camp.camp);
+    say('🧪 마왕성까지 바로: ' + ['외성', '네 날개', '내성', '왕좌', '보복 역침공'][at] + ' 직전 · Lv' + p.lv + (stage === 'retal' && !NC.on ? ' · 보복은 새 성에서만(설정의 새 성 켜기)' : ''), 'gold');
+    saveGame?.(); return true;
   }
   // v2.48f 36부 2-3: 야영지 화면용 보복 상태 한 묶음
   function retalStatus(p = S.p) { const r = siegeState(p).retaliation, ds = siegeState(p); return { gauge: r.gauge, max: D.DEMON_RETALIATION.max, armed: r.armed, gates: r.gates.map(g => NC_GATE_NAME[g] || g), skipped: r.skipped, autoDefend: r.autoDefend, newCastle: !!NC.on,
@@ -38479,7 +38507,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, addSiegeRetaliation, retaliationGates, retalStatus, toggleRetalAuto, trophyStatus, buildDemonTrophy, trophyOn, advRosterCap, guildLimits, cleanRetaliation, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, addSiegeRetaliation, retaliationGates, retalStatus, toggleRetalAuto, qaDemonJump, trophyStatus, buildDemonTrophy, trophyOn, advRosterCap, guildLimits, cleanRetaliation, innerAccess, enterDemonInner, clearDemonInner, throneAccess, enterDemonThrone, clearDemonThrone, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,

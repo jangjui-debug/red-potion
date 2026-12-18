@@ -1,0 +1,30 @@
+// game/에서 jsc tools/v248g-qa-demon-jump.js -- .
+// v2.48g 시험 단추 '마왕성까지 바로': 새 게임에서 눌러도 레벨 65·두 단추·물약·재료·7티어 장비를 채우고 야영지에서 고른 단계를 바로 들어갈 수 있다.
+const root=arguments[0] || '.',dt=1/30;
+load(root+'/tools/party-engine.js');
+let n=0;const ok=(c,m)=>{n++;check(c,m);};
+const html=readFile(root+'/index.html');
+ok(['outer','wings','inner','throne','retal'].every(k=>html.includes('data-qa-demon="'+k+'"')),'설정 창에 단추 5개');
+const go=(stage,seed)=>{localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.random=rng(seed);
+  G.newGame('knight',null,{seed,selection:true});const q=G.S.p;ok(G.qaDemonJump(stage)===true,stage+' 누름');for(let i=0;i<3;i++)G.update(dt);return q;};
+let q=go('outer',4801);
+ok(G.S.region==='siege_camp','야영지로 '+G.S.region);
+ok(q.lv===D.MAX_LV && q.lv===65,'레벨 65');
+ok(q.inv.red>=400 && q.inv.orange>=80,'물약');
+ok(q.twoOptions.enabled,'두 단추');
+const tiers=Object.values(q.gear||{}).filter(Boolean).map(g=>g.tier);print('  gear '+JSON.stringify(Object.fromEntries(Object.entries(q.gear).map(([k,g])=>[k,g&&g.kind+'/'+g.tier]))));ok(tiers.length>=3 && tiers.every(t=>t===7),'7티어 장비 끼움 '+tiers.join(','));
+ok(G.enterOuterSiege(),'외성 바로 입장');
+ok(G.S.world.horde?.cave?.dungeon==='demon_outer','외성 던전');
+q=go('wings',4802);
+ok(G.siegeState().outer.gateBroken && G.wingAccess('north').ok,'날개 열림');
+q=go('inner',4803);
+ok(G.innerAccess().ok,'내성 열림');
+ok(G.enterDemonInner(),'내성 바로 입장');
+q=go('throne',4804);
+ok(G.throneAccess().ok,'왕좌 열림');
+ok(G.enterDemonThrone(),'왕좌 바로 입장');
+q=go('retal',4805);
+const r=G.retalStatus();
+ok(r.armed && r.gauge===3,'보복 3칸 대기');
+ok(G.qaDemonJump('nope')===false,'모르는 단계는 무시');
+print('v248g-qa-demon-jump 통과 · 단언 '+n+'개');
