@@ -332,7 +332,7 @@ window.DIR8 = (() => {
     return ensureOldSheet(variant.unit,act);
   }
   function heroUnit(cls, gender, act) {
-    if (gender === 'female' && (cls === 'peddler' || cls === 'mage') && ASTRA.mode > 0 && astraMeta((cls === 'mage' ? 'summoner' : 'peddler') + '_female')) return cls + 'W';   // v2.47h 새 화풍 여성 행상·소환 법사
+    if (gender === 'female' && (cls === 'peddler' || cls === 'mage' || cls === 'archer') && ASTRA.mode > 0 && astraMeta((cls === 'mage' ? 'summoner' : cls) + '_female')) return cls + 'W';   // v2.47i 장궁수도   // v2.47h 새 화풍 여성 행상·소환 법사
     if (cls === 'wizard') return genderUnit(cls, gender, act);
     if (gender !== 'female') return cls;
     // 3D 묶음에 남자 시트만 있으면 옛 여자 시트보다 3D 그림을 먼저 쓴다(단추를 눌렀는데 그대로면 헷갈림).
@@ -718,7 +718,7 @@ window.DIR8 = (() => {
   // v2.47e 새 화풍 차림: 성별(…W)·모양 꼬리(_b 경장·두건, _c 중장·쇠모자)를 코덱스 132~138 차림 시트로. 여성이 먼저(모양 그림이 따로 없다).
   function astraLook(unit, kind) {
     const wz = unit === 'wizard' && /^wizard[SB]?(M)?(?:_([bc]))?$/.exec(kind), m = wz || /^(?:knight|crossbow)[SH]?(W)?(?:_([bc]))?$/.exec(kind);
-    if (!m) return (unit === 'peddler' || unit === 'summoner') && /^(?:peddler|mage)W$/.test(kind) && astraMeta(unit + '_female') ? unit + '_female' : null;   // v2.47h
+    if (!m) return (unit === 'peddler' || unit === 'summoner' || unit === 'archer') && /^(?:peddler|mage|archer)W$/.test(kind) && astraMeta(unit + '_female') ? unit + '_female' : null;   // v2.47h
     const female = wz ? !m[1] : !!m[1];   // 법사는 거꾸로: 이름에 M이 없으면 여성(옛 그림이 소녀라 남성판이 wizardM)
     const look = female ? 'female' : m[2] === 'b' ? 'light' : m[2] === 'c' ? 'heavy' : null;
     return look && astraMeta(unit + '_' + look) ? unit + '_' + look : null;
@@ -726,7 +726,7 @@ window.DIR8 = (() => {
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
     const unit = /^knightP/.test(kind) && astraMeta('lancer') ? 'lancer' : /^knight/.test(kind) ? (/_g\d/.test(kind) ? null : 'knight') : /^archer/.test(kind) ? 'archer' : /^crossbow/.test(kind) ? 'crossbow' : /^mage/.test(kind) && astraMeta('summoner') ? 'summoner' : /^peddler/.test(kind) && astraMeta('peddler') ? 'peddler' : /^(wizard|mage)/.test(kind) ? 'wizard' :   /* v2.43c 소환 법사·행상 전용 새 그림 */ /^lancer/.test(kind) ? 'lancer' : /^berserker/.test(kind) ? 'greatsword' : /^(goblin|slime)[B-D]?$/.test(kind) ? kind.replace(/[B-D]$/, '') : /^(wolf|boar)[B-D]?$/.test(kind) ? 'f' + kind.replace(/[B-D]$/, '') : /^(skeleton|skelSoldier)[B-D]?$/.test(kind) ? 'fskeleton' : FIELD2[kind.replace(/[B-D]$/, '')] ? FIELD2[kind.replace(/[B-D]$/, '')] : ASTRA_FOLK.has(kind) ? kind : null;
-    if ((unit === 'knight' || unit === 'crossbow' || unit === 'wizard' && /^wizard/.test(kind) || unit === 'peddler' || unit === 'summoner')) { const look = astraLook(unit, kind); if (look) return look; }   // v2.47e 새 화풍 차림(여성·경장/두건·중장/쇠모자)
+    if ((unit === 'knight' || unit === 'crossbow' || unit === 'wizard' && /^wizard/.test(kind) || unit === 'peddler' || unit === 'summoner' || unit === 'archer')) { const look = astraLook(unit, kind); if (look) return look; }   // v2.47e 새 화풍 차림(여성·경장/두건·중장/쇠모자)
     if (!unit && !ASTRA_OWN_OLD.has(kind)) { const base = (steppeColors[kind] || fallbackTints[kind])?.[0]; if (base && base !== kind && (!steppeColors[base] || /^sum_t/.test(kind))) return astraUnit(base); }   // v2.39u 다른 땅 종: 기본 종의 새 그림을 물들여 쓴다(astraTint)
     return unit && astraMeta(unit) ? unit : null;
   }
