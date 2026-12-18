@@ -2450,7 +2450,8 @@ window.InnerSanctum=(()=>{
     const badge=O.missing?' · 강행 '+O.missing+'날개':' · 사슬 4/4 해제';
     if(O.stage===1)return '1구간 · 쌍둥이 봉인륜'+(O.resUntil?' · 공명 중':'')+badge;
     if(O.stage===2)return '2구간 · 친위 광장 사슬 '+left(c,o=>o.kind==='innerChain')+'개'+(O.shortcut?' · ⚡지름길':'')+badge;
-    return '3구간 · 친위 기사단장 2인조'+(O.rage?' · 혈맹 각성':'');
+    const h=window.GAME?.S?.world?.horde,pct=s=>{const m=h?.byId?.get(O.bosses[s]);return !m || m.dead || m.hp<=0?'✕':Math.ceil(100*m.hp/m.max)+'%';};
+    return '3구간 · 발카르 '+pct('blade')+' · 모르가 '+pct('ward')+(O.rage?' · 혈맹 각성':'');   // 두 단장 체력(머리 위 막대와 함께)
   }
   return {layout,reset,tick,blocked,broke,finish,down,damage,onDeath,goal,status,isInner,syncLocks,danger,inShape,ratio};
 })();

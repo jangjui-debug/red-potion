@@ -47,6 +47,7 @@ ok(InnerSanctum.blocked(c,core),'사슬 남으면 제어석 무적');
 for(const o of c.objects.filter(o=>o.kind==='innerChain'))smash(o);
 ok(!InnerSanctum.blocked(c,core) && smash(core) && c.inner.stage===3 && CaveRooms.open(c,26,13.5),'사슬 넷 → 제어석 → 친위 대문 열림');
 const bl=w.horde.byId.get(c.inner.bosses.blade),wd=w.horde.byId.get(c.inner.bosses.ward);
+ok(/발카르 100% · 모르가 100%/.test(InnerSanctum.status(c)),'상단 두 단장 체력 '+InnerSanctum.status(c));
 ok(bl && wd && bl.boss && wd.boss && bl.max===Math.round(I.hp*2),'쌍보스 둘 · 강행 4날개 체력 ×2 ('+bl?.max+')');
 ok(bl.d.name==='검성 발카르' && wd.d.name==='방패장 모르가','이름');
 { const h0=bl.hp;HordeTrial.hit(p,w,bl,1000,false,{},null,true);ok(Math.abs((h0-bl.hp)-1000*(1-.4))<60,'강행 감쇄 40% ('+(h0-bl.hp)+')'); }
