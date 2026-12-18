@@ -27,7 +27,7 @@ const near = (a, b, eps = 1e-5) => Math.abs(a - b) <= eps;
 const indexHtml = readFile(root + '/index.html');
 check(indexHtml.includes('<title>붉은 물약 v2.16</title>') && indexHtml.includes('<h1>붉은 물약 v2.16</h1>'), 'index.html 제목 v2.07a');
 check(indexHtml.includes('id="two-skill-pane"') && indexHtml.includes('id="classic-skill-pane"'), '두 단추 조감판 + 고전·동료 보조 보기 마크업');
-check(D.MAX_LV === 60, '최대 레벨 30 유지 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계)');
+check(D.MAX_LV === 65, '최대 레벨 30 유지 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계) → 65(v2.47a 5단계)');
 check(T.gap === 0.25, '두 단추 기본 탭 간격 0.25초 불변');
 
 // UI 초기화 (JSC 헤드리스)

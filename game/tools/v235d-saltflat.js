@@ -10,7 +10,7 @@ function start(){
   const p=G.S.p;p.twoOptions={...(p.twoOptions||{}),enabled:true,combo:true};if(p.prologue)p.prologue.done=true;return p;
 }
 // 레벨·티어
-ok(D.MAX_LV===60 && D.XP_NEXT.length===59 && D.XP_NEXT[29]===D.STATS.xpNext50[29] && D.XP_NEXT[48]===D.STATS.xpNext50[48] && D.XP_NEXT.every((x,i)=>!i || x>D.XP_NEXT[i-1]),'레벨 상한 60(v2.41m)·경험치표 이어짐');
+ok(D.MAX_LV===65 && D.XP_NEXT.length===64 && D.XP_NEXT[29]===D.STATS.xpNext50[29] && D.XP_NEXT[48]===D.STATS.xpNext50[48] && D.XP_NEXT.every((x,i)=>!i || x>D.XP_NEXT[i-1]),'레벨 상한 65(v2.47a)·경험치표 이어짐');
 ok(DATA.GEAR_TIER_TABLE[5]?.prefix==='백금 ' && DATA.HQ_WORKSHOP.salvage.tier[5]===14,'5티어 백금');
 const R=D.WORLD_REGIONS.saltflat,W=R.wide,K=['brineCrab','saltHarpooner','brineHound','crystalCaller','wreckBrute'];
 ok(W.size===512 && W.holds.length===9 && R.levels.entry===38 && R.levels.boss===43,'소금벌 크기·레벨');

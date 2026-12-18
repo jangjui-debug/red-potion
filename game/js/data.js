@@ -102,8 +102,8 @@ window.DATA = (() => {
   // 밸런스 v3(코덱스, 사장님 OK 2026-11-22): 47마리 들판에서 봇 Lv5 4.7분 → 사람 약 13분 목표 (v2: 192,288,384,480,672,896,1168,1488,1856)
   const XP_NEXT = [350, 520, 690, 860, 1200, 1610, 2100, 2680, 3340, 4100, 4950, 5900, 6950, 8100, 9350, 10700, 12150, 13700, 15350, 17100, 18950, 20900, 22950, 25150, 27500, 30000, 32700, 35600, 38700]; // Lv1→2 … Lv29→30
   // v2.35d 새 땅(Lv38~54): 상한 30 → 54. v2.41m 마왕성 1단계: 54 → 60(같은 식을 이어 붙임). Lv30부터는 DATA.STATS.xpNext50과 같은 이차식(38700 + 3300·n + 180·n²)
-  for (let lv = 30; lv < 60; lv++) XP_NEXT.push(38700 + 3300 * (lv - 29) + 180 * (lv - 29) ** 2);
-  const MAX_LV = 60;   // v2.41m 마왕성 1단계(26부 주인 결정 ①): 54 → 60, 완주 단계에서 65
+  for (let lv = 30; lv < 65; lv++) XP_NEXT.push(38700 + 3300 * (lv - 29) + 180 * (lv - 29) ** 2);
+  const MAX_LV = 65;   // v2.47a 마왕성 5단계(35부 7-1): 60 → 65(같은 식). v2.41m 54 → 60
 
   // 사장님 결정(2026-11-22, A안): 물약은 싸고 가볍게, 잔뜩 들고 줄줄이 빨기. (v2: 빨강 9골드/0.35, 주황 25/0.60, 파랑 30/0.45)
   const POTIONS = {
@@ -2814,7 +2814,8 @@ window.DATA = (() => {
     skyPlume: { name: '창공 깃털석', repeat: 'repeatPlume' },   // v2.35g 구름마루
     obsidianShard: { name: '흑요석 파편', repeat: 'repeatShard' },
     siegeWedge: { name: '흑철 공성 쐐기', repeat: 'repeatWedge' },
-    royalCrest: { name: '친위 휘장', repeat: 'repeatCrest' },   // v2.46a 33부 결정 ③: 내성 친위 기사단장 재료(무게 0)
+    royalCrest: { name: '친위 휘장', repeat: 'repeatCrest' },
+    abyssCore: { name: '심연 핵', repeat: 'repeatCore' },   // v2.47a 35부 결정 ②: 칠흑의 마왕 재료(무게 0)   // v2.46a 33부 결정 ③: 내성 친위 기사단장 재료(무게 0)
     legionSeal: { name: '심연 군단 인장', repeat: 'repeatSeal' },   // v2.44a 31부 7-1: 네 날개 군단장 공통 재료   // v2.42a 외성 문지기 군단장 재료(29부 결정 ③)   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
   };
   const ENGRAVINGS = {
@@ -3199,7 +3200,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore','legionSeal','royalCrest']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore','legionSeal','royalCrest','abyssCore']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3392,7 +3393,9 @@ DATA.GEAR_TIER_TABLE = {
   3:{prefix:'흑철 ',baseBonus:6,optMul:1.55,saleMul:2.5,ashBonus:2},
   4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4},
   5:{prefix:'백금 ',baseBonus:15,optMul:2.3,saleMul:6,ashBonus:6},   // v2.35d 새 땅(Lv41~54) 던전 · 안티 설계 처음 값
-  6:{prefix:'흑요석 ',baseBonus:21,optMul:2.75,saleMul:8.5,ashBonus:9}   // v2.42a 마왕성 외성(Lv55~60, 29부 7-1 · 주인 결정 ③) 처음 값
+  6:{prefix:'흑요석 ',baseBonus:21,optMul:2.75,saleMul:8.5,ashBonus:9},   // v2.47a 쉼표
+  7:{prefix:'심연 ',baseBonus:28,optMul:3.25,saleMul:11.5,ashBonus:13}   // v2.47a 칠흑의 마왕(35부 7-2 · 결정 ②) 처음 값
+  // v2.42a 마왕성 외성(Lv55~60, 29부 7-1 · 주인 결정 ③) 처음 값
 };
 // v2.29c D3b(안티 지시서 2장) 던전 보스 특화 완제품: 마지막 층 보스가 [벼]·[빛]을 떨굴 때 일정 확률로 대장간 특수 효과가 붙는다.
 // 풀은 대장간 레시피 키만 쓴다(새 효과 0). 던전마다 기사·석궁·마법사 무기 하나 이상 + 공용 갑옷/띠 하나 이상. 3~4티어 다섯 곳 합집합 = 17종 전부.
@@ -3421,7 +3424,8 @@ DATA.DUNGEON_SPECIAL = {
     saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil','jadeCenser'],
     monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick','ironPestle'],   // v2.35f 천문 회랑
     skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy','brewClub'],   // v2.35g 풍차 요새
-    demon_outer:['wide','hunger','call','ring','stakeBow','boneStaff','thick','boil','jadeCenser']   // v2.42a 마왕성 외성(29부 7-1)
+    demon_outer:['wide','hunger','call','ring','stakeBow','boneStaff','thick','boil','jadeCenser'],   // v2.42a 마왕성 외성(29부 7-1)
+    demon_throne:['pierce','ring','hunger','frostBow','sinewBook','boneStaff','thick','roomy','ironPestle']   // v2.47a 심연 왕좌(35부 7-2) 처음 값
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
@@ -3435,9 +3439,9 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
-  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기', legionSeal:'군단인장', royalCrest:'친위휘장'},
-  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}},
-  salvage:{tier:[0,2,4,7,10,14,19], raid:2, perLevel:1, raidMat:1},
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기', legionSeal:'군단인장', royalCrest:'친위휘장', abyssCore:'심연핵'},
+  raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}, demon_outer:{ash:20, siegeWedge:2}, demon_wing_east:{ash:24, legionSeal:2}, demon_inner:{ash:26, royalCrest:2}, demon_throne:{ash:30, abyssCore:2}},   // v2.47a 35부 7-2 마왕성 납품
+  salvage:{tier:[0,2,4,7,10,14,19,25], raid:2, perLevel:1, raidMat:1},
   recipes:[
     {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
     {id:'scrolls', name:'주문서 5장', cost:{ash:12}, give:{scroll:5}},
@@ -3445,6 +3449,7 @@ DATA.HQ_WORKSHOP = {
     {id:'tier3', name:'3티어 장비', cost:{ash:30, blackIron:4}, gear:{tier:3, table:'caveBoss', special:.2, pool:'canyon_gorge'}, unlock:{raid:'waste_smelter', land:'waste'}},
     {id:'tier4', name:'4티어 장비', cost:{ash:45, whiteSulfur:4}, gear:{tier:4, table:'caveBoss', special:.25, pool:'ice_citadel'}, unlock:{raid:'volcano_caldera', land:'volcano'}},
     {id:'tier5', name:'5티어 장비', cost:{ash:65, starIron:4}, gear:{tier:5, table:'caveBoss', special:.28, pool:'monolith_vault'}, unlock:{land:'monolith'}},
+    {id:'tier7', name:'7티어 심연 장비', cost:{ash:130, obsidianShard:16, abyssCore:2}, gear:{tier:7, table:'riskBoss', special:.45, pool:'demon_throne'}, unlock:{raid:'demon_throne', label:'칠흑의 마왕 1회 처치'}},   // v2.47a 35부 7-2 처음 값
     {id:'tier6', name:'6티어 흑요석 장비', cost:{ash:85, obsidianShard:8}, gear:{tier:6, table:'caveBoss', special:.3, pool:'demon_outer'}, unlock:{land:'iron_ridge'}},   // v2.42a 29부 7-1 처음 값
     {id:'raid_smelter', name:'용광로 ★ 장비', cost:{ash:40, blackIron:8}, gear:{tier:3, raid:'waste_smelter', table:'raidBoss', special:.4}, unlock:{raid:'waste_smelter'}},
     {id:'raid_caldera', name:'칼데라 ★ 장비', cost:{ash:55, whiteSulfur:8}, gear:{tier:4, raid:'volcano_caldera', table:'raidBossHi', special:.5}, unlock:{raid:'volcano_caldera'}},
@@ -3452,7 +3457,9 @@ DATA.HQ_WORKSHOP = {
     {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}},
     {id:'raid_demon_outer', name:'외성 ★ 장비', cost:{ash:110, obsidianShard:8, siegeWedge:4}, gear:{tier:6, raid:'demon_outer', table:'raidBossHi', special:.55}, unlock:{raid:'demon_outer'}},   // v2.42a 외성 문지기 군단장 1회 처치 뒤
     {id:'raid_demon_wing', name:'군단장 ★ 6티어 장비', cost:{ash:120, legionSeal:8, obsidianShard:12, siegeWedge:4}, gear:{tier:6, raid:'demon_wing_east', table:'raidBossTop', special:1}, unlock:{raid:'demon_wing_east', raids:['demon_wing_north','demon_wing_west','demon_wing_east','demon_wing_south'], label:'마왕성 날개 군단장 1회 처치'}},
-    {id:'raid_demon_inner', name:'내성 친위 ★ 6티어 장비', cost:{ash:140, royalCrest:6, legionSeal:4, obsidianShard:16}, gear:{tier:6, raid:'demon_inner', table:'raidBossTop', special:1}, unlock:{raid:'demon_inner', label:'마왕성 내성 친위 기사단장 1회 처치'}}   // v2.46a 33부 7-1·결정 ③ 처음 값(공방은 금 대신 잿가루)   // v2.44a 31부 7-1 처음 값
+    {id:'raid_demon_inner', name:'내성 친위 ★ 6티어 장비', cost:{ash:140, royalCrest:6, legionSeal:4, obsidianShard:16}, gear:{tier:6, raid:'demon_inner', table:'raidBossTop', special:1}, unlock:{raid:'demon_inner', label:'마왕성 내성 친위 기사단장 1회 처치'}},
+    {id:'raid_demon_throne', name:'칠흑 마왕 ★ 7티어 장비', cost:{ash:180, abyssCore:5, royalCrest:4, legionSeal:4}, gear:{tier:7, raid:'demon_throne', table:'raidBossTop', special:1}, unlock:{raid:'demon_throne', label:'칠흑의 마왕 1회 처치'}}   // v2.47a 35부 7-2 처음 값
+    // v2.46a 33부 7-1·결정 ③ 처음 값(공방은 금 대신 잿가루)   // v2.44a 31부 7-1 처음 값
   ]
 };
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
@@ -3522,6 +3529,18 @@ DATA.HQ_WORKSHOP = {
     blade:[{kind:'lane',w:2.6,len:11,warn:1.35,cd:7.5,power:115},{kind:'circle',r:4.8,warn:1.3,cd:7,power:128},{kind:'donut',inner:2.8,r:7.2,warn:1.65,cd:8,power:145}],
     ward:[{kind:'circle',r:4.2,warn:1.5,cd:8.5,power:105,slow:.75},{kind:'cross',w:2.2,len:14,warn:1.6,cd:9.5,power:120},{kind:'donut',inner:2.8,r:7.2,warn:1.65,cd:8.5,power:145}],
     phaseAt:[.65,.30], hitCap:.16, militiaGold:500
+  };
+  // v2.47a 35부(마왕성 5단계, 주인 결정 2026-12-18 '추천대로'): 심연 왕좌의 방 · 칠흑의 마왕 2형태. 처음 값
+  DATA.DEMON_THRONE={
+    name:'심연 왕좌의 방', level:65, w:44, h:44, cap:120,
+    missing:{hp:.25,cut:.10,scrollFirst:3,scrollRepeat:1},   // 안 깬 날개 1곳마다(감쇄 최대 40%)
+    hp:110000, solo:4, perExtra:.15, cutMax:.4, morphAt:.45, morphSec:1.2, morphCut:.7, p2Taken:1.25, overheat:{sec:2.5,mul:1.5},
+    phaseAt:[.75,.45,.15], hitCap:.18,
+    hits:{core:12,cart:10}, cart:{red:40,orange:14,southMul:1.5},
+    first:{abyssCore:3,royalCrest:3,legionSeal:3,shard:18,ash:25,scroll:10,gold:3200,xp:32000,gear:2},
+    repeat:{abyssCore:1,coreExtra:.35,royalCrest:1,legionSeal:1,shard:10,ash:16,scroll:5,gold:1600,xp:18000,gear:1,gearExtra:.45},
+    coreGold:300, carry:10,   // 결정 ③: 첫 토벌 영구 들 수 있는 무게 +10
+    open:32, wave:{every:9,n:12}, last:44, militiaGold:500
   };
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],

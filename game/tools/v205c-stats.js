@@ -19,8 +19,8 @@ function check(ok, msg) { if (!ok) throw Error('FAIL: ' + msg); }
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 // 0. 기본 상수·설계 제약 검증 (MAX_LV=30 유지, Lv50 대비 표·소프트캡 준비, 치명타 기본 켬, 노란 숫자·빨강 금지)
-check(D.MAX_LV === 60, '최대 레벨은 30 그대로 유지 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계)');
-check(D.XP_NEXT.length === 59 && D.XP_NEXT[28] === 38700, '경험치 표 59구간(v2.41m 상한 60), Lv29→30은 그대로');
+check(D.MAX_LV === 65, '최대 레벨은 30 그대로 유지 → 54(v2.35d 새 땅) → 60(v2.41m 마왕성 1단계) → 65(v2.47a 5단계)');
+check(D.XP_NEXT.length === 64 && D.XP_NEXT[28] === 38700, '경험치 표 64구간(v2.47a 상한 65), Lv29→30은 그대로');
 check(D.STATS.maxDesignLv === 50 && D.STATS.xpNext50.length === 49, 'Lv50 대비 경험치 표 49구간 준비');
 check(D.STATS.xpNext50.slice(0, 29).every((v, i) => v === D.XP_NEXT[i]), 'Lv1~30 구간 경험치 표 100% 동일');
 check(D.STATS.xpNext50.every((v, i, arr) => i === 0 || v > arr[i - 1]), 'Lv31~50 경험치 단조 증가');

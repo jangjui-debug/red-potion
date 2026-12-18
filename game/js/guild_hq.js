@@ -1199,7 +1199,7 @@
     const u = rc.unlock; if (!u) return true;
     if ((u.raids || [u.raid]).some(k => (st.raidClears?.[k] | 0) > 0)) return true;   // v2.44a 네 날개 중 하나
     const ds = G()?.S?.players?.get('local')?.demonSiege;   // v2.46a 33부 7-1: 전경으로 깬 마왕성도 공방을 연다
-    if (ds && (rc.id === 'raid_demon_outer' && ds.outer?.firstEver || rc.id === 'raid_demon_wing' && Object.values(ds.wingFirst || {}).some(Boolean) || rc.id === 'raid_demon_inner' && ds.inner?.firstEver)) return true;
+    if (ds && (rc.id === 'raid_demon_outer' && ds.outer?.firstEver || rc.id === 'raid_demon_wing' && Object.values(ds.wingFirst || {}).some(Boolean) || rc.id === 'raid_demon_inner' && ds.inner?.firstEver || (rc.id === 'tier7' || rc.id === 'raid_demon_throne') && ds.throne?.firstEver)) return true;   // v2.47a
     return !!u.land && st.advs.some(a => (a.sum?.lands || []).includes(u.land));
   }
   const lockText = rc => rc.unlock.label ? rc.unlock.label + ' 필요' : !rc.unlock.raid ? landName(rc.unlock.land) + ' 야영지 필요' : (window.CaveRooms?.config?.[rc.unlock.raid]?.name || '레이드') + ' 1회 성공' + (rc.unlock.land ? ' 또는 ' + landName(rc.unlock.land) + ' 야영지' : '') + ' 필요';
