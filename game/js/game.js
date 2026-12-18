@@ -32677,6 +32677,15 @@
         const phase=(w.t-e.start)/e.life;
         if(phase>=0 && phase<1)drawTwoPicture(e.name,e,e.level,phase,e.size,e.angle);
       }
+      if(s?.brewThrows?.length){   // v2.46b 행상 약병(코덱스 131, 6장 회전): 던진 자리에서 떨어질 자리까지 포물선
+        let pic=twoPictures.get('brew_bottle');if(!pic && typeof Image!=='undefined'){pic=new Image();pic.src='art/px/fx/brew_bottle.png';twoPictures.set('brew_bottle',pic);}
+        if(pic?.complete && pic.naturalWidth)for(const t of s.brewThrows){
+          if(t.arena!==h || t.done)continue;
+          const q=Math.max(0,Math.min(1,(w.t-t.at)/Math.max(.05,t.land-t.at))),[ax,ay]=toScreen(t.from.x,t.from.y),[bx,by]=toScreen(t.x,t.y);
+          const x=ax+(bx-ax)*q,y=ay+(by-ay)*q-30-Math.sin(q*Math.PI)*34,f=Math.floor(q*11)%6;
+          cx.drawImage(pic,f*34,0,34,34,Math.round(x-17),Math.round(y-17),34,34);
+        }
+      }
       if(s?.combo && p===w.localActor){
         // 콤보 수는 캐릭터 머리 위 마름모 4개로 보인다(단추 안은 엄지에 가려진다). 식어 갈 때는 흐려진다.
         const C=D.TWO_BUTTON.combo,L=C.pips,n=Math.min(C.max,s.comboN||0),[hx,hy]=toScreen(p.x,p.y);
