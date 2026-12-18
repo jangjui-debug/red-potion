@@ -100,6 +100,7 @@ window.HordeCave=(()=>{
       if(m.remnant)return FieldRaid.breakCore(w,c,m);
       if(m.alarm) return;
       if(c.dungeon==='crypt') CaveRooms.leaveBones(w,m);
+      if(c.wing) DemonWings.onDeath(w,c,m);   // v2.44c 백골탑 부활
       if(m.revived || m.endlessSpawn || m.selfBlast){CaveRooms.checkClear(w,actor);return;}
       if(!m.boss && !c.bossCleanup)GAME.caveRelief(w,c.dungeon,m);
       c.kills++;actor.kills++;
@@ -448,10 +449,10 @@ window.CaveRooms=(()=>{
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['melee','shot','armor','fast','chant','giant'],
       drop:{normal:{gold:7,scroll:.1},elite:{gold:84,scroll:.7,material:.8,ash:1},room:{gold:0},chest:{gold:140,scroll:.85,ash:2},boss:{gold:960,scroll:12,material:4,ash:11}}},
     // v2.44b 마왕성 3단계(31부): 네 날개. 무리·보상 틀은 외성에서 물려받고 맵·흐름은 DemonWings. 처음 값
-    ...Object.fromEntries([['north',61,'wraithCaster'],['west',61,'ironBreaker'],['east',62,'hexBellringer'],['south',62,'blightBeast']].map(([k,lv,elite])=>['demon_wing_'+k,{name:'마왕성 '+DATA.DEMON_WINGS[k].name,kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:lv,maxDepth:1,tier:6,wideBudget:[300,330],
-      art:'mine',tile:'fort',material:'legionSeal',extra:.45,gradeShift:.2,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite,
-      kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker'},guard:{melee:7,fast:3,armor:5,shot:5},
-      bossName:DATA.DEMON_WINGS[k].bossName,bossDef:{from:'mine',name:DATA.DEMON_WINGS[k].bossName,kind:'outerGateLord',phases:DATA.OUTER_GATE_PHASES},bossHp:3.2,bossAdds:[16,16],
+    ...Object.fromEntries([['north',61,'wraithCaster','wingBoneLord','strandSkeleton','strandArcher'],['west',61,'ironBreaker','outerGateLord','chainEnforcer','abyssMage'],['east',62,'hexBellringer','wingBellLord','chainEnforcer','abyssMage'],['south',62,'blightBeast','outerGateLord','chainEnforcer','abyssMage']].map(([k,lv,elite,lord,melee,shooter])=>['demon_wing_'+k,{name:'마왕성 '+DATA.DEMON_WINGS[k].name,kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:lv,maxDepth:1,tier:6,wideBudget:[300,330],
+      art:'mine',tile:'fort',material:'legionSeal',extra:.45,gradeShift:.2,riskGoal:2,melee,shooter,elite,
+      kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker',bomb:'lodestoneOrb'},guard:{melee:7,fast:3,armor:5,shot:5},
+      bossName:DATA.DEMON_WINGS[k].bossName,bossDef:{from:'mine',name:DATA.DEMON_WINGS[k].bossName,kind:lord,phases:DATA.DEMON_WING_PHASES[k]||DATA.OUTER_GATE_PHASES},   // v2.44c 북·동 군단장bossHp:3.2,bossAdds:[16,16],
       floors:[{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],
       props:['ore_pile','lantern_post','support_arch'],roamRoles:['melee','shot','armor','fast','chant','giant'],
       drop:{normal:{gold:7.4,scroll:.1},elite:{gold:90,scroll:.7,material:.3,ash:1},room:{gold:0},chest:{gold:150,scroll:.85,ash:2},boss:{gold:0,scroll:0,material:0,ash:0}}}])),
@@ -1997,6 +1998,11 @@ window.DemonWings=(()=>{
     east:{w:56,h:44,seal:30,relic:'wingBellPillar',relics:[[17.5,22.5],[38.5,22.5]],turrets:[],carts:[[15,9.5],[41,9.5]],bellAt:[28,22.5],poison:[[8,26,16,29],[40,26,48,29]],hp:50000},
     south:{w:58,h:42,seal:29,relic:'wingTrough',relics:[[13.5,22],[29,20.5],[44.5,22]],turrets:[],carts:[[16,9.5],[42,9.5]],pillars:[[19,19],[35,19],[19,24],[35,24]],hp:58000}
   };
+  // v2.44c 31부 3-2: 날개 기믹 효과·군단장 소환. 처음 값
+  const FX={revive:{r:12,delay:12,hp:.5},obeliskBlast:{r:8,ratio:.4},
+    bolt:{every:14,n:8,r:2.6,warn:1.6,power:120,cap:.07},bell:{r:6,ratio:.8},poison:{every:1,power:14,cap:.03},
+    summon:{north:{every:20,roles:{melee:10,shot:4}},east:{every:20,roles:{shot:6,bomb:6}}}};
+  DATA.DEMON_WING_FX=FX;
   const RULE={hits:{seal:18,wingObelisk:14,wingCrucible:14,wingBellPillar:15,wingTrough:12,wingTurret:10,wingCart:10},first:36,wave:{every:7,n:10},guards:64,cap:135,solo:4,perExtra:.15,
     cart:{red:30,orange:10},reward:{gold:1700,xp:14000,shard:6,ash:12,gear:'wingWin',extra:.5}};
   DATA.DEMON_WING_RULE=RULE;
@@ -2027,7 +2033,8 @@ window.DemonWings=(()=>{
   function reset(w,c){
     const k=keyOf(c),D=DW[k],cx=D.w/2,owner=ownerOf(w),ds=stateOf(owner),put=(kind,x,y,hp,extra={})=>{const o={kind,x,y,hp,max:hp,...extra};c.objects.push(o);return o;};
     const side=DATA.DEMON_WINGS[k].sideRoute,ambush=!!(ds && !ds.outer.gateBroken && side && owner.regions?.[side]?.bossFirst),shortcut=!!ds?.wings?.[k];
-    c.wing={key:k,stage:shortcut?2:1,ambush,shortcut,focus:ds?.focusWing===k,waveAt:w.t+3,started:false,bossUp:false,addWave:0,cartUp:false};
+    c.wing={key:k,stage:shortcut?2:1,ambush,shortcut,focus:ds?.focusWing===k,waveAt:w.t+3,started:false,bossUp:false,addWave:0,cartUp:false,
+      revives:[],revived:0,noRevive:!!ds?.wings?.east,bolts:[],boltAt:w.t+6,bellDown:false,poisonAt:w.t+1,noPoison:!!ds?.wings?.south,sumAt:0};
     const seal=Math.round(RULE.hits.seal*(ambush?DATA.DEMON_WING_RULES.ambushPillar:1));
     put('wingSeal',cx,D.seal+.5,shortcut?0:seal);
     for(const [x,y] of D.relics){const hp=RULE.hits[D.relic];put(D.relic,x,y,shortcut?Math.ceil(hp*DATA.DEMON_WING_RULES.shortcutHits):hp,{relic:true});}
@@ -2075,6 +2082,10 @@ window.DemonWings=(()=>{
     const c=w.horde.cave,b=HordeCave.share(c,p);
     b.gold=(b.gold||0)+(o.kind==='wingSeal'?80:o.relic?60:25);
     c.flashes?.push({x:o.x,y:o.y,r:o.relic?3:2,color:'#48e5e0',at:w.t});
+    const foes=()=>w.monsters.filter(m=>!m.dead && m.hp>0 && !m.boss),hitR=(x,y,r,ratio)=>{for(const m of foes())if(Math.hypot(m.x-x,m.y-y)<=r)HordeTrial.hit(p,w,m,Math.max(1,m.max*ratio),false,{},null,true);};
+    if(o.kind==='wingObelisk'){hitR(o.x,o.y,FX.obeliskBlast.r,FX.obeliskBlast.ratio);c.flashes?.push({x:o.x,y:o.y,r:FX.obeliskBlast.r,color:'#9fd8ff',at:w.t});}   // 청백 충격파
+    if(o.kind==='wingBellPillar' && !left(c,x=>x.kind==='wingBellPillar')){   // 두 기둥 다 → 대종 추락, 낙뢰 멈춤
+      const [bx,by]=DW.east.bellAt;c.wing.bellDown=true;c.wing.bolts.length=0;hitR(bx,by,FX.bell.r,FX.bell.ratio);c.flashes?.push({x:bx,y:by,r:FX.bell.r,color:'#8c52ff',at:w.t});GAME.say?.('흑마력 대종이 광장 한가운데로 떨어졌다!','gold');}
     if(o.kind==='wingCart'){const K=RULE.cart;for(const a of w.players.filter(a=>a.caveInput && !a.dead)){a.inv.red=(a.inv.red||0)+K.red;a.inv.orange=(a.inv.orange||0)+K.orange;}GAME.say?.('보급 수레 · 빨간 물약 +'+K.red+' 주황 물약 +'+K.orange,'gold');return;}
     stageUp(w,c,p,t=>GAME.say?.(t,'gold'));
   }
@@ -2092,7 +2103,41 @@ window.DemonWings=(()=>{
       while(m && O.addWave<th.length && m.hp<=m.max*th[O.addWave]){const cap=c.map.cap;c.map.cap=Infinity;try{spawnAt(w,c,p,Math.round(RULE.guards/4),[D.w/2,11],6);}finally{c.map.cap=cap;}O.addWave++;}
       if(m && !O.cartUp && m.hp<=m.max*.9){O.cartUp=true;for(const [x,y] of D.carts)c.objects.push({kind:'wingCart',x,y,hp:RULE.hits.wingCart,max:RULE.hits.wingCart});GAME.say?.('단상 양옆에 노획 보급 수레 · 부수면 물약','gold');}
     }
+    effects(w,c,p,alive);
     if(c.fight)HordeCave.bossTick(w,alive,dt);
+  }
+  function effects(w,c,p,alive){
+    const O=c.wing,D=DW[O.key],hurt=(a,x,y,P)=>HordeTrial.hurt(a,w,{x,y,dead:true,d:null},P.power,P.cap);
+    for(const r of O.revives.splice(0)){   // 북: 비석 곁 해골 1회 부활
+      if(w.t<r.at){O.revives.push(r);continue;}
+      if(!left(c,o=>o.kind==='wingObelisk') || w.horde.active>=c.map.cap)continue;
+      const m=CaveRooms.spawn(w,p,1,[r.role],{x:r.x,y:r.y});
+      if(m){m.hp=Math.max(1,Math.round(m.max*FX.revive.hp));m.revived=true;m.wingRevived=true;O.revived++;c.flashes?.push({x:r.x,y:r.y,r:1.4,color:'#9fd8ff',at:w.t});}
+    }
+    if(O.key==='east' && !O.bellDown && w.t>=O.boltAt && alive.length){   // 동: 종소리 낙뢰
+      O.boltAt=w.t+FX.bolt.every;
+      for(let i=0;i<FX.bolt.n;i++){const a=alive[i%alive.length],x=a.x+(w.rng()-.5)*9,y=a.y+(w.rng()-.5)*7;if(CaveRooms.open(c,x,y))O.bolts.push({x,y,at:w.t+FX.bolt.warn});}
+    }
+    for(const b of O.bolts.splice(0)){
+      if(w.t<b.at){O.bolts.push(b);continue;}
+      c.flashes?.push({x:b.x,y:b.y,r:FX.bolt.r,color:'#8c52ff',at:w.t});
+      for(const a of alive)if(Math.hypot(a.x-b.x,a.y-b.y)<=FX.bolt.r)hurt(a,b.x,b.y,FX.bolt);
+    }
+    if(D.poison && !O.noPoison && w.t>=O.poisonAt){   // 동: 독침수 바닥(남쪽 사육장을 깨면 사라짐)
+      O.poisonAt=w.t+FX.poison.every;
+      for(const a of alive)if(D.poison.some(([x0,y0,x1,y1])=>a.x>=x0 && a.x<x1+1 && a.y>=y0 && a.y<y1+1))hurt(a,a.x,a.y,FX.poison);
+    }
+    const S=FX.summon[O.key];   // 군단장 정기 소환
+    if(S && O.bossUp && w.t>=O.sumAt){
+      const m=w.horde.byId.get(c.bossId);
+      if(O.sumAt && m && !m.dead)for(const [role,n] of Object.entries(S.roles))for(let i=0;i<n && w.horde.active<c.map.cap;i++){const x=m.x+(w.rng()-.5)*8,y=m.y+2+(w.rng()-.5)*4;CaveRooms.spawn(w,p,1,[role],CaveRooms.open(c,x,y)?{x,y}:{x:m.x,y:m.y+2});}   // 상한 135 안에서만
+      O.sumAt=w.t+S.every;
+    }
+  }
+  function onDeath(w,c,m){
+    const O=c.wing;if(!O || O.key!=='north' || O.noRevive || m.boss || m.revived || m.d?.material!=='bone')return;
+    if(!c.objects.some(o=>o.kind==='wingObelisk' && o.hp>0 && Math.hypot(o.x-m.x,o.y-m.y)<=FX.revive.r))return;
+    O.revives.push({x:m.x,y:m.y,at:w.t+FX.revive.delay,role:m.role==='shooter'?'shot':'melee'});
   }
   function finish(w,c,actor){
     const O=c.wing;if(!O || O.done)return;O.done=true;O.stage=4;c.phase='clear';
@@ -2120,8 +2165,9 @@ window.DemonWings=(()=>{
     const name=DATA.DEMON_WINGS[O.key].short;
     if(c.phase==='clear')return name+' 정복 · 위쪽 출구로';
     if(O.stage===1)return name+' 1구간 · 사슬 봉인 기둥'+(O.ambush?' (기습 -50%)':'');
-    if(O.stage===2)return name+' 2구간 · '+relicName(c)+' '+left(c,o=>o.relic)+'기'+(O.shortcut?' · ⚡지름길':'');
+    const badge=(O.key==='north' && O.noRevive?' · 부활 끊김':'')+(O.key==='east' && O.noPoison?' · 독 바닥 없음':'')+(O.key==='east' && O.bellDown?' · 낙뢰 멈춤':'');
+    if(O.stage===2)return name+' 2구간 · '+relicName(c)+' '+left(c,o=>o.relic)+'기'+(O.shortcut?' · ⚡지름길':'')+badge;
     return name+' 3구간 · '+DATA.DEMON_WINGS[O.key].bossName;
   }
-  return {layout,reset,tick,blocked,broke,finish,goal,status,isWing,syncLocks,keyOf};
+  return {layout,reset,tick,blocked,broke,finish,goal,status,isWing,syncLocks,keyOf,onDeath};
 })();

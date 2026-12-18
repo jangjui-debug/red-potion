@@ -3473,6 +3473,20 @@ DATA.HQ_WORKSHOP = {
   const gateFlurry=P('처형인의 지진추',.9,{type:'flurry',radius:3.3,warn:.75,beats:[0,.3,.6,.9],power:245,cap:.22},{type:'impact',count:3,radius:1.8,warn:1.1,power:158,linger:4,tickPower:12,cap:.15});
   DATA.MONSTERS.outerGateLord={...DATA.MONSTERS.chainEnforcer,name:'수문장 철갑 집행관',scale:.7};   // 무리 보스 배율 1.65에 곱한다 → 보통 집행자(.64)의 약 2배(29부 6-1)
   DATA.OUTER_GATE_PHASES=[{patterns:[gateSweep,gateCross]},{patterns:[gateWard,gateSweep,gateCross]},{patterns:[gateFlurry,gateWard,gateSweep]}];
+  // v2.44c 31부 6절: 날개 군단장. 바닥 예고는 보라·청록만. 위력은 외성 수문장 눈금(31부 표의 62~82는 옛 눈금이라 수문장 비율로 옮김). 처음 값
+  const boneLine=P('청백 검기',.8,{type:'lines',angles:[0],aimed:true,width:1.3,warn:1.3,power:170,cap:.15});
+  const boneRing=P('뼈창 도넛진',.9,{type:'ring',inner:3.5,radius:8,warn:1.5,power:185,cap:.16});
+  const boneCross=P('보라 단두 십자',.9,{type:'lines',angles:[0,90,180,270],width:1.3,warn:1.5,power:200,cap:.18});
+  const bellRing=P('종소리 고리',.8,{type:'ring',inner:4.5,radius:8.5,warn:1.4,power:175,cap:.15});
+  const bellLine=P('공명파',.8,{type:'lines',angles:[0],aimed:true,width:1.2,warn:1.2,power:165,cap:.14});
+  const bellBurst=P('안팎 교차 파동',.9,{type:'ring',inner:0,radius:4.2,warn:1.5,power:185,cap:.16},{type:'ring',inner:4.5,radius:9,warn:1.5,power:185,cap:.16});
+  const bellCross=P('흑마력 대십자',.9,{type:'lines',angles:[0,90,180,270],width:1.4,warn:1.3,power:205,cap:.18},{type:'impact',count:4,radius:1.8,warn:1.4,power:150,cap:.12});
+  DATA.MONSTERS.wingBoneLord={...DATA.MONSTERS.boneArchduke,name:'백골 대공',scale:.78};
+  DATA.MONSTERS.wingBellLord={...DATA.MONSTERS.hexBellringer,name:'흑마력 대종지기',scale:.8};
+  DATA.DEMON_WING_PHASES={
+    north:[{patterns:[boneLine,gateSweep]},{patterns:[boneRing,boneLine]},{patterns:[boneCross,boneRing,boneLine]}],
+    east:[{patterns:[bellRing,bellLine]},{patterns:[bellBurst,bellLine]},{patterns:[bellCross,bellBurst,bellRing]}],
+  };
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],
     volcano_caldera:[{patterns:[fissure,quake]},{patterns:[vents,fissureX,quake]},{patterns:[fissure,vents,fissureX]}],

@@ -16827,7 +16827,7 @@
     violet: { core: '170,110,240', hi: '240,222,255', edge: '#c77dff', base: '#aa6ef014' },
     lime:  { core: '130,210,100', hi: '232,255,214', edge: '#9be37a', base: '#82d26414' },
   };
-  const CAVE_TONE = { demon_outer: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
+  const CAVE_TONE = { demon_outer: 'violet', demon_wing_north: 'frost', demon_wing_west: 'frost', demon_wing_east: 'violet', demon_wing_south: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
   const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
   function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
     const c = toScreen(x, y);
@@ -33036,6 +33036,9 @@
           if(o.hp>0)bar(o,26,'#b48cff',40);
         }else if(o.kind==='wingCart' && o.hp>0){prop('props/orc_supply_cart',o.x,o.y);glow(o.x,o.y,18,'#48e5e0');bar(o,30,'#d8dce8',46);}
       }
+      for(const b of O.bolts||[])glow(b.x,b.y,D.DEMON_WING_FX.bolt.r*40*(1-Math.max(0,b.at-w.t)/D.DEMON_WING_FX.bolt.warn*.5),'#8c52ff');   // v2.44c 종소리 낙뢰 예고
+      if(O.bellDown){const [bx,by]=D.DEMON_WING_MAPS.east.bellAt;if(art('wing/fallen_bell'))prop('wing/fallen_bell',bx,by);}
+      if(D.DEMON_WING_MAPS[O.key].poison && !O.noPoison)for(const [x0,y0,x1,y1] of D.DEMON_WING_MAPS[O.key].poison)for(let y=y0;y<=y1;y+=1.5)for(let x=x0;x<=x1;x+=1.5)glow(x+.5,y+.5,14+Math.sin(w.t*3+x+y)*2,'#6b3fb0');   // 독침수 바닥
       const cxw=c.map.width/2,WM=D.DEMON_WING_MAPS[O.key];
       if(O.stage<2)for(let x=cxw-4;x<cxw+4;x+=1)glow(x+.5,WM.seal+1,9,'#8c52ff');
       if(O.stage<3)for(let x=cxw-4;x<cxw+4;x+=1)glow(x+.5,16,9,'#8c52ff');   // 단상 결계
