@@ -32,7 +32,7 @@ function verify(){
       const k=grades.indexOf(K.roll({rng:()=>(j+sample.rng())/100000},source));
       if(k>=0){counts[k]++;total++;}
     }
-    check(counts.every((n,i)=>Math.abs(n/100000/odds[i]-1)<=.10),'출처 '+source);
+    check(counts.every((n,i)=>odds[i]===0?n===0:Math.abs(n/100000/odds[i]-1)<=.10),'출처 '+source);   // v2.49g 확률 0인 칸(마왕 첫 토벌 [빛] 확정)은 0번이어야
     const runs=[];
     for(let r=0;r<10;r++){
       let hits=0;
