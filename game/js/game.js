@@ -24690,7 +24690,7 @@
     if(p.cls!=='knight' || !window.DIR8?.astra) return null;
     // 든 무기는 들판 전투가 쓰는 값 그대로(0 양손검 · 1 창 · 2 검·방패). 그 값이 없을 때만 장비 종류를 본다.
     const w=S.world?.fieldHorde && HordeTrial.fieldKnight(p,S.world) ? HordeTrial.weaponOf(p,S.world) : ({greatsword:0,spear:1,sword:2})[p.gear?.weapon?.kind] ?? -1;
-    const u=w===0 ? 'berserker' : w===1 ? 'lancer' : null;
+    const u=w===0 ? 'berserker' : w===1 ? (p.gender==='female' && DIR8.astraHas('lancer_female') ? 'lancer_female' : 'lancer') : null;   // v2.47j 여성 창기사
     return u && DIR8.astraHas(u) ? u : null;
   }
   function knightWeaponUnit(weapon,p){
