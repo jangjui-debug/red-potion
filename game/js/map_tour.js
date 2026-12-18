@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.41l';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.48i';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
   const ss = window.sessionStorage, ls = window.localStorage;
@@ -40,8 +40,8 @@ window.MAP_TOUR = (() => {
   const CFG = { spacing: 18, touch: 4, engage: 4, fightMax: 6, stuck: 6, legMax: 90, regionMax: 10800, hpFloor: .35, slowMs: 60, manyMobs: 170, budgetMs: 24, maxSub: 8, reloadEvery: 60 };   // v2.41k 폰이 120걸음 안에도 꺼져서 60으로   // v2.41j 한 땅 안에서도 120번 걸을 때마다 페이지를 새로 열어 메모리를 비운다
   let run = null;
   const regionsToVisit = () => { const W = G().D.WORLD_REGIONS, legacy = ['basin', 'steppe', 'plateau', 'waste', 'taiga', 'swamp'];
-    if (CFG.only) return CFG.only.filter(id => W[id]);   // 시험용
-    return Object.values(W).filter(r => legacy.includes(r.id) || r.meadow).map(r => r.id); };
+    if (CFG.only) return CFG.only.filter(id => W[id] || id === '@demon');   // 시험용
+    return Object.values(W).filter(r => legacy.includes(r.id) || r.meadow).map(r => r.id).concat(G().qaDemonJump ? ['@demon'] : []); };   // v2.48i 주인: 마왕성까지 다 돌게
   const frame = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });   // 화면이 안 그려질 때(가려진 창)도 멈추지 않게
   async function frames(n) { for (let i = 0; i < n; i++) await frame(); }
   function note(kind, text, extra) {
@@ -226,6 +226,49 @@ window.MAP_TOUR = (() => {
     run.done.push({ name: run.regionName, pts: run.point + '/' + wp.length, reach: nReach + '/' + total, kills: run.reg.kills0acc + (p1.kills || 0) - kills0, fights, saves: run.reg.saves0acc + run.saves - saves0, mins: ((run.reg.sim0acc + run.simT - sim0) / 60).toFixed(1), mobs: run.maxMobs, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0; run.mapRef = null;
   }
+  // v2.48i 마왕성 한 바퀴: '마왕성까지 바로(외성)'로 야영지에 선 뒤 자동 사냥을 켜 두면 외성 → 네 날개 → 내성 → 왕좌까지 스스로 돌고,
+  // 새 성이면 마왕 토벌 뒤 보복 역침공을 막으러 본성에 다녀온다. 위 step()은 던전에 들어가면 바로 빼내므로 여기선 g.update 만 돌리며 오류·느림·쓰러짐을 적는다.
+  async function visitDemon() {
+    const g = G(), id = '@demon', T0 = run.simT, LIMIT = 100 * 60;   // 시험 장비로 외성~왕좌 약 47분(게임 시간) + 보복
+    run.region = id; run.regionName = '마왕성(외성·날개·내성·왕좌·보복)'; run.point = 0; run.points = 5; run.pct = 0; panel(true);
+    run.reg = { id, keys: [], crashed: !!(run.resumeReg && run.resumeReg.id === id && run.resumeReg.crashed) }; run.resumeReg = null;
+    try { saveState(run.idx, run.reg); } catch (_) {}
+    let ok = false; try { ok = g.qaDemonJump('outer'); } catch (e) { note('마왕성', '시작 오류: ' + String(e.message || e).slice(0, 160)); }
+    if (!ok) { note('마왕성', '야영지로 못 감'); return; }
+    await frames(20);
+    let p = S().world.localActor;
+    try { g.dispatch({ type: 'autoHunt', actorId: p.id, op: 'start', route: 'sweep', homeRed: 5 }); } catch (e) { note('마왕성', '자동 사냥 오류: ' + String(e.message || e).slice(0, 160)); }
+    if (!p.autoHunt?.on) { note('마왕성', '야영지에서 자동 사냥을 못 켬' + (p.autoHunt?.why ? ': ' + p.autoHunt.why : '')); return; }
+    const ds = () => g.siegeState(p), r0 = { ...ds().retaliation }, nc = !!g.retalStatus?.().newCastle;
+    const marks = [['외성', () => ds().outer.cleared], ['네 날개', () => ['north', 'west', 'east', 'south'].every(k => ds().wings[k])], ['내성', () => ds().inner.cleared], ['왕좌', () => ds().throne.cleared],
+      ['보복', () => !nc || (ds().retaliation.wins + ds().retaliation.losses) > (r0.wins + r0.losses)]];
+    if (!nc) note('마왕성', '새 성이 꺼져 있어 보복 역침공은 건너뜀(본부 시험 줄의 새 성을 켜면 같이 돎)', 'nonc');
+    const seen = new Set(), times = []; let lastProg = run.simT, done = 0, deaths = 0, maxAct = 0;
+    while (!run.stop && run.simT - T0 < LIMIT) {
+      await frame();
+      const t0 = performance.now(); let n = 0;
+      while (n < CFG.maxSub && performance.now() - t0 < CFG.budgetMs) {
+        const s0 = performance.now(); g.update(1 / 30); const ms = performance.now() - s0; run.simT += 1 / 30; n++;
+        if (ms > run.worstMs) run.worstMs = ms; if (ms > CFG.slowMs) note('느림', '한 걸음 계산 ' + Math.round(ms) + 'ms 넘음', 'slowD');
+        p = S().world.localActor; const c = S().world.horde?.cave;
+        const where = c?.dungeon || S().region; if (where !== run.demonAt) { run.demonAt = where; lastProg = run.simT; }   // 던전을 옮겨 다니면 진전으로 본다(날개 4곳은 한꺼번에 표시돼서)
+        if (c?.dungeon) seen.add(c.dungeon); maxAct = Math.max(maxAct, S().world.horde?.active || 0);
+        if (p.dead) deaths++;
+        keepAlive(p);
+      }
+      const now = marks.filter(([, f]) => { try { return f(); } catch (_) { return false; } }).length;
+      if (now > done) { for (let i = done; i < now; i++) times.push(marks[i][0] + ' ' + Math.round((run.simT - T0) / 60) + '분'); done = now; lastProg = run.simT; }
+      run.point = done; run.pct = Math.round(100 * done / marks.length); panel();
+      if (done >= marks.length) break;
+      if (!p.autoHunt?.on) { note('마왕성', marks[done][0] + ' 차례에 자동 사냥이 꺼짐' + (p.autoHunt?.why ? ': ' + p.autoHunt.why : ''), 'off' + done); break; }
+      if (run.simT - lastProg > 15 * 60) { note('막힘', '마왕성 ' + marks[done][0] + ' 차례에서 15분(게임 시간) 넘게 진전 없음 · 지금 ' + (S().world.horde?.cave?.dungeon || S().region), 'dstuck' + done); break; }
+    }
+    if (run.simT - T0 >= LIMIT) note('시간 다 됨', '마왕성 100분(게임 시간)을 넘겨 ' + done + '/' + marks.length + '에서 멈춤');
+    if (deaths) note('쓰러짐', '마왕성에서 ' + deaths + '번 쓰러질 뻔(체력 받쳐줌)', 'ddead');
+    try { window.AutoHunt.stop(S().world.localActor, S().world, g.huntApi()); } catch (_) {}
+    run.done.push({ name: run.regionName, pts: done + '/' + marks.length + (times.length ? ' (' + times.join(', ') + ')' : ''), reach: '던전 ' + [...seen].length + '곳', kills: '-', fights: '-', saves: run.saves, mins: ((run.simT - T0) / 60).toFixed(1), mobs: maxAct, ms: Math.round(run.worstMs) });
+    run.maxMobs = 0; run.worstMs = 0;
+  }
   function saveState(nextIdx, reg) {
     const r = run;
     ss.setItem(RST, JSON.stringify({ heroId: r.heroId, list: r.list, idx: nextIdx, issues: r.issues, seen: [...r.seen].map(([k, it]) => [k, r.issues.indexOf(it)]).filter(x => x[1] >= 0),
@@ -255,7 +298,7 @@ window.MAP_TOUR = (() => {
     let reloading = false;
     try {
       for (run.idx = rs ? rs.idx : 0; run.idx < run.list.length && !run.stop; run.idx++) {
-        await visitRegion(run.list[run.idx]);
+        if (run.list[run.idx] === '@demon') await visitDemon(); else await visitRegion(run.list[run.idx]);
         if (run.reloadNow && !run.stop) { reloading = true; break; }
         if (!run.stop && run.idx + 1 < run.list.length) {   // 땅 하나 끝 → 상태를 적고 페이지를 새로 열어 메모리를 비운 뒤 다음 땅부터
           try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); ss.setItem(RNEXT, '1'); reloading = true; } catch (_) {}
