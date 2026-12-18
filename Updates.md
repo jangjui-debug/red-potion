@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.50d (12-19) 만년 빙원 몹 다섯이 자기 그림으로(코덱스)
 - v2.50c (12-19) 왕좌 지키기: 통치 중 10분마다 떠돌이 용사단이 쳐들어옴, 막으면 공물·지면 퇴위, 자동 사냥도 지킴
 - v2.50b (12-19) 마왕 통치 중 머리 위 왕관·발밑 고리, 통치 중 공성 단추 숨김
 - v2.50a (12-19) 39부 시작: 왕좌를 깨면 마왕의 자리에 앉기(칭호·깃발·퇴위, 통치 중 내 마왕성 못 침)
