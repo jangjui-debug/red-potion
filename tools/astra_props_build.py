@@ -55,11 +55,14 @@ SHEETS = {
     'codex131_innerprops/throne_gate.png': (2.6, ['inner/throne_gate_0', 'inner/throne_gate_open']),
     'codex135_throneprops/throne_seat.png': (2.8, ['throne/abyss_throne_0', 'throne/abyss_throne_core', 'throne/abyss_throne_ruined']),   # v2.47b 35부 8-2
     'codex135_throneprops/rift_arch.png': (1.8, ['throne/rift_arch_0', 'throne/rift_arch_closed']),
+    'codex145_trophies/monument.png': (2.6, ['trophy/monument']),   # v2.48q 36부 6절 노획 설비: 부러진 흑요석 왕관 기념비
+    'codex145_trophies/abyss_cauldron.png': (1.1, ['trophy/abyss_cauldron_0', 'trophy/abyss_cauldron_boil']),   # 심연 화로 가마솥(평시·끓음)
+    'codex145_trophies/ally_turret.png': (1.3, ['trophy/ally_turret_r', 'trophy/ally_turret_l']),   # 노획 흑철 포대(우하향·좌하향)
     'codex127_peddlercart/cart.png': (0.95, ['peddler/cart_0', 'peddler/cart_1', 'peddler/cart_2', 'peddler/cart_brew']),   # v2.43d 행상 물약 수레(빈·반·가득·달이기), 주인 텔레그램 5630 '크게, 퀄 올려'
 }
 # 기준점을 그림 안 비율로 직접 정하는 것(던전 입구: 문 한가운데 문턱. 옛 그림은 둥근 땅 받침이 있어 비율을 옮기면 건물이 땅에 묻힌다)
 ANCHOR_FRAC = {'throne/rift_arch_0': (.5, .93), 'throne/rift_arch_closed': (.5, .93), 'inner/throne_gate_0': (.5, .9), 'inner/throne_gate_open': (.5, .9), 'peddler/cart_0': (.6, .93), 'peddler/cart_1': (.6, .93), 'peddler/cart_2': (.6, .93), 'peddler/cart_brew': (.6, .93), 'siege/outer_gate_0': (.5, .9), 'siege/outer_gate_1': (.5, .9), 'siege/outer_gate_2': (.5, .9), 'siege/siege_ram_0': (.5, .88), 'siege/siege_ram_broken': (.47, .88), 'entrances/cave': (.57, .97), 'entrances/crypt': (.60, .95), 'entrances/den': (.56, .97), 'entrances/fort': (.62, .97), 'entrances/lookout': (.60, .97), 'entrances/mine': (.56, .93), 'entrances/spire': (.56, .98), 'entrances/watch': (.53, .97)}
-SCALE = {'siege/iron_palisade_0': .62, 'siege/iron_palisade_ruined': .62, 'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_heap': .62}   # 조각별 손질 배수(코덱스가 요청보다 크게·작게 그린 것)
+SCALE = {'trophy/ally_turret_r': .55, 'trophy/ally_turret_l': .55, 'trophy/monument': .85, 'siege/iron_palisade_0': .62, 'siege/iron_palisade_ruined': .62, 'grave_0': .82, 'grave_1': .82, 'grave_2': .82, 'torch': 1.2, 'bone_heap': .62}   # 조각별 손질 배수(코덱스가 요청보다 크게·작게 그린 것)
 # 옛 그림의 기준점(art_px.js). 이 이름들은 밑동 가운데가 아니라 옛 그림에서 기준점이 놓인 비율 그대로 새 그림에 옮긴다(울타리처럼 비스듬한 것 때문)
 ANCHOR_OLD = {'hide_tent': (56, 94), 'campfire': (56, 94), 'spear_heap': (56, 94), 'bone_heap': (56, 94), 'orc_palisade': (38, 53), 'orc_skull_banner': (25, 72), 'torch': (17, 50), 'iron_fence': (56, 94), 'grave_0': (25, 49), 'grave_1': (25, 49), 'grave_2': (25, 49), 'grave_arch': (56, 94)}
 for _n, _a in (('gob_boss_pavilion', (90, 148)), ('gob_tent', (56, 94)), ('gob_scrap_fence', (48, 64)), ('gob_watchtower', (56, 118)),
