@@ -122,6 +122,8 @@ for _k in ('female', 'heavy', 'light'): UNITS['crossbow_' + _k] = dict(cell=192,
 for _k in ('female', 'heavy', 'light'): UNITS['wizard_' + _k] = dict(cell=192, ax=96, ay=184, stand=124, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47g 새 화풍 마법사 차림 3벌(코덱스 139~141). stand는 지팡이 끝까지(기본 마법사와 같게)
 for _k in ('peddler', 'summoner', 'archer'): UNITS[_k + '_female'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.47h 여성 행상·여성 소환 법사(코덱스 142~144)
 for _k in ('archer_heavy', 'archer_light'): UNITS[_k] = dict(UNITS['archer_female'])
+for _k in ('lancer_light', 'lancer_heavy'): UNITS[_k] = dict(UNITS['lancer_female'])   # v2.47n 코덱스 161~163
+for _k in ('greatsword_light', 'greatsword_heavy'): UNITS[_k] = dict(UNITS['greatsword_female'])
 for _k in ('peddler_light', 'peddler_heavy', 'summoner_light', 'summoner_heavy'): UNITS[_k] = dict(UNITS[_k.split('_')[0] + '_female'])   # v2.47m 행상·소환 법사 경장·중갑(코덱스 158~160)   # v2.47l 장궁수 중갑·경장(코덱스 155~157)
 UNITS['summoner'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 소환 법사(두건·책). 원본: codex125_summoner + codex126_summoner(대각선·달리기)
 UNITS['peddler'] = dict(cell=192, ax=96, ay=184, stand=110, acts=ARCHER_ACTS, groups={'move': ('idle', 'walk', 'run'), 'atk': ('atkA', 'hitM', 'die')}, cut=200, merge=True)   # v2.43c 행상(약병 선반·곤봉). 원본: codex125_peddler + codex126_peddler(대각선·달리기, front_run 흰 바탕은 지움 — 원본 orig_front_run.png)

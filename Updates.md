@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.47n (12-18) 창기사·대검 기사 경장·중갑 새 그림
 - v2.47m (12-18) 행상·소환 법사 경장·중갑 새 그림
 - v2.48l (12-18) 폰 메모리 더 줄이기(잘라 둔 칸 40MB, 안 그린 큰 그림 놓기, 바닥 조각 10장)
 - v2.47l (12-18) 새 화풍 장궁수 경장·중갑

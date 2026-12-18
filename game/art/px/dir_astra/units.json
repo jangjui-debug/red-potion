@@ -4811,6 +4811,218 @@
   "ox": 0,
   "oy": 0
  },
+ "lancer_light": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 246,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 2048
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 2048
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 2048
+   }
+  },
+  "file": "lancer_light.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "lancer_heavy": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 246,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 2048
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 2048
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 2048
+   }
+  },
+  "file": "lancer_heavy.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "greatsword_light": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 246,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 65,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 2048
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 2048
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 2048
+   }
+  },
+  "file": "greatsword_light.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "greatsword_heavy": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 246,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "move",
+    "at": 0,
+    "ox": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "move",
+    "at": 1,
+    "ox": 0
+   },
+   "run": {
+    "n": 8,
+    "ms": 70,
+    "sheet": "move",
+    "at": 2,
+    "ox": 0
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 65,
+    "imp": 3,
+    "sheet": "atk",
+    "at": 0,
+    "ox": 2048
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "atk",
+    "at": 1,
+    "ox": 2048
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "atk",
+    "at": 2,
+    "ox": 2048
+   }
+  },
+  "file": "greatsword_heavy.png",
+  "ox": 0,
+  "oy": 0
+ },
  "peddler_light": {
   "cell": 192,
   "ax": 96,
