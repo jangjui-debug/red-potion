@@ -4209,6 +4209,13 @@ window.KnightGear=(()=>{
     }
     return {key:pick.key,value:tierValue(it,pick.low+Math.floor(w.rng()*(pick.high-pick.low+1)))};
   }
+  function polishNext(it,idx) {   // v2.49c 극한 연마: 지금 값보다 큰 첫 눈금(원래 최대치 안), 없으면 null
+    const cur=it?.options?.[idx],def=cur && DATA.GEAR_OPTIONS[cur.key],g=it && DATA.GEAR_GRADE[it.grade];
+    if(!def || !g) return null;
+    const [low0,high]=def[3][g.rank-1];
+    for(let v=low0;v<=high;v++){const tv=tierValue(it,v);if(tv>cur.value) return tv;}
+    return null;
+  }
   function findOwnedItem(p,id) {
     const slot=slots.find(k=>p.gear[k]?.id===id);
     if(slot) return {it:p.gear[slot],slot,index:-1};
@@ -4258,10 +4265,9 @@ window.KnightGear=(()=>{
         p.pendingTemper={itemId:it.id,optIndex:idx,oldOpt:{key:it.options[idx].key,value:it.options[idx].value},newOpt,cost:cost.ash};
         return 'ok';
       }
-      const cur=it.options[idx],def=DATA.GEAR_OPTIONS[cur.key],g=DATA.GEAR_GRADE[it.grade];
-      if(!def || !g) return '다듬을 수 없는 옵션입니다';
-      const [low0,high]=def[3][g.rank-1];let next=null;
-      for(let v=low0;v<=high;v++){const tv=tierValue(it,v);if(tv>cur.value){next=tv;break;}}   // 지금 값보다 큰 첫 눈금, 원래 최대치(showHigh) 안에서만
+      const cur=it.options[idx];
+      if(!DATA.GEAR_OPTIONS[cur.key]) return '다듬을 수 없는 옵션입니다';
+      const next=polishNext(it,idx);   // 원래 최대치(showHigh) 안에서만
       if(next==null) return '최고 수치 달성';
       p.gearAsh-=cost.ash;res.abyssCore-=cost.abyssCore;p.gold-=cost.gold;
       it.options[idx]={key:cur.key,value:next};
@@ -4380,7 +4386,7 @@ window.KnightGear=(()=>{
     if(notes.length>=4) notes.shift();
     notes.push({text:text+(extra?' · '+extra:''),until:w.t+2.5});
   }
-  return {pending,reserved,equipDirect,seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
+  return {polishNext,pending,reserved,equipDirect,seals,giveSeal,takeSeal,rollTemper,TIER,engraveBonus,supported,weaponKinds,kindsFor,oneHand,advance,generate,roll,award,bonus,base,stat,statAt,score,representative,reference,symbol,ash,sale,receive,tidy,healKill,incoming,basicOnly,item,restore,raiseShield,equip,cycle,sync,action,reward,power,name,slotOf,slots,specialInfo,temperCost,temperCandidates};
 })();
 
 // 물약 두 단추 시험. 초·타일·CSS 픽셀 단위.

@@ -6712,7 +6712,7 @@
         if(actor.prologue?.townLesson===4) {actor.prologue.townLesson=5;actor.craftTipUntil=world.t+3;saveGame();}
         return true;
       }
-      if(['buy','buyEquip','craft','cast','scroll','scrollCraft','sealCraft','enhance','temperRoll','temperApply','temperKeep'].includes(action.op)) {
+      if(['buy','buyEquip','craft','cast','scroll','scrollCraft','sealCraft','enhance','temperRoll','temperApply','temperKeep','abyssTemperRoll','abyssPolish'].includes(action.op)) {
         const rebuilt=actor.homeRuin?.buildings?.forge && activeHome()?.id===actor.homeRuin.id;
         const service=inPrologue(actor) && actor.prologue.objects?.some(o=>o.tab==='forge' && dist(actor,o)<2.5);
         if(!service && !mainTownActor(actor,world) && !(rebuilt && insideCamp(actor.x,actor.y))) return '마을 대장간에서 이용하세요';

@@ -1,0 +1,61 @@
+// game/에서 jsc tools/v249d_ui_check.js -- .
+// v2.49d 37부 작업 4(화면): 야영지 심연 단 5단추·변주 배지(첫 토벌 전 숨김) · 대장간 7티어 정밀 뽑기·극한 연마 단추 · HUD 단수 · 여관·세계지도 기록
+const root = arguments[0] || '.';
+globalThis.withNewCastle = true;
+load(root + '/tools/headless-engine.js');
+let n = 0, fails = 0; const ok = (c, m) => { n++; if (!c) { fails++; print('FAIL ' + m); } };
+GAME.newGame('knight', 'male'); GAME.unlockStage(2, true);
+const p = GAME.S.p, ds = GAME.siegeState();
+const ui = readFile(root + '/js/ui.js'), hu = readFile(root + '/js/horde_ui.js'), gm = readFile(root + '/js/game.js');
+// 야영지 묶음: 소스에서 꺼내 가짜 G로 그려 본다
+const a = ui.indexOf("(()=>{const ds=G.siegeState();if(!ds.throne?.firstEver)return '';"), b = ui.indexOf("})()+", a);
+ok(a > 0 && b > a, '야영지 심연 묶음 코드');
+const camp = new Function('G', 'window', 'return ' + ui.slice(a, b + 4) + ';');
+const fakeG = { siegeState: () => ds, S: { p, world: { horde: null } }, abyssModsOf: GAME.abyssModsOf };
+ok(camp(fakeG, globalThis) === '', '첫 토벌 전엔 숨김');
+ds.throne.firstEver = true; ds.maxTier = 3; ds.tier = 2;
+let html = camp(fakeG, globalThis);
+ok((html.match(/data-siege="tier:/g) || []).length === 5, '5단추');
+ok((html.match(/min-height:48px/g) || []).length === 5, '모두 48px');
+ok(/data-siege="tier:2" aria-pressed="true" style="[^"]*#8c52ff[^"]*#ffd166/.test(html), '지금 단은 자수정 바탕 황금 테두리');
+ok(/tier:4"[^>]*disabled>4단 🔒/.test(html) && /tier:5"[^>]*disabled>5단 🔒/.test(html) && !/tier:3"[^>]*disabled/.test(html), '안 열린 단은 잠김');
+ok(/심연 2단 · 체력×/.test(html), '요약 줄');
+const m = GAME.abyssModsOf(ds, 2), W = DATA.DEMON_WEEKLY_MODS;
+ok(m.bless.length === 1 && html.includes('✦ ' + W.blessings.find(x => x.key === m.bless[0]).name), '축복 배지');
+ok(m.curses.every(k => html.includes('☠ ' + W.curses.find(x => x.key === k).name)), '저주 배지');
+const badges = html.match(/<span class="abyss-chip"[^>]*>([^<]*)<\/span>/g).map(s => s.replace(/<[^>]+>/g, ''));
+ok(badges.every(s => s.length <= 34), '배지 34자 이내 ' + badges.join('|'));
+ds.cycleMinTier = 1; html = camp(fakeG, globalThis);
+ok(/주기 인정 1단/.test(html) && /#48e5e0/.test(html), '주기 인정 단 청록 강조');
+const inCave = { ...fakeG, S: { p, world: { horde: { cave: {} } } } };
+ok((camp(inCave, globalThis).match(/disabled/g) || []).length === 5, '던전 안에선 전부 잠금');
+ok(/op\.startsWith\('tier:'\)\) G\.setDemonSiegeTier/.test(ui), '단추 → setDemonSiegeTier');
+ok(/새 공성 선포 · 1000G'\+\(G\.siegeState\(\)\.throne\?\.firstEver\?' \(변주 교체\)'/.test(ui), '재선포 단추 (변주 교체)');
+ok(GAME.setDemonSiegeTier(p, 3) === true && ds.tier === 3 && GAME.setDemonSiegeTier(p, 4) === false && ds.tier === 3, '단 바꾸기 · 잠긴 단 거부');
+// 대장간 단추
+const fa = ui.indexOf('  function abyssForgeButtons('), fb = ui.indexOf('  function renderKnightTemperView(', fa);
+const forge = new Function('window', 'KnightGear', 'escapeGuild', ui.slice(fa, fb) + 'return abyssForgeButtons;')(globalThis, KnightGear, s => String(s));
+const it = KnightGear.generate(p, GAME.S.world, 'radiant', undefined, 7, false), it6 = KnightGear.generate(p, GAME.S.world, 'radiant', undefined, 6, false);
+p.gearAsh = 500; p.res = { ...(p.res || {}), abyssCore: 50 }; p.gold = 50000;
+ok(forge(p, it6, 0) === '', '6티어엔 없음');
+ds.throne.firstEver = false; ok(forge(p, it, 0) === '', '첫 토벌 전엔 없음'); ds.throne.firstEver = true;
+let f = forge(p, it, 0);
+ok(/data-kit="abyssTemperRoll"[^>]*min-height:48px/.test(f) && /data-kit="abyssPolish"[^>]*min-height:48px/.test(f), '두 단추 48px');
+ok(/상위 50% 확정/.test(f), 'maxTier 3: 상위 50%');
+ds.maxTier = 4; ok(/상위 35% 확정/.test(forge(p, it, 0)), 'maxTier 4: 상위 35%');
+const pi = it.options.findIndex((_, i) => KnightGear.polishNext(it, i) != null);
+ok(pi < 0 || !/abyssPolish"[^>]*disabled/.test(forge(p, it, pi)), '연마 가능 (' + pi + '칸)');
+while (KnightGear.polishNext(it, 0) != null) it.options[0].value = KnightGear.polishNext(it, 0);
+ok(pi >= 0, '연마할 칸이 있는 7티어');
+f = forge(p, it, 0);
+ok(/abyssPolish"[^>]*disabled>⚒ 최고 수치 달성/.test(f), '만점이면 잠금 · 최고 수치 달성');
+p.res.abyssCore = 0; ok(/abyssTemperRoll"[^>]*disabled/.test(forge(p, it, 0)), '핵 없으면 정밀 뽑기 잠금');
+ok(/'abyssTemperRoll','abyssPolish'\]\.includes\(action\.op\)/.test(gm), '대장간에서만(마을 제한 목록)');
+ok(/op==='abyssTemperRoll' \|\| op==='abyssPolish'/.test(ui), '단추 클릭 연결');
+// HUD · 여관 · 세계지도
+ok(/'심연 '\+c\.abyss\.tier\+'단 · '/.test(hu) && /\.slice\(0,16\)/.test(hu), 'HUD 심연 N단 · 변주 약칭 16자');
+ok(/\['심연 마왕성','최고 '\+ds\.maxTier\+'단'/.test(ui), '여관 기록');
+ok(/심연 최고 ' \+ p\.demonSiege\.maxTier \+ '단\(현재 '/.test(ui), '세계지도 심연 단');
+ok(!/#(?:c0|d0|e0|f0|ff)(?:0|1|2|3)(?:0|1|2|3)(?:0|1|2|3)?\b[^\n]*v2\.49d/i.test(ui + hu), '빨강 안 씀');
+print(fails ? 'v249d_ui_check 실패 ' + fails : 'v249d_ui_check 통과 · 단언 ' + n + '개');
+if (fails) throw Error('fail');

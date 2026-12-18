@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.49d (12-19) 야영지 심연 단 고르기 단추·이번 주 변주 배지, 대장간 7티어 정밀 뽑기·극한 연마 단추, HUD 단수(37부 4)
 - v2.49c (12-19) 심연 단이 높을수록 보상 더(왕좌 첫 보상 주 1회·차액), ★ 심연 장비, 7티어 정밀 뽑기·극한 연마(37부 3)
 - v2.49b (12-19) 심연 단수에 따라 마왕성 몹·마왕이 세지고, 주간 축복 6·저주 6이 실제로 터짐(37부 2)
 - v2.49a (12-19) 마왕 이후 심연 1~5단: 단 고르기·다음 단 해금·주간 축복/저주 뽑기(37부 1)

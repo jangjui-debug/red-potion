@@ -72,6 +72,11 @@ window.HordeControls=(()=>{
       beads.style.color=pct>=100?'#ffd166':'#73edce';
       if(c.phase==='clear')el('cave-goal').textContent=c.map.bossGate?'토벌 완료! · 북쪽 보스문으로':'토벌 완료! · 아래층 계단으로';
     }else el('cave-beads').style.color='';
+    if(c.abyss && (c.abyss.tier>=2 || p.demonSiege?.throne?.firstEver)){   // v2.49d 37부 7-2: 심연 단수 · 변주 약칭
+      const W=DATA.DEMON_WEEKLY_MODS,sh=[...c.abyss.mods.bless.map(k=>W.blessings.find(b=>b.key===k)?.short),...c.abyss.mods.curses.map(k=>W.curses.find(x=>x.key===k)?.short)].filter(Boolean).join(' ').slice(0,16);
+      el('cave-floor').textContent='심연 '+c.abyss.tier+'단 · '+el('cave-floor').textContent;
+      if(sh)el('cave-goal').textContent+=' · '+sh;
+    }
     if(!rest.hidden){
       const b=c.shares[p.id];
       el('cave-return').textContent='지금 귀환: 주문서 '+((b?.weapon||0)+(b?.armor||0))+'장 확정';

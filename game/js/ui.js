@@ -280,7 +280,8 @@ window.UI = (() => {
     $('world-desc').textContent = r.description;
     $('world-level').textContent = r.altarSite ? r.altarSite.label + ' · Lv' + r.levels.entry : r.quarry ? '입구 12~13 · 안쪽 15~16 · 잿빛 엄니왕 17' : r.meadow ? '들판 권장 레벨 ' + r.levels.entry + '~' + r.meadow.maxLevel : '권장 레벨(안) · 입구 ' + (r.levels.entry ?? '미정') + ' / 보스 ' + (r.levels.boss ?? '미정');
     const camp = state.open ? (state.campFound ? ' · 야영지 발견' : state.arrived ? ' · 야영지 미발견' : ' · 첫 방문 전') : '';
-    $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp + (siege && !siege.open && siege.miss.length ? ' · 부족: ' + siege.miss.join(', ') : '');
+    const abyssTxt = (r.id === 'demon_castle' || r.id === 'siege_camp') && p.demonSiege?.throne?.firstEver ? ' · 심연 최고 ' + p.demonSiege.maxTier + '단(현재 ' + p.demonSiege.tier + '단)' : '';   // v2.49d
+    $('world-status').textContent = (state.open ? '열림' : '잠김') + ' · ' + r.condition + camp + (siege && !siege.open && siege.miss.length ? ' · 부족: ' + siege.miss.join(', ') : '') + abyssTxt;
     { const b = $('world-siege'); b.hidden = !siege || siege.open;   // v2.41o [관문 개방] 단추 — 누를 때만 재료를 깎는다
       if (siege && !siege.open) { b.textContent = '관문 개방 · ' + siege.cost; b.disabled = !siege.ok;
         b.onclick = () => { const res = G.openSiegeRoute(siegeKey); GAME.SFX.uiTap(res === 'ok' ? 'open' : 'close'); cardSignature = ''; refreshWorldMap(); }; } }
@@ -603,6 +604,7 @@ window.UI = (() => {
         if (op==='assault' && G.enterOuterSiege()) { $('shop-close').onclick(); return; }   // v2.42a
         if (op==='reset') G.resetDemonSiege();
         if (op==='autodef') G.toggleRetalAuto();   // v2.48f
+        if (op.startsWith('tier:')) G.setDemonSiegeTier(G.S.p, Number(op.slice(5)));   // v2.49d
         if (op.startsWith('trophy:')) { const r=G.buildDemonTrophy(op.slice(7)); if (r!==true) p.tidyResult='🏗 '+r; }
         if (op==='defend' && G.takeCoach('basin')) { $('shop-close').onclick(); return; }
         if (op.startsWith('wing:') && G.enterDemonWing(op.slice(5))) { $('shop-close').onclick(); return; }   // v2.44a
@@ -3862,6 +3864,7 @@ window.UI = (() => {
       ['지역 탑 최고층',Math.max(0,...Object.values(actor.towerBest || {}))],['바람 고개 승리',actor.passWins || 0],
       ['마차 파손 병수',actor.settledCartBroken || 0],['길드','Lv.'+(guild.level || 1)+' · 대원 '+guild.roster.length+'명'],
       ['약차 휴식',actor.innVisits || 0]];
+    { const ds=actor.demonSiege;if(ds?.throne?.firstEver){const b=Object.entries(ds.tierBestSec||{}).filter(([,s])=>s>0).sort((a,b)=>b[0]-a[0])[0];records.push(['심연 마왕성','최고 '+ds.maxTier+'단'+(b?' · '+b[0]+'단 최단 '+Math.floor(b[1]/60)+':'+String(Math.round(b[1]%60)).padStart(2,'0'):'')]);} }   // v2.49d
     for(const line of world.lastDefenseLog || [])records.push(['수성 장부',String(line).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')]);
     const html=records.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('');
     if ($('inn-records').dataset.rows!==html) {
@@ -3998,12 +4001,19 @@ window.UI = (() => {
       const party=g.parties[guildParty], members=G.guildMembers(party), active=party.mission?.type==='escort';
       const button=(key,label,disabled=false)=>'<button type="button" data-camp="'+key+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
       // v2.41s 공성 야영지 빠른 단추 4개(26부 6-2): 탭을 오가지 않고 한 번에
-      const siegeTop=G.S.region==='siege_camp' ? '<div class="guild-tools siege-quick">'+
+      const siegeTop=G.S.region==='siege_camp' ? (()=>{const ds=G.siegeState();if(!ds.throne?.firstEver)return '';   // v2.49d 37부 7-1: 심연 단 고르기 · 이번 주 변주
+          const A=window.DATA.DEMON_ABYSS_TIER,W=window.DATA.DEMON_WEEKLY_MODS,T=A.tiers[ds.tier]||A.tiers[1],inCave=!!(G.S.p.caveId || G.S.world?.horde?.cave),m=G.abyssModsOf(ds);
+          const btns=[1,2,3,4,5].map(t=>{const lock=t>ds.maxTier,on=t===ds.tier;return '<button type="button" data-siege="tier:'+t+'" aria-pressed="'+on+'" style="min-height:48px;'+(on?'background:#8c52ff;border:2px solid #ffd166;color:#fff':'')+'"'+(lock || inCave?' disabled':'')+'>'+t+'단'+(lock?' 🔒':'')+'</button>';}).join('');
+          const sum='심연 '+ds.tier+'단 · 체력×'+T.hp+' · 보상×'+T.loot+(ds.cycleMinTier && ds.cycleMinTier<ds.tier?' <b style="color:#48e5e0">(주기 인정 '+ds.cycleMinTier+'단)</b>':'');
+          const chip=(txt,col)=>'<span class="abyss-chip" style="display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border:2px solid '+col+';border-radius:12px">'+txt+'</span>';
+          const chips=m.bless.map(k=>chip('✦ '+(W.blessings.find(b=>b.key===k)?.name||k),'#48e5e0')).join('')+(m.curses.length?m.curses.map(k=>chip('☠ '+(W.curses.find(c=>c.key===k)?.name||k),'#8c52ff')).join(''):chip('저주 없음','#8c52ff'));
+          return '<div class="guild-tools siege-quick abyss-tiers" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">'+btns+'</div><div class="abyss-sum">'+sum+'</div><div class="abyss-mods">'+chips+'</div>';})()+
+        '<div class="guild-tools siege-quick">'+
         '<button type="button" data-siege="tidy">🧹 한 번에 정리</button><button type="button" data-siege="sortie"'+(G.canCoach('iron_ridge')?'':' disabled')+'>⚔ 철벽령으로 출격</button>'+
         '<button type="button" data-siege="home"'+(G.canCoach('basin')?'':' disabled')+'>🏰 붉은샘 본성 귀환</button><button type="button" data-siege="assault">'+(G.siegeState().outer.gateBroken?'🔥 외성 안마당 토벌':'🔥 외성 역공성 출격')+'</button></div>'+
         // v2.42a 29부 1-2: 외성 상태 한 줄 + 새 공성 선포(부순 뒤에만)
         (()=>{const o=G.siegeState().outer,used=o.gateBroken||o.cleared||o.turretsDown;return '<p>외성문 '+(o.cleared?'이번 주 토벌 완료':o.gateBroken?'부서짐':'닫힘')+' · 포위 '+Object.values(window.DATA.DEMON_SIEGE_ROUTES).filter(R=>p.regions[R.target]?.open).length+'/3갈래</p>'+
-          '<div class="guild-tools siege-quick"><button type="button" data-siege="scout">👁 외성문 정찰</button><button type="button" data-siege="reset"'+(used||Object.values(G.siegeState().wings).some(Boolean)?'':' disabled')+'>🔄 새 공성 선포 · 1000G</button></div>';})()+
+          '<div class="guild-tools siege-quick"><button type="button" data-siege="scout">👁 외성문 정찰</button><button type="button" data-siege="reset"'+(used||Object.values(G.siegeState().wings).some(Boolean)?'':' disabled')+'>🔄 새 공성 선포 · 1000G'+(G.siegeState().throne?.firstEver?' (변주 교체)':'')+'</button></div>';})()+
         // v2.44a 31부 작업 1: 네 날개 출격(잠김·지름길·집중·기습 배지)
         '<div class="guild-tools siege-quick siege-wings">'+Object.entries(window.DATA.DEMON_WINGS).map(([k,W])=>{const a=G.wingAccess(k);return '<button type="button" data-siege="wing:'+k+'"'+(a.ok?'':' disabled title="'+a.why+'"')+'>'+W.icon+' '+W.short+(a.ok?(a.shortcut?' · ⚡지름길':'')+(a.focus?' · 📜×2':'')+(a.ambush?' · '+W.sideName+' 기습':''):' 🔒')+'</button>';}).join('')+'</div>'+
         // v2.46c 33부 1-3: 내성 회랑 돌입(사슬 배지)
@@ -5331,6 +5341,18 @@ window.UI = (() => {
     const sign = key === 'reduce' ? '−' : '+', unit = gearOptUnit(key);
     return low === high ? `${sign}${low}${unit}` : `${sign}${low}~${high}${unit}`;
   }
+  // v2.49d 37부 7-3 ④: 7티어 장비 · 마왕 첫 토벌 뒤 — 심연 정밀 뽑기 · 극한 연마
+  function abyssForgeButtons(p, it, idx) {
+    const ds = p.demonSiege, P = window.DATA.ABYSS_POLISH;
+    if (!it || it.tier !== 7 || !ds?.throne?.firstEver) return '';
+    const core = p.res?.abyssCore | 0, ash = p.gearAsh | 0, top = (ds.maxTier | 0) >= P.topThirdAtTier;
+    const canRoll = ash >= P.roll.ash && core >= P.roll.abyssCore, next = KnightGear.polishNext(it, idx);
+    const canPolish = next != null && ash >= P.polish.ash && core >= P.polish.abyssCore && (p.gold | 0) >= P.polish.gold;
+    return '<div class="anvil-actions abyss-forge" style="display:grid;gap:6px;margin-top:6px">' +
+      '<button type="button" class="forge-go" data-kit="abyssTemperRoll" data-key="' + escapeGuild(it.id) + '" data-opt="' + idx + '" style="min-height:48px;border:2px solid #8c52ff"' + (canRoll ? '' : ' disabled') + '>🔮 심연 정밀 뽑기 · 잿가루 ' + P.roll.ash + ' + 심연 핵 ' + P.roll.abyssCore + ' <small>' + (top ? '상위 35% 확정' : '상위 50% 확정') + '</small></button>' +
+      '<button type="button" class="forge-go" data-kit="abyssPolish" data-key="' + escapeGuild(it.id) + '" data-opt="' + idx + '" style="min-height:48px;border:2px solid #ffd166"' + (canPolish ? '' : ' disabled') + '>' + (next == null ? '⚒ 최고 수치 달성' : '⚒ 수치 +1단 극한 연마 · 잿가루 ' + P.polish.ash + ' + 심연 핵 ' + P.polish.abyssCore + ' + ' + P.polish.gold.toLocaleString() + 'G') + '</button>' +
+      '<div class="forge-cost-row"><span>보유 심연 핵 ' + core + '개</span></div></div>';
+  }
   function renderKnightTemperView(p, tabbar, craftSubNav) {
     const D = window.DATA, C = D.KNIGHT_GEAR, bag = p.gearBag;
     const slots = { weapon: '무기', shield: '방패', armor: '갑옷', belt: '허리띠' };
@@ -5450,7 +5472,8 @@ window.UI = (() => {
             `<button type="button" class="forge-go temper-go" data-kit="temperRoll" data-key="${escapeGuild(targetItem.id)}" data-opt="${selIdx}" ${canRoll ? '' : 'disabled'}>` +
               (canRoll ? `🔥 ${selIdx + 1}칸 옵션 뽑기 (무쇠 잿가루 ${cost}개)` : `🔥 무쇠 잿가루 부족 (${cost}개 필요 · 보유 ${ashNow}개)`) +
             `</button>` +
-          `</div>`;
+          `</div>` +
+          abyssForgeButtons(p, targetItem, selIdx);   // v2.49d 37부 7-3
       }
     } else {
       const itemTitleTxt = targetItem ? `+${targetItem.lv} ${KnightGear.name(targetItem)}` : '선택된 등급 장비 없음';
@@ -5781,6 +5804,13 @@ window.UI = (() => {
           G.SFX?.uiTap?.('err');
           setForgeBanner('info', String(result));
         }
+      }
+      else if(op==='abyssTemperRoll' || op==='abyssPolish') {   // v2.49d
+        const targetId=key || temperTarget, optIndex=kit.dataset.opt!=null?(Number(kit.dataset.opt)|0):temperOptIdx;
+        const result=G.dispatch({type:'knightGear',op,id:targetId,optIndex});
+        if(result==='ok' && op==='abyssTemperRoll') { const pt=p.pendingTemper; setForgeBanner('leap', `🔮 심연 정밀 뽑기! [${formatGearOption(p, pt.newOpt)}] · 쓰기 또는 유지를 고르세요`); temperShow(p, pt); }
+        else if(result==='ok') { G.SFX?.uiTap?.('ok'); setForgeBanner('leap', '⚒ 극한 연마 성공! 수치가 한 눈금 올랐다'); }
+        else { G.SFX?.uiTap?.('err'); setForgeBanner('info', String(result)); }
       }
       else if(op==='temperApply') {
         const pt=p.pendingTemper;
