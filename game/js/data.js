@@ -2814,6 +2814,7 @@ window.DATA = (() => {
     skyPlume: { name: '창공 깃털석', repeat: 'repeatPlume' },   // v2.35g 구름마루
     obsidianShard: { name: '흑요석 파편', repeat: 'repeatShard' },
     siegeWedge: { name: '흑철 공성 쐐기', repeat: 'repeatWedge' },
+    royalCrest: { name: '친위 휘장', repeat: 'repeatCrest' },   // v2.46a 33부 결정 ③: 내성 친위 기사단장 재료(무게 0)
     legionSeal: { name: '심연 군단 인장', repeat: 'repeatSeal' },   // v2.44a 31부 7-1: 네 날개 군단장 공통 재료   // v2.42a 외성 문지기 군단장 재료(29부 결정 ③)   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
   };
   const ENGRAVINGS = {
@@ -3198,7 +3199,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore','legionSeal']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore','legionSeal','royalCrest']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3434,7 +3435,7 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
-  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기', legionSeal:'군단인장'},
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기', legionSeal:'군단인장', royalCrest:'친위휘장'},
   raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}},
   salvage:{tier:[0,2,4,7,10,14,19], raid:2, perLevel:1, raidMat:1},
   recipes:[
@@ -3450,7 +3451,8 @@ DATA.HQ_WORKSHOP = {
     {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}},
     {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}},
     {id:'raid_demon_outer', name:'외성 ★ 장비', cost:{ash:110, obsidianShard:8, siegeWedge:4}, gear:{tier:6, raid:'demon_outer', table:'raidBossHi', special:.55}, unlock:{raid:'demon_outer'}},   // v2.42a 외성 문지기 군단장 1회 처치 뒤
-    {id:'raid_demon_wing', name:'군단장 ★ 6티어 장비', cost:{ash:120, legionSeal:8, obsidianShard:12, siegeWedge:4}, gear:{tier:6, raid:'demon_wing_east', table:'raidBossTop', special:1}, unlock:{raid:'demon_wing_east', raids:['demon_wing_north','demon_wing_west','demon_wing_east','demon_wing_south'], label:'마왕성 날개 군단장 1회 처치'}}   // v2.44a 31부 7-1 처음 값
+    {id:'raid_demon_wing', name:'군단장 ★ 6티어 장비', cost:{ash:120, legionSeal:8, obsidianShard:12, siegeWedge:4}, gear:{tier:6, raid:'demon_wing_east', table:'raidBossTop', special:1}, unlock:{raid:'demon_wing_east', raids:['demon_wing_north','demon_wing_west','demon_wing_east','demon_wing_south'], label:'마왕성 날개 군단장 1회 처치'}},
+    {id:'raid_demon_inner', name:'내성 친위 ★ 6티어 장비', cost:{ash:140, royalCrest:6, legionSeal:4, obsidianShard:16}, gear:{tier:6, raid:'demon_inner', table:'raidBossTop', special:1}, unlock:{raid:'demon_inner', label:'마왕성 내성 친위 기사단장 1회 처치'}}   // v2.46a 33부 7-1·결정 ③ 처음 값(공방은 금 대신 잿가루)   // v2.44a 31부 7-1 처음 값
   ]
 };
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값
@@ -3501,6 +3503,25 @@ DATA.HQ_WORKSHOP = {
     east:[{patterns:[bellRing,bellLine]},{patterns:[bellBurst,bellLine]},{patterns:[bellCross,bellBurst,bellRing]}],
     west:[{patterns:[ironRam]},{patterns:[ironQuake,ironRam]},{patterns:[ironCross,ironQuake,ironRam]}],
     south:[{patterns:[clawSweep]},{patterns:[shardCross,clawSweep]},{patterns:[shardNova,shardCross,clawSweep]}],
+  };
+  // v2.46a 마왕성 4단계(33부, 주인 '추천대로' 12-18): 내성 회랑·친위 광장. 숫자는 처음 값(밸런스 나중)
+  const OG=DATA.IRON_RIDGE_MONSTERS?.obsidianGuard || DATA.WASTE_MONSTERS?.obsidianGuard;   // 흑철 친위병(27부: 1.3배 + 물들이기, 새 시트 0장)
+  DATA.MONSTERS.innerCaptainBlade={...OG,name:'검성 발카르',scale:(OG.scale||.64)*1.3/1.65,spd:2.1};
+  DATA.MONSTERS.innerCaptainWard={...OG,name:'방패장 모르가',scale:(OG.scale||.64)*1.3/1.65,spd:1.75};
+  DATA.DEMON_INNER={
+    name:'마왕성 내성 회랑', level:63, w:52, h:48, cap:135,
+    missing:{hp:.25,cut:.10,scrollFirst:2,scrollRepeat:1},   // 33부 결정 ①: 안 깬 날개 1곳마다
+    hp:42000, solo:4, perExtra:.15, cutMax:.6,
+    hits:{wheel:28,chain:20,core:16,turret:16,cart:10,ward:18}, resonance:45, regrow:.5,
+    first:{royalCrest:3,legionSeal:2,shard:12,scroll:6,gold:1800,gear:2},
+    repeat:{royalCrest:1,legionSeal:1,sealExtra:.5,shard:6,scroll:3,gold:950,gear:1,gearExtra:.4},
+    midDrop:{orange:15,shard:2}, cart:{red:35,orange:12,southMul:1.5}, rage:.85, wardCut:.5,
+    first36:36, wave:{every:7,n:10}, guards:46, addWave:28, adds:[.75,.5,.25],
+    revive:{chance:.3,hp:.6,delay:6}, bolt:{every:9,n:4,r:2.4,warn:1.6,power:110,cap:.06}, poison:{every:1,power:12,cap:.025},
+    shell:{every:5,warn:1.3,r:2,power:140,cap:.09,range:20},
+    blade:[{kind:'lane',w:2.6,len:11,warn:1.35,cd:7.5,power:115},{kind:'circle',r:4.8,warn:1.3,cd:7,power:128},{kind:'donut',inner:2.8,r:7.2,warn:1.65,cd:8,power:145}],
+    ward:[{kind:'circle',r:4.2,warn:1.5,cd:8.5,power:105,slow:.75},{kind:'cross',w:2.2,len:14,warn:1.6,cd:9.5,power:120},{kind:'donut',inner:2.8,r:7.2,warn:1.65,cd:8.5,power:145}],
+    phaseAt:[.65,.30], hitCap:.16, militiaGold:500
   };
   DATA.RAID_BOSS_PHASES={
     waste_smelter:[{patterns:[slagRing,smash]},{patterns:[shieldAdds,slagRing,smash]},{patterns:[slagPool,shieldAdds,smash]}],

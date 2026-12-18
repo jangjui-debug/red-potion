@@ -708,7 +708,7 @@ window.DIR8 = (() => {
   }
   // 이 유닛이 시험 그림을 쓰면 그 그림 이름(knight·goblin·slime), 아니면 null
   // v2.39i 들판 둘째 무리(게임 종 이름 → 새 화풍 유닛). 색 변형(B~D)은 같은 그림을 쓴다
-  const FIELD2 = {wingBoneLord:'fboneArchduke', wingBellLord:'fhexBellringer', wingIronLord:'fironBreaker', abyssDevourer:'fabyssDevourer',   // v2.44c 날개 군단장
+  const FIELD2 = {innerCaptainBlade:'fobsidianGuard', innerCaptainWard:'fobsidianGuard', wingBoneLord:'fboneArchduke', wingBellLord:'fhexBellringer', wingIronLord:'fironBreaker', abyssDevourer:'fabyssDevourer',   // v2.44c 날개 군단장
     boneArchduke:'fboneArchduke', blightBeast:'fblightBeast', obsidianGuard:'fobsidianGuard', chainEnforcer:'fchainEnforcer', outerGateLord:'fchainEnforcer', abyssMage:'fabyssMage', hexBellringer:'fhexBellringer', ironBreaker:'fironBreaker', bronzeSentinel:'fbronzeSentinel', lodestoneOrb:'flodestoneOrb', cragIbex:'fcragIbex', galeRider:'fgaleRider', tempestRoc:'ftempestRoc', skelarcher:'fskelarcher', bomber:'fbomber', rockGob:'fslinger', wolfrider:'fwolfrider', ogre:'fogre', orc:'forc', orcSpear:'forcjav', bigbear:'fbear', wraithCaster:'fwraith', wilddog:'fwilddog', ghoul:'fghoul', gobChief:'fgobChief', gobDrummer:'fgobDrummer', orcShield:'forcShield', orcHorn:'forcHorn', orcrider:'forcrider', quillboar:'fquillboar', silverWolf:'fsilverWolf', scrapGob:'fscrapGob', graveGiant:'fgraveGiant', soulJar:'fsoulJar', venomSlime:'fvenomSlime', paleGhoul:'fghoul', ramcrew:'framcrew', bison:'fbison', raider:'fraider', hound:'fhound', raiderSpear:'fraiderSpear', desertScorpion:'fdesertScorpion', sandBandit:'fsandBandit', mummy:'fmummy', ironShielder:'fironShielder', shellToad:'fshellToad', stoneSpirit:'fstoneSpirit', canyonRider:'fcanyonRider', iceStag:'ficeStag', frostTroll:'ffrostTroll', marshJavelineer:'fmarshJavelineer', carapaceCrab:'fcarapaceCrab', sulfurBomber:'fsulfurBomber', jungleStalker:'fjungleStalker', blowgunner:'fblowgunner', thornBrute:'fthornBrute', brineHound:'fbrineHound', wreckBrute:'fwreckBrute', prismCaster:'fprismCaster'};
   function astraUnit(kind) {
     if (ASTRA.mode <= 0 || typeof kind !== 'string') return null;
@@ -718,7 +718,7 @@ window.DIR8 = (() => {
   }
   // 물들일 종이면 [바탕 종, 색, 세기, 그늘색], 아니면 null. 자기 새 그림이 있는 종(FIELD2 등)은 물들이지 않는다.
   const ASTRA_OWN_OLD = new Set();
-  const OVER_TINT = {outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a']};   // v2.42d 자기 새 그림 위에 다시 물들이는 종
+  const OVER_TINT = {outerGateLord: ['chainEnforcer', '#b48cff', .2, '#4a3a7a'], innerCaptainBlade: ['obsidianGuard', '#28c3d2', .34, '#1c3a48'], innerCaptainWard: ['obsidianGuard', '#9b58f5', .36, '#3a2a66']};   // v2.46b 33부 6-1 친위 기사단장(창백 청록·심연 자수정)   // v2.42d 자기 새 그림 위에 다시 물들이는 종
   function astraTint(kind) {
     if (OVER_TINT[kind]) return OVER_TINT[kind];
     if (typeof kind !== 'string' || /^(knight|archer|crossbow|wizard|mage|lancer|berserker|peddler)/.test(kind) || FIELD2[kind.replace(/[B-D]$/, '')] || /^(goblin|slime|wolf|boar|skeleton|skelSoldier)[B-D]?$/.test(kind) || ASTRA_FOLK.has(kind)) return null;

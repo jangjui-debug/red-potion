@@ -1554,6 +1554,7 @@ window.HordeTrial = (() => {
     const breaker=m.d.shieldBreak;
     if(!source?.backfire && !source?.selfBlast && m.vulnUntil>w.t)amount*=1+m.vuln;
     if(m.brewVulnUntil>w.t)amount*=1+Math.min(.15,m.brewVuln||0);   // v2.45b 행상 산성(겹쳐도 15%)
+    if(m.innerBoss)amount=window.InnerSanctum.damage(w,m,amount);   // v2.46b 내성 쌍보스 감쇄·혈맹 결계막
     if(breaker && !m.shieldBroken && !source?.backfire){
       if(finish || source?.lv===3 || source?.skill || source?.finish || source?.swing && !source.swing.basic || skill && !source?.basicTap && !source?.bowBolt){
         m.shieldBroken=true;m.guardBreakAt=w.t;m.specialAct='hitH';m.specialActUntil=w.t+.35;m.castEnds=0;

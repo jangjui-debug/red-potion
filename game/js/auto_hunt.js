@@ -545,7 +545,7 @@
     return { dungeon: key, entry: siteApproach(key, land), floors: window.CaveRooms.config[key].maxDepth || 1, wide: true };
   }
   function siteCave(key, land) {   // v2.29a 바깥 땅 심층·돌파 던전
-    const cfg = window.CaveRooms.config[key], wing = /^demon_wing_/.test(key);
+    const cfg = window.CaveRooms.config[key], wing = /^demon_(wing_|inner$)/.test(key);
     return { dungeon: key, entry: siteApproach(wing ? 'demon_outer' : key, land), floors: cfg.maxDepth || 3, deep: cfg.kind === 'deep' || undefined, outer: true, siegePick: land?.id === 'siege_camp' || undefined };
   }
   // v2.44e 31부 5-3: 외성 철문이 닫혀 있으면 외성 → 정석 순서(동·북·서·남)로 안 깬 날개 → 다 깼으면 집중 날개 지름길 반복
@@ -554,6 +554,7 @@
     const CFG = window.CaveRooms.config, ds = window.GAME?.siegeState && p?.regions ? window.GAME.siegeState(p) : p?.demonSiege;
     if (!ds?.outer?.gateBroken || !CFG.demon_wing_east) return 'demon_outer';
     const next = WING_ORDER.find(k => !ds.wings?.[k] && CFG['demon_wing_' + k]);
+    if (!next && CFG.demon_inner) return 'demon_inner';   // v2.46c 33부 결정 ①: 네 날개를 다 깼으면 내성(이번 주 지름길 반복)
     return 'demon_wing_' + (next || (CFG['demon_wing_' + ds.focusWing] ? ds.focusWing : 'east'));
   }
   function toCave(p, w, api, s) {   // 채비를 마치고 동굴 입구로 걸어가 다시 들어간다
@@ -634,8 +635,9 @@
     // v2.32b 코덱스 검토 6: 연타는 첫 타 뒤에도 남은 타가 있으면 위험. v2.35b 필드 레이드는 수호자 넷의 예고도 본다
     const list = [c?.fight?.action, ...(window.FieldRaid?.actions(c) || [])].filter(a => a && (a.remaining > 0 || a.type === 'flurry' && a.index < (a.part?.beats?.length || 0)));
     const WF = DATA.DEMON_WING_FX, shells = c?.wing ? [...c.wing.shells.map(s => ({ x: s.x, y: s.y, r: WF.shell.r })), ...c.wing.bolts.map(b => ({ x: b.x, y: b.y, r: WF.bolt.r }))] : c?.outer?.shells || [], sr = (DATA.OUTER_SIEGE?.shell.r || 2) + .4;   // v2.42e 외성 포대 예고 원 · v2.44e 날개 포대 탄·낙뢰
-    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= (s.r ? s.r + .4 : sr));
-    if ((!list.length && !shells.length) || !danger(p.x, p.y)) return false;
+    const inner = c?.inner ? (x, y) => window.InnerSanctum.danger(c, x, y) : null;   // v2.46c 내성 쌍보스 예고·낙뢰·포대
+    const danger = (x, y) => list.some(a => inDanger(a, x, y)) || shells.some(s => Math.hypot(x - s.x, y - s.y) <= (s.r ? s.r + .4 : sr)) || !!inner?.(x, y);
+    if ((!list.length && !shells.length && !inner) || !danger(p.x, p.y)) return false;
     for (const r of [.8, 1.6, 2.4, 3.2, 4.5, 6, 8, 10]) for (let i = 0; i < 16; i++) {
       const t = i * Math.PI / 8, x = p.x + Math.cos(t) * r, y = p.y + Math.sin(t) * r;
       if ((!open || open(x, y)) && !danger(x, y)) { p.destination = { x, y }; return true; }

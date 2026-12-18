@@ -11,7 +11,7 @@ const SC=D.WORLD_REGIONS.siege_camp,C=CaveRooms.config.demon_outer;
 ok(D.GEAR_TIER_TABLE[6]?.baseBonus===21 && D.GEAR_TIER_TABLE[6].prefix==='흑요석 ','6티어 흑요석');
 ok(D.LAND_MATS.siegeWedge?.name==='흑철 공성 쐐기' && D.VAULT_BOX.storableItems.includes('siegeWedge'),'흑철 공성 쐐기 재료·금고');
 ok(D.HQ_WORKSHOP.recipes.some(r=>r.id==='tier6' && r.gear.tier===6) && D.HQ_WORKSHOP.recipes.some(r=>r.id==='raid_demon_outer' && r.cost.siegeWedge===4),'본부 공방 6티어·외성 ★ 제작식');
-ok(D.HQ_WORKSHOP.salvage.tier[6]===19 && D.DUNGEON_SPECIAL.pools.demon_outer.length===8,'분해값·특화 풀');
+ok(D.HQ_WORKSHOP.salvage.tier[6]===19 && D.DUNGEON_SPECIAL.pools.demon_outer.length===9,'분해값·특화 풀');   // v2.45d 행상 비취 향로봉 추가
 ok(C && C.level===60 && C.tier===6 && C.bossName==='수문장 철갑 집행관' && C.material==='siegeWedge','외성 던전 틀(임시 광역)');
 ok(SC.dungeonSite?.dungeon==='demon_outer' && SC.dungeonSite.at[0]===14.5,'야영지 외성 정문 입구');
 ok(p.res.siegeWedge===0,'새 캐릭터 쐐기 0');

@@ -3264,7 +3264,7 @@
   const vaultSlots = actor => Math.max(D.VAULT_BOX.levels[actor.vault.lv].slots, actor.guildHq?.vaultSlots|0);   // v2.22i 길드 공용 창고면 길드 칸 수
   const storageNames = {red:'빨간 물약',orange:'주황 물약',blue:'파란 물약',green:'초록 물약',brave:'질풍 물약',
     jelly:'점액',fang:'송곳니',arrows:'화살',matWeapon:'무기 주문서',matArmor:'방어구 주문서',ore:'광석',essence:'정수',
-    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',saltBloom:'결정 소금꽃',starIron:'별빛 운석철',skyPlume:'창공 깃털석',obsidianShard:'흑요석 파편',siegeWedge:'흑철 공성 쐐기',legionSeal:'심연 군단 인장',sealCore:D.LAND_MATS.sealCore.name,gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
+    blackIron:'흑철',frostResin:'서리 송진',mireAmber:'연꽃 호박',stormGlass:'폭풍유리',faultTopaz:'단층 황옥',whiteSulfur:'백열 유황',iceCrystal:'청빙 결정',venomSap:'독포자 수액',saltBloom:'결정 소금꽃',starIron:'별빛 운석철',skyPlume:'창공 깃털석',obsidianShard:'흑요석 파편',siegeWedge:'흑철 공성 쐐기',legionSeal:'심연 군단 인장',royalCrest:'친위 휘장',sealCore:D.LAND_MATS.sealCore.name,gold:'골드',weapon:'무기',armor:'갑옷',shield:'방패',belt:'허리띠'};
   function logDepot(world,name,op,label,n) {
     if (!(n>0)) return;
     const log=world.depotShared.log;
@@ -5892,7 +5892,7 @@
         tickCaveInput(actor,w);
         if(w.activeInstance && actor!==p){
           // v2.35b 필드 레이드: 파티장마다 자기 방위로(사냥 판단을 직접), 대원은 방장 대신 자기 파티장을 따른다 · v2.44e 외성·날개도(31부 5-1)
-          const field=FieldRaid.isAltar(c) || OuterSiege.isSiege(c) || DemonWings.isWing(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
+          const field=FieldRaid.isAltar(c) || OuterSiege.isSiege(c) || DemonWings.isWing(c) || InnerSanctum.isInner(c),head=field && actor.autoHunt?.follow!=null?S.players.get(actor.autoHunt.follow):null;
           if(field && actor.autoHunt?.on && actor.autoHunt.follow==null)AutoHunt.caveTick(actor,w,autoHuntApi);
           else AutoHunt.caveFollowerTick(actor,head?.caveId===actor.caveId && head.hp>0?head:p,w,c);
         }
@@ -7231,13 +7231,21 @@
       // v2.44a 31부 7-2: 첫 정복·누적 토벌은 영구, 이번 회차 약화(wings)·완주 보너스는 주간/재선포 때 초기화
       wingFirst: Object.fromEntries(WING_KEYS.map(k => [k, !!(s.wingFirst?.[k] || w[k])])),
       wingClears: Object.fromEntries(WING_KEYS.map(k => [k, Math.max(0, s.wingClears?.[k] | 0)])),
-      focusWing: WING_KEYS.includes(s.focusWing) ? s.focusWing : 'east', allWingsBonus: !!s.allWingsBonus };
+      focusWing: WING_KEYS.includes(s.focusWing) ? s.focusWing : 'east', allWingsBonus: !!s.allWingsBonus,
+      inner: cleanInner(s.inner) };
+  }
+  // v2.46a 33부 7-2: 내성. 이번 주(bridgesOpen·chainsBroken·cleared)는 주간/재선포 때 초기화, 첫 돌파·누적·강행 기록은 영구
+  function cleanInner(v) {
+    const i = v && typeof v === 'object' ? v : {};
+    return { bridgesOpen: !!i.bridgesOpen, chainsBroken: !!i.chainsBroken, cleared: !!i.cleared, firstEver: !!(i.firstEver || i.cleared || (i.clears | 0) > 0),
+      clears: Math.max(0, i.clears | 0), rushBest: Math.max(0, Math.min(4, i.rushBest | 0)) };
   }
   function weeklySiegeReset(ds, rng = Math.random) {
     Object.assign(ds.outer, { gateBroken: false, turretsDown: false, cleared: false });
     if (!ds.wings) return;   // 아주 옛 모양(cleanDemonSiege 전)
     for (const k of WING_KEYS) ds.wings[k] = false;
     ds.allWingsBonus = false;
+    ds.inner = cleanInner(ds.inner); Object.assign(ds.inner, { bridgesOpen: false, chainsBroken: false, cleared: false });   // v2.46a
     const pool = WING_KEYS.filter(k => k !== ds.focusWing); ds.focusWing = pool[Math.floor(rng() * pool.length) % pool.length];   // 31부 3-4 집중 증원 날개
   }
   function siegeState(p = S.p, now = Date.now()) {
@@ -7249,7 +7257,7 @@
   const SIEGE_RESET = { gold: 1000, tokens: 5 };   // 29부 결정 ①: 새 공성 선포(처음 값)
   function resetDemonSiege(p = S.p) {
     const ds = siegeState(p), o = ds.outer;
-    if (!o.gateBroken && !o.cleared && !o.turretsDown && !WING_KEYS.some(k => ds.wings[k])) return say('외성은 아직 처음 상태다.', 'dim'), false;
+    if (!o.gateBroken && !o.cleared && !o.turretsDown && !WING_KEYS.some(k => ds.wings[k]) && !ds.inner?.bridgesOpen && !ds.inner?.cleared) return say('외성은 아직 처음 상태다.', 'dim'), false;
     if ((p.gold | 0) >= SIEGE_RESET.gold) p.gold -= SIEGE_RESET.gold;
     else if (spareBasinTokens(p) >= SIEGE_RESET.tokens) { if (S.region === 1) p.tokens -= SIEGE_RESET.tokens; else p.towns[1].tokens -= SIEGE_RESET.tokens; }
     else return say('새 공성 선포에 ' + SIEGE_RESET.gold + '금(또는 분지 증표 ' + SIEGE_RESET.tokens + '개)이 필요하다.', 'dim'), false;
@@ -7280,6 +7288,29 @@
     let bonus = null;
     if (!ds.allWingsBonus && WING_KEYS.every(k => ds.wings[k])) { ds.allWingsBonus = true; bonus = D.DEMON_WING_BONUS; }
     return { first, bonus, focus: ds.focusWing === key };
+  }
+  // v2.46a 33부 1-4·결정 ①: 내성 회랑. 손으로는 외성 철문만 부수면(안 깬 날개 1곳당 쌍보스 체력 +25%·감쇄 +10%p, 주문서 더), 자동 사냥·본부 파견은 네 날개 다 깬 뒤
+  function innerAccess(p = S.p, auto = false) {
+    const ds = siegeState(p); ds.inner ||= cleanInner(null);
+    const unsealed = WING_KEYS.filter(k => ds.wings[k]).length, missing = 4 - unsealed, gate = !!ds.outer.gateBroken;
+    const ok = gate && (!auto || missing === 0);
+    return { ok, gate, unsealed, missing, shortcut: !!ds.inner.bridgesOpen, cleared: !!ds.inner.cleared,
+      why: ok ? '' : !gate ? '이번 주 외성 철문을 먼저 부숴야 한다' : '자동 사냥은 네 날개를 모두 깬 뒤에만 내성에 들어간다' };
+  }
+  function enterDemonInner(actor = S.p) {
+    const p = actor, a = innerAccess(p, !!p.autoHunt?.on); if (!a.ok) return say(a.why + '.', 'dim'), false;
+    if (!p.regions.siege_camp?.open) return say('합동 공성 야영지가 아직 없다.', 'dim'), false;
+    if (!(fieldHordeEnabled() && HordeTrial.twoEnabled(p) && window.HordeCave?.enabled() && KnightGear.supported(p))) return say('마왕성 내성은 두 단추 물량 모드에서만 들어갈 수 있다.', 'dim'), false;
+    if (!window.CaveRooms?.config?.demon_inner) return say('내성 회랑은 아직 공사 중이다.', 'dim'), false;
+    if (S.region !== 'siege_camp') { if (!takeCoach('siege_camp')) return false; }
+    return !!enterHordeCave(p, S.world, { dungeon: 'demon_inner' });
+  }
+  // 친위 기사단장 둘을 다 쓰러뜨렸을 때(InnerSanctum.finish가 부름)
+  function clearDemonInner(p, missing = 0) {
+    const ds = siegeState(p); ds.inner ||= cleanInner(null);
+    const I = ds.inner, first = !I.cleared;
+    Object.assign(I, { cleared: true, chainsBroken: true, bridgesOpen: true, firstEver: true }); I.clears++; I.rushBest = Math.max(I.rushBest, Math.max(0, Math.min(4, missing | 0)));
+    return { first, missing };
   }
   function siegeAction(op) { const c = S.world.horde?.cave; return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
@@ -8095,7 +8126,7 @@
     const actor={
       __proto__: world.localActor ? Object.getPrototypeOf(world.localActor) : actorPrototype(world),
       id: 'local', gearOwner:options?.gearOwner, caveId:null, aimX:Math.SQRT1_2,aimY:-Math.SQRT1_2,fieldWeapon:0,fieldSkillReady:[0,0,0],fieldAutoSkills:false,vault:freshVault(),
-      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0,obsidianShard:0,siegeWedge:0,legionSeal:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' && c!==D.PEDDLER.hero ? {cartHome:'ready'} : undefined /* v2.45a 두 단추 행상은 옛 수레 장부 없음(32부 결정 ①) */, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
+      cls, c, res:{essence:0,ore:0,blackIron:0,mireAmber:0,frostResin:0,stormGlass:0,faultTopaz:0,whiteSulfur:0,iceCrystal:0,venomSap:0,saltBloom:0,starIron:0,skyPlume:0,sealCore:0,obsidianShard:0,siegeWedge:0,legionSeal:0,royalCrest:0}, backupSince:Date.now(), race:'human', originRace:'human', originTown:'redspring', gender:gender === 'female' ? 'female' : 'male', look:options?.look ? {cloth:options.look.cloth|0,metal:options.look.metal|0,shape:D.HERO_LOOK.shape[options.look.shape|0]?options.look.shape|0:0} : undefined, haul: cls==='peddler' && c!==D.PEDDLER.hero ? {cartHome:'ready'} : undefined /* v2.45a 두 단추 행상은 옛 수레 장부 없음(32부 결정 ①) */, regions: regionProgress(), tech: newClassState(), x: F1.spawn[0], y: F1.spawn[1], face: 1, lv: 1, xp: 0,
       statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, statAuto: true, freeStatReset: 0, _statCls: cls, _statLv: 1,
       skillSchema: D.SKILL_MASTERY.schema, skillRanks: D.SKILL_MASTERY.emptyRanks(), skillPts: 0, freeSkillReset: 1, _skillLv: 1,
       hp: st.hp, maxhp: st.hp, mp: st.mp, maxmp: st.mp, powderMax: st.powderMax, atk: st.atk, def: st.def, critRate: critRateOf({ cls, lv: 1, statSchema: D.STATS.schema, statAlloc: emptyStatAlloc(), statPts: 0, _statCls: cls }),
@@ -16837,7 +16868,7 @@
     violet: { core: '170,110,240', hi: '240,222,255', edge: '#c77dff', base: '#aa6ef014' },
     lime:  { core: '130,210,100', hi: '232,255,214', edge: '#9be37a', base: '#82d26414' },
   };
-  const CAVE_TONE = { demon_outer: 'violet', demon_wing_north: 'frost', demon_wing_west: 'frost', demon_wing_east: 'violet', demon_wing_south: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
+  const CAVE_TONE = { demon_inner: 'violet', demon_outer: 'violet', demon_wing_north: 'frost', demon_wing_west: 'frost', demon_wing_east: 'violet', demon_wing_south: 'violet', waste_smelter: 'gold', volcano_caldera: 'violet', jungle_altar: 'lime', taiga_frostroot: 'frost', ice_citadel: 'frost', swamp_sunken: 'mire' };
   const teleTone = fill => /^#58c4b8/.test(fill) ? 'mire' : /^#6ad8e6/.test(fill) ? 'frost' : /^#ff9b38/.test(fill) ? 'fire' : /^#c49348/.test(fill) ? 'venom' : 'gold';
   function isoRadii(x, y, r) {   // 땅의 원 → 화면 타원(가로 반지름, 세로 반지름)
     const c = toScreen(x, y);
@@ -33057,7 +33088,29 @@
       const g=DemonWings.goal(c);
       if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
     }
+    // v2.46b 마왕성 내성 회랑(코덱스 131 소품: 봉인륜·왕좌 대문)
+    if(c.inner){
+      const O=c.inner,art=k=>PX.astraBox(k),bar=(o,wd=34,col='#48e5e0',dy=62)=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-dy,wd+2,5);cx.fillStyle=InnerSanctum.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-dy+1,wd*o.hp/o.max,3);};
+      prop(art('inner/throne_gate_0')?(c.phase==='clear'?'inner/throne_gate_open':'inner/throne_gate_0'):'siege/outer_gate_0',26,3.6);
+      for(const o of c.objects){
+        if(o.kind==='innerWheel'){const k=o.hp<=0?'ruined':o.resonating?'resonating':'0';if(art('inner/twin_seal_wheel_0'))prop('inner/twin_seal_wheel_'+k,o.x,o.y);else prop(o.hp>0?'siege/chain_pillar_0':'siege/chain_pillar_ruined',o.x,o.y);if(o.hp>0){glow(o.x,o.y,24,o.side==='west'?'#48e5e0':'#8c52ff');bar(o,40,o.side==='west'?'#48e5e0':'#b48cff');}else if(o.resonating)glow(o.x,o.y,26+Math.sin(w.t*8)*5,'#48e5e0');}
+        else if(o.kind==='innerChain' || o.kind==='innerCore'){prop(o.hp>0?'siege/chain_pillar_0':'siege/chain_pillar_ruined',o.x,o.y);if(o.hp>0){glow(o.x,o.y,o.kind==='innerCore'?26:18,o.kind==='innerCore'?'#48e5e0':'#8c52ff');bar(o,o.kind==='innerCore'?40:30,o.kind==='innerCore'?'#48e5e0':'#b48cff');}}
+        else if(o.kind==='innerTurret'){if(art('siege/demon_turret_0'))prop(o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);if(o.hp>0)bar(o,26,'#b48cff',40);}
+        else if(o.kind==='innerCart' && o.hp>0){prop('props/orc_supply_cart',o.x,o.y);glow(o.x,o.y,18,'#48e5e0');bar(o,30,'#d8dce8',46);}
+      }
+      for(const s of O.warns||[]){const k=1-Math.max(0,s.at-w.t)/s.warn*.5;   // 단장 예고 장판(청록 발카르 · 보라 모르가)
+        if(s.kind==='circle' || s.kind==='donut'){for(let a=0;a<Math.PI*2;a+=Math.PI/10)glow(s.x+Math.cos(a)*s.r*.85,s.y+Math.sin(a)*s.r*.85,16*k,s.color);if(s.kind==='donut')glow(s.x,s.y,s.inner*30,'#181924');}
+        else{const dirs=s.kind==='cross'?[[1,0],[-1,0],[0,1],[0,-1]]:[[s.ux,s.uy]],len=s.kind==='cross'?s.len/2:s.len;for(const [ux,uy] of dirs)for(let t=0;t<=len;t+=1.2)glow(s.x+ux*t,s.y+uy*t,s.w*14*k,s.color);}}
+      for(const b of O.bolts||[])glow(b.x,b.y,D.DEMON_INNER.bolt.r*40*(1-Math.max(0,b.at-w.t)/D.DEMON_INNER.bolt.warn*.5),'#8c52ff');
+      for(const s of O.shells||[])glow(s.x,s.y,D.DEMON_INNER.shell.r*42*(1-Math.max(0,s.at-w.t)/D.DEMON_INNER.shell.warn*.5),'#8c52ff');
+      if(!O.conq.south)for(const x0 of [6,34])for(let y=22;y<34;y+=2)for(let x=x0;x<x0+12;x+=2)glow(x+1,y+1,12+Math.sin(w.t*3+x+y)*2,'#6b3fb0');   // 두 다리 독기
+      if(O.stage<2)for(const x0 of [6,34])for(let x=x0;x<x0+12;x+=1)glow(x+.5,22.5,9,'#8c52ff');
+      if(O.stage<3)for(let x=22;x<30;x+=1)glow(x+.5,14,9,'#8c52ff');
+      const g=InnerSanctum.goal(c);
+      if(g && c.phase!=='entry'){const [gx,gy]=toScreen(g.x,g.y);cx.fillStyle='#ffe477';cx.font=canvasFont(14);cx.fillText('▼',gx-6,gy-38);}
+    }
     for(const o of c.objects){
+      if(c.inner && /^inner/.test(o.kind))continue;
       if(c.outer && o.kind?.startsWith('siege'))continue;
       if(c.wing && /^wing/.test(o.kind))continue;
       if(o.kind==='vein'){
@@ -36698,7 +36751,7 @@
         wideDevices:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideNode').map(o=>({x:o.x,y:o.y})),
         wideChests:(c.objects||[]).filter(o=>o.hp>0 && o.kind==='wideChest').map(o=>({x:o.x,y:o.y})),
         altar:m.shape==='altar'?(a=>FieldRaid.goal(c,a,h)):null,
-        siege:m.shape==='siege' || m.shape==='wing'?(a=>{const g=m.shape==='wing'?DemonWings.goal(c,a,h):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
+        siege:m.shape==='siege' || m.shape==='wing' || m.shape==='inner'?(a=>{const g=m.shape==='inner'?InnerSanctum.goal(c,a,h):m.shape==='wing'?DemonWings.goal(c,a,h):OuterSiege.goal(c);if(g)return {x:g.x,y:g.y,obj:g!==m.exit};const b=h.byId?.get(c.bossId);return b && !b.dead && b.hp>0?{x:b.x,y:b.y,boss:true}:null;}):null,   // v2.42e 외성 공성 목표(29부 작업 5)
         shells:c.outer?.shells||null};   // v2.35b 필드 레이드 목표   // v2.22g 굴 둥지(부숴야 층이 끝남)
     },
     oldCave: ()=>!!S.cave && !S.world.horde?.cave,
@@ -38246,7 +38299,7 @@
   PROLOGUE.combat={range:playerRange,hurt:(p,amount,o)=>inOpeningScene(p,S.world,()=>hurtPlayer(Math.max(1,Math.round(amount)),openingMonster(o),false,null,p,S.world)),drink:(p,w)=>inOpeningScene(p,w,()=>drink('red',false,false,p,w))};
   PROLOGUE.navigation = {homeTileRows,gridPath,clearTileLine};
   window.GAME = {
-    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
+    siegeRouteStatus, siegeRouteFor, openSiegeRoute, basinTokens, siegeScout, siegeState, resetDemonSiege, wingAccess, enterDemonWing, clearDemonWing, innerAccess, enterDemonInner, clearDemonInner, enterOuterSiege, siegeWeekKey, siegeAction, awardXp: (a, n) => awardXp(a, n),   // v2.41o · v2.41s
     devView: () => ({ camX, camY, VW, VH, ZOOM, DPR }), huntApi:()=>autoHuntApi, ncInvasion:()=>NC.on ? NCInvasion.state(S.world) : null, ncRaid:()=>NC.on && NC.def ? { raid: NC.def.raid || null, raiders: ncRaiders().length, legs: ncRaiders().reduce((a, m) => (a[m.ncLeg | 0]++, a), [0, 0, 0, 0]) } : null, ncDefense:()=>NC.on && NC.def ? { plan: NC.def, gates: NCDefense.ensure(NCInvasion.state(S.world), NC.def), shots: NC.shots, blocked: NCDefense.pathCheck(NC.def, (x, y) => walkable(x, y) && !NCDefense.barrierAt(NCInvasion.state(S.world), NC.def, x, y)) } : null, rackGrant, addStack, removeStack, viewerHorde, joinCaveInstance, leaveActorFromCave, mapMask:n=>mapMask(n), addGuestBlob:(b,id,f)=>addGuestBlob(b,id,f), guestBlob:id=>guestBlob(id), removeGuest:id=>removeGuest(id), addGuest:(src,id)=>{ const a=JSON.parse(JSON.stringify(src)); a.c=src.c; a.id=id; a.sim=true; S.players.set(id,a); try{refreshStats(a);}catch{} return a; }, withActor:(id,fn)=>withActor(id,fn), rackHangBag:id=>rackHangBag(id), liveState:p=>liveState(p), partyXp:()=>{const o=guildXpOut;guildXpOut={};return o;}, grantXp:n=>{const p=S?.world?.localActor;if(p&&n>0)awardXp(p,Math.round(n),true);return !!p;}, setRack:list=>{guildRack=(list||[]).map(e=>({...e}));}, rackEvents:()=>rackEvents.splice(0), rackTake:id=>S?.world?rackTake(id):'아직 준비 중', rackHang:uid=>S?.world?rackHang(uid):'아직 준비 중', vaultGear:()=>(S?.world?.localActor?.vault?.slots||[]).filter(e=>e.k==='gear'), setGuildParty:list=>setGuildParty(list), applyGuild:g=>applyGuild(g), fightingAtGate:at=>fightingAtGate(at), autoHuntRoutes:()=>AutoHunt.routes(autoHuntApi), autoHuntWhy:p=>AutoHunt.canStart(p,autoHuntApi), autoHuntSummary:p=>p?.autoHunt?.on ? AutoHunt.summary(p,S.world) : null, tapDamage,drawFieldMinimap,waystoneOrigin,waystoneTargets,stoneThreat,basinDefense,guardSpec,guardSpecAt,rawSlotPlus,rawGuardPlus,plusCombatCap,slotPlusOf,guardPlusOf,plusFailOf,awakenOf,towerStats,effSlotPlus,effGuardPlus,plusGrade,plusCost,plusCostText,plusTargets,plusPlan,isMainGateSlot,slotBranchOf,slotBaseKind,slotAllowedKinds,ensureDefaultTowers,towerDisplayName,facilityHp,gateAllies,fieldPartyOf,adventurersOf,advCandidatesOf,availableResidentsOf,advHireCost,advRefreshCost,canManageFieldParty,caveRelief,invasionDisplay,twoSafeWeapon,twoScreenPoint,autoSpecial,brewIncoming,drinkChoice,brewKills,brewStatus,devBrew,freshVault,canUseVault,canUseShared,carried,stored,storageNames,dailyRecord,dailyLimit,depotSlots,vaultSlots,cartPoseOf, hasIronForge, dispatch, forgeMireAmber:slot=>dispatch({type:'forgeMire',slot}), get mapRegion() { return curMapRegion; }, isDemo:()=>demo, transferableDemo, loadDemoIntoFull, demoStats, startRaceUnlocked, homelandGoal, completeHomeland, canCoachHomeland, takeCoachHomeland, claimHomelandMilestone, ashPowderOpen, warmConeOpen, mixWarmCone, lotusSeedOpen, mixLotusSeed, ironEmberOpen, mixIronEmber, steppeHerbOpen, mixSteppeHerb, applyGearBench, applyCastleBench, hornCall, commandActions, commanderState, atEscortCamp, refillEscort, towerOpen, forgeFrostResin, upgradeFrostCoil, forgeBlackIron, upgradeWellValve, refineRedPotion, mixAshPowder, changeRace,canChangeRace,raceUnlocked,escortPocket, gfx: gfx?.api, canCoach, takeCoach, setSteppeTest, regionArt, escortParty, cartLedger, cartCapacity, cartDrinkStock, canSupply, cartSupply, bagRedSpace, sharpenedAttack, canFormEscort, toggleEscort, dispatchPlan, trainingMembers, trainingCap, vaultStep, depotSprite, plantBanner, parryTime, padKeys: keys, holdPotion, strOf, statOf, statExact, recommendedAlloc, actorBaseStats, previewStats, critRateOf, rollCrit, vitPotBonus, spiWheelBonusPct, spiWheelMult, spiBlueBonusPct, spiBlueMult, canAllocStats, canResetStats, statResetCost, totalSkillPtsForLv, ensureActorSkills, skillRankOf, hasUpgradeableSkill, canEditSkills, skillResetCost, isActorInCombat, activeMiniBoss, guildOf, guildHire, guildUpgrade, guildAssign, guildOrder, guildClaim, guildRecall,
     partyBehavior, behaviorSkills, formationLabels, escortSlots, behaviorPotion, recommendedBehavior, setPartyBehavior, behaviorPresets, behaviorTargets, behaviorPotions,
     guildDismiss, guildPost, guildPostReason, postMembers, scoutGuards, scoutWatch, guildMaxHp, guildDamage, guildHireCost, guildPay, guildUpgradeCost, guildMembers, guildDispatchAt, guildGateMembers,
