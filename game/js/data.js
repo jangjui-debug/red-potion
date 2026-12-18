@@ -2207,6 +2207,7 @@ window.DATA = (() => {
   region('siege_camp', '합동 공성 야영지', '마왕성 턱밑 언덕에 세운 길드 전진 보급 진지. 본성 창고와 물약 수레가 닿는다', [250,215], [44,54,74], 'none', 56, null,
     { hiddenName: '???', camp: [24.5, 24.5], campName: '합동 공성 야영지',   // v2.41s 26부 6절: 몹 없는 56칸 안전 야영지, 넓은 야영 반경
       meadow: { size: 56, entry: [49.5, 40.5], maxLevel: 60, campRadius: 9, fire: [24, 25.8], nests: [] },
+      dungeonSite: { name: '마왕성 외성 정문', dungeon: 'demon_outer', label: '역공성 · Lv60', color: '#48e5e0', prop: 'props/grave_arch', at: [14.5, 14.5], approach: [16.5, 16.5] },   // v2.42a 29부 1-2(문 아치는 야영지 소품이 그림)
       condition: '세 갈래 전초 지대 중 한 곳의 수문장을 쓰러뜨리면 세워진다(지금은 재의 철벽령 동쪽 끝)' });
   region('demon_castle', '심연 마왕성', '네 군단을 거느린 마왕의 다층 흑요석 거성', [185,170], [28,26,44], 'rock', 60, 65,
     { more: [[125,120],[215,115]], condition: '합동 공성 야영지를 세운 뒤 외성 정문으로 역공성(준비 중)' });
@@ -2802,7 +2803,8 @@ window.DATA = (() => {
     saltBloom: { name: '결정 소금꽃', repeat: 'repeatSalt' },   // v2.35d 백염 소금벌
     starIron: { name: '별빛 운석철', repeat: 'repeatStar' },   // v2.35f 별빛 거석원
     skyPlume: { name: '창공 깃털석', repeat: 'repeatPlume' },   // v2.35g 구름마루
-    obsidianShard: { name: '흑요석 파편', repeat: 'repeatShard' },   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
+    obsidianShard: { name: '흑요석 파편', repeat: 'repeatShard' },
+    siegeWedge: { name: '흑철 공성 쐐기', repeat: 'repeatWedge' },   // v2.42a 외성 문지기 군단장 재료(29부 결정 ③)   // v2.41q 재의 철벽령(28부 결정 ③: 1단계 새 재료는 이것 하나)
   };
   const ENGRAVINGS = {
     sandwind: { name: '모래바람 각인', res: 'stormGlass',
@@ -3186,7 +3188,7 @@ window.DATA = (() => {
     levels:[null,{slots:16,cost:null},{slots:24,cost:{gold:500,jelly:10,fang:6}},
       {slots:36,cost:{gold:1500,ore:8,essence:6}},{slots:48,cost:{gold:4000,blackIron:4,essence:12}},
       {slots:72,cost:{gold:1200,faultTopaz:10}}],   // v2.17 황옥 금고: 협곡 보스 재료로 +24칸
-    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','sealCore']
+    stackCap:9999, storableItems:['red','orange','blue','green','brave','jelly','fang','arrows','matWeapon','matArmor','essence','ore','blackIron','frostResin','mireAmber','stormGlass','faultTopaz','whiteSulfur','iceCrystal','venomSap','saltBloom','starIron','skyPlume','obsidianShard','siegeWedge','sealCore']
   };
   const PUBLIC_DEPOT_BOX = {
     slotsByGuildLv:[12,12,18,24], stackCap:999, logCap:30, maxGearLv:3,
@@ -3373,7 +3375,8 @@ DATA.GEAR_TIER_TABLE = {
   2:{prefix:'단련 ',baseBonus:3,optMul:1.25,saleMul:1.6,ashBonus:1},
   3:{prefix:'흑철 ',baseBonus:6,optMul:1.55,saleMul:2.5,ashBonus:2},
   4:{prefix:'고대 ',baseBonus:10,optMul:1.9,saleMul:4,ashBonus:4},
-  5:{prefix:'백금 ',baseBonus:15,optMul:2.3,saleMul:6,ashBonus:6}   // v2.35d 새 땅(Lv41~54) 던전 · 안티 설계 처음 값
+  5:{prefix:'백금 ',baseBonus:15,optMul:2.3,saleMul:6,ashBonus:6},   // v2.35d 새 땅(Lv41~54) 던전 · 안티 설계 처음 값
+  6:{prefix:'흑요석 ',baseBonus:21,optMul:2.75,saleMul:8.5,ashBonus:9}   // v2.42a 마왕성 외성(Lv55~60, 29부 7-1 · 주인 결정 ③) 처음 값
 };
 // v2.29c D3b(안티 지시서 2장) 던전 보스 특화 완제품: 마지막 층 보스가 [벼]·[빛]을 떨굴 때 일정 확률로 대장간 특수 효과가 붙는다.
 // 풀은 대장간 레시피 키만 쓴다(새 효과 0). 던전마다 기사·석궁·마법사 무기 하나 이상 + 공용 갑옷/띠 하나 이상. 3~4티어 다섯 곳 합집합 = 17종 전부.
@@ -3401,7 +3404,8 @@ DATA.DUNGEON_SPECIAL = {
     four_altar:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
     saltflat_mine:['wide','hunger','frostBow','featherWand','boneStaff','dealer','boil'],
     monolith_vault:['pierce','ring','stakeBow','frostBow','boneStaff','sinewBook','thick'],   // v2.35f 천문 회랑
-    skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy']   // v2.35g 풍차 요새
+    skyridge_bastion:['wide','call','hook','galeScatter','featherWand','dealer','roomy'],   // v2.35g 풍차 요새
+    demon_outer:['wide','hunger','call','ring','stakeBow','boneStaff','thick','boil']   // v2.42a 마왕성 외성(29부 7-1)
   }
 };
 // v2.30a D4a 레이드(안티 D4 지시서, 주인 '추천대로' 12-15): 8~12명이 한 방. 백그라운드 작업자에서만(보기 화면은 혼자 쓰는 장면이라 못 들어감).
@@ -3415,9 +3419,9 @@ DATA.RAID_GEAR_BONUS = {prefix:'★', baseBonus:4, optMul:1.15, saleMul:1.5, ash
 DATA.HQ_WORKSHOP = {
   cap:{ash:9999, mat:999},
   temper:{precisionAsh:{rough:4, forged:8, radiant:15}, precisionMat:1},   // v2.31c 정밀 재련(일반은 GEAR_TEMPER.costAsh 그대로)
-  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name},
+  mats:{blackIron:'흑철', whiteSulfur:'유황', venomSap:'수액', starIron:'운석철', sealCore:DATA.LAND_MATS.sealCore.name, obsidianShard:'흑요석', siegeWedge:'공성쐐기'},
   raidDeliver:{waste_smelter:{ash:10, blackIron:4}, volcano_caldera:{ash:14, whiteSulfur:4}, jungle_altar:{ash:18, venomSap:4}, four_altar:{ash:26, sealCore:5}},
-  salvage:{tier:[0,2,4,7,10,14], raid:2, perLevel:1, raidMat:1},
+  salvage:{tier:[0,2,4,7,10,14,19], raid:2, perLevel:1, raidMat:1},
   recipes:[
     {id:'potions', name:'물약 50병', cost:{ash:6}, give:{item:'red', n:50}},
     {id:'scrolls', name:'주문서 5장', cost:{ash:12}, give:{scroll:5}},
@@ -3425,10 +3429,12 @@ DATA.HQ_WORKSHOP = {
     {id:'tier3', name:'3티어 장비', cost:{ash:30, blackIron:4}, gear:{tier:3, table:'caveBoss', special:.2, pool:'canyon_gorge'}, unlock:{raid:'waste_smelter', land:'waste'}},
     {id:'tier4', name:'4티어 장비', cost:{ash:45, whiteSulfur:4}, gear:{tier:4, table:'caveBoss', special:.25, pool:'ice_citadel'}, unlock:{raid:'volcano_caldera', land:'volcano'}},
     {id:'tier5', name:'5티어 장비', cost:{ash:65, starIron:4}, gear:{tier:5, table:'caveBoss', special:.28, pool:'monolith_vault'}, unlock:{land:'monolith'}},
+    {id:'tier6', name:'6티어 흑요석 장비', cost:{ash:85, obsidianShard:8}, gear:{tier:6, table:'caveBoss', special:.3, pool:'demon_outer'}, unlock:{land:'iron_ridge'}},   // v2.42a 29부 7-1 처음 값
     {id:'raid_smelter', name:'용광로 ★ 장비', cost:{ash:40, blackIron:8}, gear:{tier:3, raid:'waste_smelter', table:'raidBoss', special:.4}, unlock:{raid:'waste_smelter'}},
     {id:'raid_caldera', name:'칼데라 ★ 장비', cost:{ash:55, whiteSulfur:8}, gear:{tier:4, raid:'volcano_caldera', table:'raidBossHi', special:.5}, unlock:{raid:'volcano_caldera'}},
     {id:'raid_altar', name:'제단 ★ 장비', cost:{ash:75, venomSap:8}, gear:{tier:4, raid:'jungle_altar', table:'raidBossTop', special:.6}, unlock:{raid:'jungle_altar'}},
-    {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}}
+    {id:'raid_four_altar', name:'사방 ★ 장비', cost:{ash:95, sealCore:8}, gear:{tier:5, raid:'four_altar', table:'raidBossTop', special:.65}, unlock:{raid:'four_altar'}},
+    {id:'raid_demon_outer', name:'외성 ★ 장비', cost:{ash:110, obsidianShard:8, siegeWedge:4}, gear:{tier:6, raid:'demon_outer', table:'raidBossHi', special:.55}, unlock:{raid:'demon_outer'}}   // v2.42a 외성 문지기 군단장 1회 처치 뒤
   ]
 };
 // v2.30b D4b 레이드 보스 기믹(안티 지시서 2-3절 표). 기존 보스 부품(boss_parts.js)만 엮었다. 처음 값

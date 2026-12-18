@@ -600,6 +600,8 @@ window.UI = (() => {
         const op=siege.dataset.siege;
         if (op==='tidy') G.dispatch({type:'tidy',actorId:G.S.localId});
         if (op==='scout') G.siegeScout();
+        if (op==='assault' && G.enterOuterSiege()) { $('shop-close').onclick(); return; }   // v2.42a
+        if (op==='reset') G.resetDemonSiege();
         if ((op==='sortie' || op==='home') && G.takeCoach(op==='sortie'?'iron_ridge':'basin')) { $('shop-close').onclick(); return; }
         $('pane-camp').guildMarkup=''; renderShop(G.S.p); return;
       }
@@ -3991,7 +3993,10 @@ window.UI = (() => {
       // v2.41s 공성 야영지 빠른 단추 4개(26부 6-2): 탭을 오가지 않고 한 번에
       const siegeTop=G.S.region==='siege_camp' ? '<div class="guild-tools siege-quick">'+
         '<button type="button" data-siege="tidy">🧹 한 번에 정리</button><button type="button" data-siege="sortie"'+(G.canCoach('iron_ridge')?'':' disabled')+'>⚔ 철벽령으로 출격</button>'+
-        '<button type="button" data-siege="home"'+(G.canCoach('basin')?'':' disabled')+'>🏰 붉은샘 본성 귀환</button><button type="button" data-siege="scout">👁 외성문 정찰</button></div>'+
+        '<button type="button" data-siege="home"'+(G.canCoach('basin')?'':' disabled')+'>🏰 붉은샘 본성 귀환</button><button type="button" data-siege="assault">'+(G.siegeState().outer.gateBroken?'🔥 외성 안마당 토벌':'🔥 외성 역공성 출격')+'</button></div>'+
+        // v2.42a 29부 1-2: 외성 상태 한 줄 + 새 공성 선포(부순 뒤에만)
+        (()=>{const o=G.siegeState().outer,used=o.gateBroken||o.cleared||o.turretsDown;return '<p>외성문 '+(o.cleared?'이번 주 토벌 완료':o.gateBroken?'부서짐':'닫힘')+' · 포위 '+Object.values(window.DATA.DEMON_SIEGE_ROUTES).filter(R=>p.regions[R.target]?.open).length+'/3갈래</p>'+
+          '<div class="guild-tools siege-quick"><button type="button" data-siege="scout">👁 외성문 정찰</button><button type="button" data-siege="reset"'+(used?'':' disabled')+'>🔄 새 공성 선포 · 1000G</button></div>';})()+
         (p.tidyResult?'<p>'+escapeGuild(p.tidyResult)+'</p>':'') : '';
       const html=siegeTop+'<h3>야영지 동행</h3><div class="guild-tools">'+g.parties.map((t,i)=>button('team:'+i,(i+1)+'조',i===guildParty)).join('')+
         '</div><p>선택 '+members.length+'명 · 동행 정원 '+g.level+'명 · 창고 빨강 '+G.depotOf().red+'병 · 주황 '+G.depotOf().orange+'병</p><div class="guild-tools four">'+
