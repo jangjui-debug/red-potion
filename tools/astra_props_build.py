@@ -58,6 +58,10 @@ SHEETS = {
     'codex145_trophies/monument.png': (2.6, ['trophy/monument']),   # v2.48q 36부 6절 노획 설비: 부러진 흑요석 왕관 기념비
     'codex145_trophies/abyss_cauldron.png': (1.1, ['trophy/abyss_cauldron_0', 'trophy/abyss_cauldron_boil']),   # 심연 화로 가마솥(평시·끓음)
     'codex145_trophies/ally_turret.png': (1.3, ['trophy/ally_turret_r', 'trophy/ally_turret_l']),   # 노획 흑철 포대(우하향·좌하향)
+    'codex191_raidprops/forge_props.png': (1.2, ['raid/forge_crucible', 'raid/forge_anvil', 'raid/forge_ingot_stack', 'raid/forge_bellows']),   # v2.54e 레이드 전용 소품
+    'codex191_raidprops/caldera_props.png': (1.5, ['raid/caldera_obsidian_spike', 'raid/caldera_cooled_lava', 'raid/caldera_sulfur_vent', 'raid/caldera_ash_bones']),   # v2.54e 레이드 전용 소품
+    'codex191_raidprops/altarway_props.png': (1.5, ['raid/altarway_idol', 'raid/altarway_offering_bowl', 'raid/altarway_vine_arch', 'raid/altarway_thorn_cage']),   # v2.54e 레이드 전용 소품
+    'codex191_raidprops/guardian_props.png': (1.6, ['raid/guardian_guardian_statue', 'raid/guardian_seal_stone', 'raid/guardian_brazier', 'raid/guardian_broken_pillar']),   # v2.54e 레이드 전용 소품
     'codex188_dgprops1/goblin_props.png': (1.3, ['dg/goblin_loot_pile', 'dg/goblin_powder_keg', 'dg/goblin_totem', 'dg/goblin_cold_fire']),   # v2.53c 40부 땅별 던전 소품
     'codex188_dgprops1/den_props.png': (0.8, ['dg/den_bone_nest', 'dg/den_claw_rock', 'dg/den_fur_bed', 'dg/den_skull_heap']),   # v2.53c 40부 땅별 던전 소품
     'codex188_dgprops1/mine_props.png': (1.4, ['dg/mine_ore_cart', 'dg/mine_timber_prop', 'dg/mine_lantern_post', 'dg/mine_pick_pile']),   # v2.53c 40부 땅별 던전 소품
