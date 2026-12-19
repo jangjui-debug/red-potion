@@ -4,7 +4,7 @@
 window.DungeonEditor = (() => {
   'use strict';
   const PIECE_BRUSH = [['.', '바닥', '#c4aa78'], ['#', '벽', '#2a2630'], ['g', '무리', '#8c52ff'], ['$', '보물', '#ffd166'], ['n', '기물', '#48e5e0']];
-  const PLAN_BRUSH = [['R', '방', '#c4aa78'], ['B', '큰 방', '#e0c890'], ['S', '입구', '#ffffff'], ['E', '계단', '#d8dce8'], ['T', '보물', '#ffd166'], ['H', '숨은', '#c77dff'], ['N', '기물', '#48e5e0'], ['-', '길', '#8a7a5a'], ['.', '지우기', '#2a2630']];
+  const PLAN_BRUSH = [['R', '방', '#c4aa78'], ['B', '큰 방', '#e0c890'], ['M', '중간보스', '#8c52ff'], ['S', '입구', '#ffffff'], ['E', '계단', '#d8dce8'], ['T', '보물', '#ffd166'], ['H', '숨은', '#c77dff'], ['N', '기물', '#48e5e0'], ['-', '길', '#8a7a5a'], ['.', '지우기', '#2a2630']];
   const KEY = 'rp_dungeon_edits';
   let st = null, box = null;
   const D = () => window.DUNGEON_MAPS;
@@ -87,6 +87,7 @@ window.DungeonEditor = (() => {
         const adj = new Map(P.cells.map(c => [c, []])); for (const [a, b] of P.links) { adj.get(a).push(b); adj.get(b).push(a); }
         const s = P.cells.find(c => c.kind === 'S'); if (s) { const seen = new Set([s]), q = [s]; while (q.length) for (const nb of adj.get(q.pop())) if (!seen.has(nb)) { seen.add(nb); q.push(nb); } if (seen.size < P.cells.length) bad.push('길로 안 이어진 방 ' + (P.cells.length - seen.size)); }
         if (P.cells.length < 8) bad.push('방이 너무 적음(8개 이상)');
+        if (n('M') > 1) bad.push('중간보스 방(M)은 1개까지');
       } catch (e) { bad.push(String(e.message || e)); }
     }
     return bad;

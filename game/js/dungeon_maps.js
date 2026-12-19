@@ -1,7 +1,7 @@
 // v2.52a 40부 던전 새로 만들기: 손으로 그린 '방 조각'과 '층 틀'을 들어갈 때마다 조립한다(데드 셀식 층 그래프 + 디아블로식 고정 방).
 // 설계: docs/design/설계_40부_던전_새로.md · 데이터는 던전 에디터(v2.52b)로 그려 여기에 넣는다.
 //   방 조각 rows: '#' 벽 · '.' 바닥 · 'g' 몹 무리 자리 · '$' 보물 · 'n' 기물(장치) 자리. 조각은 칸(slot) 가운데에 놓이고, 뒤집기·돌리기로 모양이 바뀐다.
-//   층 틀 rows: 짝수 칸 = 방 자리(S 입구 · E 계단 · R 방 · B 큰 방 · T 보물 · H 숨은 방 · N 기물 방 · '.' 없음), 홀수 칸 = 길('-' 가로 · '|' 세로).
+//   층 틀 rows: 짝수 칸 = 방 자리(S 입구 · E 계단 · R 방 · B 큰 방 · M 중간보스 방 · T 보물 · H 숨은 방 · N 기물 방 · '.' 없음), 홀수 칸 = 길('-' 가로 · '|' 세로).
 window.DUNGEON_MAPS = {
   slot: 24,
   pieces: {
@@ -276,7 +276,8 @@ window.DUNGEON_MAPS = {
     ] }
   },
   dungeons: {
-    desert_pyramid: { theme: 'pyramid', plans: ['pyrA', 'pyrB', 'pyrC'] }   // 시범: 보스 층 빼고 전부
+    // mid: 2층(틀 2번)마다 중간보스 방 — 이름 · 체력 배수 · 같이 나오는 졸개 수
+    desert_pyramid: { theme: 'pyramid', plans: ['pyrA', 'pyrB', 'pyrC'], mid: { name: '왕묘 수호 미라', hp: 10, adds: 8 } }   // 시범: 보스 층 빼고 전부
   }
 };
 
@@ -332,7 +333,7 @@ window.DungeonBuild = (() => {
     const pick = a => a.length ? a[Math.floor(rand() * a.length)] : pool[Math.floor(rand() * pool.length)];
     const groups = [], treasures = [], devices = [];
     for (const cl of plan.cells) {
-      const p = cl.kind === 'B' ? pick(bigs) : cl.kind === 'T' || cl.kind === 'H' ? pick(vaults) : pick(rooms);
+      const p = cl.kind === 'B' || cl.kind === 'M' ? pick(bigs) : cl.kind === 'T' || cl.kind === 'H' ? pick(vaults) : pick(rooms);
       const g = shape(p, rand), ph = g.length, pw = g[0].length, o = centerOf(cl), x0 = o.x - (pw >> 1), y0 = o.y - (ph >> 1);
       cl.marks = { g: [], $: [], n: [] };
       g.forEach((row, j) => row.forEach((ch, i) => { if (ch === '#') return; set(x0 + i, y0 + j, 'tfloor'); if (cl.marks[ch]) cl.marks[ch].push(point(x0 + i, y0 + j)); }));
@@ -343,8 +344,29 @@ window.DungeonBuild = (() => {
       for (let x = Math.min(A.x, B.x); x <= Math.max(A.x, B.x); x++) for (let k = -1; k <= 1; k++) set(x, A.y + k, 'tfloor');
       for (let y = Math.min(A.y, B.y); y <= Math.max(A.y, B.y); y++) for (let k = -1; k <= 1; k++) set(A.x + k, y, 'tfloor');
     }
+    // v2.52c 중간보스 방: 틀의 M, 없으면 입구→계단 지름길 위의 큰 방(B), 없으면 지름길 가운데 방
+    let mid = null;
+    if (d.mid && (opts.mid ?? c.floor === 2)) {
+      const adj = new Map(plan.cells.map(x => [x, []])); for (const [a, b] of plan.links) { adj.get(a).push(b); adj.get(b).push(a); }
+      const s0 = plan.cells.find(x => x.kind === 'S'), e0 = plan.cells.find(x => x.kind === 'E'), prev = new Map([[s0, null]]), q = [s0];
+      while (q.length) { const a = q.shift(); for (const b of adj.get(a)) if (!prev.has(b)) { prev.set(b, a); q.push(b); } }
+      const path = []; for (let x = e0; x; x = prev.get(x)) path.unshift(x);
+      mid = plan.cells.find(x => x.kind === 'M') || path.find(x => x.kind === 'B') || path.filter(x => x.kind === 'R')[Math.floor(path.length / 2) - 1] || path.find(x => x.kind === 'R');
+      if (mid) {
+        const o = centerOf(mid), x0 = 2 + mid.x * S, y0 = 2 + mid.y * S, doors = [], doorAt = [];
+        for (const [a, b] of plan.links) {
+          if (a !== mid && b !== mid) continue;
+          const other = a === mid ? b : a, dx = Math.sign(other.x - mid.x), dy = Math.sign(other.y - mid.y);
+          const bx = dx > 0 ? x0 + S - 1 : dx < 0 ? x0 : o.x, by = dy > 0 ? y0 + S - 1 : dy < 0 ? y0 : o.y;
+          for (let k = -1; k <= 1; k++) { const tx = dx ? bx : bx + k, ty = dy ? by + k : by; if (m.tiles[ty]?.[tx] === 'tfloor') doors.push(ty * width + tx); }
+          doorAt.push(point(bx, by));
+        }
+        m.midBoss = { ...point(o.x, o.y), box: [x0, y0, x0 + S, y0 + S], doors, doorAt, name: d.mid.name };
+      }
+    }
     for (const cl of plan.cells) {
       const o = centerOf(cl), c0 = point(o.x, o.y);
+      if (cl === mid) continue;
       if (cl.kind === 'S') m.entry = c0;
       else if (cl.kind === 'E') m.exit = c0;
       else if (cl.kind === 'T' || cl.kind === 'H') treasures.push(cl.marks.$[0] || c0);

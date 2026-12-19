@@ -1301,6 +1301,9 @@ window.CaveGround=(()=>{
         normals+=list.length-(list[0]==='elite');
         return {x:at.x,y:at.y,id:'wg'+i,left:list.length,roles:list,awake:false};
       });
+      // v2.52c 40부 중간보스 방: 무리 하나처럼 다가가면 깨어나고(자동 사냥도 찾아감), 안에 들어서면 문이 닫힌다
+      c.mid=null;c.gaugeFull=false;
+      if(m.midBoss){c.groups.push({x:m.midBoss.x,y:m.midBoss.y,id:'mid',left:1,roles:['elite'],awake:false,mid:true});c.mid={state:'wait'};}
       c.groupMap=new Map(c.groups.map(g=>[g.id,g]));
       for(const at of m.deviceSpots)put('wideNode',at,WIDE.node.hits);
       for(const at of m.treasures)put('wideChest',at,WIDE.chest.hits);
@@ -1496,6 +1499,7 @@ window.CaveGround=(()=>{
     let budget=WIDE.spawnStep;
     for(const g of c.groups){
       if(!g.awake || !g.left || budget<=0 || h.active>=m.cap)continue;
+      if(g.mid){midSpawn(w,p,c,g);budget--;continue;}
       const n=Math.min(g.left,m.cap-h.active,budget);
       for(let i=0;i<n;i++){
         const role=g.roles.shift()||'melee',pos={x:g.x+(w.rng()-.5)*5,y:g.y+(w.rng()-.5)*5};
@@ -1504,6 +1508,7 @@ window.CaveGround=(()=>{
       }
       g.left-=n;budget-=n;
     }
+    if(c.mid)midTick(w,p,c,alive);
     if(w.t>=c.sleepCheckAt){
       c.sleepCheckAt=w.t+WIDE.sleepEvery;
       let slept=0;
@@ -1540,8 +1545,48 @@ window.CaveGround=(()=>{
     c.killGauge=Math.min(c.killGoal,(c.killGauge||0)+points);
     if(c.killGauge>=c.killGoal)unlockWide(w,c,p);
   }
+  // v2.52c 중간보스: 이름·체력 배수·졸개는 DUNGEON_MAPS.dungeons[던전].mid
+  function midSpawn(w,p,c,g){
+    const D=window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.mid||{},cfg=CaveRooms.config[c.dungeon];
+    g.left=0;g.roles=[];
+    const boss=CaveRooms.spawn(w,p,1,['elite'],{x:g.x,y:g.y});
+    if(!boss){c.mid={state:'done'};return;}
+    boss.max=boss.hp=Math.round(boss.max*(D.hp||8));
+    boss.d={...boss.d,hp:boss.max,name:D.name||boss.d?.name};
+    Object.assign(boss,{midBoss:true,elite:true,groupTag:'mid',packRole:'elite',nearAt:w.t,title:D.name});
+    const roles=cfg.roamRoles||['melee'];
+    for(let i=0;i<(D.adds??6);i++){
+      const r=roles[i%roles.length],pos={x:g.x+(w.rng()-.5)*7,y:g.y+(w.rng()-.5)*7};
+      const a=CaveRooms.spawn(w,p,1,[r],CaveRooms.open(c,pos.x,pos.y)?pos:{x:g.x,y:g.y});
+      if(a)Object.assign(a,{groupTag:'midAdd',packRole:r});
+    }
+    c.mid={state:'fight',id:boss.id,locked:false,at:w.t};
+    for(const a of w.players)if(a.caveInput)a.callout={text:'중간보스 「'+(D.name||'수호자')+'」!',until:w.t+3};
+  }
+  function midTick(w,p,c,alive){
+    const M=c.mid,mb=c.map.midBoss;if(!mb || M.state!=='fight')return;
+    const [x0,y0,x1,y1]=mb.box,inside=a=>a.x>x0+1 && a.x<x1-1 && a.y>y0+1 && a.y<y1-1;
+    const boss=w.monsters.find(o=>o.id===M.id && o.midBoss);
+    const lock=on=>{for(const i of mb.doors)on?c.lockedTiles.add(i):c.lockedTiles.delete(i);c.walkFields?.clear();M.locked=on;};
+    if(!boss || boss.dead){
+      if(M.locked)lock(false);
+      M.state='done';c.midDone=(c.midDone||0)+1;
+      c.objects.push({kind:'wideChest',x:mb.x,y:mb.y,hp:WIDE.chest.hits,max:WIDE.chest.hits,mid:true});
+      c.flashes.push({x:mb.x,y:mb.y,r:3,color:'#73edce',at:w.t});
+      for(const a of w.players)if(a.caveInput)a.callout={text:'중간보스 처치! · 문이 열렸다'+(c.gaugeFull?' · 계단이 열렸다':''),until:w.t+3};
+      if(c.gaugeFull)unlockWide(w,c,p);
+      return;
+    }
+    const someoneIn=alive.some(inside);
+    if(!M.locked && someoneIn && inside(boss))lock(true);
+    else if(M.locked && !someoneIn)lock(false);   // 다 쓰러지거나 빠져나가면 문을 연다(갇힘 방지)
+  }
   function unlockWide(w,c,p){
     if(c.phase!=='fight')return;
+    if(c.mid && c.mid.state!=='done'){   // v2.52c 중간보스를 잡아야 계단이 열린다
+      if(!c.gaugeFull){c.gaugeFull=true;for(const a of w.players)if(a.caveInput)a.callout={text:'토벌 100% · 중간보스를 잡으면 계단이 열린다',until:w.t+3};}
+      return;
+    }
     unlock(w,c);
     const g=c.map.bossGate||c.map.exit;
     c.flashes.push({x:g.x,y:g.y,r:2.5,color:'#73edce',at:w.t});
