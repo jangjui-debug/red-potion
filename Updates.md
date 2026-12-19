@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.54d (12-19) 찐 보스 4종 그림 더(백각거인·서리 트롤왕·갑각거수·황동거신) — 12/15종
 - v2.54c (12-19) 던전 순회 단추가 먹통이던 것 고침(v2.53g 설명 글이 코드를 가려 순회 파일이 안 읽힘) · js 전부 문법 검사 추가
 - v2.54b (12-19) 찐 보스 8종 자기 그림(고블린 왕·늑대왕·철턱·리치·대족장·채석 거신·파라오·황옥거인), 그림자 보스도 같은 그림 · 밸런스 정리안 C+A: 찐 보스 인원 맞춤(혼자 체력 ×2·힘 ×1.15, 둘 ×2.5·×1.24, 셋 이상 ×3), 9층 이상 심층 쉼터에서 빨간 물약 +5
 - v2.54a (12-19) 레이드 넷 새로: 용광로·칼데라·밀림 제단 3층, 네 수호자 5층(층마다 수호자 중간보스), 마지막 층은 원래 레이드 보스 싸움 그대로

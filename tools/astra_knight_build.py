@@ -126,6 +126,10 @@ UNITS['ftb_blackmaneChief'] = dict(cell=256, ax=128, ay=244, stand=172, acts=MOB
 UNITS['ftb_quarryColossus'] = dict(cell=256, ax=128, ay=244, stand=210, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='quarryColossus')   # v2.54b 코덱스 189·190 찐 보스 깨어난 채석 거신 2.0배
 UNITS['ftb_sunPharaoh'] = dict(cell=256, ax=128, ay=244, stand=182, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sunPharaoh')   # v2.54b 코덱스 189·190 찐 보스 태양신의 화신 파라오 1.7배
 UNITS['ftb_topazGiant'] = dict(cell=256, ax=128, ay=244, stand=210, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='topazGiant')   # v2.54b 코덱스 189·190 찐 보스 단층의 군주 황옥거인 2.0배
+UNITS['ftb_brineTitan'] = dict(cell=256, ax=128, ay=244, stand=200, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineTitan')   # v2.54d 코덱스 189·190 찐 보스 소금 광갱 백각거인 1.9배
+UNITS['ftb_frostTrollKing'] = dict(cell=256, ax=128, ay=244, stand=200, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostTrollKing')   # v2.54d 코덱스 189·190 찐 보스 뿌리굴 서리 트롤왕 1.9배
+UNITS['ftb_sluiceBehemoth'] = dict(cell=256, ax=128, ay=244, stand=150, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sluiceBehemoth')   # v2.54d 코덱스 189·190 찐 보스 수문 갑각거수 몸높이 1.4배
+UNITS['ftb_brassColossus'] = dict(cell=256, ax=128, ay=244, stand=210, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brassColossus')   # v2.54d 코덱스 189·190 찐 보스 천문 회랑 황동거신 2.0배
 UNITS['fskyridgeLord'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='skyridgeLord')   # v2.51h 구름마루 군주(보스, 날개 투구·번개창, 기사의 1.8배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
@@ -243,6 +247,8 @@ PACKS = {
     'field65': dict(cols=[[['ftb_ironJaw']], [['ftb_cryptLich']]], acts=None, rows3=True),   # v2.54b 찐 보스 폐광의 · 묘지의
     'field66': dict(cols=[[['ftb_blackmaneChief']], [['ftb_quarryColossus']]], acts=None, rows3=True),   # v2.54b 찐 보스 검은갈기 · 깨어난
     'field67': dict(cols=[[['ftb_sunPharaoh']], [['ftb_topazGiant']]], acts=None, rows3=True),   # v2.54b 찐 보스 태양신의 · 단층의
+    'field68': dict(cols=[[['ftb_brineTitan']], [['ftb_frostTrollKing']]], acts=None, rows3=True),   # v2.54d 찐 보스 소금 광갱 · 뿌리굴
+    'field69': dict(cols=[[['ftb_sluiceBehemoth']], [['ftb_brassColossus']]], acts=None, rows3=True),   # v2.54d 찐 보스 수문 · 천문 회랑
     'field63': dict(cols=[[['fstrandSkeleton', 'fstrandArcher']]], acts=None, rows3=True),   # v2.53b 해협 해골병 + 해골 궁수
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병

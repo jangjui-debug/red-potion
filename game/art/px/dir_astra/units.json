@@ -4663,6 +4663,198 @@
   "ox": 2048,
   "oy": 0
  },
+ "ftb_brineTitan": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field68.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "ftb_frostTrollKing": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field68.png",
+  "ox": 2048,
+  "oy": 0
+ },
+ "ftb_sluiceBehemoth": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field69.png",
+  "ox": 0,
+  "oy": 0
+ },
+ "ftb_brassColossus": {
+  "cell": 256,
+  "ax": 128,
+  "ay": 244,
+  "acts": {
+   "idle": {
+    "n": 6,
+    "ms": 150,
+    "sheet": "all",
+    "at": 0
+   },
+   "walk": {
+    "n": 8,
+    "ms": 95,
+    "sheet": "all",
+    "at": 1
+   },
+   "atkA": {
+    "n": 8,
+    "ms": 60,
+    "imp": 3,
+    "sheet": "all",
+    "at": 2
+   },
+   "hitM": {
+    "n": 2,
+    "ms": 90,
+    "sheet": "all",
+    "at": 3
+   },
+   "die": {
+    "n": 6,
+    "ms": 125,
+    "sheet": "all",
+    "at": 4
+   }
+  },
+  "rows": [
+   0,
+   1,
+   1,
+   2,
+   2
+  ],
+  "file": "field69.png",
+  "ox": 2048,
+  "oy": 0
+ },
  "fskyridgeLord": {
   "cell": 256,
   "ax": 128,
