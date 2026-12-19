@@ -140,6 +140,12 @@ UNITS['fmb_ossuaryKnight'] = dict(cell=256, ax=128, ay=244, stand=145, acts=MOB_
 UNITS['fmb_blackmaneCenturion'] = dict(cell=256, ax=128, ay=244, stand=145, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blackmaneCenturion')   # v2.54f 코덱스 192·193 중간보스 검은갈기 백인대장
 UNITS['fmb_quarryGolem'] = dict(cell=256, ax=128, ay=244, stand=150, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='quarryGolem')   # v2.54f 코덱스 192·193 중간보스 채석 감독 골렘
 UNITS['fmb_tombMummy'] = dict(cell=256, ax=128, ay=244, stand=145, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='tombMummy')   # v2.54f 코덱스 192·193 중간보스 왕묘 수호 미라
+UNITS['fmb_windShaman'] = dict(cell=256, ax=128, ay=244, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='windShaman')   # v2.54g 코덱스 192·193 중간보스 협곡 바람술사
+UNITS['fmb_saltOverseer'] = dict(cell=256, ax=128, ay=244, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='saltOverseer')   # v2.54g 코덱스 192·193 중간보스 소금 갑각 감독
+UNITS['fmb_frostrootWarden'] = dict(cell=256, ax=128, ay=244, stand=150, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostrootWarden')   # v2.54g 코덱스 192·193 중간보스 얼음뿌리 파수꾼
+UNITS['fmb_sluiceExecutor'] = dict(cell=256, ax=128, ay=244, stand=145, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sluiceExecutor')   # v2.54g 코덱스 192·193 중간보스 수문 집행관
+UNITS['fmb_starWarden'] = dict(cell=256, ax=128, ay=244, stand=150, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='starWarden')   # v2.54g 코덱스 192·193 중간보스 별자리 수호기
+UNITS['fmb_mirrorCaptain'] = dict(cell=256, ax=128, ay=244, stand=145, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='mirrorCaptain')   # v2.54g 코덱스 192·193 중간보스 거울 근위대장
 UNITS['fskyridgeLord'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='skyridgeLord')   # v2.51h 구름마루 군주(보스, 날개 투구·번개창, 기사의 1.8배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
@@ -265,6 +271,9 @@ PACKS = {
     'field73': dict(cols=[[['fmb_mineForeman']], [['fmb_ossuaryKnight']]], acts=None, rows3=True),   # v2.54f 중간보스 광산 감독 오크 · 납골당지기 해골기사
     'field74': dict(cols=[[['fmb_blackmaneCenturion']], [['fmb_quarryGolem']]], acts=None, rows3=True),   # v2.54f 중간보스 검은갈기 백인대장 · 채석 감독 골렘
     'field75': dict(cols=[[['fmb_tombMummy']]], acts=None, rows3=True),   # v2.54f 중간보스 왕묘 수호 미라
+    'field76': dict(cols=[[['fmb_windShaman']], [['fmb_saltOverseer']]], acts=None, rows3=True),   # v2.54g 중간보스 협곡 바람술사 · 소금 갑각 감독
+    'field77': dict(cols=[[['fmb_frostrootWarden']], [['fmb_sluiceExecutor']]], acts=None, rows3=True),   # v2.54g 중간보스 얼음뿌리 파수꾼 · 수문 집행관
+    'field78': dict(cols=[[['fmb_starWarden']], [['fmb_mirrorCaptain']]], acts=None, rows3=True),   # v2.54g 중간보스 별자리 수호기 · 거울 근위대장
     'field63': dict(cols=[[['fstrandSkeleton', 'fstrandArcher']]], acts=None, rows3=True),   # v2.53b 해협 해골병 + 해골 궁수
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병
