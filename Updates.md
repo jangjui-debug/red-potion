@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.54i (12-20) 중간보스 나올 때 오류 고침(v2.54f~h) · 중간보스 전용 그림이 실제로 붙게 고침 · 족장의 전투 들소 그림 · 보스 방 장식(봉인 원판·화로·깃발·잠긴 동안 쇠창살 문)
 - v2.54h (12-19) 중간보스 그림 마지막 9종(풍차 요새 수비대장·덩굴 사제·쇳물 감독 오크·흑요석 파수꾼·제물의 사제·네 수호자) — 22/22 완료
 - v2.54g (12-19) 중간보스 그림 6종 더(협곡 바람술사·소금 갑각 감독·얼음뿌리 파수꾼·수문 집행관·별자리 수호기·거울 근위대장) — 13/22
 - v2.54f (12-19) 중간보스 전용 그림 7종(고블린 돌격대장·은빛 우두머리 늑대·광산 감독 오크·납골당지기 해골기사·검은갈기 백인대장·채석 감독 골렘·왕묘 수호 미라) — 7/22

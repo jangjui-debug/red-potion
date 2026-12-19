@@ -1600,7 +1600,7 @@ window.CaveGround=(()=>{
     const nm=c.map.midBoss?.name||D.name;   // v2.54a 층마다 다른 중간보스 이름(네 수호자)
     boss.d={...boss.d,hp:boss.max,name:nm||boss.d?.name};
     Object.assign(boss,{midBoss:true,elite:true,groupTag:'mid',packRole:'elite',nearAt:w.t,title:nm});
-    const art=D.arts?.[(c.map.midBoss?.depth||depthOf(c))-1]||D.art;if(art){boss.trueArt=art;boss.artScale=.8;}   // v2.54f 중간보스 전용 그림(코덱스 192·193, 그림이 아직 없으면 정예 그림)
+    const art=D.arts?.[(c.map.midBoss?.depth||HordeCave.depthOf(c))-1]||D.art;if(art){boss.trueArt=art;boss.artScale=.8;}   // v2.54f 중간보스 전용 그림(그림이 아직 없으면 정예 그림) · v2.54i 고침: depthOf는 이 영역에 없어서 v2.54f~h는 중간보스가 나올 때 오류
     const roles=cfg.roamRoles||['melee'];
     for(let i=0;i<(D.adds??6);i++){
       const r=roles[i%roles.length],pos={x:g.x+(w.rng()-.5)*7,y:g.y+(w.rng()-.5)*7};

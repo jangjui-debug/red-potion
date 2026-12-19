@@ -155,6 +155,7 @@ UNITS['fmb_guardianAzure'] = dict(cell=256, ax=128, ay=244, stand=155, acts=MOB_
 UNITS['fmb_guardianWhite'] = dict(cell=256, ax=128, ay=244, stand=155, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='guardianWhite')   # v2.54h 코덱스 192·193 중간보스 서방 수호자 백아
 UNITS['fmb_guardianGold'] = dict(cell=256, ax=128, ay=244, stand=155, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='guardianGold')   # v2.54h 코덱스 192·193 중간보스 남방 수호자 금익
 UNITS['fmb_guardianBlack'] = dict(cell=256, ax=128, ay=244, stand=155, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='guardianBlack')   # v2.54h 코덱스 192·193 중간보스 북방 수호자 현갑
+UNITS['fchiefBison'] = dict(cell=256, ax=128, ay=236, stand=125, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='chiefBison')   # v2.54i 코덱스 194 대초원 족장의 전투 들소(어깨 혹 기사의 1.25배)
 UNITS['fskyridgeLord'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='skyridgeLord')   # v2.51h 구름마루 군주(보스, 날개 투구·번개창, 기사의 1.8배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
@@ -288,6 +289,7 @@ PACKS = {
     'field81': dict(cols=[[['fmb_offeringPriest']], [['fmb_guardianAzure']]], acts=None, rows3=True),   # v2.54h 중간보스 제물의 사제 · 동방 수호자 청린
     'field82': dict(cols=[[['fmb_guardianWhite']], [['fmb_guardianGold']]], acts=None, rows3=True),   # v2.54h 중간보스 서방 수호자 백아 · 남방 수호자 금익
     'field83': dict(cols=[[['fmb_guardianBlack']]], acts=None, rows3=True),   # v2.54h 중간보스 북방 수호자 현갑
+    'field84': dict(cols=[[['fchiefBison']]], acts=None, rows3=True),   # v2.54i 족장의 전투 들소
     'field63': dict(cols=[[['fstrandSkeleton', 'fstrandArcher']]], acts=None, rows3=True),   # v2.53b 해협 해골병 + 해골 궁수
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병

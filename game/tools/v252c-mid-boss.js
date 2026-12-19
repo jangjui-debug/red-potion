@@ -22,6 +22,7 @@ for(let i=0;i<30*60*12;i++){
     if(c.mid.locked)lockedN=Math.max(lockedN,c.lockedTiles.size);
     // 중간보스가 살아 있을 때 토벌을 채우면 계단은 아직 닫혀 있어야 한다
     if(c.mid.state==='fight'&&!gaugeTest){gaugeTest=true;CaveGround.addGauge(w,q,c.killGoal);check(c.phase==='fight'&&c.gaugeFull,'중간보스 전 계단 닫힘');}
+    if(c.mid.state==='fight'&&!globalThis.__artChk){globalThis.__artChk=1;const b=w.monsters.find(m=>m.midBoss);check(b&&b.trueArt==='mb_tombMummy'&&b.artScale===.8,'중간보스 전용 그림 '+b?.trueArt);}   // v2.54i 설명 글이 코드를 가려 그림이 안 붙던 것 잡기
     if(c.mid.state==='done'&&phaseAtDone==null){phaseAtDone=c.phase;chest=c.objects.some(o=>o.kind==='wideChest'&&o.mid);}
   }
   if(c.depth>=3)break;
@@ -30,5 +31,6 @@ check(seen.has('wait')&&seen.has('fight')&&seen.has('fightL')&&seen.has('done'),
 check(lockedN>=4,'문 잠김 '+lockedN);
 check(phaseAtDone==='clear','토벌 채운 뒤 중간보스 잡으면 계단 열림 '+phaseAtDone);
 check(chest,'중간보스 상자');
+{const hc=read(root+'/js/horde_cave.js'),i=hc.indexOf('function midSpawn'),body=hc.slice(i,hc.indexOf('\n  }',i));check(!/[^.\w]depthOf\(/.test(body),'midSpawn은 HordeCave.depthOf를 써야 함(브라우저에선 depthOf가 이 영역에 없음)');}
 const src=read(root+'/js/game.js');check(src.includes("m.midBoss.doorAt"),'문 그림');
 print('v252c-mid-boss 통과 · 문 '+lockedN+'칸');

@@ -4961,6 +4961,12 @@ window.DungeonBuild = (() => {
           doorAt.push(point(bx, by));
         }
         m.midBoss = { ...point(o.x, o.y), box: [x0, y0, x0 + S, y0 + S], doors, doorAt, name: d.mid.names?.[(opts.depth || HordeCave.depthOf(c)) - 1] || d.mid.name };
+        // v2.54i 보스 방 장식(코덱스 196): 가운데 봉인 원판, 모서리 화로·깃발, 잠긴 동안만 문 자리에 쇠창살 문
+        const inset = 3, cn = [[x0 + inset, y0 + inset], [x0 + S - inset, y0 + inset], [x0 + inset, y0 + S - inset], [x0 + S - inset, y0 + S - inset]];
+        const onFloor = p => { const t = m.tiles[Math.floor(p.y)]?.[Math.floor(p.x)]; return t && t !== 'wall'; };
+        if (onFloor(point(o.x, o.y))) decor.push({ ...point(o.x, o.y), k: 0, art: 'room/seal_circle', under: true });
+        cn.forEach(([cx, cy], i) => { if (onFloor(point(cx, cy))) decor.push({ ...point(cx, cy), k: 0, art: i % 3 ? 'room/war_banner' : 'room/boss_brazier' }); });
+        for (const g of doorAt) if (onFloor(g)) decor.push({ ...g, k: 0, art: 'room/boss_gate', lockOnly: true });
       }
     }
     for (const cl of plan.cells) {

@@ -58,6 +58,7 @@ SHEETS = {
     'codex145_trophies/monument.png': (2.6, ['trophy/monument']),   # v2.48q 36부 6절 노획 설비: 부러진 흑요석 왕관 기념비
     'codex145_trophies/abyss_cauldron.png': (1.1, ['trophy/abyss_cauldron_0', 'trophy/abyss_cauldron_boil']),   # 심연 화로 가마솥(평시·끓음)
     'codex145_trophies/ally_turret.png': (1.3, ['trophy/ally_turret_r', 'trophy/ally_turret_l']),   # 노획 흑철 포대(우하향·좌하향)
+    'codex196_bossroom_props/bossroom_props.png': (1.7, ['room/boss_gate', 'room/seal_circle', 'room/boss_brazier', 'room/war_banner']),   # v2.54i 중간보스 방 장식
     'codex191_raidprops/forge_props.png': (1.2, ['raid/forge_crucible', 'raid/forge_anvil', 'raid/forge_ingot_stack', 'raid/forge_bellows']),   # v2.54e 레이드 전용 소품
     'codex191_raidprops/caldera_props.png': (1.5, ['raid/caldera_obsidian_spike', 'raid/caldera_cooled_lava', 'raid/caldera_sulfur_vent', 'raid/caldera_ash_bones']),   # v2.54e 레이드 전용 소품
     'codex191_raidprops/altarway_props.png': (1.5, ['raid/altarway_idol', 'raid/altarway_offering_bowl', 'raid/altarway_vine_arch', 'raid/altarway_thorn_cage']),   # v2.54e 레이드 전용 소품
