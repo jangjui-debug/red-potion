@@ -220,7 +220,8 @@ window.DIR8 = (() => {
     if (script) { script.rpDiscard = true; script.remove?.(); packs.delete(kind); }
   }
   // Track decoded sheets and their coloured canvases together in access order.
-  const MAX_SHEET_BYTES = 112*1024*1024, OLD_SHEET_BYTES = 160*1024*1024;
+  const MAX_SHEET_BYTES = 112*1024*1024;
+  let OLD_SHEET_BYTES = (window.RP_SHEET_BUDGET_MB || 160)*1024*1024;   // 검사 엔진은 모든 시트를 한꺼번에 미리 읽으므로 넓혀 쓴다(tools/gfx-engine.js)
   const resident = new Map();
   let partyKinds = new Set();
   let bitmapBytes = 0;
@@ -594,6 +595,7 @@ window.DIR8 = (() => {
     return canvas;
   }
   function steppePose(kind,source,palette=steppeColors[kind]) {
+    {const it=resident.get(source);if(it){resident.delete(source);resident.set(source,it);}}   // v2.51d 물들일 바탕 시트도 최근 쓴 것으로(상한에 밀려 놓였다 다시 굽는 것 막기)
     let poses = steppePoses.get(source);
     if (!poses) { poses = {}; steppePoses.set(source,poses); }
     const remove=() => { delete poses[kind]; };
@@ -995,5 +997,5 @@ window.DIR8 = (() => {
     if (ASTRA.mode > 0 && astraUnit(kind)) continue;   // v2.41l 새 화풍이 그리는 종은 옛 그림 묶음을 미리 부르지 않는다(폰 메모리: 옛 묶음 90개 약 67MB를 켜자마자 다 불렀다)
     if (!kind.endsWith('W') && !fallbackTints[kind]) for (const act in UNITS[kind].acts) ensureOldSheet(kind,act);
   }
-  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, get releases() { return releases; }, residentTop(n=15) { const by={}; for (const [im,it] of resident) { const k=(im.rpSet||'?')+':'+it.kind; by[k]=(by[k]||0)+it.bytes; } return Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,b])=>k+' '+Math.round(b/1e6)); }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, astraLooks: kind => (FIELD2[kind] && ASTRA.mode > 0) ? ['B', 'C'].filter(s => astraMeta(FIELD2[kind] + s)) : [], astraUnitOf: k => astraUnit(k), astraImgs: () => Object.fromEntries(Object.entries(ASTRA.images).map(([k, i]) => [k, i.naturalWidth || (i.rpFailed ? 'ERR' : 0)])), trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
+  return { UNITS, costume, heroDye, coatImage, trimCache, get bitmapBytes() { return bitmapBytes; }, get releases() { return releases; }, sheetBudget(mb) { OLD_SHEET_BYTES = mb*1024*1024; }, residentTop(n=15) { const by={}; for (const [im,it] of resident) { const k=(im.rpSet||'?')+':'+it.kind; by[k]=(by[k]||0)+it.bytes; } return Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,b])=>k+' '+Math.round(b/1e6)); }, hasOwn, unitActs, get style() { return style; }, setStyle, get astra() { return ASTRA.mode; }, astraLoaded() { return Object.keys(ASTRA.images); }, astraLooks: kind => (FIELD2[kind] && ASTRA.mode > 0) ? ['B', 'C'].filter(s => astraMeta(FIELD2[kind] + s)) : [], astraUnitOf: k => astraUnit(k), astraImgs: () => Object.fromEntries(Object.entries(ASTRA.images).map(([k, i]) => [k, i.naturalWidth || (i.rpFailed ? 'ERR' : 0)])), trimAstra, trimIdleAstra, get astraSlices() { let n = 0; for (const m of SLICES.map.values()) n += m.size; return { n, mb: +(SLICES.bytes / 1048576).toFixed(1), sheets: Object.keys(ASTRA.images).length }; }, astraHas: kind => !!astraUnit(kind), setAstra, astraWarmAll, heroUnit, genderUnit, shapeUnit, gradeUnit, prepareHero, sector, has, draw, frameInfo, wizardPose, steppePose };
 })();

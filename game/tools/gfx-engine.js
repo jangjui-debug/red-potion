@@ -70,6 +70,7 @@ function boot(quality, touch = false, sheets = false, gameRoot = root, instrumen
     }
     globalThis.load = path => {
       if (sheets && path.endsWith('/js/art_dir.js')) {
+        globalThis.RP_SHEET_BUDGET_MB=4096;   // v2.51d 옛 화풍 상한: 가짜 시트는 다시 못 읽으므로 검사 엔진에선 넉넉히
         const originalImage=Image;
         globalThis.Image=class {
           constructor(){this.naturalWidth=768;this.naturalHeight=480;}

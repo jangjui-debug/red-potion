@@ -7605,7 +7605,7 @@
     say('🟣 본성 수비대가 마왕군 보복을 겨우 막아 냈다' + (lost ? ' · 창고 빨간 물약 -' + lost : '') + ' · 다음 마왕성 한 판 보급 수레 절반', 'gold');
     return lost;
   }
-  function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'legion' || c?.keep && op !== 'militia' && typeof op === 'string' && !op.startsWith('tier:')) return window.HumanKeep?.order(c);   // v2.51e 마왕군 돌격·모여 if (typeof op === 'string' && op.startsWith('tier:')) return setDemonSiegeTier(S.p, +op.slice(5));   // v2.49a 37부 2-4 야영지 단 고르기
+  function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'legion' || c?.keep && op !== 'militia' && typeof op === 'string' && !op.startsWith('tier:')) return window.HumanKeep?.order(c);   /* v2.51e 마왕군 돌격·모여 */ if (typeof op === 'string' && op.startsWith('tier:')) return setDemonSiegeTier(S.p, +op.slice(5));   // v2.49a 37부 2-4 야영지 단 고르기
     if (op === 'throne' && c?.inner && c.phase === 'clear') { leaveHordeCave(S.p, S.world, false); return enterDemonThrone(S.p); }   // v2.47f 35부 1-3: 내성을 깨면 그 자리에서 왕좌로
     if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
