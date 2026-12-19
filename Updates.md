@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.54f (12-19) 중간보스 전용 그림 7종(고블린 돌격대장·은빛 우두머리 늑대·광산 감독 오크·납골당지기 해골기사·검은갈기 백인대장·채석 감독 골렘·왕묘 수호 미라) — 7/22
 - v2.54e (12-19) 찐 보스 마지막 3종 그림(얼음 여제·철날개·밀림 수호신) — 15/15 · 레이드 전용 소품 16개(용광로·칼데라·밀림 제단·네 수호자)
 - v2.54d (12-19) 찐 보스 4종 그림 더(백각거인·서리 트롤왕·갑각거수·황동거신) — 12/15종
 - v2.54c (12-19) 던전 순회 단추가 먹통이던 것 고침(v2.53g 설명 글이 코드를 가려 순회 파일이 안 읽힘) · js 전부 문법 검사 추가
