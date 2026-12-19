@@ -1735,7 +1735,8 @@
       '<button type="button" data-hq-astra aria-pressed="' + (am > 0) + '">새 화풍 ' + (am > 0 ? '켬' : '끔') + '</button>' +
       '<button type="button" data-castle-lab>성문 방어전</button></div>' +
       '<div class="hq-pick hq-test"><button type="button" data-hq-tour>🧭 전 맵 순회(자동전투)</button></div>' +
-      '<div class="hq-pick hq-test hq-tour-parts">🧭 나눠 돌기: ' + (() => { const n = window.MAP_TOUR?.landCount?.() || 20, out = []; for (let a = 1; a <= n; a += 4) out.push('<button type="button" data-hq-tour="' + a + '-' + Math.min(n, a + 3) + '">' + a + '~' + Math.min(n, a + 3) + '</button>'); return out.join(' '); })() + ' <button type="button" data-hq-tour="demon">마왕성</button></div>' +   // v2.48n 주인: 4개 하면 멈추는 것 같아 4개씩   // v2.41b
+      '<div class="hq-pick hq-test hq-tour-parts">🧭 나눠 돌기: ' + (() => { const n = window.MAP_TOUR?.landCount?.() || 20, out = []; for (let a = 1; a <= n; a += 4) out.push('<button type="button" data-hq-tour="' + a + '-' + Math.min(n, a + 3) + '">' + a + '~' + Math.min(n, a + 3) + '</button>'); return out.join(' '); })() + ' <button type="button" data-hq-tour="demon">마왕성</button></div>' +
+      '<div class="hq-pick hq-test hq-tour-parts">🕳 던전 순회: ' + (() => { const n = window.MAP_TOUR?.dungeonCount?.() || 19, out = []; for (let a = 1; a <= n; a += 4) out.push('<button type="button" data-hq-tour="dg:' + a + '-' + Math.min(n, a + 3) + '">' + a + '~' + Math.min(n, a + 3) + '</button>'); return out.join(' '); })() + '</div>' +   // v2.51h 주인 텔레그램 5780·5782: 던전을 4개씩 빠르게 돌며 맵 시험   // v2.48n 주인: 4개 하면 멈추는 것 같아 4개씩   // v2.41b
       '<small class="hq-test-lb">🏰 마왕성까지 바로 · Lv65·7티어·물약 (보는 모험가 저장을 덮어씀)</small><div class="hq-pick hq-test hq-qa-demon">' + [['outer', '외성'], ['wings', '날개'], ['inner', '내성'], ['throne', '왕좌'], ['retal', '보복']].map(([k, t]) => '<button type="button" data-qa-demon="' + k + '">' + t + '</button>').join('') + '</div>' +   // v2.48h 주인: 순회 단추 옆으로
       '<div class="hq-pick hq-test"><button type="button" data-hq-lite="light" aria-pressed="' + !!window.RP_LITE?.on + '">가볍게(폰) ' + (window.RP_LITE?.on ? '켬' : '끔') + '</button>' +
       '<button type="button" data-hq-lite="perf" aria-pressed="' + !!window.RP_LITE?.perf + '">속도 표시 ' + (window.RP_LITE?.perf ? '켬' : '끔') + '</button></div>';   // v2.39m
@@ -1760,13 +1761,14 @@
     if (window.MAP_TOUR.running) return toast('이미 순회 중이에요');
     // 아티팩트 화면은 confirm() 창을 막는다(주인 텔레그램 5559) → 단추를 한 번 더 누르면 시작
     const part = b.dataset.hqTour, label0 = b._label0 ||= b.textContent;
-    const range = part === 'demon' ? ['demon'] : part ? part.split('-').map(Number) : null;   // v2.48n 나눠 돌기
+    const dg = part && part.startsWith('dg:') ? part.slice(3).split('-').map(Number) : null;   // v2.51h 던전 순회
+    const range = dg ? null : part === 'demon' ? ['demon'] : part ? part.split('-').map(Number) : null;   // v2.48n 나눠 돌기
     if (!(b._armAt > Date.now() - 5000)) { b._armAt = Date.now(); b.textContent = part ? '한 번 더' : '한 번 더 누르면 시작 (만렙으로 땅마다 걸어서 · 오래 걸림 · 끝나면 저장은 원래대로)'; setTimeout(() => { if (b.isConnected && Date.now() - b._armAt >= 5000) b.textContent = label0; }, 5100); return; }
     b._armAt = 0; b.textContent = part ? '준비 중…' : '🧭 순회 준비 중…';
     if (!window.MAP_TOUR.backup()) return toast('저장을 떠 둘 자리가 모자라서 시작하지 않았어요');
     const id = await tourPrep();
     if (!id) return toast('모험가를 불러오지 못했어요');
-    const r = await window.MAP_TOUR.start({ backedUp: true, heroId: id, range });
+    const r = await window.MAP_TOUR.start({ backedUp: true, heroId: id, range, dungeons: dg });
     if (r !== true && r) toast(r);
   });
   document.addEventListener('click', async e => {   // v2.48h 마왕성까지 바로: 모험가 한 명을 보기로 열고(순회와 같은 방법) 그 모험가를 마왕성 야영지로

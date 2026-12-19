@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.48u';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.51h';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
@@ -271,6 +271,66 @@ window.MAP_TOUR = (() => {
     run.done.push({ name: run.regionName, pts: done + '/' + marks.length + (times.length ? ' (' + times.join(', ') + ')' : ''), reach: '던전 ' + [...seen].length + '곳', kills: '-', fights: '-', saves: run.saves, mins: ((run.simT - T0) / 60).toFixed(1), mobs: maxAct, ms: Math.round(run.worstMs) });
     run.maxMobs = 0; run.worstMs = 0;
   }
+  // v2.51h 던전 순회(주인 텔레그램 5780·5782): 던전마다 바로 들어가 자동 사냥으로 빠르게 끝까지 훑으며 층마다 맵을 검사한다
+  //   층마다: 바닥 칸이 들어온 자리에서 다 이어지는지(섬)·계단 칸에 닿는지 · 걷는 중: 벽 위·막힘·느림·쓰러짐·오류
+  const dungeonList = () => { try { return G().qaDungeonList?.() || []; } catch (_) { return []; } };
+  const dungeonName = key => { const c = window.CaveRooms?.config?.[key]; return c?.name || ({ cave: '분지 고블린 굴', den: '분지 늑대 굴', mine: '분지 폐광', crypt: '분지 지하 묘지' })[key] || key; };
+  function floorCheck(c, p, key) {
+    const T = c.map.tiles, W = c.map.width, H = c.map.height, fl = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!T[y]?.[x];
+    let total = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fl(x, y)) total++;
+    const sx = Math.floor(p.x), sy = Math.floor(p.y), tag = '층 ' + c.depth;
+    if (!fl(sx, sy)) note('벽 위', tag + ' 들어온 자리가 바닥이 아님 (' + sx + ',' + sy + ')', key + 'in' + c.depth);
+    const seen = new Uint8Array(W * H), q = []; let n = 0;
+    const st = fl(sx, sy) ? [sx, sy] : (() => { for (let d = 1; d < 6; d++) for (let a = 0; a < 8; a++) { const x = Math.floor(p.x + Math.cos(a * Math.PI / 4) * d), y = Math.floor(p.y + Math.sin(a * Math.PI / 4) * d); if (fl(x, y)) return [x, y]; } return null; })();
+    if (st) { seen[st[1] * W + st[0]] = 1; q.push(st[1] * W + st[0]); }
+    while (n < q.length) { const k = q[n++], x = k % W, y = (k / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, kk = ny * W + nx; if (fl(nx, ny) && !seen[kk]) { seen[kk] = 1; q.push(kk); } } }
+    if (total - q.length > Math.max(12, total * .02)) note('섬', tag + ' 바닥 ' + total + '칸 중 ' + (total - q.length) + '칸이 들어온 자리에서 못 닿음(' + W + '×' + H + ')', key + 'isl' + c.depth);
+    const sr = c.map.stairs; if (sr && !(fl(Math.floor(sr[0]), Math.floor(sr[1])) && seen[Math.floor(sr[1]) * W + Math.floor(sr[0])])) note('계단', tag + ' 계단 칸(' + sr.map(v => Math.floor(v)).join(',') + ')에 못 닿음', key + 'st' + c.depth);
+    return total;
+  }
+  async function visitDungeon(key) {
+    const g = G(), T0 = run.simT, LIMIT = CFG.dungeonMax || 12 * 60, name = dungeonName(key);
+    run.region = '@dg:' + key; run.regionName = '던전 ' + name; run.point = 0; run.points = window.CaveRooms?.config?.[key]?.maxDepth || 3; run.pct = 0; panel(true);
+    run.reg = { id: run.region, keys: [], crashed: !!(run.resumeReg && run.resumeReg.id === run.region && run.resumeReg.crashed) }; run.resumeReg = null;
+    try { saveState(run.idx, run.reg); } catch (_) {}
+    let ok = false; try { ok = g.qaEnterDungeon(key); } catch (e) { note('던전', '입장 오류: ' + String(e.message || e).slice(0, 160)); }
+    await frames(10);
+    let p = S().world.localActor, c = S().world.horde?.cave;
+    if (!ok || c?.dungeon !== key) { note('던전', '바로 들어가지 못함'); run.done.push({ name: run.regionName, pts: '입장 실패', reach: '-', kills: '-', fights: '-', saves: '-', mins: '-', mobs: '-', ms: '-' }); return; }
+    try { g.dispatch({ type: 'autoHunt', actorId: p.id, op: 'start', route: 'cave3', homeRed: 0 }); } catch (e) { note('던전', '자동 사냥 오류: ' + String(e.message || e).slice(0, 160)); }
+    if (!p.autoHunt?.on) note('던전', '자동 사냥을 못 켬' + (p.autoHunt?.why ? ': ' + p.autoHunt.why : ''));
+    const depthMax = c.depthMax || run.points, checked = new Set(); let kills = 0, lastK = 0, deepest = 0, cells = 0, wallT = 0, lastMove = run.simT, lx = p.x, ly = p.y, maxAct = 0, cleared = false, left = false, saves0 = run.saves, hpAt = 0, mobHp = Infinity;
+    while (!run.stop && run.simT - T0 < LIMIT) {
+      await frame();
+      const t0 = performance.now(); let n = 0;
+      while (n < CFG.maxSub && performance.now() - t0 < CFG.budgetMs) {
+        const s0 = performance.now(); g.update(1 / 30); const ms = performance.now() - s0; run.simT += 1 / 30; n++;
+        if (ms > run.worstMs) run.worstMs = ms; if (ms > CFG.slowMs) note('느림', '한 걸음 계산 ' + Math.round(ms) + 'ms 넘음', 'slowDg' + key);
+        p = S().world.localActor; c = S().world.horde?.cave;
+        keepAlive(p);
+        if (!c || c.dungeon !== key) { left = true; break; }
+        maxAct = Math.max(maxAct, S().world.horde?.active || 0);
+        const mk = c.depth + ':' + c.seed + ':' + c.map.width + 'x' + c.map.height;
+        if (!checked.has(mk) && c.phase !== 'loading') { checked.add(mk); try { cells += floorCheck(c, p, key); } catch (e) { note('던전', '맵 검사 오류: ' + String(e.message || e).slice(0, 120)); } }
+        if ((c.depth | 0) > deepest) { deepest = c.depth | 0; lastMove = run.simT; }
+        if ((c.kills | 0) !== lastK) { if ((c.kills | 0) > lastK) kills += (c.kills | 0) - lastK; lastK = c.kills | 0; lastMove = run.simT; }
+        if (Math.hypot(p.x - lx, p.y - ly) > 1.5) { lx = p.x; ly = p.y; lastMove = run.simT; }
+        if (run.simT - hpAt > 1) { hpAt = run.simT; let hp = 0; for (const m of S().world.monsters) if (!m.dead) hp += m.hp || 0; if (hp < mobHp - 1) lastMove = run.simT; mobHp = hp; }   // 보스전처럼 서서 때리는 동안도 진전(몹 체력 합이 줄면)
+        if (!c.map.tiles[Math.floor(p.y)]?.[Math.floor(p.x)]) { wallT += 1 / 30; if (wallT > 2) { note('벽 위', '층 ' + c.depth + ' 바닥이 아닌 칸에 2초 넘게 서 있음 (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ')', key + 'wall' + c.depth); wallT = -999; } } else if (wallT > 0) wallT = 0;
+      }
+      run.point = deepest; run.pct = Math.round(100 * deepest / depthMax); panel();
+      if (left) { cleared = deepest >= depthMax; break; }
+      if (!p.autoHunt?.on) { note('던전', '층 ' + deepest + '에서 자동 사냥이 꺼짐' + (p.autoHunt?.why ? ': ' + p.autoHunt.why : ''), key + 'off'); break; }
+      if (run.simT - lastMove > 90) { note('막힘', '층 ' + deepest + '에서 90초(게임 시간) 넘게 잡지도 움직이지도 못함 (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ')', key + 'stuck'); break; }
+    }
+    if (!left && run.simT - T0 >= LIMIT) note('시간 다 됨', name + ' ' + Math.round(LIMIT / 60) + '분(게임 시간) 안에 ' + deepest + '/' + depthMax + '층까지', key + 'time');
+    try { window.AutoHunt.stop(S().world.localActor, S().world, g.huntApi()); } catch (_) {}
+    try { if (S().world.horde?.cave) g.dev.leaveHordeCave(S().world.localActor, S().world); } catch (_) {}
+    await frames(5);
+    run.done.push({ name: run.regionName, pts: deepest + '/' + depthMax + '층' + (cleared ? ' 끝까지' : ''), reach: '바닥 ' + cells + '칸', kills, fights: '-', saves: run.saves - saves0, mins: ((run.simT - T0) / 60).toFixed(1), mobs: maxAct, ms: Math.round(run.worstMs) });
+    run.maxMobs = 0; run.worstMs = 0;
+  }
   // v2.48m 블랙박스: 순회 중 5초마다 캔버스·그림 메모리를 세어 sessionStorage에 남긴다. 폰이 페이지를 죽이면 다시 열린 뒤 이 값을 보고서에 싣는다.
   function hookMem() {
     const cvs = [], ims = []; let peakCv = 0, peakIm = 0;
@@ -304,7 +364,8 @@ window.MAP_TOUR = (() => {
     if (!opts.backedUp) { try { backup(); } catch (e) { return '저장을 떠 둘 자리가 모자라서 시작하지 않았어요'; } }
     try { const mx = G().D.MAX_LV; const p = S().world.localActor; if (p.lv < mx) window.DEV_PANEL.setLevel(mx, p); } catch (e) { console.warn('만렙 실패', e); }   // 시험용 만렙(끝나면 저장은 되돌림)
     let list = regionsToVisit();
-    if (opts.range) { const [a, b] = opts.range; list = opts.range[0] === 'demon' ? list.filter(id => id === '@demon') : list.filter(id => id !== '@demon').slice(a - 1, b); if (!list.length) return '그 번호의 땅이 없어요'; }   // v2.48n 주인: 4개씩 나눠 돌기
+    if (opts.dungeons) { const [a, b] = opts.dungeons; list = dungeonList().slice(a - 1, b).map(k => '@dg:' + k); if (!list.length) return '그 번호의 던전이 없어요'; }   // v2.51h 던전 순회 4개씩
+    else if (opts.range) { const [a, b] = opts.range; list = opts.range[0] === 'demon' ? list.filter(id => id === '@demon') : list.filter(id => id !== '@demon').slice(a - 1, b); if (!list.length) return '그 번호의 땅이 없어요'; }   // v2.48n 주인: 4개씩 나눠 돌기
     run = { t0: Date.now(), legs: 0, dropsCleared: 0, list, idx: 0, issues: [], seen: new Map(), done: [], simT: 0, saves: 0, maxMobs: 0, worstMs: 0, stop: false, heroId: opts.heroId || null, crashes: 0, reloads: 0 };
     const rs = opts.resume;
     if (rs) {
@@ -323,7 +384,7 @@ window.MAP_TOUR = (() => {
     let reloading = false;
     try {
       for (run.idx = rs ? rs.idx : 0; run.idx < run.list.length && !run.stop; run.idx++) {
-        if (run.list[run.idx] === '@demon') await visitDemon(); else await visitRegion(run.list[run.idx]);
+        if (run.list[run.idx] === '@demon') await visitDemon(); else if (String(run.list[run.idx]).startsWith('@dg:')) await visitDungeon(run.list[run.idx].slice(4)); else await visitRegion(run.list[run.idx]);
         if (run.reloadNow && !run.stop) { reloading = true; break; }
         if (!run.stop && run.idx + 1 < run.list.length) {   // 땅 하나 끝 → 상태를 적고 페이지를 새로 열어 메모리를 비운 뒤 다음 땅부터
           try { ss.setItem(RPART, reportText(true)); saveState(run.idx + 1); ss.setItem(RNEXT, '1'); reloading = true; } catch (_) {}
@@ -340,8 +401,9 @@ window.MAP_TOUR = (() => {
   function reportText(partial) {
     const r = run, mins = ((Date.now() - r.t0) / 60000).toFixed(1);
     const by = {}; for (const it of r.issues) (by[it.kind] ||= []).push(it);
-    const lines = ['붉은 물약 전 맵 순회 보고 ' + VER + ' · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
-      '땅 ' + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초 · 새로 연 횟수 ' + (r.reloads || 0) + (r.crashes ? ' · 꺼짐 ' + r.crashes : '') + (r.stop ? ' · 도중에 멈춤' : ''),
+    const dgOnly = r.list.every(id => String(id).startsWith('@dg:'));   // v2.51h 던전 순회 보고
+    const lines = ['붉은 물약 ' + (dgOnly ? '던전' : '전 맵') + ' 순회 보고 ' + VER + ' · ' + new Date().toLocaleString('ko-KR') + ' · ' + (document.title || ''),
+      (dgOnly ? '던전 ' : '땅 ') + r.done.length + '/' + r.list.length + ' · 실제 ' + mins + '분 · 게임 시간 ' + Math.round(r.simT) + '초 · 새로 연 횟수 ' + (r.reloads || 0) + (r.crashes ? ' · 꺼짐 ' + r.crashes : '') + (r.stop ? ' · 도중에 멈춤' : ''),
       '문제 ' + r.issues.length + '가지(같은 곳 반복은 묶음)', ''];
     for (const k of Object.keys(by)) { lines.push('■ ' + k + ' ' + by[k].length); for (const it of by[k].slice(0, 25)) lines.push('  [' + it.region + '] ' + it.text + (it.n > 1 ? ' ×' + it.n : '')); if (by[k].length > 25) lines.push('  … ' + (by[k].length - 25) + '개 더'); }
     if (partial) lines.push('', '다시 연 뒤 지금(꺼진 페이지 값 아님 — 위 "꺼지기 직전" 참고): ' + (r.regionName || '') + ' ' + r.point + '/' + r.points + '곳 · 메모리 ' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + 'MB' : '모름') + ' · 바닥 아이템 ' + ((G()?.drops || []).length) + '개 · 몹 ' + ((S()?.mons || []).length) + '마리 · 새 그림 큰 장 ' + (window.DIR8?.astraSlices?.sheets ?? '?') + '장(한 장 풀면 약 55MB) · 잘라 둔 칸 ' + (window.DIR8?.astraSlices?.mb ?? '?') + 'MB');
@@ -403,5 +465,5 @@ window.MAP_TOUR = (() => {
     const kick = () => setTimeout(tryGo, 800);
     if (document.readyState === 'loading') addEventListener('DOMContentLoaded', kick); else kick();
   }
-  return { start, stop, backup: backup.safe, get running() { return !!run; }, CFG, landCount };
+  return { start, stop, backup: backup.safe, get running() { return !!run; }, CFG, landCount, dungeonCount: () => dungeonList().length };
 })();
