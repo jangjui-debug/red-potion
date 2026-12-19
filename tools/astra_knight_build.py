@@ -97,6 +97,13 @@ UNITS['ffrostArcher'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, 
 UNITS['ffrostRider'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='frostRider')   # v2.49j 청빙 돌격기수(늑대 탄 기수, 기사의 1.3배)
 UNITS['fpermafrostShield'] = dict(cell=256, ax=128, ay=240, stand=124, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='permafrostShield')   # v2.49j 영구동토 방패병(기사의 1.1배)
 UNITS['fglacierColossus'] = dict(cell=256, ax=128, ay=244, stand=190, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='glacierColossus')   # v2.49j 청빙 거신(기사의 1.7배)
+UNITS['fvineSlime'] = dict(cell=192, ax=96, ay=176, stand=78, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='vineSlime')   # v2.50e 코덱스 182·183 덩굴 점액괴(기사의 0.7배)
+UNITS['fbarkShield'] = dict(cell=256, ax=128, ay=240, stand=124, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='barkShield')   # v2.50e 나무껍질 방패병(기사의 1.1배)
+UNITS['fancientTreant'] = dict(cell=256, ax=128, ay=244, stand=200, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ancientTreant')   # v2.50e 고목 수호자(보스, 기사의 1.8배)
+UNITS['fbrineCrab'] = dict(cell=256, ax=128, ay=236, stand=100, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='brineCrab')   # v2.50e 소금껍질 집게(낮고 넓게, 기사의 0.9배)
+UNITS['fsaltHarpooner'] = dict(cell=192, ax=96, ay=184, stand=112, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='saltHarpooner')   # v2.50e 갯벌 작살꾼(기사와 같은 키)
+UNITS['fcrystalCaller'] = dict(cell=192, ax=96, ay=184, stand=118, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='crystalCaller')   # v2.50e 소금기둥 술사(기사의 1.05배)
+UNITS['fsaltKingCrab'] = dict(cell=256, ax=128, ay=240, stand=180, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='saltKingCrab')   # v2.50e 백염 거대 집게왕(보스, 기사의 1.6배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
 UNITS['fstoneSpirit'] = dict(cell=256, ax=128, ay=240, stand=166, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='stoneSpirit')   # v2.40i 코덱스 86: 암석 거구(기사의 1.5배)
@@ -199,6 +206,10 @@ PACKS = {
     'field46': dict(cols=[[['fironWarlord']], [['fswampMaw']]], acts=None, rows3=True),   # v2.48u 수문장 둘
     'field47': dict(cols=[[['ftuskKing']], [['ffrostAlpha']]], acts=None, rows3=True),
     'field48': dict(cols=[[['femberGhoul', 'fcinderCaster']]], acts=None, rows3=True),   # v2.49i 잿불 망자 + 청염 화산술사
+    'field53': dict(cols=[[['fvineSlime', 'fsaltHarpooner']]], acts=None, rows3=True),   # v2.50e 덩굴 점액괴 + 갯벌 작살꾼
+    'field54': dict(cols=[[['fcrystalCaller']], [['fbarkShield']]], acts=None, rows3=True),   # v2.50e 소금기둥 술사 · 나무껍질 방패병
+    'field55': dict(cols=[[['fbrineCrab']], [['fancientTreant']]], acts=None, rows3=True),   # v2.50e 소금껍질 집게 · 고목 수호자
+    'field56': dict(cols=[[['fsaltKingCrab']]], acts=None, rows3=True),   # v2.50e 백염 거대 집게왕
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병
     'field52': dict(cols=[[['fglacierColossus']]], acts=None, rows3=True),   # v2.49j 청빙 거신

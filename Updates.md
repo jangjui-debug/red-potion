@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.51c (12-19) 깊은 밀림·백염 소금벌 몹 일곱이 자기 그림
 - v2.51b (12-19) 침공 판에 내 성벽 단계·노획 설비가 적 방어로 반영, 성벽 포대
 - v2.51a (12-19) 39부 ③ 침공 지휘: 통치 중 하루 1번, 본성 모양 인간 왕국 성을 마왕군과 함께 쳐서 수호 깃발 꺾기
 - v2.50d (12-19) 만년 빙원 몹 다섯이 자기 그림으로(코덱스)
