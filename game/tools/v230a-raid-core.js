@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.54a 레이드 판 새로 만들기 전 판(옛 레이드 층)을 그대로 검사한다 — 새 판은 v253a·v254a
 // v2.30a D4a 레이드 뼈대: game/에서 jsc tools/v230a-raid-core.js -- . [분] [레벨]
 //   무쇠 황무지에서 3파티(4+4+2=10명)가 용광로 입구에 모여 한 방으로 들어가 2층 보스를 잡고, 대장이 '끝'을 알린다.
 var keepFieldFeel=true;const root='.',dt=1/30,MIN=+(arguments[1]||8),LV=+(arguments[2]||28);load('./tools/party-engine.js');

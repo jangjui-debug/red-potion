@@ -1584,8 +1584,9 @@ window.CaveGround=(()=>{
     const boss=CaveRooms.spawn(w,p,1,['elite'],{x:g.x,y:g.y});
     if(!boss){c.mid={state:'done'};return;}
     boss.max=boss.hp=Math.round(boss.max*(D.hp||8));
-    boss.d={...boss.d,hp:boss.max,name:D.name||boss.d?.name};
-    Object.assign(boss,{midBoss:true,elite:true,groupTag:'mid',packRole:'elite',nearAt:w.t,title:D.name});
+    const nm=c.map.midBoss?.name||D.name;   // v2.54a 층마다 다른 중간보스 이름(네 수호자)
+    boss.d={...boss.d,hp:boss.max,name:nm||boss.d?.name};
+    Object.assign(boss,{midBoss:true,elite:true,groupTag:'mid',packRole:'elite',nearAt:w.t,title:nm});
     const roles=cfg.roamRoles||['melee'];
     for(let i=0;i<(D.adds??6);i++){
       const r=roles[i%roles.length],pos={x:g.x+(w.rng()-.5)*7,y:g.y+(w.rng()-.5)*7};
@@ -1593,7 +1594,7 @@ window.CaveGround=(()=>{
       if(a)Object.assign(a,{groupTag:'midAdd',packRole:r});
     }
     c.mid={state:'fight',id:boss.id,locked:false,at:w.t};
-    for(const a of w.players)if(a.caveInput)a.callout={text:'중간보스 「'+(D.name||'수호자')+'」!',until:w.t+3};
+    for(const a of w.players)if(a.caveInput)a.callout={text:'중간보스 「'+(nm||'수호자')+'」!',until:w.t+3};
   }
   function midTick(w,p,c,alive){
     const M=c.mid,mb=c.map.midBoss;if(!mb || M.state!=='fight')return;

@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.54a 레이드 판 새로 만들기 전 판(옛 레이드 층)을 그대로 검사한다 — 새 판은 v253a·v254a
 // game/ 에서 jsc tools/v235h-field-raid2.js -- .
 // 실제 방을 여는 고정 시드. 경계값 검사는 별도 판, 아래 두 실전은 시간·피해·부활 모두 무개입.
 var keepFieldFeel=true,keepCritEnabled=true;

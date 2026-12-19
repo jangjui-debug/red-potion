@@ -4,7 +4,7 @@ localStorage.data.clear();localStorage.setItem('redpotion.fieldHorde','1');Math.
 const out=[];
 for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons)){
   const cfg=CaveRooms.config[k];const sizes=[],bad=[];
-  for(let s=1;s<=12;s++)for(const floor of [1,2,3]){
+  for(let s=1;s<=12;s++)for(const floor of (d.raid?[1,2]:[1,2,3])){   // v2.54a 레이드: 보스 층은 옛 레이드 판 그대로
     const c={dungeon:k,seed:s*7919+floor,floor,depth:floor};let m;
     try{m=DungeonBuild.layout(c,{built:64},{depth:floor});}catch(e){bad.push('throw '+floor+' '+e.message);continue;}
     const T=m.tiles,ok=(x,y)=>T[y]?.[x]&&T[y][x]!=='wall';let fl=0;for(const r of T)for(const t of r)if(t&&t!=='wall')fl++;
@@ -13,7 +13,7 @@ for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons)){
     const R=p=>seen.has([Math.floor(p.x??p[0]),Math.floor(p.y??p[1])]+'');
     if(seen.size!==fl)bad.push('island'+floor+':'+(fl-seen.size));if(!R(m.stairs))bad.push('stairs'+floor);
     for(const p of [...m.treasures,...m.wideGroups,...m.deviceSpots,...(m.decor||[])])if(!R(p)){bad.push('spot'+floor);break;}
-    if(floor===2&&!m.midBoss)bad.push('nomid');if(floor===3&&(!m.bossGate||m.sections.length!==2))bad.push('noboss');
+    if((floor===2||d.midAll)&&!m.midBoss)bad.push('nomid');if(floor===3&&(!m.bossGate||m.sections.length!==2))bad.push('noboss');
     if(floor===3){const g=m.bossGate,i=Math.floor(g.y)*m.width+Math.floor(g.x);if(!ok(Math.floor(g.x),Math.floor(g.y)))bad.push('gate');}
     if(m.wideGroups.length<8)bad.push('fewgroups'+floor+':'+m.wideGroups.length);
     sizes.push(fl);
@@ -24,7 +24,8 @@ for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons)){
 print(out.join('\n'));
 check(Object.keys(DUNGEON_MAPS.dungeons).length>=15,'던전 15곳');
 for(const l of out)check(/ OK$/.test(l),'문제: '+l);
-for(const k of Object.keys(DUNGEON_MAPS.dungeons))check(CaveRooms.config[k].maxDepth>=4,'4층 이상 '+k);
+for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))check(CaveRooms.config[k].maxDepth>=(d.raid?3:4),'층 수 '+k);
+for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))if(d.raid)check(CaveRooms.config[k].kind==='raid'&&!DungeonBuild.planFor({dungeon:k,floor:3}),'레이드 보스 층은 옛 판 '+k);
 const gs=read(root+'/js/game.js');check(gs.includes('40부 땅 소품'),'소품 그림');
 load(root+'/js/art_props_astra_meta.js');for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))for(const key of d.decor||[])check(window.PROPS_ASTRA[key],'소품 그림 '+k+' '+key);
 for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))check(d.look?.tile&&d.look?.floor,'땅 벽·바닥 '+k);check(gs.includes('function caveLook(c)'),'벽·바닥 고르기');

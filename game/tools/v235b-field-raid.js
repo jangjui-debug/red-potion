@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.54a 레이드 판 새로 만들기 전 판(옛 레이드 층)을 그대로 검사한다 — 새 판은 v253a·v254a
 // v2.35b 필드 레이드 「네 수호자의 제단」 1차: game/에서 jsc tools/v235b-field-raid.js -- . [분] [레벨] [파티수]
 //   4파티 16명이 한 방에서 동서남북 수호자를 나눠 잡고(결속·부활 시계), 열린 가운데 태초왕을 잡고 나오는지.
 var keepFieldFeel=true;const root='.',dt=1/30,K='four_altar',LV=+(arguments[2]||44),NP=+(arguments[3]||4);load('./tools/party-engine.js');

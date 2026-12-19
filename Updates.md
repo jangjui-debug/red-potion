@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.54a (12-19) 레이드 넷 새로: 용광로·칼데라·밀림 제단 3층, 네 수호자 5층(층마다 수호자 중간보스), 마지막 층은 원래 레이드 보스 싸움 그대로
 - v2.53g (12-19) 던전 순회: 9~10층 심층은 60분까지 기다림, 보고서 판 번호 v2.53g
 - v2.53f (12-19) 새 던전 소품(깃발·거울 등)도 캐릭터와 같은 반 크기로(주인 5827)
 - v2.53e (12-19) 남은 바깥 땅 몹 아홉 자기 그림(모래 자칼·칼날멧돼지·벼랑 가시·단층 거인·얼음 조각·덩굴 새싹·새끼 늪슬라임·해협 해골병·해골 궁수)

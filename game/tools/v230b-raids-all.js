@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.54a 레이드 판 새로 만들기 전 판(옛 레이드 층)을 그대로 검사한다 — 새 판은 v253a·v254a
 // v2.30b D4b 레이드 3종: game/에서 jsc tools/v230b-raids-all.js -- . [레이드키] [분] [레벨]
 //   설정·입구·기믹 표를 본 뒤, 고른 레이드(기본 화산 칼데라)를 3파티 10명이 한 방으로 깨는지. 보스 기믹이 실제로 나오는지.
 var keepFieldFeel=true;const root='.',dt=1/30,K=arguments[1]||'volcano_caldera',MIN=+(arguments[2]||10),LV=+(arguments[3]||({waste_smelter:28,volcano_caldera:36,jungle_altar:44}[arguments[1]||'volcano_caldera']));load('./tools/party-engine.js');

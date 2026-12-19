@@ -35,5 +35,5 @@ check(avg>=1400*3,'옛 미로(약 1400칸)의 3배 이상 '+avg);
 // v2.53a 보스 층도 조립(북쪽 보스방), 레이드·마왕성은 옛 판
 const c=G.S.world.horde.cave;c.floor=3;check(DungeonBuild.planFor(c),'보스 층도 조립');
 const mb=DungeonBuild.layout({dungeon:'desert_pyramid',seed:3,floor:3,depth:3},{built:64},{depth:3});check(mb.bossGate&&mb.sections[1].kind==='boss','보스방');
-c.floor=1;c.dungeon='waste_smelter';check(!DungeonBuild.planFor(c),'레이드는 옛 판');
+c.floor=1;c.dungeon='demon_outer';check(!DungeonBuild.planFor(c),'마왕성은 옛 판');
 print('v252a-built-floors 통과 · 평균 '+Math.round(avg)+'칸 · 최소 '+Math.min(...sizes));
