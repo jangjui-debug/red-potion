@@ -33728,6 +33728,7 @@
       cx.lineTo(-12,2);cx.lineTo(2,2);cx.lineTo(2,6);cx.closePath();cx.fill();cx.restore();
     }
   }
+  const BUILT_ZOOM=.55;   // v2.53d 주인 텔레그램 5819: 새 던전(40부)에선 캐릭터·몹이 너무 커 보여 반쯤으로 — 화면을 넓게 당겨 본다(판도 같이 작아져 넓은 던전이 한눈에)
   function drawHorde(p,w) {
     const h=w.horde,C=D.HORDE,now=performance.now()/1000,elapsed=Math.max(0,Math.min(.1,now-(h.drawAt ?? now)));
     h.drawAt=now;
@@ -33735,7 +33736,7 @@
     if(frozen && h.painted) return;
     h.painted=true;
     const fork=h.cave?.plan && HordeCave.section(h.cave).kind==='fork';
-    const dungeonZoom=window.RP_VIEW_ZOOM>0?window.RP_VIEW_ZOOM:townZoom();lastField=null;zoomFrom=0;curZoom=dungeonZoom;
+    const dungeonZoom=window.RP_VIEW_ZOOM>0?window.RP_VIEW_ZOOM:townZoom()*(h.cave?.map?.shape==='built'?(window.RP_BUILT_ZOOM||BUILT_ZOOM):1);lastField=null;zoomFrom=0;curZoom=dungeonZoom;
     applyZoom(fork?Math.min(dungeonZoom,cssW/450,cssH/360):dungeonZoom);
     const room=fork && HordeCave.section(h.cave);
     [camX,camY]=fork?toScreenRaw(room.center,room.top+.6):toScreenRaw(p.x,p.y);camY-=h.escape?VH*.1:12;camX+=Math.sin(w.t*110)*shake;
