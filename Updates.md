@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.51g (12-19) 마왕성 맵 점검: 떠 있던 나무 문 없앰, 외성 벽 흑회색, 야영지 정문은 흑요석 문, 인간 성 침공은 새 성 성문·쇠뇌탑 그림
 - v2.51f (12-19) 공성 단추가 꺼져 있던 실수·검사 엔진 시트 상한 고침, 전체 검사 통과
 - v2.51e (12-19) 침공 지휘 마왕군이 진짜 내 편 무리로 싸움, 돌격·모여 단추
 - v2.51d (12-19) 옛 화풍도 그림 메모리 상한(920MB → 168MB)

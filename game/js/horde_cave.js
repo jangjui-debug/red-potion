@@ -451,7 +451,7 @@ window.CaveRooms=(()=>{
       drop:{normal:{gold:6.2,scroll:.09},elite:{gold:76,scroll:.65,material:.8,ash:1},room:{gold:0},chest:{gold:125,scroll:.8,ash:2},boss:{gold:840,scroll:11,material:5,ash:10}}},
     // v2.42a 마왕성 2단계(29부): 외성 공성 마당. v2.42b부터 72×48 한 판(OuterSiege가 4단계 흐름을 돌린다). 처음 값
     demon_outer:{name:'마왕성 외성 공성 마당',kind:'siege',land:'siege_camp',origin:'siege_camp',reliefKey:null,level:60,maxDepth:1,tier:6,wideBudget:[300,330],
-      art:'mine',tile:'fort',material:'siegeWedge',extra:.45,gradeShift:.18,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite:'ironBreaker',
+      art:'mine',tile:'wwest',material:'siegeWedge',extra:.45,gradeShift:.18,riskGoal:2,melee:'chainEnforcer',shooter:'abyssMage',elite:'ironBreaker',
       kinds:{fast:'galeRider',armor:'obsidianGuard',shield:'obsidianGuard',chant:'hexBellringer',giant:'ironBreaker'},guard:{melee:7,fast:3,armor:5,shot:5},
       bossName:'수문장 철갑 집행관',bossDef:{from:'mine',name:'수문장 철갑 집행관',kind:'outerGateLord',phases:DATA.OUTER_GATE_PHASES},bossHp:3.1,bossAdds:[9,14],   // v2.42d 66%·33% 친위 9·14(29부 6-3)
       floors:[{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:58,fast:12,shot:22,armor:10,elite:2},{melee:34,fast:8,shot:14,armor:9,elite:1}],

@@ -23533,7 +23533,7 @@
     const minZ = cssW >= 900 ? 1 : 2;
     return Math.max(Math.min(minZ, baseZoom), baseZoom - (st - 1));
   }
-  function stageZoom(){return townZoom()*(outdoorView()?fieldRatio:D.VIEW.town);}
+  function stageZoom(){if(window.RP_VIEW_ZOOM>0)return window.RP_VIEW_ZOOM;return townZoom()*(outdoorView()?fieldRatio:D.VIEW.town);}   // RP_VIEW_ZOOM: 맵 전체 점검용(검사 도구만 씀)
   function snapStageZoom(){
     lastField=outdoorView();lastViewWorld=S?.world;lastViewRegion=curMapRegion;zoomFrom=0;
     curZoom=stageZoom();applyZoom(curZoom);
@@ -31613,7 +31613,7 @@
   const siegeCampProps = [
     ['props/hide_tent',21.2,22.4], ['props/hide_tent',27.6,21.8], ['props/hide_tent',20.6,28.4], ['props/hide_tent',28.2,28.8],
     ['props/orc_supply_cart',26.8,25.2], ['props/orc_supply_cart',22.2,25.8],
-    ['props/grave_arch',...SIEGE_SCOUT_AT], ['props/orc_palisade',33.5,20.5], ['props/orc_palisade',33.5,29.5],
+    [PX.astraBox?.('siege/outer_gate_0')?'siege/outer_gate_0':'props/grave_arch',...SIEGE_SCOUT_AT],   // 맵 점검 12-19: 외성 정문 원경을 마왕성 흑요석 문으로(전엔 회색 무덤 아치) ['props/orc_palisade',33.5,20.5], ['props/orc_palisade',33.5,29.5],
     ['props/campfire',...D.WORLD_REGIONS.siege_camp.meadow.fire],
   ].map(([asset,x,y])=>({kind:'campProp',asset,x,y,depth:x+y,hw:50,topH:70})).sort((a,b)=>a.depth-b.depth);
   // v2.49e 37부 작업 5: 외성문 왼편 심연 제압 비석. 심연 최고 단(2단부터)만큼 청록 룬 고리가 켜진다(그림 없을 때 캔버스로)
@@ -33437,11 +33437,13 @@
       const O=c.keep,bar=(o,wd=40,col='#48e5e0',dy=60)=>{const [x,y]=toScreen(o.x,o.y);cx.fillStyle='#181924';cx.fillRect(x-wd/2-1,y-dy,wd+2,5);cx.fillStyle=HumanKeep.blocked(c,o)?'#6d6780':col;cx.fillRect(x-wd/2,y-dy+1,wd*o.hp/o.max,3);};
       for(const o of c.objects){
         if(o.kind==='keepGate'){
-          if(PX.astraBox('siege/outer_gate_0'))PX.draw(cx,'siege/outer_gate_'+(o.hp<=0?2:o.hp<o.max/2?1:0),...toScreen(o.x,o.y),.4,o.gate==='north'?1:-1);
+          const dm=o.hp<=0?'_damage3':o.hp<o.max/3?'_damage2':o.hp<o.max*2/3?'_damage1':'',key=o.gate==='keep'?'castle/inner_gate_east':'castle/gate_'+(o.gate==='north'?'north':'east')+dm;   // 맵 점검 12-19: 인간 성이니 새 성 성문 그림(전엔 마왕성 문을 흐리게)
+           if(PX.has(key) && !(o.gate==='keep' && o.hp<=0))PX.draw(cx,key,...toScreen(o.x,o.y),1,o.gate==='north'?1:-1);
           else if(o.hp>0)prop('props/iron_fence',o.x,o.y);else prop('maze/cave/crack_rubble',o.x,o.y);
           if(o.hp>0)bar(o,44,'#d8dce8',70);
         }else if(o.kind==='keepTurret'){   // v2.51b 성벽 위 포대(인간 성: 백금 불빛)
-          if(PX.astraBox('siege/demon_turret_0'))prop(o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);
+          if(PX.has('castle/tower_bolt_t2'))prop(o.hp>0?'castle/tower_bolt_t2':'castle/post_watchpost_ruined',o.x,o.y);   // 맵 점검 12-19: 인간 성 포대는 새 성 쇠뇌탑 그림(전엔 마왕군 흑철 포대)
+          else if(PX.astraBox('siege/demon_turret_0'))prop(o.hp>0?'siege/demon_turret_0':'siege/demon_turret_ruined',o.x,o.y);
           else if(o.hp>0){prop('maze/common/brazier_0',o.x,o.y);}else prop('maze/cave/crack_rubble',o.x,o.y);
           if(o.hp>0){glow(o.x,o.y,14+Math.sin(w.t*5+o.y)*3,'#d8dce8');bar(o,26,'#d8dce8',44);}
         }else if(o.kind==='keepFlag'){
@@ -33621,7 +33623,7 @@
     }
     if(c.brazier)prop('maze/common/brazier_'+Number(c.lit),c.brazier.x,c.brazier.y);
     if(s.kind==='rest')prop('maze/common/chest_1',s.center,s.top+2);
-    if(s.kind!=='fork' && (!c.map.freeRoam || s.kind==='boss')){
+    if(s.kind!=='fork' && (!c.map.freeRoam || s.kind==='boss') && CaveRooms.config[c.dungeon]?.kind!=='siege'){   // 맵 점검 12-19: 마왕성·침공 판엔 동굴 다음 방 나무 문을 그리지 않는다(위쪽 벽 밖에 떠 보였다)
       prop('maze/common/bolt_gate3_'+Number(c.phase==='clear'),s.center,s.top+.3);
       if(c.phase==='clear') {const [x,y]=toScreen(p.x,p.y);cx.fillStyle='#ffe477';cx.fillText('↗',x+12,y-6);}
     }
@@ -33708,7 +33710,7 @@
     if(frozen && h.painted) return;
     h.painted=true;
     const fork=h.cave?.plan && HordeCave.section(h.cave).kind==='fork';
-    const dungeonZoom=townZoom();lastField=null;zoomFrom=0;curZoom=dungeonZoom;
+    const dungeonZoom=window.RP_VIEW_ZOOM>0?window.RP_VIEW_ZOOM:townZoom();lastField=null;zoomFrom=0;curZoom=dungeonZoom;
     applyZoom(fork?Math.min(dungeonZoom,cssW/450,cssH/360):dungeonZoom);
     const room=fork && HordeCave.section(h.cave);
     [camX,camY]=fork?toScreenRaw(room.center,room.top+.6):toScreenRaw(p.x,p.y);camY-=h.escape?VH*.1:12;camX+=Math.sin(w.t*110)*shake;
