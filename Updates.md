@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.52b (12-19) 던전 에디터(본부 시험 줄): 방 조각·층 틀을 손가락으로 칠하고 검사·조립 미리 보기·저장·내보내기·걸어 보기
 - v2.52a (12-19) 40부 던전 새로 시작: 피라미드 1·2층을 손그림 방 조각 + 층 틀로 조립한 큰 판(옛 미로의 약 4배)으로
 - v2.51i (12-19) 풍화 거석지대·구름마루 고원 몹 여섯 자기 그림, 소금물 사냥개·난파선 거한 새 그림
 - v2.51h (12-19) 본부 시험 줄에 🕳 던전 순회 단추(19곳을 4개씩, 자동전투로 끝까지 훑으며 층마다 맵 검사)

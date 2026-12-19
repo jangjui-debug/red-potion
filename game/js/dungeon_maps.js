@@ -280,6 +280,17 @@ window.DUNGEON_MAPS = {
   }
 };
 
+// v2.52b 던전 에디터에서 저장한 것(이 기기 안)을 덮어 쓴다. 작업자(본부 시뮬)에는 localStorage가 없어 그냥 넘어간다.
+(() => {
+  try {
+    const e = JSON.parse(localStorage.getItem('rp_dungeon_edits') || 'null'); if (!e) return;
+    const D = window.DUNGEON_MAPS;
+    for (const [th, ps] of Object.entries(e.pieces || {})) Object.assign(D.pieces[th] ||= {}, ps);
+    Object.assign(D.plans, e.plans || {});
+    for (const [k, d] of Object.entries(e.dungeons || {})) D.dungeons[k] = { ...(D.dungeons[k] || {}), ...d };
+  } catch (_) {}
+})();
+
 window.DungeonBuild = (() => {
   'use strict';
   const M = () => window.DUNGEON_MAPS;
@@ -306,17 +317,19 @@ window.DungeonBuild = (() => {
     }
     return { W, H, cells, links };
   }
-  function layout(c, caps) {
-    const d = planFor(c), D = M(), S = D.slot, rand = GameRandom.randomFor('built:' + c.dungeon + ':' + c.seed + ':' + HordeCave.depthOf(c));
-    const plan = parsePlan(D.plans[d.plans[Math.floor(rand() * d.plans.length)]]);
+  // opts.plan: 이 층 틀로(에디터 미리 보기) · opts.d: 던전 데이터 직접
+  function layout(c, caps, opts = {}) {
+    const d = opts.d || planFor(c), D = M(), S = D.slot, rand = GameRandom.randomFor('built:' + c.dungeon + ':' + c.seed + ':' + (opts.depth || HordeCave.depthOf(c)));
+    const planKey = d.plans[Math.floor(rand() * d.plans.length)], plan = parsePlan(opts.plan ? (D.plans[opts.plan] || opts.plan) : D.plans[planKey]);
     const flip = rand() < .5, mir = rand() < .5;   // 층 틀도 좌우·위아래 뒤집기
     for (const cl of plan.cells) { if (flip) cl.x = plan.W - 1 - cl.x; if (mir) cl.y = plan.H - 1 - cl.y; }
+    if (!plan.cells.some(c => c.kind === 'S') || !plan.cells.some(c => c.kind === 'E')) throw Error('층 틀에 입구(S)·계단(E)이 없음');
     const width = plan.W * S + 4, height = plan.H * S + 4;
     const m = { width, height, shape: 'built', cap: caps.built, freeRoam: true, maze: true, bossGate: null, tiles: Array.from({ length: height }, () => Array(width).fill('wall')) };
     const set = (x, y, t) => { if (x > 0 && y > 0 && x < width - 1 && y < height - 1) m.tiles[y][x] = t; };
     const centerOf = cl => ({ x: 2 + cl.x * S + (S >> 1), y: 2 + cl.y * S + (S >> 1) });
     const pool = Object.values(D.pieces[d.theme]), rooms = pool.filter(p => p.tags.includes('room')), bigs = pool.filter(p => p.tags.includes('big')), vaults = pool.filter(p => p.tags.includes('treasure'));
-    const pick = a => a[Math.floor(rand() * a.length)];
+    const pick = a => a.length ? a[Math.floor(rand() * a.length)] : pool[Math.floor(rand() * pool.length)];
     const groups = [], treasures = [], devices = [];
     for (const cl of plan.cells) {
       const p = cl.kind === 'B' ? pick(bigs) : cl.kind === 'T' || cl.kind === 'H' ? pick(vaults) : pick(rooms);
