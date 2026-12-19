@@ -33375,7 +33375,8 @@
       for(const at of c.warnings)glow(at.x,at.y,21,m.shape==='maze'?'#c77dff':'#ffd266');
       for(const at of m.pillars||[])prop('maze/'+caveArt+'/plaza_pillar',at.x+.5,at.y+.5);   // 2×2 벽의 가운데
       prop('maze/common/bolt_gate3_'+Number(c.phase==='clear'),g.x,g.y);
-      if(m.midBoss)for(const d of m.midBoss.doorAt)if(c.mid?.locked)prop('maze/common/bolt_gate3_0',d.x,d.y);   // v2.52c 중간보스 방 문
+      if(m.midBoss)for(const d of m.midBoss.doorAt)if(c.mid?.locked)prop('maze/common/bolt_gate3_0',d.x,d.y);
+      if(m.decor){const dl=window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.decor||[];if(dl.length)for(const at of m.decor)prop(dl[at.k%dl.length],at.x,at.y);}   // v2.53a 40부 땅 소품   // v2.52c 중간보스 방 문
       if(c.phase==='clear'){
         const [x,y]=toScreen(p.x,p.y),[gx,gy]=toScreen(g.x,g.y);
         cx.save();cx.translate(x,y-28);cx.rotate(Math.atan2(gy-y,gx-x));cx.fillStyle='#ffd266';cx.fillText('➜',10,0);cx.restore();

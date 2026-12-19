@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253a
 // v2.27b D2 광역 던전: game/에서 jsc tools/v227-wide.js -- .
 //   지형 크기·보행 연결, 군락 잠자기(14칸 깨움/24칸 재움), 동시 활성 64 이하, 토벌 게이지 75% → 보스문 즉시, 보물방 riskDoorCount, 바깥 땅 재료 정산.
 const root=arguments[0]||'.',dt=.05;

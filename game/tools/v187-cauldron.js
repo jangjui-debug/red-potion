@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253a
 // jsc tools/v187-cauldron.js -- . [bot]
 const root=arguments[0] || '.';
 const sourceRead=readFile;

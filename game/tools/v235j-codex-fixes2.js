@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253b
 // game/에서 jsc tools/v235j-codex-fixes2.js -- .
 var keepFieldFeel=true,keepCritEnabled=true;
 const root=arguments[0]||'.';

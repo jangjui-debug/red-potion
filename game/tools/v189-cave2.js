@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253a
 // jsc tools/v189-cave2.js -- . [bot|traps] [weapon] [runs] [risk|safe]
 const root=arguments[0]||'.',mode=arguments[1],weapon=+(arguments[2]||0),runs=+(arguments[3]||20),policy=arguments[4]||'mixed';
 load(root+'/tools/party-engine.js');

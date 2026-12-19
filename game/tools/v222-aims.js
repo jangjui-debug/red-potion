@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253b
 // v2.22f 자동 사냥 목적: 돈·희귀템·주문서는 분지 던전 끝까지(채비 뒤 둥지 입구로 걸어가 들어감 · v2.29g), 성 방어는 침공·넘침 몹부터,
 //   다른 땅에서 분지 전용 목적이면 레벨업으로. 넘침(둥지 홍수) 몹도 두 단추 대상.
 var keepFieldFeel=true;const root='.',dt=1/30;load('./tools/party-engine.js');

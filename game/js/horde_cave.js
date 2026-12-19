@@ -26,7 +26,7 @@ window.HordeCave=(()=>{
   const maxDepth=c=>c.depthMax||CaveRooms.config[c.dungeon]?.maxDepth||3;
   const depthOf=c=>c.depth||c.floor||1;
   // v2.29a 돌파형(kind 'delve', 4층 협곡): 3층보다 깊어도 문지기·승강기·깊이 배율 없이 1·2·2…·3(마지막 보스) 틀
-  const isDeep=c=>maxDepth(c)>3 && CaveRooms.config[c.dungeon]?.kind!=='delve';
+  const isDeep=c=>maxDepth(c)>3 && CaveRooms.config[c.dungeon]?.kind!=='delve' && !CaveRooms.config[c.dungeon]?.layered;   // v2.53a 40부 4층으로 늘린 던전(layered)은 심층이 아님: 1·2·2·보스
   function templateOf(c,depth){
     const n=maxDepth(c);
     if(n<3) return depth>=n?3:1;          // v2.27a 1~2층 던전: 마지막 층이 보스 틀
@@ -231,7 +231,7 @@ window.HordeCave=(()=>{
   const dayKey=(t=Date.now())=>{const d=new Date(t-9*3600e3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   function trueBossOf(w,c,p,m){
     c.trueBoss=c.shadowBoss=false;
-    const T=window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.trueBoss;if(!T || depthOf(c)<maxDepth(c))return;
+    const T=!window.RP_OLD_DUNGEONS && window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.trueBoss;if(!T || depthOf(c)<maxDepth(c))return;
     const day=window.RP_DAY_KEY||dayKey(),done=p.trueBoss?.[c.dungeon]===day;
     if(!done){
       m.hp=m.max=Math.round(m.max*(T.hp||3));m.attackMul=(m.attackMul||1)*(T.power||1.3);m.trueBoss=true;c.trueBoss=day;
@@ -567,6 +567,8 @@ window.CaveRooms=(()=>{
   for(const [key,theme] of Object.entries(themes))config[key]={...config.cave,...theme};
   for(const [key,shapes] of Object.entries({cave:['maze','strip','maze'],mine:['strip','plaza','plaza'],crypt:['maze','plaza','maze'],den:['nest','nest','plaza'],steppe_camp:['expanse','expanse','expanse'],plateau_quarry:['warren','warren','warren'],
     desert_pyramid:['maze','strip','plaza'],canyon_gorge:['strip','strip','plaza'],taiga_frostroot:['warren','warren','warren'],swamp_sunken:['maze','plaza','maze'],ice_citadel:['strip','plaza','maze'],human_keep:['keep','keep','keep'],jungle_temple:['expanse','expanse','expanse'],demon_outer:['siege','siege','siege'],demon_wing_north:['wing','wing','wing'],demon_wing_west:['wing','wing','wing'],demon_wing_east:['wing','wing','wing'],demon_wing_south:['wing','wing','wing'],demon_inner:['inner','inner','inner'],demon_throne:['throne','throne','throne'],waste_smelter:['strip','plaza','plaza'],volcano_caldera:['strip','plaza','plaza'],jungle_altar:['plaza','plaza','plaza'],saltflat_mine:['strip','strip','plaza'],four_altar:['altar','altar','altar'],monolith_vault:['strip','plaza','maze'],skyridge_bastion:['expanse','expanse','expanse']}))config[key].floorShapes=shapes;
+  // v2.53a 40부: 던전 데이터(DUNGEON_MAPS)에 최소 층이 있으면 늘린다(형: 최소 4층)
+  if(!window.RP_OLD_DUNGEONS)for(const [k,d] of Object.entries(window.DUNGEON_MAPS?.dungeons||{}))if(config[k] && d.floors){config[k].maxDepth=Math.max(config[k].maxDepth||3,d.floors);if(d.layered)config[k].layered=true;}
   config.cave.kinds={armor:'scrapGob',bomb:'bomber',chant:'gobDrummer'};
   Object.assign(config.mine.kinds,{shield:'orcShield',chant:'orcHorn'});
   Object.assign(config.crypt.kinds,{runner:'paleGhoul',chant:'wraithCaster',bomb:'soulJar',giant:'graveGiant'});
@@ -1320,11 +1322,11 @@ window.CaveGround=(()=>{
       if(c.dungeon==='crypt')put('urn',m.requiredHalls[0],2);
     }else if(isWide(m.shape)){
       // v2.27b 광역: 군락은 숫자 기록만(몹 0마리). 다가가면 깨우고, 멀어지면 다시 재운다.
-      const cfg=CaveRooms.config[c.dungeon],rand=wideRand('widePack',c),total=cfg.wideBudget?.[HordeCave.depthOf(c)-1]||264;
+      const cfg=CaveRooms.config[c.dungeon],rand=wideRand('widePack',c),total=(m.shape==='built' && window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.budget?.[c.floor-1])||cfg.wideBudget?.[HordeCave.depthOf(c)-1]||264;   // v2.53a 조립 층은 던전 데이터의 몹 수
       const spots=m.wideGroups,weights=spots.map(g=>g.big?1.5:1),sum=weights.reduce((a,b)=>a+b,0);
       const counts=weights.map(wt=>Math.floor(total*wt/sum));
       for(let i=0;counts.reduce((a,b)=>a+b,0)<total;i++)counts[i%counts.length]++;
-      const roles=cfg.roamRoles;let elites=0,normals=0;
+      const roles=cfg.roamRoles||['melee','melee','shot'];let elites=0,normals=0;
       c.groups=spots.map((at,i)=>{
         const list=Array.from({length:counts[i]},(_,k)=>roles[Math.floor(rand()*roles.length)]);
         if(i%2===0){list[0]='elite';elites++;}
@@ -1463,7 +1465,7 @@ window.CaveGround=(()=>{
       }else if(!m.bossGate && near(alive,m.exit,1.1)){
         c.phase='rest';
         if(isWide(m.shape)){c.groups=[];w.monsters.splice(0);h.active=h.elites=0;h.grid.clear();h.byId.clear();}   // 광역: 쉼터 중엔 남은 무리를 치운다
-        for(const a of alive){HordeCave.reward(w,a,'chest',m.exit);HordeCave.share(c,a).cart=api.refill(a,w);}
+        for(const a of alive){HordeCave.reward(w,a,'chest',m.exit);HordeCave.share(c,a).cart=api.refill?.(a,w);}
       }
       if(!(m.shape==='maze' || isWide(m.shape)) || c.phase!=='clear')return;
     }

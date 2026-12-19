@@ -11,7 +11,7 @@ check(ed.includes('[hidden]{display:none!important}'),'숨김 칸');
 // 저장해 둔 편집이 데이터에 덮어 쓰이는지: 엔진 읽기 전에 localStorage에 넣어 둔다
 load(root+'/tools/party-engine.js');
 localStorage.data.clear();
-localStorage.setItem('rp_dungeon_edits',JSON.stringify({pieces:{pyramid:{zz_test:{tags:['room'],rows:['#####','#...#','#.g.#','#...#','#####']}}},plans:{zz_plan:{rows:['E-R-R','| . |','R-R-R','| . |','R-S-R']}},dungeons:{desert_pyramid:{plans:['pyrA','zz_plan']}}}));
+localStorage.setItem('rp_dungeon_edits',JSON.stringify({pieces:{pyramid:{zz_test:{tags:['room'],rows:['#####','#...#','#.g.#','#...#','#####']}}},plans:{zz_plan:{rows:['E-R-R','| . |','R-R-R','| . |','R-S-R']}},dungeons:{desert_pyramid:{plans:['desert_pyramid_a','zz_plan']}}}));
 load(root+'/js/dungeon_maps.js');
 check(DUNGEON_MAPS.pieces.pyramid.zz_test&&DUNGEON_MAPS.pieces.pyramid.pillar_hall,'조각 덮어쓰기(기존 유지)');
 check(DUNGEON_MAPS.plans.zz_plan&&DUNGEON_MAPS.dungeons.desert_pyramid.plans.includes('zz_plan')&&DUNGEON_MAPS.dungeons.desert_pyramid.theme==='pyramid','층 틀·던전 덮어쓰기');

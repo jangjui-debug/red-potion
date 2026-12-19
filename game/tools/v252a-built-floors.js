@@ -10,7 +10,7 @@ G.newGame('knight',null,{seed:252,selection:true});G.qaDemonJump('outer');for(le
 // 조각 모양 검사: 줄 길이가 같고, 쓰는 글자만
 for(const [th,ps] of Object.entries(DUNGEON_MAPS.pieces))for(const [k,p] of Object.entries(ps)){
   check(new Set(p.rows.map(r=>r.length)).size===1,'조각 줄 길이 '+th+'/'+k);
-  check(p.rows.every(r=>/^[#.g$n]+$/.test(r)),'조각 글자 '+th+'/'+k);
+  check(p.rows.every(r=>/^[#.g$np]+$/.test(r)),'조각 글자 '+th+'/'+k);
   check(Math.max(p.rows.length,p.rows[0].length)<=DUNGEON_MAPS.slot,'조각이 칸보다 큼 '+k);
 }
 for(const [k,pl] of Object.entries(DUNGEON_MAPS.plans)){const P=DungeonBuild.parsePlan(pl);check(P.cells.filter(c=>c.kind==='S').length===1&&P.cells.filter(c=>c.kind==='E').length===1,'층 틀 입구·계단 '+k);}
@@ -32,7 +32,8 @@ for(let s=1;s<=30;s++){
 }
 const avg=sizes.reduce((a,b)=>a+b,0)/sizes.length;
 check(avg>=1400*3,'옛 미로(약 1400칸)의 3배 이상 '+avg);
-// 보스 층(3)과 다른 던전은 아직 옛 판
-const c=G.S.world.horde.cave;c.floor=3;check(!DungeonBuild.planFor(c),'보스 층은 옛 판');
-c.floor=1;c.dungeon='cave';check(!DungeonBuild.planFor(c),'다른 던전은 옛 판');
+// v2.53a 보스 층도 조립(북쪽 보스방), 레이드·마왕성은 옛 판
+const c=G.S.world.horde.cave;c.floor=3;check(DungeonBuild.planFor(c),'보스 층도 조립');
+const mb=DungeonBuild.layout({dungeon:'desert_pyramid',seed:3,floor:3,depth:3},{built:64},{depth:3});check(mb.bossGate&&mb.sections[1].kind==='boss','보스방');
+c.floor=1;c.dungeon='waste_smelter';check(!DungeonBuild.planFor(c),'레이드는 옛 판');
 print('v252a-built-floors 통과 · 평균 '+Math.round(avg)+'칸 · 최소 '+Math.min(...sizes));

@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253b
 // v2.29e D3c-1 본부: game/에서 jsc tools/v229e-d3c-hq.js -- .
 //   레벨 맞춤 던전 고르기(bestDungeonFor) · 방침 승격 · 작업자 수 안으로 땅 묶기 · 상태 줄 실제 던전 · 보내기 카드.
 const root='.';

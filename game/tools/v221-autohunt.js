@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253b
 // game/에서 jsc tools/v221-autohunt.js -- .
 // v2.21 자동 사냥: 사냥만 풀자동(동선 고르기·줍기·귀환·창고·물약·죽으면 다시). 경험치·골드 50%. 강화·파티는 안 건드림.
 const root=arguments[0] || '.',dt=1/60;

@@ -1,3 +1,4 @@
+globalThis.RP_OLD_DUNGEONS=true;   // v2.53a 40부 전 작은 판(3층·옛 모양)을 그대로 검사한다 — 새 판은 v252a~v253a
 // game/에서 jsc tools/v226e-help.js -- .   v2.26e 보스 지원(헬프): 약한 파티가 보스 층에서 두 번 전멸 → 지원 요청 → 같은 땅 강한 파티가 와서 한 방에 같이 → 끝나면 원래 사냥으로
 const root='.';
 load('./tools/headless-engine.js');
