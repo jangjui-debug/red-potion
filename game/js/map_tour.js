@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.53g';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.54c';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
@@ -290,7 +290,7 @@ window.MAP_TOUR = (() => {
     return total;
   }
   async function visitDungeon(key) {
-    const g = G(), T0 = run.simT, LIMIT = CFG.dungeonMax || (window.DUNGEON_MAPS?.dungeons?.[key] ? ((CaveRooms.config[key]?.maxDepth || 4) >= 9 ? 60 : 40) : 12) * 60,   // v2.53g 9~10층 심층은 60분(천문 회랑이 40분에 10층 보스 앞에서 멈춤) name = dungeonName(key);
+    const g = G(), T0 = run.simT, LIMIT = CFG.dungeonMax || (window.DUNGEON_MAPS?.dungeons?.[key] ? ((CaveRooms.config[key]?.maxDepth || 4) >= 9 ? 60 : 40) : 12) * 60, name = dungeonName(key);   // v2.53g 9~10층 심층은 60분(천문 회랑이 40분에 10층 보스 앞에서 멈춤) · v2.54c 설명 글이 name을 가려 순회 파일이 안 읽히던 것 고침
     run.region = '@dg:' + key; run.regionName = '던전 ' + name; run.point = 0; run.points = window.CaveRooms?.config?.[key]?.maxDepth || 3; run.pct = 0; panel(true);
     run.reg = { id: run.region, keys: [], crashed: !!(run.resumeReg && run.resumeReg.id === run.region && run.resumeReg.crashed) }; run.resumeReg = null;
     try { saveState(run.idx, run.reg); } catch (_) {}
