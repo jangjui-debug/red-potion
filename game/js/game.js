@@ -33664,6 +33664,12 @@
     }else for(const shape of fa?.circles||[])glow(shape.x,shape.y,shape.r*45,'#ffe49b');
     for(const s of c.fight?.pools||[])telegraphCircle(s.x,s.y,s.r,0,tone==='gold'?'venom':tone,w.t);
   }
+  // v2.53a 40부: 새 판(built)은 던전마다 벽·바닥 묶음(DUNGEON_MAPS.dungeons[던전].look)으로 땅 느낌을 낸다
+  function caveLook(c){
+    const C=CaveRooms.config[c.dungeon]||{},lk=c.map?.shape==='built'&&window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.look;
+    if(lk)return lk;if(!c.plan)return {tile:'cave',floor:'cave'};
+    return {tile:C.tile||C.art,floor:C.floor||C.tile||C.art};
+  }
   function drawCaveStrip(p,w){
     const c=w.horde.cave,L=c.map,s=HordeCave.section(c),mid=HordeCave.mid;
     cx.fillStyle='#25232a';cx.fillRect(0,0,VW,VH);
@@ -33674,13 +33680,13 @@
       const [ox,oy]=toScreen(0,0);
       const view={s0:Math.floor((-oy-48)/16),s1:Math.ceil((VH-oy+128)/16),d0:Math.floor((-ox-64)/32),d1:Math.ceil((VW-ox+64)/32)};
       cx.save();cx.translate(ox-MAP*32,oy);
-      paintPixelDungeon(cx,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave',view,c.plan?(CaveRooms.config[c.dungeon].floor||CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave');
+      const look=caveLook(c);paintPixelDungeon(cx,L,look.tile,view,look.floor);
       cx.restore();
     }else if(!cached || !cached.ready && caveArtReady){
       const canvas=document.createElement('canvas');
       canvas.width=(L.width+L.height+4)*32;canvas.height=(L.width+L.height+8)*16;
       const g=canvas.getContext('2d');g.translate(offset-MAP*32,80);
-      paintPixelDungeon(g,L,c.plan?(CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave',undefined,c.plan?(CaveRooms.config[c.dungeon].floor||CaveRooms.config[c.dungeon].tile||CaveRooms.config[c.dungeon].art):'cave');cached={canvas,ready:caveArtReady};caveBackgrounds.set(L,cached);
+      const look=caveLook(c);paintPixelDungeon(g,L,look.tile,undefined,look.floor);cached={canvas,ready:caveArtReady};caveBackgrounds.set(L,cached);
     }
     if(cached){const [ox,oy]=toScreen(0,0);cx.drawImage(cached.canvas,ox-offset,oy-80);}
     if(HordeTrial.spellActor(p) || w.horde?.spellFx?.length || w.horde?.vortices?.length) drawSpellFloor(p,w,w.horde);   // v2.34q 파티원 주문도(코덱스 13-11)

@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.53b (12-19) 새 던전 벽·바닥 색을 땅마다 다르게(뿌리굴 청회 얼음, 수문 청록, 천문 보라, 성채 연보라 얼음, 사원 이끼, 야영굴·소금 모래)
 - v2.53a (12-19) 던전 15곳(레이드 빼고 전부) 새로: 땅마다 다른 방 조각·길 모양·소품, 모두 4층 이상, 2층마다 중간보스, 마지막 층 보스방과 하루 1번 찐 보스
 - v2.52d (12-19) 하루 1번 찐 보스: 피라미드 10층 보스가 오늘(오전 9시 기준) 처음이면 「태양신의 화신 파라오」(체력 3배·큰 보상), 잡은 날엔 약한 그림자 보스
 - v2.52c (12-19) 중간보스 방: 피라미드 2·4·…층에 「왕묘 수호 미라」 방, 들어서면 문이 닫히고 잡으면 열림·상자, 계단은 토벌+중간보스 둘 다
