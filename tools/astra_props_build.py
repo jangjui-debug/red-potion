@@ -58,6 +58,21 @@ SHEETS = {
     'codex145_trophies/monument.png': (2.6, ['trophy/monument']),   # v2.48q 36부 6절 노획 설비: 부러진 흑요석 왕관 기념비
     'codex145_trophies/abyss_cauldron.png': (1.1, ['trophy/abyss_cauldron_0', 'trophy/abyss_cauldron_boil']),   # 심연 화로 가마솥(평시·끓음)
     'codex145_trophies/ally_turret.png': (1.3, ['trophy/ally_turret_r', 'trophy/ally_turret_l']),   # 노획 흑철 포대(우하향·좌하향)
+    'codex188_dgprops1/goblin_props.png': (1.3, ['dg/goblin_loot_pile', 'dg/goblin_powder_keg', 'dg/goblin_totem', 'dg/goblin_cold_fire']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops1/den_props.png': (0.8, ['dg/den_bone_nest', 'dg/den_claw_rock', 'dg/den_fur_bed', 'dg/den_skull_heap']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops1/mine_props.png': (1.4, ['dg/mine_ore_cart', 'dg/mine_timber_prop', 'dg/mine_lantern_post', 'dg/mine_pick_pile']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops1/crypt_props.png': (1.2, ['dg/crypt_sarcophagus', 'dg/crypt_candelabra', 'dg/crypt_fallen_saint', 'dg/crypt_ossuary_shelf']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops1/camp_props.png': (1.5, ['dg/camp_tent_pole', 'dg/camp_war_drum', 'dg/camp_trough', 'dg/camp_skull_pole']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops2/quarry_props.png': (1.6, ['dg/quarry_cut_blocks', 'dg/quarry_crane', 'dg/quarry_chisel_basket', 'dg/quarry_half_statue']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops2/pyramid_props.png': (1.6, ['dg/pyramid_sun_obelisk', 'dg/pyramid_canopic_jars', 'dg/pyramid_gold_coffin', 'dg/pyramid_sphinx_head']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops2/canyon_props.png': (1.5, ['dg/canyon_wind_pillar', 'dg/canyon_rope_post', 'dg/canyon_nest_rock', 'dg/canyon_feather_totem']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops2/salt_props.png': (1.4, ['dg/salt_salt_pillar', 'dg/salt_brine_vat', 'dg/salt_salt_cart', 'dg/salt_salt_shrine']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops2/roots_props.png': (1.2, ['dg/roots_frost_root', 'dg/roots_frost_shroom', 'dg/roots_ice_nest', 'dg/roots_rune_root']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops3/sluice_props.png': (1.3, ['dg/sluice_gate_wheel', 'dg/sluice_valve_pipe', 'dg/sluice_water_jars', 'dg/sluice_drowned_statue']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops3/astral_props.png': (1.5, ['dg/astral_armillary', 'dg/astral_star_tablet', 'dg/astral_telescope', 'dg/astral_crystal_pillar']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops3/citadel_props.png': (1.6, ['dg/citadel_ice_mirror', 'dg/citadel_armor_stand', 'dg/citadel_chandelier_shard', 'dg/citadel_frost_banner']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops3/bastion_props.png': (1.6, ['dg/bastion_gear_wheel', 'dg/bastion_ballista', 'dg/bastion_arrow_barrel', 'dg/bastion_wind_banner']),   # v2.53c 40부 땅별 던전 소품
+    'codex188_dgprops3/jungle_props.png': (1.5, ['dg/jungle_stone_head', 'dg/jungle_altar_urn', 'dg/jungle_serpent_pillar', 'dg/jungle_moss_totem']),   # v2.53c 40부 땅별 던전 소품
     'codex127_peddlercart/cart.png': (0.95, ['peddler/cart_0', 'peddler/cart_1', 'peddler/cart_2', 'peddler/cart_brew']),   # v2.43d 행상 물약 수레(빈·반·가득·달이기), 주인 텔레그램 5630 '크게, 퀄 올려'
 }
 # 기준점을 그림 안 비율로 직접 정하는 것(던전 입구: 문 한가운데 문턱. 옛 그림은 둥근 땅 받침이 있어 비율을 옮기면 건물이 땅에 묻힌다)

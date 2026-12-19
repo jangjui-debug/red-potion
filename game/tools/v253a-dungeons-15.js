@@ -26,5 +26,6 @@ check(Object.keys(DUNGEON_MAPS.dungeons).length>=15,'던전 15곳');
 for(const l of out)check(/ OK$/.test(l),'문제: '+l);
 for(const k of Object.keys(DUNGEON_MAPS.dungeons))check(CaveRooms.config[k].maxDepth>=4,'4층 이상 '+k);
 const gs=read(root+'/js/game.js');check(gs.includes('40부 땅 소품'),'소품 그림');
+load(root+'/js/art_props_astra_meta.js');for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))for(const key of d.decor||[])check(window.PROPS_ASTRA[key],'소품 그림 '+k+' '+key);
 for(const [k,d] of Object.entries(DUNGEON_MAPS.dungeons))check(d.look?.tile&&d.look?.floor,'땅 벽·바닥 '+k);check(gs.includes('function caveLook(c)'),'벽·바닥 고르기');
 print('v253a-dungeons-15 통과');
