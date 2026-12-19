@@ -109,6 +109,15 @@ UNITS['fstormJavelineer'] = dict(cell=192, ax=96, ay=184, stand=116, acts=MOB_AC
 UNITS['fmonolithGolem'] = dict(cell=256, ax=128, ay=244, stand=164, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='monolithGolem')   # v2.51h 거석 수호거신(기사의 1.5배)
 UNITS['fbastionWard'] = dict(cell=256, ax=128, ay=240, stand=126, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='bastionWard')   # v2.51h 성채 수호병(큰 십자 방패, 기사의 1.15배)
 UNITS['fstarColossus'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='starColossus')   # v2.51h 성좌 거상(보스, 기사의 1.8배)
+UNITS['fduneJackal'] = dict(cell=192, ax=96, ay=184, stand=78, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='duneJackal')   # v2.53b 코덱스 186·187 모래 자칼(네발, 큰 귀, 기사의 0.7배)
+UNITS['fcanyonBoar'] = dict(cell=192, ax=96, ay=184, stand=80, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='canyonBoar')   # v2.53b 코덱스 186·187 단층 칼날멧돼지(청회색 등판, 기사의 0.72배)
+UNITS['fcliffQuill'] = dict(cell=192, ax=96, ay=184, stand=78, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='cliffQuill')   # v2.53b 코덱스 186·187 벼랑 가시고슴도치(부채꼴 돌가시, 기사의 0.7배)
+UNITS['ffaultGiant'] = dict(cell=256, ax=128, ay=240, stand=165, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='faultGiant')   # v2.53b 코덱스 186·187 단층 거인(바위팔·지층 무늬, 기사의 1.5배)
+UNITS['ficeShard'] = dict(cell=192, ax=96, ay=176, stand=60, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='iceShard')   # v2.53b 코덱스 186·187 얼음 조각(별 결정 슬라임, 기사의 0.55배)
+UNITS['fvineSprout'] = dict(cell=192, ax=96, ay=176, stand=60, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='vineSprout')   # v2.53b 코덱스 186·187 덩굴 새싹(잎 두 장·뿌리 다리, 기사의 0.55배)
+UNITS['fmarshSpawn'] = dict(cell=192, ax=96, ay=176, stand=56, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='marshSpawn')   # v2.53b 코덱스 186·187 새끼 늪슬라임(씨앗 핵, 기사의 0.5배)
+UNITS['fstrandSkeleton'] = dict(cell=192, ax=96, ay=184, stand=110, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='strandSkeleton')   # v2.53b 코덱스 186·187 해협 해골병(부식 청동, 기사 키)
+UNITS['fstrandArcher'] = dict(cell=192, ax=96, ay=184, stand=110, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='strandArcher')   # v2.53b 코덱스 186·187 해협 해골 궁수(해진 두건·긴 활, 기사 키)
 UNITS['fskyridgeLord'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='skyridgeLord')   # v2.51h 구름마루 군주(보스, 날개 투구·번개창, 기사의 1.8배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
@@ -219,6 +228,10 @@ PACKS = {
     'field57': dict(cols=[[['fruinPanther', 'fstormJavelineer']]], acts=None, rows3=True),   # v2.51h 폐허 석표범 + 폭풍 투창병
     'field58': dict(cols=[[['fmonolithGolem']], [['fbastionWard']]], acts=None, rows3=True),   # v2.51h 거석 수호거신 · 성채 수호병
     'field59': dict(cols=[[['fstarColossus']], [['fskyridgeLord']]], acts=None, rows3=True),   # v2.51h 성좌 거상 · 구름마루 군주
+    'field60': dict(cols=[[['fduneJackal', 'fcanyonBoar']]], acts=None, rows3=True),   # v2.53b 모래 자칼 + 칼날멧돼지
+    'field61': dict(cols=[[['fcliffQuill', 'ficeShard']], [['ffaultGiant']]], acts=None, rows3=True),   # v2.53b 벼랑 가시 + 얼음 조각 · 단층 거인
+    'field62': dict(cols=[[['fvineSprout', 'fmarshSpawn']]], acts=None, rows3=True),   # v2.53b 덩굴 새싹 + 새끼 늪슬라임
+    'field63': dict(cols=[[['fstrandSkeleton', 'fstrandArcher']]], acts=None, rows3=True),   # v2.53b 해협 해골병 + 해골 궁수
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병
     'field52': dict(cols=[[['fglacierColossus']]], acts=None, rows3=True),   # v2.49j 청빙 거신

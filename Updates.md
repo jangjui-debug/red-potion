@@ -427,6 +427,7 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.53e (12-19) 남은 바깥 땅 몹 아홉 자기 그림(모래 자칼·칼날멧돼지·벼랑 가시·단층 거인·얼음 조각·덩굴 새싹·새끼 늪슬라임·해협 해골병·해골 궁수)
 - v2.53d (12-19) 새 던전에선 판은 그대로 두고 캐릭터·몹 그림만 반 크기로(주인 5819·5823)
 - v2.53c (12-19) 던전 땅별 전용 소품 60개(코덱스 188: 고블린 토템·화약통, 폐광 갱목·랜턴, 피라미드 오벨리스크·스핑크스, 소금 기둥, 혼천의·망원경, 얼음 거울, 풍차 톱니·쇠뇌, 뱀 기둥 등)
 - v2.53b (12-19) 새 던전 벽·바닥 색을 땅마다 다르게(뿌리굴 청회 얼음, 수문 청록, 천문 보라, 성채 연보라 얼음, 사원 이끼, 야영굴·소금 모래)
