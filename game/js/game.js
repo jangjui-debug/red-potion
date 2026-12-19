@@ -23879,7 +23879,9 @@
     }
     return e._d8 ?? (e.face < 0 ? 4 : 0);
   }
+  const TRUE_BOSS_ART_SCALE=.75;   // v2.54b 찐 보스 그림은 키(stand)가 이미 기사의 1.3~2배라 동굴 보스 1.65배를 덜어 준다
   function monsterOutfit(m,kind,w) {
+    if (m.trueArt && DIR8.has(m.trueArt,'idle')) return {art:m.trueArt,scale:TRUE_BOSS_ART_SCALE};   // v2.54b 찐 보스(그림자 포함) 전용 그림
     if (DIR8.astra && !(m.elite || m.boss || m.midBoss || m.dungeonBoss || m.d?.tier==='elite' || m.ally) && m.id!=null) {   // v2.48n 새 화풍 바깥 땅 몹 차림: 개체 ID로 원래·B·C 중 하나
       const vs=DIR8.astraLooks?.(kind);
       if (vs?.length) { let h=2166136261; for (const ch of String(m.id)) h=Math.imul(h^ch.charCodeAt(0),16777619); h>>>=0; const s=['',...vs][h%(vs.length+1)]; return s&&DIR8.has(kind+s,'idle')?{art:kind+s,scale:1}:null; }   // 차림 시트가 아직 안 실렸으면 원래 그림으로

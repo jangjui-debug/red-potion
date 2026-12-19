@@ -229,12 +229,24 @@ window.HordeCave=(()=>{
   // v2.52d 40부 찐 보스: 맨 아래층(마지막 깊이) 보스가 하루 1번(오전 9시에 바뀜) 캐릭터마다 진짜로 나온다.
   //   잡은 날은 약한 '그림자 보스'(형 결정 2). 설정은 DUNGEON_MAPS.dungeons[던전].trueBoss {name, hp, power, gold, material}
   const dayKey=(t=Date.now())=>{const d=new Date(t-9*3600e3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  // v2.54c 정리안 A(형 텔레그램 5842 "추천대로"): 9층 이상 심층 새 판은 층 사이 쉼터에서 빨간 물약을 보급(귀환 없이 끝까지)
+  function restSupply(w,c,alive){
+    const S=window.DUNGEON_MAPS?.restSupply;if(!S || c.map?.shape!=='built' || maxDepth(c)<S.minDepth)return 0;
+    for(const a of alive){if(!a.inv)continue;a.inv.red=(a.inv.red||0)+S.red;a.callout={text:'층 보급 · 빨간 물약 +'+S.red,until:w.t+3};}
+    return S.red;
+  }
+  // v2.54c 정리안 C: 찐 보스를 인원에 맞춤(혼자·둘·셋 이상). 셋 이상은 dungeons[던전].trueBoss 그대로
+  function trueBossScale(w,T){
+    const n=w.players.filter(a=>a.caveInput && !a.dead).length,R=window.DUNGEON_MAPS?.trueBossSolo,k=n>=3||!R?null:R[n<=1?0:1];
+    return k?{hp:(T.hp||3)*k.hp,power:1+((T.power||1.3)-1)*k.power}:{hp:T.hp||3,power:T.power||1.3};
+  }
   function trueBossOf(w,c,p,m){
     c.trueBoss=c.shadowBoss=false;
     const T=!window.RP_OLD_DUNGEONS && window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.trueBoss;if(!T || depthOf(c)<maxDepth(c))return;
     const day=window.RP_DAY_KEY||dayKey(),done=p.trueBoss?.[c.dungeon]===day;
+    if(T.art)m.trueArt=T.art;   // v2.54b 찐 보스 전용 그림(그림이 아직 없으면 원래 보스 그림)
     if(!done){
-      m.hp=m.max=Math.round(m.max*(T.hp||3));m.attackMul=(m.attackMul||1)*(T.power||1.3);m.trueBoss=true;c.trueBoss=day;
+      const K=trueBossScale(w,T);m.hp=m.max=Math.round(m.max*K.hp);m.attackMul=(m.attackMul||1)*K.power;m.trueBoss=true;c.trueBoss=day;
       m.dungeonBoss={...m.dungeonBoss,name:T.name||m.dungeonBoss.name};
       for(const a of w.players)if(a.caveInput)a.callout={text:'찐 보스 「'+(T.name||m.dungeonBoss.name)+'」 출현! · 오늘 한 번',until:w.t+4};
     }else{
@@ -362,7 +374,7 @@ window.HordeCave=(()=>{
       });
     }
   }
-  return {reward,begin:start,finish:clear,bossTick,enabled,create,resetFloor,placeActor,section,share,payShare,settle,tick,cover,ignite,mid,
+  return {reward,begin:start,finish:clear,bossTick,enabled,create,resetFloor,placeActor,section,share,payShare,settle,tick,cover,ignite,mid,restSupply,trueBossScale,
     deeper,depthOf,maxDepth,isDeep,depthHp,depthDamage,templateOf,startDepth:c=>c.startDepth||1};
 })();
 
@@ -1466,6 +1478,7 @@ window.CaveGround=(()=>{
         c.phase='rest';
         if(isWide(m.shape)){c.groups=[];w.monsters.splice(0);h.active=h.elites=0;h.grid.clear();h.byId.clear();}   // 광역: 쉼터 중엔 남은 무리를 치운다
         for(const a of alive){HordeCave.reward(w,a,'chest',m.exit);HordeCave.share(c,a).cart=api.refill?.(a,w);}
+        HordeCave.restSupply(w,c,alive);
       }
       if(!(m.shape==='maze' || isWide(m.shape)) || c.phase!=='clear')return;
     }

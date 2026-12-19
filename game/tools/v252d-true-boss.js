@@ -28,7 +28,9 @@ const sh=G.S.world.horde.cave.shares?.[first.p.id];check(sh&&sh.gold>=600,'찐 �
 const save=G.serialize?G.serialize():null;
 const second=fightBoss('둘째판');
 check(second.boss.shadow&&!second.boss.trueBoss,'같은 날 두 번째는 그림자 보스');
-check(second.boss.max<trueMax*.3,'그림자 보스 체력이 훨씬 적음 '+second.boss.max+' / '+trueMax);
+check(second.boss.max<trueMax*.35,'그림자 보스 체력이 훨씬 적음 '+second.boss.max+' / '+trueMax);   // v2.54c 혼자 찐 보스는 ×2(셋 이상 ×3)
+const T0={hp:3,power:1.3},one=HordeCave.trueBossScale({players:[{caveInput:1}]},T0),two=HordeCave.trueBossScale({players:[{caveInput:1},{caveInput:1}]},T0),three=HordeCave.trueBossScale({players:[{caveInput:1},{caveInput:1},{caveInput:1}]},T0);
+check(Math.abs(one.hp-2)<1e-9&&Math.abs(one.power-1.15)<1e-9&&Math.abs(two.hp-2.5)<1e-9&&Math.abs(two.power-1.24)<1e-9&&three.hp===3&&three.power===1.3,'인원 맞춤 '+JSON.stringify([one,two,three]));
 check(/^그림자 /.test(second.boss.dungeonBoss.name),'그림자 이름');
 check(second.p.trueBossWins===1,'그림자는 찐 보스 횟수 안 셈');
 window.RP_DAY_KEY='2026-12-20';

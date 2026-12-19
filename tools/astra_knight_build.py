@@ -118,6 +118,14 @@ UNITS['fvineSprout'] = dict(cell=192, ax=96, ay=176, stand=60, acts=MOB_ACTS, gr
 UNITS['fmarshSpawn'] = dict(cell=192, ax=96, ay=176, stand=56, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='marshSpawn')   # v2.53b 코덱스 186·187 새끼 늪슬라임(씨앗 핵, 기사의 0.5배)
 UNITS['fstrandSkeleton'] = dict(cell=192, ax=96, ay=184, stand=110, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='strandSkeleton')   # v2.53b 코덱스 186·187 해협 해골병(부식 청동, 기사 키)
 UNITS['fstrandArcher'] = dict(cell=192, ax=96, ay=184, stand=110, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='strandArcher')   # v2.53b 코덱스 186·187 해협 해골 궁수(해진 두건·긴 활, 기사 키)
+UNITS['ftb_goblinKing'] = dict(cell=256, ax=128, ay=244, stand=160, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='goblinKing')   # v2.54b 코덱스 189·190 찐 보스 고블린 왕 구르탁 1.5배
+UNITS['ftb_moonWolfKing'] = dict(cell=256, ax=128, ay=244, stand=140, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='moonWolfKing')   # v2.54b 코덱스 189·190 찐 보스 달을 삼킨 늑대왕 몸높이 1.3배
+UNITS['ftb_ironJaw'] = dict(cell=256, ax=128, ay=244, stand=172, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironJaw')   # v2.54b 코덱스 189·190 찐 보스 폐광의 지배자 철턱 1.6배
+UNITS['ftb_cryptLich'] = dict(cell=256, ax=128, ay=244, stand=160, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='cryptLich')   # v2.54b 코덱스 189·190 찐 보스 묘지의 군주 리치 1.5배
+UNITS['ftb_blackmaneChief'] = dict(cell=256, ax=128, ay=244, stand=172, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='blackmaneChief')   # v2.54b 코덱스 189·190 찐 보스 검은갈기 대족장 1.6배
+UNITS['ftb_quarryColossus'] = dict(cell=256, ax=128, ay=244, stand=210, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='quarryColossus')   # v2.54b 코덱스 189·190 찐 보스 깨어난 채석 거신 2.0배
+UNITS['ftb_sunPharaoh'] = dict(cell=256, ax=128, ay=244, stand=182, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='sunPharaoh')   # v2.54b 코덱스 189·190 찐 보스 태양신의 화신 파라오 1.7배
+UNITS['ftb_topazGiant'] = dict(cell=256, ax=128, ay=244, stand=210, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='topazGiant')   # v2.54b 코덱스 189·190 찐 보스 단층의 군주 황옥거인 2.0배
 UNITS['fskyridgeLord'] = dict(cell=256, ax=128, ay=244, stand=196, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='skyridgeLord')   # v2.51h 구름마루 군주(보스, 날개 투구·번개창, 기사의 1.8배)
 UNITS['fironShielder'] = dict(cell=256, ax=128, ay=240, stand=146, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='ironShielder')   # v2.40g 코덱스 84: 중갑 오크 대병(기사의 1.3배)
 UNITS['fshellToad'] = dict(cell=192, ax=96, ay=184, stand=70, acts=MOB_ACTS, groups={'all': ('idle', 'walk', 'atkA', 'hitM', 'die')}, src='shellToad')   # v2.40i 코덱스 85: 등 높이 기사의 0.6배, 옆으로 넓다
@@ -231,6 +239,10 @@ PACKS = {
     'field60': dict(cols=[[['fduneJackal', 'fcanyonBoar']]], acts=None, rows3=True),   # v2.53b 모래 자칼 + 칼날멧돼지
     'field61': dict(cols=[[['fcliffQuill', 'ficeShard']], [['ffaultGiant']]], acts=None, rows3=True),   # v2.53b 벼랑 가시 + 얼음 조각 · 단층 거인
     'field62': dict(cols=[[['fvineSprout', 'fmarshSpawn']]], acts=None, rows3=True),   # v2.53b 덩굴 새싹 + 새끼 늪슬라임
+    'field64': dict(cols=[[['ftb_goblinKing']], [['ftb_moonWolfKing']]], acts=None, rows3=True),   # v2.54b 찐 보스 고블린 · 달을
+    'field65': dict(cols=[[['ftb_ironJaw']], [['ftb_cryptLich']]], acts=None, rows3=True),   # v2.54b 찐 보스 폐광의 · 묘지의
+    'field66': dict(cols=[[['ftb_blackmaneChief']], [['ftb_quarryColossus']]], acts=None, rows3=True),   # v2.54b 찐 보스 검은갈기 · 깨어난
+    'field67': dict(cols=[[['ftb_sunPharaoh']], [['ftb_topazGiant']]], acts=None, rows3=True),   # v2.54b 찐 보스 태양신의 · 단층의
     'field63': dict(cols=[[['fstrandSkeleton', 'fstrandArcher']]], acts=None, rows3=True),   # v2.53b 해협 해골병 + 해골 궁수
     'field50': dict(cols=[[['ficeSlime', 'ffrostArcher']]], acts=None, rows3=True),   # v2.49j 살얼음 응집체 + 빙골 궁수
     'field51': dict(cols=[[['ffrostRider']], [['fpermafrostShield']]], acts=None, rows3=True),   # v2.49j 청빙 돌격기수 · 영구동토 방패병
