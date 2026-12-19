@@ -427,6 +427,8 @@ Dates before 2026-12-14 are taken from the note files' timestamps (close, not ex
 | v0.45 | 11-27 | 5 new classes, 8 new monsters | v0.45 |
 | v0.44 | 11-26 | Town rework | v0.44_마을정비 |
 | v0.1–0.43 | 11-22 – 11-26 | Prototype: knight combat, potion chugging, hit feel, waves and raids, regions and towers, HD then cute pixel art, castle defense, adventurer guild. No per-version notes; see `docs/ideas/` and `docs/research/` | — |
+- v2.51i (12-19) 풍화 거석지대·구름마루 고원 몹 여섯 자기 그림, 소금물 사냥개·난파선 거한 새 그림
+- v2.51h (12-19) 본부 시험 줄에 🕳 던전 순회 단추(19곳을 4개씩, 자동전투로 끝까지 훑으며 층마다 맵 검사)
 - v2.51g (12-19) 마왕성 맵 점검: 떠 있던 나무 문 없앰, 외성 벽 흑회색, 야영지 정문은 흑요석 문, 인간 성 침공은 새 성 성문·쇠뇌탑 그림
 - v2.51f (12-19) 공성 단추가 꺼져 있던 실수·검사 엔진 시트 상한 고침, 전체 검사 통과
 - v2.51e (12-19) 침공 지휘 마왕군이 진짜 내 편 무리로 싸움, 돌격·모여 단추
