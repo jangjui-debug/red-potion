@@ -1040,6 +1040,40 @@ window.HordeTrial = (() => {
     for(const m of targets(h,b,r,D.cap)){boneStrike(p,w,h,b,m,g?D.giantDamage:D.damage,api);if(!m.dead)slow(m,w,D.slowTime,D.slow);}
     emit(h,{type:'boneBurst',x:b.x,y:b.y,r});
   }
+  // v2.51e 39부 ③ 실전 마왕군: 침공 지휘 판의 내 편 무리(h.legion). 해골 군단과 같은 ally 꼴 — 수비대가 노리고, 때리면 주인 몫.
+  function legionTick(w,dt,api){
+    const h=w.horde,L=h?.legion;if(!L?.length)return;
+    const K=DATA.HUMAN_KEEP.legion,c=h.cave,keep=[];
+    for(const b of L){
+      const p=w.players.find(o=>o.id===b.ownerId);
+      if(!p || b.hp<=1+1e-6){c?.flashes?.push({x:b.x,y:b.y,r:.9,color:'#8c52ff',at:w.t});continue;}
+      for(const key of ['atkCd','attackT','hitT','lockT'])b[key]=Math.max(0,b[key]-dt);
+      const goal=window.HumanKeep?.legionGoal(c,b,p);
+      let target=allyFoes(h,w,b,K.sight,api).filter(m=>!m.dead && (!goal?.rally || distance(m,b)<=K.range+1.2 && distance(m,p)<=K.leash) && window.HumanKeep.sameSide(c,b,m))[0]||null;
+      let tx,ty;
+      if(goal?.rally){tx=goal.x;ty=goal.y;}   // 모여: 싸우던 중이어도 물러나며 닿는 적만 친다
+      else if(target){const d=distance(b,target)||1;if(d>K.range*.9){tx=target.x-(target.x-b.x)/d*K.range*.8;ty=target.y-(target.y-b.y)/d*K.range*.8;}}
+      else if(goal){tx=goal.x;ty=goal.y;}
+      if(tx!=null){const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy);b.moving=d>.25;if(b.moving && dt>0){const st=Math.min(d,K.spd*dt);move(b,dx/d*st,dy/d*st,h.open||open);b.walkT+=dt*5;b.aimX=dx/d;b.aimY=dy/d;}}
+      else b.moving=false;
+      if(!b.atkCd && !b.lockT){
+        if(target && distance(b,target)<=K.range+.15){
+          b.aimX=(target.x-b.x)/(distance(b,target)||1);b.aimY=(target.y-b.y)/(distance(b,target)||1);b.attackT=b.attackDur=.3;b.attackAt=w.t;
+          hit(b,w,target,Math.max(1,Math.round(api.damage(p,target,K.atkMul))),false,api,{ref:b,noCrit:true});b.atkCd=K.every;
+        }else if(!target && goal?.gate && Math.hypot(b.x-goal.gate.x,b.y-goal.gate.y)<=K.gateReach){
+          b.attackT=b.attackDur=.3;b.attackAt=w.t;b.atkCd=K.every;window.HumanKeep.legionSwing(w,p,goal.gate);
+        }
+      }
+      b.face=b.aimX-b.aimY>=0?1:-1;
+      keep.push(b);
+    }
+    for(let i=0;i<keep.length;i++)for(let j=i+1;j<keep.length;j++){
+      const u=keep[i],v=keep[j];let dx=v.x-u.x,dy=v.y-u.y,d=Math.hypot(dx,dy);
+      if(d>=K.spacing)continue;if(d<1e-4){dx=1;dy=0;d=1;}else{dx/=d;dy/=d;}
+      const push=Math.min((K.spacing-d)*.5,.5*dt*4);move(u,-dx*push,-dy*push,h.open||open);move(v,dx*push,dy*push,h.open||open);
+    }
+    h.legion=keep;
+  }
   function bonesTick(w,dt,api){
     // v2.35e 코덱스 검토 2: 동굴에 들어가면 들판에 두고 온 내 해골은 흩어진다(전멸 뒤 돌아와도 옛 군단이 남던 것)
     if(w.horde && w.fieldHorde?.bones?.length)w.fieldHorde.bones=w.fieldHorde.bones.filter(b=>!w.players.some(o=>o.id===b.ownerId));
@@ -3345,8 +3379,8 @@ window.HordeTrial = (() => {
     party(p,w,dt,api);
     while(h.skillKills.length && h.skillKills[0]<=w.t-10) h.skillKills.shift();
     h.rings=h.rings.filter(r=>r.end>w.t);
-    bonesTick(w,dt,api);
-    const players=[...w.players.filter(o=>!o.dead && (!h.cave || o.hp>0 && o.caveInput)),...h.party.filter(a=>!(a.restUntil>w.t)),...(h.bones||[]).filter(b=>!(b.restUntil>w.t))];
+    bonesTick(w,dt,api);legionTick(w,dt,api);
+    const players=[...w.players.filter(o=>!o.dead && (!h.cave || o.hp>0 && o.caveInput)),...h.party.filter(a=>!(a.restUntil>w.t)),...(h.bones||[]).filter(b=>!(b.restUntil>w.t)),...(h.legion||[])];
     advanceMobs(w,h,w.monsters,players,dt,api);
     let keep=0;
     for(const m of w.monsters) {

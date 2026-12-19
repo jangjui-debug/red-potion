@@ -3589,6 +3589,8 @@ DATA.HUMAN_KEEP={ name:'인간 왕국 성', cap:130, gates:['east','north'], hit
   army:{n:136,every:1.5,hit:1,loss:2}, garrison:{yard:34,wave:10,every:14}, captains:2, captainHp:1.2, squireHp:1.0,
   reward:{gateGold:150,turretGold:60,gold:2800,legionSeal:3,royalCrest:1,shard:12,perStreak:.1,streakCap:.5},
   // v2.51b 성벽 위 포대(본성 주포대·문루 자리) · 노획 설비 반영: 포대 +2 · 가마솥 내성문 +20% · 기념비 용사 대장 +1
+  // v2.51e 실전 마왕군: 내 편 무리 14(한 명이 군세 10), 체력 = 내 최대 체력 ×0.3, 공격 = 내 공격 ×0.45, 성문엔 한 번에 0.15타
+  legion:{on:true,n:14,per:10,hpMul:.3,atkMul:.45,every:1.1,range:1.3,spd:3.1,sight:7,leash:9,rallyR:2.2,spacing:.9,gateReach:3.2,gateHit:.15},
   turrets:{n:2,trophyExtra:2,at:[[45,14],[45,21],[44,6],[44,28]],every:3.2,warn:1.1,r:2.2,frac:.05,range:13}, trophy:{furnaceGate:1.2} };
 DATA.DEMON_REIGN.looks={knightWander:'knight',lancerWander:'lancer',archerWander:'archer',wizardWander:'wizard',knightSquire:'knight'};   // 영웅 그림을 빌려 씀
 DATA.DEMON_WEEKLY_MODS={

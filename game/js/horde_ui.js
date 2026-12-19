@@ -40,7 +40,8 @@ window.HordeControls=(()=>{
       c.phase==='entry'?'방 안으로':s.kind==='boss'?'고블린 왕을 쓰러뜨려라':s.kind==='passage'?'보초 무리를 돌파하라':c.lit?'남은 무리 '+h.active:'중앙 화로를 공격하라';
     { const b=el('cave-siege'),r=c.outer?.ram,on=!!(c.outer && !c.outer.gateDown && c.phase==='fight');   // v2.42c
       const I=c.inner,mil=!!(I && I.stage<3 && c.phase==='fight'),TH=c.throne,thm=!!(TH && TH.stage<2 && c.phase==='fight');   // v2.46d 내성 의용대 단추 · v2.47c 왕좌
-      if(I && c.phase==='clear'){b.hidden=false;b.textContent='👑 왕좌의 방으로';}   // v2.47f 35부 1-3
+      if(c.keep && w.horde?.legion?.length && c.phase==='fight'){b.hidden=false;b.textContent=c.keep.order==='rally'?'⚔ 마왕군 돌격':'🛡 마왕군 모여';}   // v2.51e
+      else if(I && c.phase==='clear'){b.hidden=false;b.textContent='👑 왕좌의 방으로';}   // v2.47f 35부 1-3
       else if(mil){b.hidden=false;b.textContent=I.militia?'🛡 의용대 '+Math.ceil(I.militia.until-w.t)+'초':'🛡 의용대 · '+InnerSanctum.MILITIA.gold+'G';}
       else if(thm){b.hidden=false;b.textContent=TH.militia?'🛡 의용대 '+Math.ceil(TH.militia.until-w.t)+'초':'🛡 의용대 · '+DemonThrone.MILITIA.gold+'G';}
       else{b.hidden=!on; if(on) b.textContent=r.down?'🪵 긴급 수리 '+Math.ceil(r.repairAt-w.t)+'초':r.moveAt>w.t?'🪵 공성추 진격':'🪵 공성추 '+Math.round(100*r.hp/r.max)+'%';} }

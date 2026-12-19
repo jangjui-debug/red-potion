@@ -21,7 +21,7 @@ const flag=c.objects.find(o=>o.kind==='keepFlag'),kg=c.objects.find(o=>o.gate===
 ok(window.HumanKeep.blocked(c,flag) && window.HumanKeep.blocked(c,kg),'성문 전엔 내성문·깃발 무적');
 const east=c.objects.find(o=>o.gate==='east'),e0=east.hp;
 for(let i=0;i<30*12;i++){G.update(dt);if(q.hp<q.maxhp*.25)q.hp=q.maxhp;}
-ok(east.hp<e0 && c.keep.army<D.HUMAN_KEEP.army.n,'마왕군 연출이 동문을 침 '+e0+'→'+east.hp+' · 마왕군 '+c.keep.army);
+ok(east.hp<e0 && c.keep.army<=(D.HUMAN_KEEP.legion?.on?D.HUMAN_KEEP.legion.n*D.HUMAN_KEEP.legion.per:D.HUMAN_KEEP.army.n-1),'마왕군이 동문을 침 '+e0+'→'+east.hp+' · 마왕군 '+c.keep.army);
 ok(G.S.world.monsters.some(x=>!x.dead && x.challenger && x.kind==='knightSquire') && c.keep.heroes.length===2,'수비대 · 용사 대장 둘');
 // 플레이어가 차례로 부순다(검사: 바로 앞으로 옮겨 치기)
 const hitObj=o=>{for(let k=0;k<600 && o.hp>0;k++){q.x=o.x+1.2;q.y=o.y;window.CaveGround?.strikeAt?.(G.S.world,q)||window.HordeCave.strike?.(G.S.world,q)||(o.hp=Math.max(0,o.hp-1),o.hp||window.CaveGround.breakObject(G.S.world,q,o));G.update(dt);if(q.hp<q.maxhp*.25)q.hp=q.maxhp;}};

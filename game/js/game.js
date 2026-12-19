@@ -7605,7 +7605,7 @@
     say('🟣 본성 수비대가 마왕군 보복을 겨우 막아 냈다' + (lost ? ' · 창고 빨간 물약 -' + lost : '') + ' · 다음 마왕성 한 판 보급 수레 절반', 'gold');
     return lost;
   }
-  function siegeAction(op) { const c = S.world.horde?.cave; if (typeof op === 'string' && op.startsWith('tier:')) return setDemonSiegeTier(S.p, +op.slice(5));   // v2.49a 37부 2-4 야영지 단 고르기
+  function siegeAction(op) { const c = S.world.horde?.cave; if (op === 'legion' || c?.keep && op !== 'militia' && typeof op === 'string' && !op.startsWith('tier:')) return window.HumanKeep?.order(c);   // v2.51e 마왕군 돌격·모여 if (typeof op === 'string' && op.startsWith('tier:')) return setDemonSiegeTier(S.p, +op.slice(5));   // v2.49a 37부 2-4 야영지 단 고르기
     if (op === 'throne' && c?.inner && c.phase === 'clear') { leaveHordeCave(S.p, S.world, false); return enterDemonThrone(S.p); }   // v2.47f 35부 1-3: 내성을 깨면 그 자리에서 왕좌로
     if (c?.throne) return !!DemonThrone.action(S.world, c, op, S.p); if (c?.inner) return !!InnerSanctum.action(S.world, c, op, S.p); return !!(c?.outer && OuterSiege.action(S.world, c, op)); }   // v2.46d 내성 의용대   // v2.42c 외성 공성추 단추
   // 야영지 단추·세계지도에서 바로 출격(29부 1-2). 걸어서는 아치 한가운데(반경 .85)
@@ -33452,7 +33452,9 @@
         }
       }
       for(const s of O.shots||[]){const k=Math.max(0,Math.min(1,(s.at-w.t)/D.HUMAN_KEEP.turrets.warn));const [x,y]=toScreen(s.x,s.y);cx.save();cx.strokeStyle='#d8dce8';cx.globalAlpha=.5+.4*(1-k);cx.lineWidth=2;cx.beginPath();cx.ellipse(x,y,s.r*32,s.r*16,0,0,Math.PI*2);cx.stroke();cx.globalAlpha=.18*(1-k);cx.fillStyle='#d8dce8';cx.fill();cx.restore();}   // v2.51b 포대 예고 원
-      if(O.army>0){const g=c.objects.find(o=>o.kind==='keepGate' && o.gate==='east'),ax=(g?.x||c.map.exit.x)+3.2,ay=g?.y||c.map.exit.y,n=Math.min(14,Math.ceil(O.army/10));
+      if(w.horde?.legion?.length){for(const b of w.horde.legion){const [sx,sy]=toScreen(b.x,b.y);try{drawHordeMob({...b,d:b.look,max:b.maxhp,bob:b.slot*.37},p,w,sx,sy);}catch(_){}}   // v2.51e 실전 마왕군
+        const L0=w.horde.legion[0],[lx,ly]=toScreen(L0.x,L0.y-1.6);cx.fillStyle='#b48cff';cx.font=canvasFont(11);cx.textAlign='center';cx.fillText('마왕군 '+O.army+(O.order==='rally'?' · 모여':' · 돌격'),lx,ly);}
+      else       if(O.army>0){const g=c.objects.find(o=>o.kind==='keepGate' && o.gate==='east'),ax=(g?.x||c.map.exit.x)+3.2,ay=g?.y||c.map.exit.y,n=Math.min(14,Math.ceil(O.army/10));
         for(let i=0;i<n;i++){const u=c.keepArmy?.[i]||((c.keepArmy||=[])[i]={id:'ka'+i,kind:'obsidianGuard',d:D.IRON_RIDGE_MONSTERS?.obsidianGuard||D.WASTE_MONSTERS?.obsidianGuard||D.MONSTERS.goblin,hp:1,max:1,bob:i*.37,attackAt:-9,x:0,y:0});
           u.x=ax+(i%4)*1.1+(Math.floor(i/4)%2)*.5;u.y=ay-2+Math.floor(i/4)*1.2;if(g?.hp>0 && (w.t*1.3+i*.3)%1.5<.2)u.attackAt=w.t;
           const [sx,sy]=toScreen(u.x,u.y);try{drawHordeMob(u,p,w,sx,sy);}catch(_){}}
