@@ -29,7 +29,7 @@ globalThis.localStorage = {
 };
 globalThis.UI = new Proxy({}, { get: (obj, key) => obj[key] ?? noop });
 localStorage.setItem('redpotion.fieldHorde','0');
-for (const file of ['sprites', 'art_hd', 'art_anim', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game']) {
+for (const file of ['sprites', 'art_hd', 'art_anim', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'dungeon_maps', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game']) {
   if (file === 'game' && globalThis.withNewCastle) {   // v2.38 새 성(시험) 검사: 깃발을 켜고 성 배치를 game.js 앞에 읽는다
     localStorage.setItem('rp_new_castle', '1');
     load(root + '/js/castle_layouts.js'); load(root + '/js/castle_lab.js'); load(root + '/js/nc_invasion.js'); load(root + '/js/nc_defense.js');

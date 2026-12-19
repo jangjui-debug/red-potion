@@ -20,7 +20,7 @@
   // 백그라운드 엔진은 화면이 없어 큰 그림 묶음(art_hd 1.7MB·art_anim)은 안 불러온다(sim_worker가 빈 자리만 채움).
   // v2.38 새 성(시험): 켠 기기에서는 백그라운드 엔진도 성 배치 파일을 game.js 앞에 읽고 같은 깃발을 받는다.
   const newCastleInit = () => { let on = false; try { on = localStorage.getItem('rp_new_castle') === '1'; } catch (_) {} const at = SCRIPTS.indexOf('game.js'); return on ? { newCastle: true, scripts: [...SCRIPTS.slice(0, at), 'castle_layouts.js', 'castle_lab.js', ...SCRIPTS.slice(at)] } : { scripts: SCRIPTS }; };
-  const SCRIPTS = ['sprites', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game'].map(s => s + '.js');
+  const SCRIPTS = ['sprites', 'art_tile', 'art_px', 'art_dir', 'data', 'maze_paint', 'maze_devices', 'rng', 'dungeon', 'boss_parts', 'prologue', 'horde', 'dungeon_maps', 'horde_cave', 'auto_hunt', 'land_art', 'land_themes', 'game'].map(s => s + '.js');
   // 마을 시설(금고 돈으로, 모든 모험가에게): 지금 게임에 있는 단계(연금술 농도·가방·성벽)를 그 단계 이상으로 올려 주고, 물약 샘은 마을 들를 때마다 공짜 빨간 물약.
   const FAC = {
     lab:    { name: '물약 공방', icon: '🧪', desc: '빨간 물약 한 병 회복량 ↑', from: 0, cost: [800, 2000, 4000] },

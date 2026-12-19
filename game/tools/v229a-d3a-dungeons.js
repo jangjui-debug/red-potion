@@ -93,7 +93,9 @@ function run(t,seed){
   check(rec.maxActive<=64,'활성 64 이하 '+rec.maxActive);
   check(rec.maxMembers>=4,'4인 동반 입장 '+t.key+' '+rec.maxMembers);
   check(!why.length,'멈춤 없음 '+t.key+' '+why.join('|'));
-  check(team.reduce((n,a)=>n+mats(a,t.mat),0)>0,'땅 재료 정산 '+t.key);
+  // v2.52a 40부 조립 층(4배 큰 판)은 12분 안에 던전을 다 못 돌 수 있다: 아직 받지 않은 몫(던전 안 가방)도 센다
+  const pend=a=>(w.instances?.get(L.caveId)?.horde.cave.shares?.[a.id]?.[t.mat]|0);
+  check(team.reduce((n,a)=>n+mats(a,t.mat)+pend(a),0)>0,'땅 재료 정산 '+t.key);
   // 승강기는 그 던전 키에만
   for(const k of Object.keys(reach))check(k===t.key,'승강기 다른 던전 오염 '+k);
   if(t.key==='canyon_gorge')check(!reach.canyon_gorge,'협곡은 승강기 없음');

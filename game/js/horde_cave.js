@@ -652,7 +652,7 @@ window.CaveRooms=(()=>{
     return {shape:'strip',freeRoam:false,bossGate:null,sections,tiles,width,height,entry:[center,sections[0].bottom-.5],stairs:[center,bottom+.5],lanes,maze:true};
   }
   function reset(w,c,skip){
-    const shape=c.forceShape || config[c.dungeon].floorShapes[c.floor-1];
+    const shape=c.forceShape || (window.DungeonBuild?.planFor(c)?'built':config[c.dungeon].floorShapes[c.floor-1]);   // v2.52a 40부: 데이터가 있는 던전은 조립한 큰 층
     c.map=shape==='strip'?layout(c):CaveGround.layout(c,shape);
     if(!c.map.freeRoam)distribute(c,true);
     c.section=skip && !c.map.freeRoam?c.map.sections.length-1:0;
@@ -1074,7 +1074,7 @@ window.CaveRooms=(()=>{
 
 // Free-roaming floors share the strip's combat, devices, loot and boss routines.
 window.CaveGround=(()=>{
-  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,altar:DATA.FIELD_RAID.arena.cap,siege:135,wing:135,inner:DATA.DEMON_INNER.cap,throne:DATA.DEMON_THRONE.cap,keep:DATA.HUMAN_KEEP?.cap||130};   // v2.42b 외성 135(29부 4-3) · v2.44b 날개 135(31부 4절)
+  const caps={maze:44,plaza:60,nest:64,warren:64,expanse:64,built:64,altar:DATA.FIELD_RAID.arena.cap,siege:135,wing:135,inner:DATA.DEMON_INNER.cap,throne:DATA.DEMON_THRONE.cap,keep:DATA.HUMAN_KEEP?.cap||130};   // v2.42b 외성 135(29부 4-3) · v2.44b 날개 135(31부 4절)
   const WIDE=DATA.WIDE_CAVE={wakeRadius:14,sleepRadius:24,sleepIdleSec:5,sleepEvery:1,spawnStep:12,compactEvery:5,corpseKeepSec:1.5,goalRatio:.75,
     score:{normal:1,elite:5,node:18,chestBonus:6},node:{hits:4,splash:.55,radius:3.5,gold:30,ash:[2,3],material:.5},chest:{hits:3,red:10,ash:2,scroll:.6,guards:6}};
   const point=(x,y)=>({x:x+.5,y:y+.5});
@@ -1167,7 +1167,7 @@ window.CaveGround=(()=>{
   // v2.27b 광역(D2) 지형 두 가지. 76~84칸 넓은 순환 맵이라 되돌아가는 막다른 길이 없다.
   //   warren: 5×5 방을 신장 트리 + 바깥 고리 + 가로지름길로 잇는다. 입구 남쪽 가운데(22), 출구 북쪽 가운데(2).
   //   expanse: 가운데 팔각 대광장 + 바깥 8방위 방 고리 + 네 갈래 대로.
-  const isWide=s=>s==='warren'||s==='expanse';
+  const isWide=s=>s==='warren'||s==='expanse'||s==='built';   // v2.52a 조립 층도 넓은 판처럼 무리를 재우고 깨운다
   function wideRand(kind,c){return GameRandom.randomFor(kind+':'+c.dungeon+':'+c.seed+':'+HordeCave.depthOf(c));}
   function warren(m,c){
     const n=5,boss=c.floor===3,y0=boss?20:10,rand=wideRand('hordeWarren',c);
@@ -1237,6 +1237,7 @@ window.CaveGround=(()=>{
     m.shrines=Object.fromEntries(Object.entries(DATA.FIELD_RAID.sides).map(([k,v])=>[k,point(o+v.at[0]*A.ring,o+v.at[1]*A.ring)]));
   }
   function layout(c,shape){
+    if(shape==='built')return DungeonBuild.layout(c,caps);   // v2.52a 40부 조립 층
     if(shape==='siege')return OuterSiege.layout(c,caps.siege);   // v2.42b
     if(shape==='wing')return DemonWings.layout(c,caps.wing);   // v2.44b
     if(shape==='inner')return InnerSanctum.layout(c,caps.inner);   // v2.46b

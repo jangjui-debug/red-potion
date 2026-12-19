@@ -4,7 +4,7 @@
 // 이 파일은 game.js 보다 먼저 읽혀야 한다(되돌리기가 저장을 읽기 전에 끝나야 하므로).
 window.MAP_TOUR = (() => {
   'use strict';
-  const VER = 'v2.51h';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
+  const VER = 'v2.52a';   // 보고서·진행 줄에 찍어 폰이 옛 파일을 쓰는지 알아보기
   const RBOX = 'rp_tour_box';   // v2.48m 꺼지기 직전 기록(5초마다)
   const BK = 'rp_tour_backup', RF = 'rp_tour_restore', RP = 'rp_tour_report', RPART = 'rp_tour_partial', RST = 'rp_tour_state', RNEXT = 'rp_tour_next';
   let resumeState = null, resumeCrashed = false;   // v2.41i 땅마다 페이지를 새로 열어 메모리를 비우고 이어 돈다(폰이 첫 땅 끝에서 꺼짐, 주인 2026-12-17)
@@ -276,7 +276,7 @@ window.MAP_TOUR = (() => {
   const dungeonList = () => { try { return G().qaDungeonList?.() || []; } catch (_) { return []; } };
   const dungeonName = key => { const c = window.CaveRooms?.config?.[key]; return c?.name || ({ cave: '분지 고블린 굴', den: '분지 늑대 굴', mine: '분지 폐광', crypt: '분지 지하 묘지' })[key] || key; };
   function floorCheck(c, p, key) {
-    const T = c.map.tiles, W = c.map.width, H = c.map.height, fl = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!T[y]?.[x];
+    const T = c.map.tiles, W = c.map.width, H = c.map.height, fl = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !!T[y]?.[x] && T[y][x] !== 'wall';
     let total = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fl(x, y)) total++;
     const sx = Math.floor(p.x), sy = Math.floor(p.y), tag = '층 ' + c.depth;
     if (!fl(sx, sy)) note('벽 위', tag + ' 들어온 자리가 바닥이 아님 (' + sx + ',' + sy + ')', key + 'in' + c.depth);
@@ -290,7 +290,7 @@ window.MAP_TOUR = (() => {
     return total;
   }
   async function visitDungeon(key) {
-    const g = G(), T0 = run.simT, LIMIT = CFG.dungeonMax || 12 * 60, name = dungeonName(key);
+    const g = G(), T0 = run.simT, LIMIT = CFG.dungeonMax || (window.DUNGEON_MAPS?.dungeons?.[key] ? 40 : 12) * 60, name = dungeonName(key);
     run.region = '@dg:' + key; run.regionName = '던전 ' + name; run.point = 0; run.points = window.CaveRooms?.config?.[key]?.maxDepth || 3; run.pct = 0; panel(true);
     run.reg = { id: run.region, keys: [], crashed: !!(run.resumeReg && run.resumeReg.id === run.region && run.resumeReg.crashed) }; run.resumeReg = null;
     try { saveState(run.idx, run.reg); } catch (_) {}
@@ -317,7 +317,7 @@ window.MAP_TOUR = (() => {
         if ((c.kills | 0) !== lastK) { if ((c.kills | 0) > lastK) kills += (c.kills | 0) - lastK; lastK = c.kills | 0; lastMove = run.simT; }
         if (Math.hypot(p.x - lx, p.y - ly) > 1.5) { lx = p.x; ly = p.y; lastMove = run.simT; }
         if (run.simT - hpAt > 1) { hpAt = run.simT; let hp = 0; for (const m of S().world.monsters) if (!m.dead) hp += m.hp || 0; if (hp < mobHp - 1) lastMove = run.simT; mobHp = hp; }   // 보스전처럼 서서 때리는 동안도 진전(몹 체력 합이 줄면)
-        if (!c.map.tiles[Math.floor(p.y)]?.[Math.floor(p.x)]) { wallT += 1 / 30; if (wallT > 2) { note('벽 위', '층 ' + c.depth + ' 바닥이 아닌 칸에 2초 넘게 서 있음 (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ')', key + 'wall' + c.depth); wallT = -999; } } else if (wallT > 0) wallT = 0;
+        if (!c.map.tiles[Math.floor(p.y)]?.[Math.floor(p.x)] || c.map.tiles[Math.floor(p.y)][Math.floor(p.x)] === 'wall') { wallT += 1 / 30; if (wallT > 2) { note('벽 위', '층 ' + c.depth + ' 바닥이 아닌 칸에 2초 넘게 서 있음 (' + Math.floor(p.x) + ',' + Math.floor(p.y) + ')', key + 'wall' + c.depth); wallT = -999; } } else if (wallT > 0) wallT = 0;
       }
       run.point = deepest; run.pct = Math.round(100 * deepest / depthMax); panel();
       if (left) { cleared = deepest >= depthMax; break; }
