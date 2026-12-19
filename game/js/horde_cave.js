@@ -226,6 +226,34 @@ window.HordeCave=(()=>{
     }
     return w.monsters.at(-1);
   }
+  // v2.52d 40부 찐 보스: 맨 아래층(마지막 깊이) 보스가 하루 1번(오전 9시에 바뀜) 캐릭터마다 진짜로 나온다.
+  //   잡은 날은 약한 '그림자 보스'(형 결정 2). 설정은 DUNGEON_MAPS.dungeons[던전].trueBoss {name, hp, power, gold, material}
+  const dayKey=(t=Date.now())=>{const d=new Date(t-9*3600e3);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  function trueBossOf(w,c,p,m){
+    c.trueBoss=c.shadowBoss=false;
+    const T=window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.trueBoss;if(!T || depthOf(c)<maxDepth(c))return;
+    const day=window.RP_DAY_KEY||dayKey(),done=p.trueBoss?.[c.dungeon]===day;
+    if(!done){
+      m.hp=m.max=Math.round(m.max*(T.hp||3));m.attackMul=(m.attackMul||1)*(T.power||1.3);m.trueBoss=true;c.trueBoss=day;
+      m.dungeonBoss={...m.dungeonBoss,name:T.name||m.dungeonBoss.name};
+      for(const a of w.players)if(a.caveInput)a.callout={text:'찐 보스 「'+(T.name||m.dungeonBoss.name)+'」 출현! · 오늘 한 번',until:w.t+4};
+    }else{
+      m.hp=m.max=Math.round(m.max*(T.shadowHp||.6));m.shadow=true;c.shadowBoss=true;
+      m.dungeonBoss={...m.dungeonBoss,name:'그림자 '+m.dungeonBoss.name};
+      for(const a of w.players)if(a.caveInput)a.callout={text:'오늘 찐 보스는 잡았다 · 그림자 보스 (내일 오전 9시에 다시)',until:w.t+4};
+    }
+  }
+  function trueBossWin(w,c,p){
+    const T=window.DUNGEON_MAPS?.dungeons?.[c.dungeon]?.trueBoss;if(!T || !c.trueBoss)return;
+    const cfg=CaveRooms.config[c.dungeon],region=cfg.material||'east';
+    for(const a of w.players.filter(o=>o.caveInput)){
+      (a.trueBoss ||= {})[c.dungeon]=c.trueBoss;a.trueBossWins=(a.trueBossWins|0)+1;
+      const b=share(c,a);b.gold+=T.gold||600;b[region]=(b[region]||0)+(T.material||8);
+      if(a.hp>0)for(let i=0;i<(T.chests||2);i++)KnightGear.award(a,w,'chest',p,c.marks);
+      a.callout={text:'찐 보스 처치! · 금화 '+(T.gold||600)+' · 재료 '+(T.material||8)+' · 장비 상자 '+(T.chests||2),until:w.t+4};
+    }
+    c.trueBoss=false;
+  }
   function clear(w,p){
     const c=w.horde.cave,s=section(c);
     if(c.phase==='clear') return;
@@ -236,7 +264,8 @@ window.HordeCave=(()=>{
     // v2.28 대채석장 최종 보스: 참여 대원의 옛 채석장(quarry) 처치 기록도 올린다 (D2 문서 508행). v2.29a 옛 입구를 이어받은 던전 모두(legacySite)
     const site=CaveRooms.config[c.dungeon]?.legacySite;
     if(site && s.kind==='boss' && depthOf(c)>=maxDepth(c)) for(const actor of w.players.filter(a=>a.caveInput)) ((actor.dungeons ||= {})[site] ||= { wins: 0 }).wins=(actor.dungeons[site].wins|0)+1;
-    if(s.kind==='boss' || c.plan && s.id==='R06' && !s.door && c.floor===3) for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)) KnightGear.award(actor,w,'chest',p,c.marks);
+    if(!c.shadowBoss && (s.kind==='boss' || c.plan && s.id==='R06' && !s.door && c.floor===3)) for(const actor of w.players.filter(a=>a.caveInput && a.hp>0)) KnightGear.award(actor,w,'chest',p,c.marks);   // v2.52d 그림자 보스는 끝 상자 없음
+    if(s.kind==='boss')trueBossWin(w,c,p);
   }
   function start(w,p,api){
     const h=w.horde,c=h.cave,s=section(c);
@@ -262,6 +291,7 @@ window.HordeCave=(()=>{
       if(raidN){c.raidBase=base;c.raidN=raidN;}   // v2.32b 코덱스 검토 5: 늦게 합류하면 bossTick이 체력 비율을 지킨 채 늘린다
       m.dungeonBoss={...b,name:CaveRooms.config[c.dungeon].bossName||b.name,phases:b.phases.map(({patterns})=>({patterns}))};
       c.bossId=m.id;
+      trueBossOf(w,c,p,m);   // v2.52d 40부 하루 1번 찐 보스 / 그림자 보스
       c.fight={get m(){return h.byId.get(c.bossId);},age:0,next:2,basic:0,recovery:0,phase:0,queue:[],addAt:0,pools:[]};BOSS_PARTS.init(c.fight);
     }else{
       const initial=Math.round(s.count*C.initial),left=s.count-initial;

@@ -2445,7 +2445,7 @@
     }
     const data = { ncInvasion: NC.on ? NCInvasion.save(S.world) : S.world.ncInvasionKeep,   // v2.40a 새 성 침공 묶음(새 성을 끈 동안에는 읽은 그대로 돌려 쓴다)
       ...(!demo && {accountUnlocks:accountRaces()}), ...(demo && {demo:true, demoCleared:!!p.demoCleared}),
-      ...((demo || p.playedBefore != null) && {playStats:demoStats()}), homeland:p.homeland || null, deepReach:p.deepReach || null, demonSiege:p.demonSiege ? {...p.demonSiege, routes:Object.fromEntries(Object.entries(D.DEMON_SIEGE_ROUTES).map(([k, R]) => [k, !!p.regions[R.target]?.open]))} : null, homelands:p.homelands || null, guide:p.guide || null, fieldLessons:p.fieldLessons, lessonQueue:p.lessonQueue, prologue:openingCheckpoint(p,S.world), homeRuin:p.homeRuin, prologueClock:inPrologue(p)?S.world.t:undefined, v: SAVE_VERSION, waystones:p.waystones || [], landStones:p.landStones,engrave:p.engrave || null, backupAt:p.backupAt || 0, backupSince:p.backupSince, wasteMeadow:1, taigaMeadow:1, swampMeadow:1, mireSeed:S.world.seed,
+      ...((demo || p.playedBefore != null) && {playStats:demoStats()}), homeland:p.homeland || null, deepReach:p.deepReach || null, trueBoss:p.trueBoss || null, trueBossWins:p.trueBossWins|0, demonSiege:p.demonSiege ? {...p.demonSiege, routes:Object.fromEntries(Object.entries(D.DEMON_SIEGE_ROUTES).map(([k, R]) => [k, !!p.regions[R.target]?.open]))} : null, homelands:p.homelands || null, guide:p.guide || null, fieldLessons:p.fieldLessons, lessonQueue:p.lessonQueue, prologue:openingCheckpoint(p,S.world), homeRuin:p.homeRuin, prologueClock:inPrologue(p)?S.world.t:undefined, v: SAVE_VERSION, waystones:p.waystones || [], landStones:p.landStones,engrave:p.engrave || null, backupAt:p.backupAt || 0, backupSince:p.backupSince, wasteMeadow:1, taigaMeadow:1, swampMeadow:1, mireSeed:S.world.seed,
       sluiceTimers:Object.fromEntries(Object.entries(S.world.sluiceTimers).filter(([,at])=>at>S.t).map(([id,at])=>[id,at-S.t])),
       ...(S.cartReturns && {wasteCarts:Object.fromEntries(Object.entries(S.cartReturns).filter(([,at])=>at>S.t).map(([id,at])=>[id,at-S.t]))}),
       ...(S.interior && {interior:{id:S.interior.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2)}}),
@@ -2820,6 +2820,9 @@
     if(d.engrave && typeof d.engrave==='object')
       p.engrave=Object.fromEntries(Object.entries(d.engrave).filter(([slot,id])=>(slot==='weapon' || slot==='armor') && D.ENGRAVINGS[id]));
     // v2.26d 심층 던전 승강기: 던전별로 깬 문지기 깊이(다음엔 그 다음 층부터)
+    if(d.trueBoss && typeof d.trueBoss==='object')   // v2.52d 던전마다 찐 보스를 잡은 날(오전 9시 기준)
+      p.trueBoss=Object.fromEntries(Object.entries(d.trueBoss).filter(([k,v])=>Object.hasOwn(CaveRooms.config,k) && typeof v==='string').map(([k,v])=>[k,v.slice(0,10)]));
+    p.trueBossWins=Math.max(0,d.trueBossWins|0);
     if(d.deepReach && typeof d.deepReach==='object')
       p.deepReach=Object.fromEntries(Object.entries(d.deepReach).filter(([k,v])=>Object.hasOwn(CaveRooms.config,k) && Number.isFinite(v)).map(([k,v])=>[k,Math.max(0,Math.min(20,v|0))]));
     p.demonSiege = cleanDemonSiege(d.demonSiege);   // v2.42a 29부 7-2
@@ -7325,7 +7328,7 @@
   const QA_DEMON_STAGES = ['outer', 'wings', 'inner', 'throne', 'retal'];
   // v2.51h 던전 순회(주인 텔레그램 5780·5782): 던전 하나를 바로 연다 — 그 땅으로 옮긴 뒤 입구 없이 입장. 시험 단추 전용.
   function qaDungeonList() { const C = CaveRooms.config; return Object.keys(C).filter(k => ['cave', 'den', 'mine', 'crypt'].includes(k) || ['wide', 'deep', 'delve', 'raid'].includes(C[k].kind)); }
-  function qaEnterDungeon(key) {
+  function qaEnterDungeon(key, opts) {   // v2.52d opts.startDepth: 그 깊이부터(찐 보스 시험)
     const p = S.p, C = CaveRooms.config[key]; if (!p || !C || !KnightGear.supported(p)) return false;
     if (S.world.horde?.cave) { try { leaveHordeCave(p, S.world); } catch (_) {} for (let i = 0; i < 3; i++) update(1 / 30); }
     const land = C.land || 'basin';
@@ -7335,7 +7338,7 @@
     if (S.region !== rid) { try { stashRegion(); } catch (_) {} if (rid === 1) moveRegion(1, false, true); else moveRegion(rid, false, true, D.WORLD_REGIONS[land].camp); }
     for (let i = 0; i < 3; i++) update(1 / 30);
     p.hp = p.maxhp;
-    return !!enterHordeCave(S.world.localActor || p, S.world, { dungeon: key });
+    return !!enterHordeCave(S.world.localActor || p, S.world, { ...(opts || {}), dungeon: key });
   }
   function qaDemonJump(stage = 'outer') {
     const p = S.p; if (!p || !QA_DEMON_STAGES.includes(stage)) return false;

@@ -277,7 +277,8 @@ window.DUNGEON_MAPS = {
   },
   dungeons: {
     // mid: 2층(틀 2번)마다 중간보스 방 — 이름 · 체력 배수 · 같이 나오는 졸개 수
-    desert_pyramid: { theme: 'pyramid', plans: ['pyrA', 'pyrB', 'pyrC'], mid: { name: '왕묘 수호 미라', hp: 10, adds: 8 } }   // 시범: 보스 층 빼고 전부
+    desert_pyramid: { theme: 'pyramid', plans: ['pyrA', 'pyrB', 'pyrC'], mid: { name: '왕묘 수호 미라', hp: 10, adds: 8 },
+      trueBoss: { name: '태양신의 화신 파라오', hp: 3, power: 1.3, shadowHp: .6, gold: 600, material: 8, chests: 2 } }   // v2.52d 하루 1번(오전 9시) 찐 보스   // 시범: 보스 층 빼고 전부
   }
 };
 
